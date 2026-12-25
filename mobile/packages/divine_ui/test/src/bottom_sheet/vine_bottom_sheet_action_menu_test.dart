@@ -4,6 +4,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +59,37 @@ void main() {
 
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
+    });
+
+    testWidgets('draws a label that is too wide smaller when asked to', (
+      tester,
+    ) async {
+      const label =
+          'A label that is much wider than the whole sheet it is in, '
+          'even on a tablet';
+      await tester.pumpWidget(
+        buildTestApp(
+          options: [
+            VineBottomSheetActionData(
+              iconPath: testIconPath,
+              label: label,
+              shrinksLabel: true,
+              onTap: () {},
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.text('Show Menu'));
+      await tester.pumpAndSettle();
+
+      final text = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(text.didExceedMaxLines, isFalse);
+      expect(
+        tester.getRect(find.text(label)).right,
+        lessThanOrEqualTo(tester.getRect(find.byType(ListTile)).right),
+      );
+      expect(tester.getRect(find.text(label)).width, lessThan(text.size.width));
     });
 
     testWidgets('shows title when provided', (tester) async {
