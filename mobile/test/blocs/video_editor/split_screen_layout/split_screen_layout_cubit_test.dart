@@ -176,7 +176,8 @@ void main() {
         ]);
       });
 
-      test('replaces a recording with one asked for later', () {
+      test('keeps a recording that came into the cell after a pick for it '
+          'was asked for', () {
         final cubit = renders.cubit();
         addTearDown(cubit.close);
         final first = cubit.clipsRequested();
@@ -188,9 +189,58 @@ void main() {
 
         expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
           'second',
+          'first',
+        ]);
+      });
+
+      test('replaces the clip the cell had when another was asked for', () {
+        final cubit = renders.cubit()..clipsPicked([_clip('old')]);
+        addTearDown(cubit.close);
+        final old = cubit.state.cells.first!.clip;
+
+        cubit.clipsPicked(
+          [_clip('new')],
+          cellIndex: 0,
+          request: cubit.clipsRequested(),
+          replaces: old,
+        );
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'new',
           null,
         ]);
       });
+
+      for (final recordingFirst in [true, false]) {
+        test('keeps every take when a pick for another cell comes in '
+            '${recordingFirst ? 'after' : 'before'} them', () {
+          final cubit = renders.cubit()
+            ..presetSelected(SplitScreenLayoutPreset.threeColumns);
+          addTearDown(cubit.close);
+          final recording = cubit.clipsRequested();
+          final pick = cubit.clipsRequested();
+          void record() => cubit.clipsPicked(
+            [_clip('a'), _clip('b')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+          if (recordingFirst) record();
+          final leftOver = cubit.clipsPicked(
+            [_clip('c')],
+            cellIndex: 1,
+            request: pick,
+          );
+          if (!recordingFirst) record();
+
+          expect(leftOver, 0);
+          expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+            'a',
+            'c',
+            'b',
+          ]);
+        });
+      }
 
       test('reports a late recording when every cell is taken', () {
         final cubit = renders.cubit();

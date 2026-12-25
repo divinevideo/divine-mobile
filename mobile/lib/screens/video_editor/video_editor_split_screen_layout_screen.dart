@@ -329,6 +329,7 @@ class _VideoEditorSplitScreenLayoutViewState
       clips,
       cellIndex: index,
       request: request,
+      replaces: state.cells[index]?.clip,
     );
     if (!mounted) return;
     if (marked == null || cubit.state.selectedCell != marked) {
