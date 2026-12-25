@@ -244,7 +244,8 @@ class VideoPublishService {
         }
 
         var toRender = draft;
-        if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
+        if (draft.finalRenderedClip?.hasResolvableVideoFile != true ||
+            draft.hasStaleFinalRender) {
           final saved = await draftService.getDraftById(draft.id);
           if (saved != null && saved.postsAsSeries) {
             final hasRender =
