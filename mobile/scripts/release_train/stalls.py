@@ -89,12 +89,12 @@ def find_stalls(snapshot, state, levels):
             continue
         data = snapshot.get(platform) or {}
         source = state.get("last_built_source", {}).get(platform)
-        finished = _newest(
+        finished = [
             b for b in (
                 data.get("builds", []) + data.get("production", []) + data.get("internal", [])
             )
             if b.get("sha") == source
-        )
+        ]
         for channel, live, newest in _channels(platform, level, data):
             watched.add(channel)
             readable = bool(data) and not data.get("error")
@@ -102,12 +102,12 @@ def find_stalls(snapshot, state, levels):
             entry = progress.get(channel)
             if readable:
                 live_number = live["number"] if live else 0
+                # An invalid or missing build is not in `newest`.
+                unshipped = source is not None and all(b["number"] > live_number for b in finished)
                 behind = (
                     behind
                     or (newest is not None and newest["number"] > live_number)
-                    # An invalid or missing build is not in `newest`.
-                    or (source is not None
-                        and (finished is None or finished["number"] > live_number))
+                    or unshipped
                 )
                 if not behind or (entry and entry["live"] not in {UNREAD, _label(live)}):
                     entry = None
@@ -117,7 +117,9 @@ def find_stalls(snapshot, state, levels):
             if not entry["behind"]:
                 entry.update(since=now, behind=behind)
             if readable:
-                entry.update(live=_label(live), newest=_label(newest))
+                entry.update(live=_label(live), newest=_label(newest), unshipped=None)
+                if unshipped:
+                    entry["unshipped"] = _label(_newest(finished)) or f"commit {source}, not in the store"
     for channel in set(progress) - watched:
         del progress[channel]
     return [
@@ -128,6 +130,7 @@ def find_stalls(snapshot, state, levels):
             "name": CHANNEL_NAMES[channel],
             "live": progress[channel]["live"],
             "newest": progress[channel]["newest"],
+            "unshipped": progress[channel].get("unshipped"),
             "days": (now - progress[channel]["since"]) // DAY,
             "now": now,
         }
@@ -144,10 +147,14 @@ def stall_status(stall, blockers):
     listed = "\n".join(f"- {line}" for line in lines) or (
         "- None. The release train reported nothing in the way, so suspect the train itself."
     )
+    unshipped = (
+        f"\n- **Last build the train finished, not live yet:** {stall['unshipped']}"
+        if stall["unshipped"] not in {None, stall["newest"]} else ""
+    )
     return f"""{stall["name"]} has had no new release for {stall["days"]} days.
 
 - **Live now:** {stall["live"] or "nothing yet"}
-- **Newest build:** {stall["newest"] or "none"}
+- **Newest usable build:** {stall["newest"] or "none"}{unshipped}
 
 **What the release train says is in the way:**
 {listed}
@@ -160,6 +167,6 @@ def stall_issue(stall, blockers, marker):
 {stall_status(stall, blockers)}
 Follow [the release-doctor runbook](https://github.com/divinevideo/divine-mobile/blob/main/.claude/skills/release-doctor/SKILL.md). Keep Apple's and Google's wording out of this public issue.
 
-The release train adds a reminder here every {REMIND_EVERY // DAY} days and closes this issue once a new release is live.
+The release train adds a reminder here every {REMIND_EVERY // DAY} days and closes this issue once a new release is live or nothing is left to ship.
 """
     return title, body
