@@ -32,6 +32,14 @@ void main() {
         contains('AVCaptureDevice.subjectAreaDidChangeNotification'),
       );
       expect(
+        observer,
+        contains('#selector(handleSubjectAreaChange(_:))'),
+      );
+      expect(
+        declarationAt(controller, '    init(\n        textureRegistry:'),
+        contains('registerSubjectAreaChangeObserver()'),
+      );
+      expect(
         declarationAt(controller, 'func handleSubjectAreaChange('),
         contains('self.endTap()'),
       );

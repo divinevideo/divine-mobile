@@ -914,6 +914,41 @@ void main() {
         expect(mockPlatform.capturedFocusPoint, tap);
       });
 
+      test('still meters no tap once slow motion is back before the switched '
+          'camera is', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setSlowMotionFrameRate(60), isTrue);
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+      });
+
+      // iOS only answers the newest of two overlapping switches.
+      test('meters taps again after a switch that replaced another', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.switchGate = Completer<void>();
+        unawaited(DivineCamera.instance.switchCamera());
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        mockPlatform.switchGate = null;
+        await DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+      });
+
       test(
         'maps focus/exposure onto sensor axes for a rotated preview',
         () async {

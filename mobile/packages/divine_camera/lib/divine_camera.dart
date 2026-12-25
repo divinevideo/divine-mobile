@@ -91,21 +91,27 @@ class DivineCamera {
   /// Gets the current camera state.
   CameraState get state => _state;
 
-  /// The latest switch or session rebuild still running.
+  /// The running switches, during which the preview shows an old picture that
+  /// must not be metered.
   ///
   /// Kept beside [CameraState.isSwitchingCamera], which a resume replaces with
-  /// the platform's state while the preview still shows the old picture.
-  Object? _runningSwitch;
+  /// the platform's state. That lets slow motion be set up again while a lens
+  /// switch still waits for its first frame, so the two are held apart. A newer
+  /// lens switch takes the place of an older one, because the platform only
+  /// answers the newest.
+  final _runningSwitches = <_SwitchKind, Object>{};
 
-  Object _startSwitch() {
-    final running = _runningSwitch = Object();
+  Object _startSwitch(_SwitchKind kind) {
+    final running = _runningSwitches[kind] = Object();
     _state = _state.copyWith(isSwitchingCamera: true);
     _notifyStateChanged();
     return running;
   }
 
-  void _endSwitch(Object running) {
-    if (identical(_runningSwitch, running)) _runningSwitch = null;
+  void _endSwitch(_SwitchKind kind, Object running) {
+    if (identical(_runningSwitches[kind], running)) {
+      _runningSwitches.remove(kind);
+    }
     _state = _state.copyWith(isSwitchingCamera: false);
     _notifyStateChanged();
   }
@@ -185,7 +191,7 @@ class DivineCamera {
     // Store the mirror setting for preview widget
     _mirrorFrontCameraOutput = mirrorFrontCameraOutput;
 
-    _runningSwitch = null;
+    _runningSwitches.clear();
     _state = await _platform.initializeCamera(
       lens: lens,
       videoQuality: videoQuality,
@@ -204,7 +210,7 @@ class DivineCamera {
   /// This also clears any registered listeners.
   Future<void> dispose() async {
     await _platform.disposeCamera();
-    _runningSwitch = null;
+    _runningSwitches.clear();
     _state = const CameraState();
     _notifyStateChanged();
 
@@ -250,7 +256,7 @@ class DivineCamera {
     final metersFocus = _state.isFocusPointSupported;
     final metersExposure = _state.isExposurePointSupported;
     if (!metersFocus && !metersExposure) return false;
-    if (_runningSwitch != null) return false;
+    if (_runningSwitches.isNotEmpty) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
     if (success) {
       _releaseLocks(focus: metersFocus, exposure: metersExposure);
@@ -269,7 +275,7 @@ class DivineCamera {
   /// back on auto, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
-    if (_runningSwitch != null) return false;
+    if (_runningSwitches.isNotEmpty) return false;
     final success = await _platform.setExposurePoint(
       _sensorOrientedPoint(offset),
     );
@@ -366,7 +372,7 @@ class DivineCamera {
     final newLens = _state.lens.opposite;
 
     // Set switching state to keep last frame visible
-    final running = _startSwitch();
+    final running = _startSwitch(.camera);
 
     // Reset the flag in `finally` so a thrown platform switch (e.g. a CameraX
     // bind failure) doesn't leave `isSwitchingCamera` stuck true — which would
@@ -376,7 +382,7 @@ class DivineCamera {
       _state = await _platform.switchCamera(newLens);
       return true;
     } finally {
-      _endSwitch(running);
+      _endSwitch(.camera, running);
     }
   }
 
@@ -490,7 +496,7 @@ class DivineCamera {
     }
 
     // Set switching state to keep last frame visible
-    final running = _startSwitch();
+    final running = _startSwitch(.camera);
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown switch must not strand `isSwitchingCamera` true.
@@ -498,7 +504,7 @@ class DivineCamera {
       _state = await _platform.switchCamera(lens);
       return true;
     } finally {
-      _endSwitch(running);
+      _endSwitch(.camera, running);
     }
   }
 
@@ -524,7 +530,7 @@ class DivineCamera {
       return false;
     }
 
-    final running = _startSwitch();
+    final running = _startSwitch(.camera);
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown rebuild must not strand `isSwitchingCamera` true.
@@ -532,7 +538,7 @@ class DivineCamera {
       _state = await _platform.setDualCameraEnabled(enabled: enabled);
       return _state.isDualCameraEnabled == enabled;
     } finally {
-      _endSwitch(running);
+      _endSwitch(.camera, running);
     }
   }
 
@@ -559,7 +565,7 @@ class DivineCamera {
       return false;
     }
 
-    final running = _startSwitch();
+    final running = _startSwitch(.slowMotion);
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown rebuild must not strand `isSwitchingCamera` true.
@@ -567,7 +573,7 @@ class DivineCamera {
       _state = await _platform.setSlowMotionFrameRate(frameRate);
       return _state.slowMotionFrameRate == frameRate;
     } finally {
-      _endSwitch(running);
+      _endSwitch(.slowMotion, running);
     }
   }
 
@@ -822,3 +828,6 @@ class DivineCamera {
     onStateChanged?.call(_state);
   }
 }
+
+/// What a switch in [DivineCamera] changes.
+enum _SwitchKind { camera, slowMotion }
