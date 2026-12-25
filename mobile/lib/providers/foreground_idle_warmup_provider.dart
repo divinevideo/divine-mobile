@@ -145,9 +145,9 @@ final retiredEventCacheProvider = Provider<RetiredEventCache>(
   (ref) => RetiredEventCache(ref.watch(databaseProvider)),
 );
 
-/// Prunes active caches once and reclaims retired caches in small batches.
+/// Sweeps orphaned metrics once and reclaims retired caches in small batches.
 /// The coordinator rechecks foreground and feed activity between tasks, and
-/// reports each failure independently so the remaining work can still run.
+/// isolates failures so the remaining work can still run.
 final retiredEventCacheCleanupSchedulerProvider =
     Provider<ForegroundIdleWarmupScheduler>((ref) {
       final activityGate = ref.watch(foregroundFeedActivityGateProvider);
@@ -167,13 +167,6 @@ final retiredEventCacheCleanupSchedulerProvider =
             cooldown: Duration.zero,
             shouldRun: () => startupSettled() && database.metricsSweepPending,
             run: database.sweepOrphanedMetricsOnce,
-          ),
-          ForegroundIdleWarmupTask(
-            id: ForegroundIdleWarmupTaskId.profileCacheEviction,
-            cooldown: Duration.zero,
-            shouldRun: () =>
-                startupSettled() && database.profileEvictionPending,
-            run: database.evictOldProfilesOnce,
           ),
           ForegroundIdleWarmupTask(
             id: ForegroundIdleWarmupTaskId.retiredEventCache,

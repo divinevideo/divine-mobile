@@ -58,16 +58,20 @@ void main() {
       when(() => db.profiles.enforceRowCap()).thenAnswer((_) async => 0);
     });
 
-    test('defers active cache sweeps until idle and runs each once '
+    test('defers the metrics sweep until idle and runs it once '
         'across account switches', () async {
       final time = FakeAsync();
       late ProviderContainer container;
+      var batches = 0;
       void start() {
         container = ProviderContainer(
           overrides: [
             databaseProvider.overrideWithValue(db),
             retiredEventCacheProvider.overrideWithValue(
-              _RetiredCache(() async => false),
+              _RetiredCache(() async {
+                batches++;
+                return false;
+              }),
             ),
           ],
         );
@@ -87,8 +91,10 @@ void main() {
       await _elapse(time, const Duration(seconds: 1));
       verify(db.metrics.deleteOrphaned).called(1);
       verifyNever(() => db.profiles.enforceRowCap());
+      expect(batches, 0);
       await _elapse(time, const Duration(seconds: 11));
-      verify(() => db.profiles.enforceRowCap()).called(1);
+      expect(batches, 1);
+      verifyNever(() => db.profiles.enforceRowCap());
       container.dispose();
       await _elapse(time, Duration.zero);
 
@@ -121,7 +127,7 @@ void main() {
         await _elapse(time, const Duration(seconds: 10));
         await _elapse(time, const Duration(seconds: 10));
         verify(db.metrics.deleteOrphaned).called(1);
-        verify(() => db.profiles.enforceRowCap()).called(1);
+        verifyNever(() => db.profiles.enforceRowCap());
         expect(batches, 2);
         container.dispose();
         await _elapse(time, Duration.zero);

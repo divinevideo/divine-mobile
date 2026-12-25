@@ -104,9 +104,9 @@ class NostrEvents extends Table {
 /// This avoids having to parse JSON for every profile display.
 ///
 /// Retention: row-capped, oldest by `last_fetched` evicted first
-/// (`UserProfilesDao.enforceRowCap`, run once per open through
-/// `AppDatabase.evictOldProfilesOnce`, which the app schedules at foreground
-/// idle). `last_fetched` is a last-*write* stamp,
+/// (`UserProfilesDao.enforceRowCap`, run from
+/// `AppDatabase.runStartupCleanup` before the first read).
+/// `last_fetched` is a last-*write* stamp,
 /// not last-*read*, but a profile that stays relevant keeps getting
 /// refetched, which keeps it out of the eviction set. `IdentityEvents` and
 /// `IdentityVerifications` are keyed by the same pubkey but are

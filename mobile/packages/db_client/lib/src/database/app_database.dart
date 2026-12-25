@@ -549,9 +549,9 @@ class AppDatabase extends _$AppDatabase {
       }
 
       // Readers rely on expired rows being gone. The encrypted startup probe
-      // also depends on the event delete to detect damaged pages. The two
-      // cache size sweeps can wait for foreground idle.
-      await runStartupCleanup(includeCacheMaintenance: false);
+      // also depends on the event delete to detect damaged pages. Only the
+      // orphaned metrics sweep can wait for foreground idle.
+      await runStartupCleanup(includeMetricsSweep: false);
     },
   );
 
@@ -2511,11 +2511,10 @@ class AppDatabase extends _$AppDatabase {
     ''');
   }
 
-  // The app shares this connection across account containers. Claim each
+  // The app shares this connection across account containers. Claim the
   // sweep before its first await so a new scheduler never repeats an in-flight
   // or failed operation. A new database open gives it another attempt.
   bool _metricsSweepPending = true;
-  bool _profileEvictionPending = true;
 
   /// Whether this connection still needs its idle metrics sweep.
   bool get metricsSweepPending => _metricsSweepPending;
@@ -2527,16 +2526,6 @@ class AppDatabase extends _$AppDatabase {
     await videoMetricsDao.deleteOrphaned();
   }
 
-  /// Whether this connection still needs its idle profile eviction.
-  bool get profileEvictionPending => _profileEvictionPending;
-
-  /// Trims the profile cache to its row cap, once per open.
-  Future<void> evictOldProfilesOnce() async {
-    if (!_profileEvictionPending) return;
-    _profileEvictionPending = false;
-    await userProfilesDao.enforceRowCap();
-  }
-
   /// Runs cleanup of expired data from all tables.
   ///
   /// This method should be called during app startup to remove:
@@ -2546,11 +2535,11 @@ class AppDatabase extends _$AppDatabase {
   /// - `video_metrics` rows orphaned by an `event` deletion above
   /// - `user_profiles` rows beyond the row cap, oldest by `last_fetched`
   ///
-  /// Opening the database sets [includeCacheMaintenance] to false. The app
-  /// schedules [sweepOrphanedMetricsOnce] and [evictOldProfilesOnce] at idle
-  /// instead. Explicit full cleanups still return all deletion counts.
+  /// Opening the database sets [includeMetricsSweep] to false. The app
+  /// schedules [sweepOrphanedMetricsOnce] at idle instead. Explicit full
+  /// cleanups still return all deletion counts.
   Future<CleanupResult> runStartupCleanup({
-    bool includeCacheMaintenance = true,
+    bool includeMetricsSweep = true,
   }) async {
     // Delete expired events (also deletes events with NULL expire_at)
     final expiredEventsDeleted = await nostrEventsDao.deleteExpiredEvents(null);
@@ -2573,14 +2562,14 @@ class AppDatabase extends _$AppDatabase {
     // replaceable-event version) just stranded — see
     // VideoMetricsDao.deleteOrphaned for why this can't rely on the
     // declared FK's cascade.
-    final orphanedVideoMetricsDeleted = includeCacheMaintenance
+    final orphanedVideoMetricsDeleted = includeMetricsSweep
         ? await videoMetricsDao.deleteOrphaned()
         : 0;
 
-    // Enforce the user_profiles row cap, oldest by last_fetched first.
-    final evictedUserProfilesDeleted = includeCacheMaintenance
-        ? await userProfilesDao.enforceRowCap()
-        : 0;
+    // A profile watcher fetches on its initial cache miss only. Enforce
+    // the cap before readers subscribe so eviction cannot blank a visible
+    // author for the rest of the session.
+    final evictedUserProfilesDeleted = await userProfilesDao.enforceRowCap();
 
     // DM alert requests past the relay's proof lifetime can never be sent.
     // A migration test can open the database at a version before the table.
