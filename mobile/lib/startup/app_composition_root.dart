@@ -307,7 +307,12 @@ VideoPublishService createBackgroundPublishService(
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),
-    cutSeriesPart: const SeriesPartCutter().cut,
+    cutSeriesPart: SeriesPartCutter(
+      signing: (
+        currentPubkey: () => ref.read(authServiceProvider).currentPublicKeyHex,
+        factory: ref.read(c2paCreatorBindingFactoryProvider),
+      ),
+    ).cut,
     performanceMonitor: ref.read(performanceMonitoringServiceProvider),
     isDmRestricted: () => ref.read(isDmRestrictedProvider),
     onProgressChanged: ({required String draftId, required double progress}) {

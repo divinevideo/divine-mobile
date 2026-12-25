@@ -16,6 +16,7 @@ import 'package:openvine/models/video_editor/audio_render_window.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
@@ -618,6 +619,8 @@ class SeriesPartsPublish {
         mayReclaim = await checkpoint(result);
       }
       return result;
+    } on CreatorBindingAccountChangedException {
+      return const PublishError(.accountChanged);
     } on VideoRenderFailedException catch (error, stackTrace) {
       Log.error(
         'Cutting part ${index + 1} of series ${series.id} failed',
