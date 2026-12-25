@@ -80,6 +80,10 @@ class CommentsRepository {
   ///
   /// Parameters:
   /// - [nostrClient]: Client for Nostr relay communication (handles signing)
+  /// - [viewerPubkey]: Returns the signed-in user's hex pubkey from session
+  ///   state, or `null` when signed out. Prefer this over
+  ///   [NostrClient.publicKey] so own-profile reads stay off the public index
+  ///   even before signer initialization.
   /// - [clock]: Injectable time source for the recently-posted-comment
   ///   self-heal window (see [_recentlyPostedComments]). Defaults to
   ///   [DateTime.now]; override in tests for deterministic TTL behaviour.
@@ -88,17 +92,20 @@ class CommentsRepository {
   CommentsRepository({
     required NostrClient nostrClient,
     FunnelcakeApiClient? funnelcakeApiClient,
+    String? Function()? viewerPubkey,
     BlockedCommentFilter? blockFilter,
     DateTime Function()? clock,
     Duration videoRepliesBootstrapGrace = _defaultVideoRepliesBootstrapGrace,
   }) : _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
+       _viewerPubkey = viewerPubkey,
        _blockFilter = blockFilter,
        _now = clock ?? DateTime.now,
        _videoRepliesBootstrapGrace = videoRepliesBootstrapGrace;
 
   final NostrClient _nostrClient;
   final FunnelcakeApiClient? _funnelcakeApiClient;
+  final String? Function()? _viewerPubkey;
   final BlockedCommentFilter? _blockFilter;
   final DateTime Function() _now;
   final Duration _videoRepliesBootstrapGrace;
@@ -1367,9 +1374,10 @@ class CommentsRepository {
   ///
   /// Returns a page of comments sorted newest first, without the ones their
   /// author deleted. Supports cursor-based pagination via [before]: pass the
-  /// page's [AuthorCommentsPage.nextCursor] minus one second to continue.
-  /// [before] is inclusive, so the list would otherwise never end. Pages can
-  /// overlap.
+  /// page's [AuthorCommentsPage.activityCursor] for exact index pagination,
+  /// and the page's [AuthorCommentsPage.nextCursor] minus one second as
+  /// [before] for relays. [before] is inclusive, so the list would otherwise
+  /// never end. Relay pages can overlap.
   ///
   /// By default this returns text comments only. Callers that render a
   /// dedicated video-replies surface should opt in with
@@ -1384,12 +1392,22 @@ class CommentsRepository {
     required String authorPubkey,
     int limit = _authorCommentsLimit,
     DateTime? before,
+    String? activityCursor,
     bool includeVideoReplies = false,
   }) async {
     try {
       final untilTimestamp = before != null
           ? before.millisecondsSinceEpoch ~/ 1000
           : null;
+
+      final indexPage = await _loadAuthorCommentsFromIndex(
+        authorPubkey: authorPubkey,
+        limit: limit,
+        untilTimestamp: untilTimestamp,
+        activityCursor: activityCursor,
+        includeVideoReplies: includeVideoReplies,
+      );
+      if (indexPage != null) return indexPage;
 
       final filter = Filter(
         kinds: _threadKinds(includeVideoReplies: includeVideoReplies),
@@ -1477,6 +1495,77 @@ class CommentsRepository {
     } on Exception catch (e) {
       throw LoadCommentsByAuthorFailedException(e.toString());
     }
+  }
+
+  /// Reads one page of [authorPubkey]'s comments from the activity index, or
+  /// returns null when the relays should be read instead: text-only reads,
+  /// no index client, the signed-in author's own comments, or an index error.
+  ///
+  /// The signed-in author stays on local cache and relays so newly posted
+  /// comments and video replies appear without index lag. Ownership comes
+  /// from the session callback when wired, because [NostrClient.publicKey] is
+  /// a cache that can be empty before the signer is ready.
+  Future<AuthorCommentsPage?> _loadAuthorCommentsFromIndex({
+    required String authorPubkey,
+    required int limit,
+    required int? untilTimestamp,
+    required String? activityCursor,
+    required bool includeVideoReplies,
+  }) async {
+    final client = _funnelcakeApiClient;
+    if (!includeVideoReplies || client == null) return null;
+    final signedInPubkey = _viewerPubkey != null
+        ? _viewerPubkey()
+        : _nostrClient.publicKey;
+    final isOwnAuthor =
+        signedInPubkey != null &&
+        signedInPubkey.isNotEmpty &&
+        signedInPubkey.toLowerCase() == authorPubkey.toLowerCase();
+    if (isOwnAuthor) return null;
+
+    final ProfileActivityPage page;
+    try {
+      page = await client.getProfileActivity(
+        authorPubkey,
+        ProfileActivity.comments,
+        limit: limit,
+        until: activityCursor == null ? untilTimestamp : null,
+        cursor: activityCursor,
+      );
+    } on FunnelcakeException {
+      // Keep the time bound when relays cannot use an index cursor.
+      return null;
+    }
+
+    final comments = page.events
+        .map(_eventToCommentFromRawEvent)
+        .whereType<Comment>()
+        .toList();
+    // The index applies author deletions. Locally observed tombstones still
+    // count while it catches up; the NIP-09 read runs after display instead.
+    final deleted = {
+      for (final comment in comments)
+        if (_isDeleted(comment.id, comment.authorPubkey)) comment.id,
+    };
+    final kept =
+        comments.where((comment) => !deleted.contains(comment.id)).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    // Advance over the raw page even if every entry was filtered out.
+    final nextCursor = page.events.isEmpty || page.nextCursor == null
+        ? null
+        : page.events
+              .map((event) => event.createdAtDateTime)
+              .reduce((a, b) => a.isBefore(b) ? a : b);
+
+    return AuthorCommentsPage(
+      comments: kept,
+      nextCursor: nextCursor,
+      activityCursor: page.nextCursor,
+      deletedCommentIds: deleted,
+      visibilityDenied: page.visibilityDenied,
+      requiresDeletionCheck: kept.isNotEmpty,
+    );
   }
 
   /// Where the page after [read] starts, or null when [read] found nothing

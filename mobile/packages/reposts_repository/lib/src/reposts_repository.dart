@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:reposts_repository/src/blocked_reposter_filter.dart';
@@ -94,12 +95,14 @@ class RepostsRepository {
   ///   `repostsRepositoryProvider` to forward to Crashlytics.
   RepostsRepository({
     required NostrClient nostrClient,
+    FunnelcakeApiClient? funnelcakeApiClient,
     RepostsLocalStorage? localStorage,
     IsOnlineCallback? isOnline,
     QueueOfflineRepostCallback? queueOfflineAction,
     BlockedReposterFilter? blockFilter,
     RepostsRepositoryErrorReporter? errorReporter,
   }) : _nostrClient = nostrClient,
+       _funnelcakeApiClient = funnelcakeApiClient,
        _localStorage = localStorage,
        _isOnline = isOnline,
        _queueOfflineAction = queueOfflineAction,
@@ -107,6 +110,7 @@ class RepostsRepository {
        _errorReporter = errorReporter;
 
   final NostrClient _nostrClient;
+  final FunnelcakeApiClient? _funnelcakeApiClient;
   final RepostsLocalStorage? _localStorage;
 
   /// Reporter for invariant violations swallowed by the storage paths.
@@ -848,7 +852,7 @@ class RepostsRepository {
     }
   }
 
-  /// Fetch reposted addressable IDs for any user from relays.
+  /// Fetch reposted addressable IDs from the index with a relay fallback.
   ///
   /// Unlike [syncUserReposts], this method:
   /// - Does NOT cache results locally (since it's not the current user's data)
@@ -871,7 +875,17 @@ class RepostsRepository {
     );
 
     try {
-      final events = await _readAnswered(filter);
+      ProfileActivityPage? page;
+      try {
+        page = await _funnelcakeApiClient?.getProfileActivity(
+          pubkey,
+          ProfileActivity.reposts,
+          limit: _defaultRepostFetchLimit,
+        );
+      } on FunnelcakeException {
+        // Older deployments and unreachable indexes still have relay reads.
+      }
+      final events = page?.events.toList() ?? await _readAnswered(filter);
       final repostedIds = <String>[];
       final seenIds = <String>{};
 

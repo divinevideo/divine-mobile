@@ -104,6 +104,64 @@ void main() {
       });
     });
 
+    group('indexed deletion checks', () {
+      test('shows both pages before checking their author deletions', () async {
+        final first = createTextComment(id: 'first', createdAtSeconds: 100);
+        final second = createVideoComment(id: 'second', createdAtSeconds: 99);
+        final kept = createTextComment(id: 'kept', createdAtSeconds: 98);
+        final firstCheck = Completer<Set<String>>();
+        final secondCheck = Completer<Set<String>>();
+        when(
+          () => mockCommentsRepository.loadCommentsByAuthor(
+            authorPubkey: _testAuthorPubkey,
+            includeVideoReplies: true,
+          ),
+        ).thenAnswer(
+          (_) async => AuthorCommentsPage(
+            comments: [first],
+            nextCursor: first.createdAt,
+            activityCursor: 'next',
+            requiresDeletionCheck: true,
+          ),
+        );
+        when(
+          () => mockCommentsRepository.loadCommentsByAuthor(
+            authorPubkey: _testAuthorPubkey,
+            includeVideoReplies: true,
+            before: second.createdAt,
+            activityCursor: 'next',
+          ),
+        ).thenAnswer(
+          (_) async => AuthorCommentsPage(
+            comments: [second, kept],
+            requiresDeletionCheck: true,
+          ),
+        );
+        when(() => mockCommentsRepository.findAuthorDeletedComments([first]))
+            .thenAnswer((_) => firstCheck.future);
+        when(
+          () =>
+              mockCommentsRepository.findAuthorDeletedComments([second, kept]),
+        ).thenAnswer((_) => secondCheck.future);
+        final bloc = createBloc();
+        addTearDown(bloc.close);
+        final synced = Completer<void>();
+        bloc.add(ProfileCommentsSyncRequested(completer: synced));
+        await synced.future;
+        expect(bloc.state.textComments, [first]);
+        final loaded = bloc.stream.firstWhere((s) => s.totalCount == 3);
+        bloc.add(const ProfileCommentsLoadMoreRequested());
+        expect((await loaded).videoReplies, [second]);
+        final removedSecond = bloc.stream.firstWhere((s) => s.totalCount == 2);
+        secondCheck.complete({'second'});
+        expect((await removedSecond).textComments, [first, kept]);
+        final removedFirst = bloc.stream.firstWhere((s) => s.totalCount == 1);
+        firstCheck.complete({'first'});
+        expect((await removedFirst).textComments, [kept]);
+        expect(bloc.state.hasMoreContent, isFalse);
+      });
+    });
+
     group('ProfileCommentsSyncRequested', () {
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(
         'emits [loading, success] with split video/text comments',
@@ -362,6 +420,200 @@ void main() {
         createTextComment(id: 't2', createdAtSeconds: 1700000000),
       ];
       final seedCursor = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'discards an older page after a public refresh removes all activity',
+        build: createBloc,
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+          activityCursor: 'tie',
+        ),
+        act: (bloc) async {
+          final page = Completer<AuthorCommentsPage>();
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: _testAuthorPubkey,
+              before: seedCursor.subtract(const Duration(seconds: 1)),
+              activityCursor: 'tie',
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) => page.future);
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: _testAuthorPubkey,
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) async => const AuthorCommentsPage(comments: []));
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => s.isLoadingMore);
+          final refreshed = Completer<void>();
+          bloc.add(ProfileCommentsSyncRequested(completer: refreshed));
+          await refreshed.future;
+          expect(bloc.state.totalCount, 0);
+          page.complete(
+            AuthorCommentsPage(
+              comments: seedVideoReplies,
+              nextCursor: seedCursor,
+              activityCursor: 'stale',
+            ),
+          );
+        },
+        verify: (bloc) {
+          expect(bloc.state.totalCount, 0);
+          expect(bloc.state.activityCursor, isNull);
+          expect(bloc.state.isLoadingMore, isFalse);
+          expect(bloc.state.hasMoreContent, isFalse);
+        },
+      );
+
+      for (final denied in [false, true]) {
+        blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+          'clears prior activity only on visibility denial (denied = $denied)',
+          build: () {
+            when(
+              () => mockCommentsRepository.loadCommentsByAuthor(
+                authorPubkey: _testAuthorPubkey,
+                before: seedCursor.subtract(const Duration(seconds: 1)),
+                activityCursor: 'tie',
+                includeVideoReplies: true,
+              ),
+            ).thenAnswer(
+              (_) async => AuthorCommentsPage(
+                comments: const [],
+                visibilityDenied: denied,
+              ),
+            );
+            return createBloc();
+          },
+          seed: () => ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: seedTextComments,
+            videoReplies: seedVideoReplies,
+            paginationCursor: seedCursor,
+            activityCursor: 'tie',
+          ),
+          act: (bloc) => bloc.add(const ProfileCommentsLoadMoreRequested()),
+          verify: (bloc) {
+            expect(bloc.state.totalCount, denied ? 0 : 3);
+            expect(bloc.state.activityCursor, isNull);
+            expect(bloc.state.paginationCursor, isNull);
+            expect(bloc.state.isLoadingMore, isFalse);
+            expect(bloc.state.hasMoreContent, isFalse);
+          },
+        );
+      }
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'continues same-second replies and clears the index cursor on relay fallback',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: _testAuthorPubkey,
+              before: seedCursor.subtract(const Duration(seconds: 1)),
+              activityCursor: 'tie',
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 't3', createdAtSeconds: 1700000000),
+              ],
+              nextCursor: seedCursor,
+              activityCursor: 'tie2',
+            ),
+          );
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: _testAuthorPubkey,
+              before: seedCursor.subtract(const Duration(seconds: 1)),
+              activityCursor: 'tie2',
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 't4', createdAtSeconds: 1699999990),
+              ],
+              nextCursor: seedCursor.subtract(const Duration(seconds: 10)),
+            ),
+          );
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+          activityCursor: 'tie',
+        ),
+        act: (bloc) async {
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => !s.isLoadingMore);
+          expect(bloc.state.activityCursor, 'tie2');
+          expect(bloc.state.textComments.last.id, 't3');
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.activityCursor, isNull);
+          expect(bloc.state.textComments.last.id, 't4');
+          expect(bloc.state.hasMoreContent, isTrue);
+        },
+      );
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'asks the index again from the same place when it failed over to '
+        'relays that did not answer',
+        build: () {
+          var calls = 0;
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: _testAuthorPubkey,
+              before: seedCursor.subtract(const Duration(seconds: 1)),
+              activityCursor: 'tie',
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) async {
+            calls++;
+            if (calls == 1) {
+              return AuthorCommentsPage(
+                comments: const [],
+                nextCursor: seedCursor.subtract(const Duration(days: 1)),
+                relaysAnswered: false,
+              );
+            }
+            return AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 't3', createdAtSeconds: 1700000000),
+              ],
+              nextCursor: seedCursor,
+              activityCursor: 'tie2',
+            );
+          });
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+          activityCursor: 'tie',
+          answeringRelays: const {'wss://relay.example'},
+        ),
+        act: (bloc) async {
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+          await bloc.stream.firstWhere((s) => !s.isLoadingMore);
+          expect(bloc.state.unansweredPages, 1);
+          expect(bloc.state.paginationCursor, seedCursor);
+          expect(bloc.state.activityCursor, 'tie');
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+        },
+        verify: (bloc) {
+          expect(bloc.state.textComments.last.id, 't3');
+          expect(bloc.state.activityCursor, 'tie2');
+          expect(bloc.state.unansweredPages, 0);
+          expect(bloc.state.firstTryCursor, isNull);
+        },
+      );
 
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(
         'appends new comments to existing lists',

@@ -1826,16 +1826,19 @@ CommentsRepository commentsRepository(Ref ref) {
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final authService = ref.watch(authServiceProvider);
 
+  // Read per call. A replaced repository's Ref can no longer read the
+  // session, but an open comments surface may still read through it,
+  // so it falls back to the auth service's live identity.
+  String? viewerPubkey() => ref.mounted
+      ? ref.read(nostrSessionProvider).signedInPubkey
+      : authService.currentPublicKeyHex;
+
   final repository = CommentsRepository(
     nostrClient: nostrClient,
     funnelcakeApiClient: funnelcakeClient,
+    viewerPubkey: viewerPubkey,
     blockFilter: commentBlockFilter(
-      // Read per comment. A replaced repository's Ref can no longer read the
-      // session, but an open comments surface may still filter through it,
-      // so it falls back to the auth service's live identity.
-      viewerPubkey: () => ref.mounted
-          ? ref.read(nostrSessionProvider).signedInPubkey
-          : authService.currentPublicKeyHex,
+      viewerPubkey: viewerPubkey,
       blocklistRepository: blocklistRepository,
       engine: ref.watch(contentPolicyEngineProvider),
     ),

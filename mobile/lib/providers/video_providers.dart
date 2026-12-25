@@ -1373,6 +1373,7 @@ RepostsRepository repostsRepository(Ref ref) {
 
   final repository = RepostsRepository(
     nostrClient: nostrClient,
+    funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     localStorage: localStorage,
     blockFilter: createBlockedAuthorFilter(ref),
     errorReporter: (error, stackTrace, {required site}) {

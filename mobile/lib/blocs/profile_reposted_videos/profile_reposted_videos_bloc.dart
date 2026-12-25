@@ -84,7 +84,7 @@ class ProfileRepostedVideosBloc
 
   /// The pubkey of the user whose reposts to display.
   /// If null or same as current user, uses RepostsRepository sync.
-  /// If different, fetches reposts directly from Nostr relays.
+  /// If different, fetches public reposts via the index with relay fallback.
   final String? _targetUserPubkey;
 
   /// Whether we're viewing another user's profile (not our own).
@@ -565,7 +565,8 @@ class ProfileRepostedVideosBloc
     }
 
     final offset = state.nextPageOffset;
-    final totalCount = state.repostedAddressableIds.length;
+    final itemIds = state.repostedAddressableIds;
+    final totalCount = itemIds.length;
 
     if (offset >= totalCount) {
       emit(state.copyWith(hasMoreContent: false));
@@ -574,12 +575,34 @@ class ProfileRepostedVideosBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    // Refresh can change the IDs while metadata is pending. Both stale
+    // results and stale errors must release the spinner. The grid cannot
+    // request another page on refresh while that spinner is active, so
+    // carry the outstanding request over to the new offset once.
+    bool discardSupersededPage() {
+      if (isClosed || emit.isDone) return true;
+      if (!_isOtherUserProfile ||
+          listEquals(itemIds, state.repostedAddressableIds)) {
+        return false;
+      }
+      emit(state.copyWith(isLoadingMore: false));
+      // Removal can empty the viewport and still leave a pending page.
+      // An authoritative empty list, including a denial, has no IDs left.
+      if (state.hasMoreContent &&
+          state.nextPageOffset < state.repostedAddressableIds.length) {
+        add(event);
+      }
+      return true;
+    }
+
     try {
-      final nextPageIds = state.repostedAddressableIds
+      final nextPageIds = itemIds
           .skip(offset)
           .take(ProfileTabPagination.pageSize)
           .toList();
       final fetchResult = await _fetchVideos(nextPageIds, cacheResults: true);
+
+      if (discardSupersededPage()) return;
       final newVideos = fetchResult.videos;
 
       final existingIds = state.videos
@@ -619,6 +642,7 @@ class ProfileRepostedVideosBloc
         ),
       );
     } catch (e, stackTrace) {
+      if (discardSupersededPage()) return;
       Log.error(
         'ProfileRepostedVideosBloc: Failed to load more videos - $e',
         name: 'ProfileRepostedVideosBloc',

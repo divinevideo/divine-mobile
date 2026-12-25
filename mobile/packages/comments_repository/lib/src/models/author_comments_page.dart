@@ -12,20 +12,32 @@ class AuthorCommentsPage extends Equatable {
   const AuthorCommentsPage({
     required this.comments,
     this.nextCursor,
+    this.activityCursor,
     this.relaysAnswered = true,
     this.answeringRelays = const {},
     this.deletedCommentIds = const {},
+    this.requiresDeletionCheck = false,
+    this.visibilityDenied = false,
   });
+
+  /// A visibility denial invalidates earlier pages for the author.
+  final bool visibilityDenied;
 
   /// Comments in this page, newest first.
   final List<Comment> comments;
+
+  /// Check these comments for recent author deletions after first paint.
+  final bool requiresDeletionCheck;
+
+  /// Exact REST continuation, absent on relay pages and at the end.
+  final String? activityCursor;
 
   /// Creation time to continue from, or `null` when this page found nothing
   /// older to go on to.
   final DateTime? nextCursor;
 
   /// Whether at least one relay finished this page and every other one
-  /// finished it or refused it for good.
+  /// finished it or refused it for good. Always true for an index page.
   ///
   /// When false, comments newer than [nextCursor] can be missing, so ask for
   /// the same page again before going on.
@@ -50,8 +62,11 @@ class AuthorCommentsPage extends Equatable {
   List<Object?> get props => [
     comments,
     nextCursor,
+    activityCursor,
     relaysAnswered,
     answeringRelays,
     deletedCommentIds,
+    requiresDeletionCheck,
+    visibilityDenied,
   ];
 }

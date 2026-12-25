@@ -21,3 +21,9 @@ final class ProfileCommentsSyncRequested extends ProfileCommentsEvent {
 final class ProfileCommentsLoadMoreRequested extends ProfileCommentsEvent {
   const ProfileCommentsLoadMoreRequested();
 }
+
+final class _CheckAuthorDeletions extends ProfileCommentsEvent {
+  const _CheckAuthorDeletions(this.comments);
+
+  final List<Comment> comments;
+}

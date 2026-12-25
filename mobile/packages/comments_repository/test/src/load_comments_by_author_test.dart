@@ -1,10 +1,13 @@
 import 'package:comments_repository/comments_repository.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
 import '../helpers/relay_pages.dart';
+
+class _MockApi extends Mock implements FunnelcakeApiClient {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -29,6 +32,7 @@ void main() {
     setUpAll(() {
       registerFallbackValue(<Filter>[]);
       registerFallbackValue(Duration.zero);
+      registerFallbackValue(ProfileActivity.comments);
     });
 
     setUp(() {
@@ -62,6 +66,182 @@ void main() {
               ),
             ).captured.single
             as List<Filter>;
+
+    test('reads mixed pages through REST without a relay round trip', () async {
+      when(() => mockNostrClient.publicKey).thenReturn(testRootAuthorPubkey);
+      final api = _MockApi();
+      final repo = CommentsRepository(
+        nostrClient: mockNostrClient,
+        funnelcakeApiClient: api,
+      );
+      final event = _createCommentEvent(
+        id: 'reply',
+        content: 'A reply',
+        pubkey: testAuthorPubkey,
+        rootEventId: testRootEventId,
+        rootAuthorPubkey: testRootAuthorPubkey,
+        rootEventKind: _testRootEventKind,
+        createdAt: 100,
+      );
+      when(
+        () => api.getProfileActivity(
+          testAuthorPubkey,
+          ProfileActivity.comments,
+          limit: 50,
+        ),
+      ).thenAnswer(
+        (_) async => ProfileActivityPage(events: [event], nextCursor: 'next'),
+      );
+      final page = await repo.loadCommentsByAuthor(
+        authorPubkey: testAuthorPubkey,
+        includeVideoReplies: true,
+      );
+      expect(page.comments.single.content, 'A reply');
+      expect(page.hasMore, isTrue);
+      expect(page.activityCursor, 'next');
+      expect(page.requiresDeletionCheck, isTrue);
+      when(
+        () => api.getProfileActivity(
+          testAuthorPubkey,
+          ProfileActivity.comments,
+          limit: 50,
+          cursor: 'next',
+        ),
+      ).thenAnswer((_) async => const ProfileActivityPage(events: []));
+      final last = await repo.loadCommentsByAuthor(
+        authorPubkey: testAuthorPubkey,
+        includeVideoReplies: true,
+        activityCursor: page.activityCursor,
+        before: DateTime.fromMillisecondsSinceEpoch(99000),
+      );
+      expect(last.hasMore, isFalse);
+      expect(last.visibilityDenied, isFalse);
+      when(
+        () => api.getProfileActivity(
+          testAuthorPubkey,
+          ProfileActivity.comments,
+          limit: 50,
+          cursor: 'next',
+        ),
+      ).thenAnswer((_) async => const ProfileActivityPage.denied());
+      final denied = await repo.loadCommentsByAuthor(
+        authorPubkey: testAuthorPubkey,
+        includeVideoReplies: true,
+        activityCursor: page.activityCursor,
+      );
+      expect(denied.visibilityDenied, isTrue);
+      expect(denied.hasMore, isFalse);
+      verifyNever(readAnyPage);
+    });
+
+    test(
+      'keeps the signed-in author on local cache and relay reads',
+      () async {
+        final api = _MockApi();
+        final repo = CommentsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        final ownEvent = _createCommentEvent(
+          id: 'fresh-own-comment',
+          content: 'Just posted',
+          pubkey: testAuthorPubkey,
+          rootEventId: testRootEventId,
+          rootAuthorPubkey: testRootAuthorPubkey,
+          rootEventKind: _testRootEventKind,
+          createdAt: 200,
+        );
+        stubRead(relayRead([ownEvent]));
+
+        final page = await repo.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+          includeVideoReplies: true,
+        );
+
+        expect(page.comments.single.id, 'fresh-own-comment');
+        expect(page.requiresDeletionCheck, isFalse);
+        verifyNever(
+          () => api.getProfileActivity(
+            any(),
+            any(),
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'keeps the signed-in author off the index when client key cache is empty',
+      () async {
+        when(() => mockNostrClient.publicKey).thenReturn('');
+        final api = _MockApi();
+        final repo = CommentsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+          viewerPubkey: () => testAuthorPubkey,
+        );
+        final ownEvent = _createCommentEvent(
+          id: 'early-own-comment',
+          content: 'Cached before signer init',
+          pubkey: testAuthorPubkey,
+          rootEventId: testRootEventId,
+          rootAuthorPubkey: testRootAuthorPubkey,
+          rootEventKind: _testRootEventKind,
+          createdAt: 201,
+        );
+        stubRead(relayRead([ownEvent]));
+
+        final page = await repo.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+          includeVideoReplies: true,
+        );
+
+        expect(page.comments.single.id, 'early-own-comment');
+        expect(page.requiresDeletionCheck, isFalse);
+        verifyNever(
+          () => api.getProfileActivity(
+            any(),
+            any(),
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'uses the timestamp on a relay fallback from an index cursor',
+      () async {
+        when(() => mockNostrClient.publicKey).thenReturn(testRootAuthorPubkey);
+        final api = _MockApi();
+        final repo = CommentsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        when(
+          () => api.getProfileActivity(
+            testAuthorPubkey,
+            ProfileActivity.comments,
+            limit: 50,
+            cursor: 'next',
+          ),
+        ).thenThrow(const FunnelcakeException('route unavailable'));
+        stubRead(relayRead([]));
+        final page = await repo.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+          includeVideoReplies: true,
+          activityCursor: 'next',
+          before: DateTime.fromMillisecondsSinceEpoch(99000),
+        );
+        expect(page.hasMore, isFalse);
+        final filter = requestedFilters().single;
+        expect(filter.until, 99);
+        expect(filter.kinds, [1111, 34236]);
+      },
+    );
 
     test('returns empty list when no comments found', () async {
       stubRead(relayRead([]));
