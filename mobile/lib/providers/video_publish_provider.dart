@@ -731,6 +731,24 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           when createSeries != null) {
         final pending = ref.read(pendingRecordingSeriesProvider);
         final storage = _draftService;
+        final posted = draft;
+        Future<ExistingVideoSeries?> create(NewVideoSeries request) =>
+            createSeriesAtSavedAddress(
+              request: request,
+              previous: posted.pendingSeries,
+              save: (attempt) async {
+                await storage.saveDraft(
+                  posted.copyWith(
+                    // An automatic name is not a choice to save.
+                    seriesSelection: requestedDraft.seriesSelection,
+                    pendingSeries: attempt,
+                    skipUpdateLastModified: true,
+                  ),
+                );
+                return ref.mounted;
+              },
+              createSeries: createSeries,
+            );
         final created = draft.postsAsSeries
             ? await pending.create(
                 owner: storage.ownerPubkey,
@@ -738,9 +756,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
                 firstClipId: draft.clips.firstOrNull?.id,
                 automatic: requestedDraft.seriesSelection == null,
                 request: series,
-                createSeries: createSeries,
+                createSeries: create,
               )
-            : await createSeries(series);
+            : await create(series);
         if (created == null) {
           final message = currentAppL10n(
             sharedPreferences,
@@ -755,6 +773,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         }
         draft = draft.copyWith(
           seriesSelection: created,
+          pendingSeries: null,
           skipUpdateLastModified: true,
         );
         if (!ref.mounted) return;

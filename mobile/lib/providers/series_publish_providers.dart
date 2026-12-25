@@ -24,6 +24,23 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
 );
 
+/// Creates the series [request] names at an address [save] first keeps with
+/// the post, so a retry finds a series a relay took and this device then lost.
+///
+/// [previous] is the request the post last saved. Returns null without sending
+/// anything when [save] returns false.
+Future<ExistingVideoSeries?> createSeriesAtSavedAddress({
+  required NewVideoSeries request,
+  required NewVideoSeries? previous,
+  required Future<bool> Function(NewVideoSeries attempt) save,
+  required CreateSeriesForPublish createSeries,
+}) async {
+  final attempt = request.addressedAfter(previous);
+  // Saved again on a retry too: the last try may have failed to save it.
+  if (!await save(attempt)) return null;
+  return createSeries(attempt);
+}
+
 /// A failed draft write can send the next Post through either Library or
 /// Edit. Share the creation in this account's container until the draft
 /// points at it. The autosave ID is reused, so distinguish its recordings.
@@ -147,6 +164,7 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
                   )
                   ? request.tags
                   : const [],
+              address: request.address,
             ) ??
             const SeriesCreationFailed(),
       );

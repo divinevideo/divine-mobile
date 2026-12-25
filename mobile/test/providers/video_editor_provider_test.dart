@@ -6586,10 +6586,15 @@ void main() {
         final existing = ExistingVideoSeries(
           '30005:${testPubkeyFromSeed(1)}:travel',
         );
+        const pending = NewVideoSeries(
+          name: 'Travel',
+          address: (listId: 'travel', createdAt: 1798156800),
+        );
         stubAutosaveRow(
           autosave().copyWith(
             maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
             seriesSelection: existing,
+            pendingSeries: pending,
             seriesPartsPublished: 1,
             seriesPublishedUntil: const Duration(seconds: 6),
           ),
@@ -6600,6 +6605,7 @@ void main() {
             .keepAutosaveAsDraft();
         final kept = keptDrafts().single;
         expect(kept.seriesSelection, existing);
+        expect(kept.pendingSeries, pending);
         expect(kept.seriesPartsPublished, 1);
         expect(kept.seriesPublishedUntil, const Duration(seconds: 6));
       },
@@ -6981,6 +6987,7 @@ void main() {
     late AppDatabase database;
     late List<DivineVideoDraft> savedDrafts;
     late List<NewVideoSeries> requests;
+    late List<SeriesCreationAddress?> addresses;
     late Completer<ExistingVideoSeries?> creation;
     final created = ExistingVideoSeries(
       '30005:${testPubkeyFromSeed(1)}:new-series-d-tag',
@@ -7010,6 +7017,7 @@ void main() {
       database = AppDatabase.test(NativeDatabase.memory());
       savedDrafts = [];
       requests = [];
+      addresses = [];
       creation = Completer();
       when(
         () => mockDraftStorage.saveDraft(
@@ -7045,7 +7053,14 @@ void main() {
           databaseProvider.overrideWithValue(database),
           if (seriesEnabled)
             createSeriesForPublishProvider.overrideWithValue((request) {
-              requests.add(request);
+              requests.add(
+                NewVideoSeries(
+                  name: request.name,
+                  description: request.description,
+                  tags: request.tags,
+                ),
+              );
+              addresses.add(request.address);
               return creation.future;
             })
           else
@@ -7254,7 +7269,9 @@ void main() {
             ownedFilesMemo: any(named: 'ownedFilesMemo'),
           ),
         ).thenAnswer((invocation) async {
-          if (++writes == 1) throw Exception('Write failed');
+          // The address is saved before the series is created, then the
+          // series itself.
+          if (++writes == 2) throw Exception('Write failed');
           savedDrafts.add(
             invocation.positionalArguments.single as DivineVideoDraft,
           );
@@ -7289,6 +7306,10 @@ void main() {
         final notifier = container.read(videoEditorProvider.notifier)
           ..setDraftId('draft_original')
           ..updateMetadata(title: 'First ascent');
+        final posting = notifier.createRequestedSeries();
+        await pumpEventQueue();
+        expect(requests, hasLength(1));
+        savedDrafts.clear();
         when(
           () => mockDraftStorage.saveDraft(
             any(),
@@ -7298,7 +7319,7 @@ void main() {
         ).thenThrow(Exception('Write failed'));
         creation.complete(created);
         await expectLater(
-          notifier.createRequestedSeries(),
+          posting,
           throwsA(isA<VideoSeriesNotCreatedException>()),
         );
         when(() => mockDraftStorage.saveDraft(any())).thenAnswer((call) async {
@@ -7328,7 +7349,9 @@ void main() {
         ..updateMetadata(title: 'First');
       final isCurrent = editor.currentDraftGuard();
       final posting = editor.createRequestedSeries();
+      await pumpEventQueue();
       expect(requests, hasLength(1));
+      savedDrafts.clear();
       editor
         ..setDraftId('draft_second')
         ..setPosting(value: true);
@@ -7399,6 +7422,7 @@ void main() {
         ..setSeriesSelection(requested);
 
       final creating = notifier.createRequestedSeries();
+      await pumpEventQueue();
       container.dispose();
       creation.complete(created);
 
@@ -7407,6 +7431,137 @@ void main() {
         throwsA(isA<VideoSeriesNotCreatedException>()),
       );
       expect(requests, [requested]);
+    });
+
+    group('keeps one address for the series of a 60s recording', () {
+      Future<ProviderContainer> recording() async {
+        final container = await containerFor();
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        container.read(videoEditorProvider.notifier)
+          ..setDraftId('draft_original')
+          ..updateMetadata(title: 'First ascent');
+        return container;
+      }
+
+      Future<void> loseCreation(ProviderContainer container) async {
+        final failed = container
+            .read(videoEditorProvider.notifier)
+            .createRequestedSeries();
+        creation.complete(null);
+        await expectLater(
+          failed,
+          throwsA(isA<VideoSeriesNotCreatedException>()),
+        );
+        creation = Completer()..complete(created);
+      }
+
+      test('and saves it before the series is asked for', () async {
+        final container = await recording();
+
+        final creating = container
+            .read(videoEditorProvider.notifier)
+            .createRequestedSeries();
+        await pumpEventQueue();
+
+        final saved = savedDrafts.single;
+        expect(saved.id, 'draft_original');
+        expect(saved.seriesSelection, isNull);
+        expect(saved.pendingSeries?.address, isNotNull);
+        expect(addresses, [saved.pendingSeries?.address]);
+
+        creation.complete(created);
+        await creating;
+        expect(savedDrafts.last.seriesSelection, created);
+        expect(savedDrafts.last.pendingSeries, isNull);
+      });
+
+      test('and asks for none while it cannot be saved', () async {
+        final container = await recording();
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenThrow(Exception('Write failed'));
+        creation.complete(created);
+
+        await expectLater(
+          container.read(videoEditorProvider.notifier).createRequestedSeries(),
+          throwsA(isA<VideoSeriesNotCreatedException>()),
+        );
+
+        expect(requests, isEmpty);
+      });
+
+      test('when it is posted again', () async {
+        final container = await recording();
+        await loseCreation(container);
+
+        await container
+            .read(videoEditorProvider.notifier)
+            .createRequestedSeries();
+
+        expect(addresses, hasLength(2));
+        expect(addresses.last, addresses.first);
+      });
+
+      test('when its title changes before it is posted again', () async {
+        final container = await recording();
+        await loseCreation(container);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..updateMetadata(title: 'Second ascent');
+
+        await notifier.createRequestedSeries();
+
+        expect(requests.last.name, 'Second ascent');
+        expect(addresses, hasLength(2));
+        expect(addresses.last?.listId, addresses.first?.listId);
+      });
+
+      test('when it is reopened after a restart', () async {
+        await loseCreation(await recording());
+        final documents = Directory.systemTemp.createTempSync('series_row');
+        addTearDown(() => documents.deleteSync(recursive: true));
+        File('${documents.path}/video.mp4').createSync();
+        final row = DivineVideoDraft.fromJson(
+          savedDrafts.last.toJson(),
+          documents.path,
+        );
+        when(
+          () => mockDraftStorage.getDraftById(row.id),
+        ).thenAnswer((_) async => row);
+        final restarted = await containerFor(
+          editor: VideoEditorNotifier.new,
+        );
+        final notifier = restarted.read(videoEditorProvider.notifier);
+        expect(await notifier.restoreDraft(row.id), isTrue);
+
+        await notifier.createRequestedSeries();
+
+        expect(addresses, hasLength(2));
+        expect(addresses.last, addresses.first);
+      });
+
+      test('on one draft when it is saved for later', () async {
+        final container = await recording();
+        await loseCreation(container);
+        savedDrafts.clear();
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((call) async {
+          savedDrafts.add(call.positionalArguments.single as DivineVideoDraft);
+        });
+        when(mockDraftStorage.deleteAutosavedDraft)
+            .thenAnswer((_) async => false);
+
+        await container
+            .read(videoEditorProvider.notifier)
+            .saveAsDraft(enforceCreateNewDraft: true);
+
+        expect(savedDrafts.single.id, 'draft_original');
+        expect(savedDrafts.single.pendingSeries?.address, addresses.single);
+      });
     });
 
     group('with a post time', () {

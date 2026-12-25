@@ -1069,6 +1069,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       challengeContext: _challengeContext,
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
+      pendingSeries: state.pendingSeries,
       maxOutputDuration: _clipManager.postsAsSeries
           ? _clipManager.maxOutputDuration
           : null,
@@ -1515,6 +1516,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         (state.seriesPartsPublished > 0 ||
             state.seriesEpisodeNotAdded != null ||
             state.seriesSelection is ExistingVideoSeries ||
+            state.pendingSeries != null ||
             _parkedSeries?.id == this.draftId) &&
         _clipManager.postsAsSeries;
     final originalId = this.draftId;
@@ -1813,6 +1815,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearScheduledAt: restoredScheduledAt == null,
       seriesSelection: recovered ?? draft.seriesSelection,
       clearSeriesSelection: recovered == null && draft.seriesSelection == null,
+      pendingSeries: draft.pendingSeries,
+      clearPendingSeries: draft.pendingSeries == null,
       editorStateHistory: draft.editorStateHistory,
       editorEditingParameters: completeParametersFromDraftMap(
         draft.editorEditingParameters,
@@ -1983,6 +1987,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final kept = autosave.duplicate().copyWith(
       // Keeping a session moves the same project out of the autosave slot.
       seriesSelection: autosave.seriesSelection,
+      pendingSeries: autosave.pendingSeries,
       seriesPartsPublished: autosave.seriesPartsPublished,
       seriesCheckpoint: autosave.seriesCheckpoint,
       seriesPublishedUntil: autosave.seriesPublishedUntil,
@@ -2791,6 +2796,19 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     final isCurrent = currentDraftGuard();
     final selection = state.seriesSelection;
+    Future<ExistingVideoSeries?> create(NewVideoSeries request) =>
+        createSeriesAtSavedAddress(
+          request: request,
+          previous: state.pendingSeries,
+          save: (attempt) async {
+            state = state.copyWith(pendingSeries: attempt);
+            await autosaveChanges();
+            // Only a 60s recording needs its draft saved to be posted.
+            return isCurrent() &&
+                (!timeline.postsAsSeries || _autosaveFailure == null);
+          },
+          createSeries: createSeries,
+        );
     final created = timeline.postsAsSeries
         ? await ref
               .read(pendingRecordingSeriesProvider)
@@ -2800,9 +2818,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 firstClipId: timeline.clips.firstOrNull?.id,
                 automatic: state.seriesSelection == null,
                 request: requested,
-                createSeries: createSeries,
+                createSeries: create,
               )
-        : await (_seriesCreation ??= createSeries(
+        : await (_seriesCreation ??= create(
             requested,
           ).whenComplete(() => _seriesCreation = null));
     if (created == null ||
@@ -2811,6 +2829,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
             state.seriesSelection != created) {
       throw const VideoSeriesNotCreatedException();
     }
+    state = state.copyWith(clearPendingSeries: true);
     setSeriesSelection(created);
     await flushPendingAutosave();
     if (timeline.postsAsSeries && _autosaveFailure != null) {

@@ -1193,8 +1193,13 @@ void main() {
                     captureAny(),
                   ),
             ).captured.cast<DivineVideoDraft>();
+            // Where the series goes is saved before it is created.
             expect(saved.first.id, 'draft_1');
-            expect(saved.first.seriesSelection, created);
+            expect(saved.first.seriesSelection, requested);
+            expect(saved.first.pendingSeries?.name, requested.name);
+            expect(saved[1].id, 'draft_1');
+            expect(saved[1].seriesSelection, created);
+            expect(saved[1].pendingSeries, isNull);
           },
         );
 
@@ -1227,9 +1232,12 @@ void main() {
           await tester.pump();
 
           expect(renderCalls, 0);
-          verifyNever(
-            () => container.read(draftStorageServiceProvider).saveDraft(any()),
-          );
+          final saved = verify(
+            () => container
+                .read(draftStorageServiceProvider)
+                .saveDraft(captureAny()),
+          ).captured.cast<DivineVideoDraft>();
+          expect(saved.single.seriesSelection, requested);
           expect(
             find.widgetWithText(
               SnackBar,
@@ -1359,6 +1367,10 @@ void main() {
                 return existing;
               },
               onDraftSaved: (saved) {
+                if (saved.pendingSeries != null) {
+                  steps.add('address');
+                  return;
+                }
                 expect(saved.seriesSelection, existing);
                 steps.add('save');
                 if (fail) throw Exception('Write failed');
@@ -1368,11 +1380,11 @@ void main() {
             final notifier = container.read(videoPublishProvider.notifier);
 
             await notifier.publishVideo(context, minuteDraft());
-            expect(steps, ['create', 'save']);
+            expect(steps, ['address', 'create', 'save']);
             fail = false;
             // The Library reads the original, still unnamed row again.
             await notifier.publishVideo(context, minuteDraft());
-            expect(steps, ['create', 'save', 'save', 'render']);
+            expect(steps, ['address', 'create', 'save', 'save', 'render']);
           },
         );
 
@@ -1412,6 +1424,70 @@ void main() {
           },
         );
 
+        testWidgets('asks for the same series after a lost creation and a '
+            'restart', (tester) async {
+          final attempts = <NewVideoSeries>[];
+          DivineVideoDraft? row;
+          Future<ProviderContainer> launch() => pumpHarness(
+            tester,
+            createSeries: (request) async {
+              // The address is on disk before anything is sent.
+              expect(row?.pendingSeries, request);
+              attempts.add(request);
+              return attempts.length == 1 ? null : existing;
+            },
+            onDraftSaved: (saved) => row = saved,
+          );
+          stopAtRender([]);
+          var container = await launch();
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(Scaffold)),
+                minuteDraft(),
+              );
+          expect(attempts, hasLength(1));
+          expect(row?.seriesSelection, isNull);
+
+          final reopened = DivineVideoDraft.fromJson(row!.toJson(), '/docs');
+          container = await launch();
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(Scaffold)),
+                reopened,
+              );
+
+          expect(attempts, hasLength(2));
+          expect(attempts.last.address, isNotNull);
+          expect(attempts.last, attempts.first);
+          expect(row?.seriesSelection, existing);
+          expect(row?.pendingSeries, isNull);
+        });
+
+        testWidgets('creates nothing while its address cannot be saved', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create');
+              return existing;
+            },
+            onDraftSaved: (_) => throw Exception('Write failed'),
+          );
+
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(SizedBox)),
+                minuteDraft(),
+              );
+
+          expect(steps, isEmpty);
+        });
+
         testWidgets('Edit reuses a series the Library could not save', (
           tester,
         ) async {
@@ -1425,7 +1501,9 @@ void main() {
               creates++;
               return existing;
             },
-            onDraftSaved: (_) => throw Exception('Write failed'),
+            onDraftSaved: (saved) {
+              if (saved.pendingSeries == null) throw Exception('Write failed');
+            },
           );
           final context = tester.element(find.byType(SizedBox));
           final original = minuteDraft();
@@ -1469,7 +1547,11 @@ void main() {
                 names.add(request.name);
                 return existing;
               },
-              onDraftSaved: (_) => throw Exception('Write failed'),
+              onDraftSaved: (saved) {
+                if (saved.pendingSeries == null) {
+                  throw Exception('Write failed');
+                }
+              },
             );
             final context = tester.element(find.byType(SizedBox));
             final notifier = container.read(videoPublishProvider.notifier);
