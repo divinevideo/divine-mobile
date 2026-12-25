@@ -161,15 +161,15 @@ review the resulting head. A change request for a clear fix costs a round trip:
 the author's agent applies exactly the fix you described, and you have to look
 again. Request changes only for a blocker that remains because it needs a
 decision from the author or a named owner, or because you may not or cannot
-modify the branch. Approving after you fixed the branch yourself is the normal
-takeover flow, not an exception to it — `PR_REVIEW.md`'s "Branch modification
-responsibilities" says to submit `APPROVED` after pushing validated fixes.
-The one thing that does defeat it is a repository rule naming independent
-re-derivation specifically, such as funnelcake's adversarial performance
-review (`PR_REVIEW.md`, "Independent verification by a separate agent
-session"). Only when a rule like that governs the change does writing the fix
-yourself fail to satisfy it; an ordinary takeover fix-and-approve needs
-nothing further.
+modify the branch.
+
+Approving after you fixed the branch yourself is the normal takeover flow, not
+an exception to it. Having written the fix does not cover its review, though:
+the resulting head needs the fresh independent model review that `PR_REVIEW.md`
+requires, or the handback says that it is missing. A repository rule naming
+independent re-derivation specifically, such as funnelcake's adversarial
+performance review (`PR_REVIEW.md`, "Independent verification by a separate
+agent session"), has to be met as well.
 
 Before submitting, read the authenticated login and the pull request's author,
 `state`, `isDraft`, `mergedAt`, and `headRefOid`. If the acting account is the
@@ -392,8 +392,10 @@ thread merely because a fix was pushed.
    verdict, identify that reviewer and request their re-review when
    authorized; your approval does not clear their change request. Never switch
    credentials to impersonate the original reviewer.
-5. If verified blockers remain, push the clear fixes yourself instead of
-   sending the author another round. For blockers you cannot fix, or whose fix
+5. If verified blockers remain, push the clear fixes yourself where
+   [§1](#1-establish-authorship-before-you-touch-anything) and
+   [§4](#4-scope-commits-and-history) allow it, instead of sending the author
+   another round. For blockers you may not or cannot fix, or whose fix
    the author reverted or declined, retain or submit `REQUEST_CHANGES` and
    update the outstanding list. If re-review is incomplete, explain the missing
    evidence without clearing the prior blocker. Do not submit a duplicate
