@@ -698,9 +698,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _onPointerUp(PointerEvent event) =>
       _pointers = math.max(0, _pointers - 1);
 
-  /// A touch the system takes away is no tap, so it must not close the shape.
+  /// A touch the system takes away counts for nothing: it closes no shape, and
+  /// the point it placed or moved goes back.
   void _onPointerCancel(PointerCancelEvent event) {
     _onPointerUp(event);
+    if (!_isLeft) _undoPointTouch?.call();
     _endTouch();
   }
 

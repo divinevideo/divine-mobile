@@ -433,6 +433,32 @@ void main() {
         expect(pointsOf(changes.last), [topLeft, topRight, bottomRight]);
       });
 
+      testWidgets('takes back the point of a cancelled touch', (tester) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, [topLeft, topRight]);
+
+        final placing = await tester.startGesture(bottomRight);
+        await tester.pump();
+        await placing.cancel();
+        await tester.pump();
+        await tapAll(tester, [bottomLeft, bottomRight, topLeft]);
+
+        const drawn = [topLeft, topRight, bottomLeft, bottomRight];
+        expect(pointsOf(changes.last), drawn);
+
+        final inserting = await tester.startGesture(
+          Offset.lerp(topLeft, topRight, 0.5)!,
+        );
+        await tester.pump();
+        expect(pointsOf(changes.last), hasLength(5));
+        await inserting.cancel();
+        await tester.pump();
+
+        expect(pointsOf(changes.last), drawn);
+      });
+
       testWidgets('keeps points beside the item where they are placed', (
         tester,
       ) async {
