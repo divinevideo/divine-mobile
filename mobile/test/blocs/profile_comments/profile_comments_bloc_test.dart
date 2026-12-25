@@ -733,6 +733,18 @@ void main() {
           },
         );
 
+        test('asks once more when a relay that answered only the first try '
+            'misses the next page', () async {
+          final asked = await loadPages([
+            page(4001, by: {'a'}),
+            page(1001, by: {'b'}),
+            page(1001, by: {'b'}),
+            page(3001, by: {'a', 'b'}, answered: true),
+          ]);
+
+          expect(asked, equals([at(5000), at(5000), at(4000), at(4000)]));
+        });
+
         test('asks a page twice at most when relays take turns', () async {
           final asked = await loadPages([
             page(4001, by: {'a'}),

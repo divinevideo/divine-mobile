@@ -154,7 +154,13 @@ class ProfileCommentsBloc
               : _cursorAfter(page) ?? state.paginationCursor,
           unansweredPages: unansweredPages,
           firstTryCursor: isAskedAgain ? page.nextCursor : null,
-          answeringRelays: page.answeringRelays,
+          answeringRelays: {
+            // Relays can take turns over the two tries of a page, and each of
+            // them can be missed on the next one.
+            if (state.unansweredPages == 1 && !page.relaysAnswered)
+              ...state.answeringRelays,
+            ...page.answeringRelays,
+          },
         ),
       );
     } catch (e, stackTrace) {

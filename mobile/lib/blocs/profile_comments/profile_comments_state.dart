@@ -64,7 +64,7 @@ final class ProfileCommentsState extends Equatable {
   /// try, or null when no page is.
   final DateTime? firstTryCursor;
 
-  /// The relays that finished the last page.
+  /// The relays that finished the last page, in either try of it.
   final Set<String> answeringRelays;
 
   /// Whether comments have been loaded successfully.
