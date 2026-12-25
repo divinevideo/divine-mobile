@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import tempfile
@@ -13,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW_PATH = ROOT / ".github/workflows/desktop_ci.yaml"
 SCRIPT_PATH = ROOT / "mobile/scripts/ci/detect_desktop_ci_scope.sh"
+MACOS_PBXPROJ_PATH = ROOT / "mobile/macos/Runner.xcodeproj/project.pbxproj"
 
 FAKE_GH_SCRIPT = r"""#!/usr/bin/env bash
 set -euo pipefail
@@ -217,6 +219,8 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
     def test_every_desktop_affecting_path_runs_full_matrix(self):
         desktop_paths = [
             "mobile/macos/Runner/Info.plist",
+            "mobile/ios/Runner/ShaderVideoEffect.swift",
+            "mobile/ios/Runner/NostrSandboxFilePanel.swift",
             "mobile/windows/runner/main.cpp",
             "mobile/linux/my_application.cc",
             "mobile/scripts/desktop/build_unsigned_macos.sh",
@@ -244,6 +248,28 @@ class DesktopCiScopeDetectorTest(unittest.TestCase):
                 run_mw, platforms, _, _ = self._run(
                     event="pull_request",
                     changed_files=["mobile/lib/main.dart\t", f"{path}\t"],
+                )
+                self.assertEqual(run_mw, "true")
+                self.assertEqual(platforms, ["linux", "windows", "macos"])
+
+    def test_all_macos_pbxproj_shared_ios_files_run_full_matrix(self):
+        pbxproj = MACOS_PBXPROJ_PATH.read_text(encoding="utf-8")
+        shared_paths = sorted(
+            {
+                "mobile/" + match.removeprefix("../")
+                for match in re.findall(r'\.\./ios/[^";\s]+', pbxproj)
+            }
+        )
+        self.assertGreater(
+            len(shared_paths),
+            0,
+            "Expected macOS Runner project.pbxproj to reference shared ../ios/ files",
+        )
+        for path in shared_paths:
+            with self.subTest(path=path):
+                run_mw, platforms, _, _ = self._run(
+                    event="pull_request",
+                    changed_files=[f"{path}\t"],
                 )
                 self.assertEqual(run_mw, "true")
                 self.assertEqual(platforms, ["linux", "windows", "macos"])

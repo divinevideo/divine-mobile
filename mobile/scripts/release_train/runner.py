@@ -798,7 +798,7 @@ The Store release train paused {name} App Store submissions because App Store Co
 
 Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstore) and reconcile the unfinished {name} review submission or editable App Store version (for example, cancel or update the stale `UNRESOLVED_ISSUES` or draft submission so its version matches the build to submit). Keep Apple's wording out of this public issue.
 
-Once reconciled in App Store Connect, the next Store release train tick will resume {name} App Store submissions automatically.
+Once reconciled in App Store Connect, the next Store release train tick will resume {name} App Store submissions automatically (unless the run summary asks for an explicit acknowledgement).
 
 Close this issue once {name} App Store submissions resume.
 """

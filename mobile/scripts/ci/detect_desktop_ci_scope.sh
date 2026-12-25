@@ -29,6 +29,7 @@ matches_desktop_path() {
   local path="$1"
   case "$path" in
     mobile/macos/*|\
+    mobile/ios/Runner/*.swift|\
     mobile/windows/*|\
     mobile/linux/*|\
     mobile/scripts/desktop/*|\
