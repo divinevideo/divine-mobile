@@ -168,6 +168,23 @@ void main() {
         expect(soundLevels.state.isPreviewing, isFalse);
       });
 
+      testWidgets('goes on previewing the sound when the window changes its '
+          'size', (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final soundLevels = VideoEditorAudioVisualizerCubit();
+        addTearDown(soundLevels.close);
+        await pumpSheet(tester, soundLevels: soundLevels);
+        final width = tester.getSize(carousel).width;
+
+        tester.view.physicalSize = const Size(360, 800);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(carousel).width, lessThan(width));
+        expect(soundLevels.state.isPreviewing, isTrue);
+      });
+
       testWidgets('adds the default look when nothing is changed', (
         tester,
       ) async {

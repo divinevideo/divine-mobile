@@ -52,23 +52,27 @@ class AudioVisualizerCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = math.min(
-          _maxStyleWidth,
-          constraints.maxWidth * _maxWidthFactor,
-        );
-        return _Styles(
-          // The scroll position counts in pages of a fixed size.
-          key: ValueKey(constraints.maxWidth),
-          data: data,
-          onStyleSelected: onStyleSelected,
-          picturePath: picturePath,
-          soundLevels: soundLevels,
-          styleSize: Size(width, width / _styleAspectRatio),
-          width: constraints.maxWidth,
-        );
-      },
+    // Above the styles, which start anew at another width: the sound goes on.
+    return AudioVisualizerPreviewPlayer(
+      soundLevels: soundLevels,
+      builder: (context, sound) => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(
+            _maxStyleWidth,
+            constraints.maxWidth * _maxWidthFactor,
+          );
+          return _Styles(
+            // The scroll position counts in pages of a fixed size.
+            key: ValueKey(constraints.maxWidth),
+            data: data,
+            onStyleSelected: onStyleSelected,
+            picturePath: picturePath,
+            sound: sound,
+            styleSize: Size(width, width / _styleAspectRatio),
+            width: constraints.maxWidth,
+          );
+        },
+      ),
     );
   }
 }
@@ -78,7 +82,7 @@ class _Styles extends StatefulWidget {
     required this.data,
     required this.onStyleSelected,
     required this.picturePath,
-    required this.soundLevels,
+    required this.sound,
     required this.styleSize,
     required this.width,
     super.key,
@@ -87,7 +91,7 @@ class _Styles extends StatefulWidget {
   final AudioVisualizerLayerData data;
   final ValueChanged<AudioVisualizerLook> onStyleSelected;
   final String? picturePath;
-  final VideoEditorAudioVisualizerCubit? soundLevels;
+  final AudioVisualizerPreviewSound sound;
 
   /// Size of the style in the middle.
   final Size styleSize;
@@ -151,28 +155,25 @@ class _StylesState extends State<_Styles> {
       children: [
         SizedBox(
           height: widget.styleSize.height,
-          child: AudioVisualizerPreviewPlayer(
-            soundLevels: widget.soundLevels,
-            builder: (context, sound) => PageView.builder(
-              controller: _controller,
-              onPageChanged: _onPageChanged,
-              itemBuilder: (context, page) {
-                final look = _lookAt(page);
-                final isPicked = look == widget.data.style;
-                return _Style(
-                  controller: _controller,
-                  page: page,
-                  size: widget.styleSize,
-                  onTap: isPicked ? null : () => _goTo(page),
-                  child: _StylePicture(
-                    data: widget.data.copyWith(style: look),
-                    sound: sound,
-                    picturePath: widget.picturePath,
-                    isPicked: isPicked,
-                  ),
-                );
-              },
-            ),
+          child: PageView.builder(
+            controller: _controller,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, page) {
+              final look = _lookAt(page);
+              final isPicked = look == widget.data.style;
+              return _Style(
+                controller: _controller,
+                page: page,
+                size: widget.styleSize,
+                onTap: isPicked ? null : () => _goTo(page),
+                child: _StylePicture(
+                  data: widget.data.copyWith(style: look),
+                  sound: widget.sound,
+                  picturePath: widget.picturePath,
+                  isPicked: isPicked,
+                ),
+              );
+            },
           ),
         ),
         _StyleName(
