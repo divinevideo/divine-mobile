@@ -154,6 +154,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// torn down, and drained by [dispose] for loads still mid-setup.
   final Map<String, FeedLoadTrace> _pendingFeedLoadTraces = {};
 
+  final _pendingSetups = <FeedSetupTrace>{};
+
   // Track subscription parameters per type
   final Map<SubscriptionType, Map<String, dynamic>> _subscriptionParams = {};
   final HashtagRequests _hashtagRequests = HashtagRequests();
@@ -1491,6 +1493,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     bool force = false, // Force refresh even if parameters match
     bool scheduleOnlineRetry = true,
   }) async {
+    final setup = FeedSetupTrace(
+      _performanceMonitor,
+      feedType: subscriptionType.name,
+      retry: !scheduleOnlineRetry,
+    );
+    _pendingSetups.add(setup);
+    void finishSetup(String outcome) {
+      if (_pendingSetups.remove(setup)) setup.complete(outcome);
+    }
+
     // Set loading state immediately to prevent race conditions
     _isLoading = true;
     _error = null;
@@ -1503,6 +1515,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     }
 
     if (!_nostrService.isInitialized) {
+      finishSetup('not_ready');
       _isLoading = false;
 
       Log.warning(
@@ -1523,6 +1536,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // flip back until that dial lands, so polling it would wait forever.
     if (!_connectionService.isOnline ||
         _nostrService.connectedRelayCount == 0) {
+      finishSetup('relay_unavailable');
       _isLoading = false;
 
       Log.warning(
@@ -1562,6 +1576,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
+      finishSetup('duplicate');
       _isLoading = false;
       return;
     }
@@ -1581,7 +1596,14 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
-      await _cancelSubscription(subscriptionType);
+      setup.startPhase('cancel_ms');
+      try {
+        await _cancelSubscription(subscriptionType);
+      } on Object {
+        finishSetup('setup_error');
+        rethrow;
+      }
+      setup.finishPhase();
     }
 
     try {
@@ -1590,42 +1612,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
-      Log.info(
-        '  - Subscription Type: $subscriptionType',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Authors: ${authors?.length ?? 'all'} ${authors?.isNotEmpty == true ? "(first: ${pubkeyForLogs(authors!.first)})" : ""}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Hashtags: ${hashtags?.join(', ') ?? 'none'}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Until: ${until != null ? DateTime.fromMillisecondsSinceEpoch(until * 1000) : 'none'}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Limit: $limit',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Replace existing: $replace',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.info(
-        '  - Include reposts: $includeReposts',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
       // Store includeReposts setting for this subscription type
       _includeReposts[subscriptionType] = includeReposts;
 
@@ -1675,6 +1661,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           final relayUrl = _nostrService.connectedRelays.isNotEmpty
               ? _nostrService.connectedRelays.first
               : AppConstants.defaultRelayUrl;
+          setup.startPhase('filter_ms');
           videoFilter = await _videoFilterBuilder.buildFilter(
             baseFilter: baseVideoFilter,
             relayUrl: relayUrl,
@@ -1686,7 +1673,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             name: 'VideoEventService',
             category: LogCategory.video,
           );
-          // Fall back to base filter on error
+        } finally {
+          setup.finishPhase();
         }
       }
 
@@ -1762,6 +1750,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       // Verify NostrService is ready
       if (!_nostrService.isInitialized) {
+        finishSetup('not_ready');
         Log.error(
           '❌ NostrService not initialized - cannot create subscription',
           name: 'VideoEventService',
@@ -1857,6 +1846,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             // Update active subscription mapping
             _activeSubscriptions[subscriptionType] = subscriptionId;
           }
+          finishSetup('duplicate');
           return; // Reuse existing subscription
         }
         _pendingSubscriptionIds.add(subscriptionId);
@@ -1873,6 +1863,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         // Operation-scoped so two loads of the same type keep independent
         // traces (#7119), and registered as pending so every teardown path
         // closes the native handle instead of leaking it (#7151).
+        finishSetup('load_started');
         final pendingTrace = FeedLoadTrace(
           trace: _performanceMonitor.startOperationTrace(
             'feed_load_${subscriptionType.name}',
@@ -2224,6 +2215,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
       }
     } finally {
+      finishSetup('setup_error');
       _isLoading = false;
     }
   }
@@ -4187,6 +4179,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       timer.cancel();
     }
     _feedLoadTimeouts.clear();
+
+    for (final setup in _pendingSetups) {
+      setup.complete('disposed');
+    }
+    _pendingSetups.clear();
 
     // Loads still mid-setup have no subscription to tear down, so the sweep
     // in _cancelExistingSubscriptions below cannot reach them.

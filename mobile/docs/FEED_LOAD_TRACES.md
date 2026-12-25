@@ -3,7 +3,7 @@
 Status: Current
 Validated against: `mobile/lib/services/video_event_service.dart`,
 `mobile/lib/services/feed_load_trace.dart`, and
-`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-23.
+`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-25.
 
 The `feed_load_*` custom traces measure how long a newly created feed load
 takes to reach its first terminal milestone. They cover the cache lookup and
@@ -40,8 +40,8 @@ removes cold-start samples without leaving a trace of its own.
 
 ## Trace names
 
-`VideoEventService` starts one trace for each new subscription load that gets
-past duplicate-subscription detection. The name is
+`VideoEventService` starts `feed_subscription_setup` for each subscription
+attempt. Each new load that gets past setup starts another trace named
 `feed_load_${subscriptionType.name}`, one for each `SubscriptionType` value:
 
 - `feed_load_homeFeed`
@@ -61,8 +61,9 @@ Video search does not go through this service either. `VideosRepository` owns
 it, so there is no `feed_load_search` trace.
 
 Each load owns its own trace handle, even when concurrent loads have the same
-trace name. Reusing an identical subscription does not start another trace. A
-refresh does: it ends the open subscription and starts a new load.
+trace name. Reusing an identical subscription does not start another
+`feed_load_*` trace; it records only a `duplicate` setup outcome. A refresh
+does: it ends the open subscription and starts a new load.
 
 ### The `feed_load_*` glob is shared with Analytics
 
@@ -81,23 +82,25 @@ below.
 
 ## Which loads produce a sample
 
-### The worst failures produce no sample at all
+### Subscription attempts before cache lookup
 
-The trace is created after `subscribeToVideoFeed` has already cleared several
-preconditions, and each of them returns or throws first:
+`feed_subscription_setup` measures each call to `subscribeToVideoFeed` through
+the decision to start a load. Group by `feed_type` and `attempt` (explicit or
+retry). An explicit call can come from a background refresh. Count attempts
+separately from loads. A retry is another attempt.
 
-| Precondition | Outcome |
+| Setup outcome | Meaning |
 | --- | --- |
-| `NostrService` not initialized | returns early, retries when it becomes ready |
-| No relay reachable, including an offline device | throws `RelayNotReadyException` |
-| `NostrService` still not initialized at subscription time | sets `error` and returns |
+| `not_ready` | The client was uninitialized at either readiness check. |
+| `relay_unavailable` | No relay was reachable, including offline attempts. |
+| `duplicate` | Existing or pending work could serve the request. |
+| `setup_error` | Setup failed before a load started. |
+| `disposed` | Service disposal interrupted setup. |
+| `load_started` | Setup reached the existing cache lookup boundary. |
 
-None of these reaches `startOperationTrace`, so they are absent from Firebase
-rather than counted as `error` or `setup_error`. A relay outage therefore shows
-up as **fewer** `feed_load_*` traces, not more failed ones — the chart looks
-healthier during the outage than outside it. Read a drop in sample volume as a
-failure signal, and do not read `error` + `done` + `setup_error` + `timeout` as
-the total count of feed loads that failed.
+Only the last outcome normally produces a `feed_load_*` sample. During an
+outage, compare the share of `relay_unavailable` attempts with load volume.
+A drop in volume alone cannot distinguish an outage from fewer attempts.
 
 ### Not every sample is a load someone was waiting for
 
@@ -126,7 +129,7 @@ most likely to be slow.
 
 ## Completion values
 
-Every trace records a `completion` attribute and an `event_count` metric. The
+Each `feed_load_*` trace records `completion` and `event_count`. The
 first completion call wins; all later completion calls are no-ops.
 
 | `completion` | What the duration ends at | Winning `event_count` |
@@ -164,17 +167,13 @@ consequences:
 - Relay outcomes include the cache lookup and relay subscription setup before
   the named relay milestone.
 
-It also has one consequence in the other direction: **two awaited steps finish
-before the trace starts and are outside every duration on this page.**
-
-- Tearing down the subscription being replaced. `replace` defaults to `true`,
-  so a normal reload awaits `_cancelSubscription` first.
-- Building a sorted filter. When `sortBy` is set, the filter builder makes a
-  relay-capability round trip before the filter exists.
-
-A sorted `feed_load_discovery` can therefore report a fast p95 while the person
-is blocked on the capability probe. "The feed feels slow but the trace says
-200 ms" is that gap, not a broken report.
+Two optional metrics on `feed_subscription_setup` measure waits outside the
+historical `feed_load_*` durations. `cancel_ms` measures teardown of the
+subscription being replaced. `filter_ms` measures sorted filter construction,
+including the relay capability probe. An absent metric means the step was
+skipped. Disposal records elapsed time through teardown. Inspect these
+distributions separately. Adding percentiles from different traces does
+not give an end-to-end percentile.
 
 A warm-cache load normally completes as `cache`; later relay milestones for
 that load do not replace it. Samples such as `first_relay_event` and
