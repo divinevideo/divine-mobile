@@ -70,6 +70,7 @@ void main() {
   group(ProfileCollabVideosBloc, () {
     late _MockVideosRepository mockVideosRepository;
     late _InMemoryCacheDao cacheDao;
+    late Set<String> blockedAuthors;
 
     // 64-character hex pubkeys for testing
     const targetPubkey =
@@ -79,6 +80,15 @@ void main() {
 
     setUp(() async {
       mockVideosRepository = _MockVideosRepository();
+      blockedAuthors = {};
+      when(() => mockVideosRepository.applyContentPreferences(any()))
+          .thenAnswer(
+            (call) => [
+              for (final video
+                  in call.positionalArguments.single as List<VideoEvent>)
+                if (!blockedAuthors.contains(video.pubkey)) video,
+            ],
+          );
       cacheDao = _InMemoryCacheDao();
       await CacheSync.init(dao: cacheDao);
     });
@@ -1126,6 +1136,44 @@ void main() {
           expect(bloc.state.hasMoreContent, isFalse);
           expect(ids(bloc.state.videos), equals(ids(rows)));
         });
+
+        test('drops the videos of an author blocked since', () async {
+          final blocked = [
+            for (final video in collabs('blocked', 5))
+              video.copyWith(pubkey: 'd' * 64),
+          ];
+          rows = [...blocked, ...collabs('v', 5)];
+          await open();
+          blockedAuthors = {'d' * 64};
+          answerAlways(const []);
+
+          final bloc = await open();
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(bloc.state.hasMoreContent, isFalse);
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+        });
+
+        test(
+          'drops the videos of an author blocked while it is open',
+          () async {
+            final blocked = [
+              for (final video in collabs('blocked', 5))
+                video.copyWith(pubkey: 'd' * 64),
+            ];
+            rows = [...blocked, ...collabs('v', 5)];
+            final bloc = await open();
+            expect(bloc.state.videos, hasLength(10));
+            blockedAuthors = {'d' * 64};
+            answerAlways(const []);
+
+            bloc.add(const ProfileCollabVideosFetchRequested());
+            await pumpEventQueue();
+
+            expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+          },
+        );
 
         test('goes on after a refresh once the server does', () async {
           rows = [...collabs('hidden', pageSize), ...collabs('v', 5)];

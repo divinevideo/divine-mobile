@@ -1763,6 +1763,46 @@ void main() {
           ]);
         });
 
+        test('do not fail the refreshed list when they fail', () async {
+          final held = holdPages({4903});
+          final cubit = await refreshWhileLoadingThirdPage();
+          addTearDown(cubit.close);
+
+          held[4903]!.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, everything.take(50));
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isFalse);
+        });
+
+        test('go on filling the first page when they fail', () async {
+          // So few videos show that the first page is filled from later ones.
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => (5000 - v.createdAt) % 10 == 0)
+                .toList(),
+          );
+          final held = holdPages({4903});
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4903);
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4952);
+
+          held[4903]!.completeError(Exception('offline'));
+          await pumpEventQueue(times: 200);
+
+          expect(cubit.state.hasLoadMoreError, isFalse);
+          expect(cubit.state.videos.take(20).map((v) => v.id), [
+            for (var i = 0; i < 200; i += 10) 'v$i',
+          ]);
+        });
+
         test('bring no deleted video back when they were filling the first '
             'page', () async {
           // So few videos show that the first page is filled from later ones.
