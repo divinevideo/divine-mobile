@@ -173,6 +173,31 @@ final class WebKitContentControllerIntegrationTests: XCTestCase {
   }
 }
 
+/// A tap has to meter the spot under the finger. The sensor picture is
+/// landscape and never mirrored, while the preview is portrait and can be.
+final class MeteringPointTests: XCTestCase {
+  private func assertPoint(
+    _ point: CGPoint, _ x: CGFloat, _ y: CGFloat, line: UInt = #line
+  ) {
+    XCTAssertEqual(point.x, x, accuracy: 0.0001, line: line)
+    XCTAssertEqual(point.y, y, accuracy: 0.0001, line: line)
+  }
+
+  func testRotatesAPortraitTapOntoTheSensor() {
+    assertPoint(MeteringPoint.inPortrait(x: 0.2, y: 0.3, isMirrored: false), 0.3, 0.8)
+  }
+
+  func testAMirroredPictureMetersTheSideThatWasTapped() {
+    // The left of a mirrored picture is the right of the same picture
+    // unmirrored, so both taps mean the same spot on the sensor.
+    let mirrored = MeteringPoint.inPortrait(x: 0.2, y: 0.3, isMirrored: true)
+    let unmirrored = MeteringPoint.inPortrait(x: 0.8, y: 0.3, isMirrored: false)
+
+    assertPoint(mirrored, 0.3, 0.2)
+    assertPoint(mirrored, unmirrored.x, unmirrored.y)
+  }
+}
+
 /// The held exposure, focus and white balance locks wait until a newly
 /// configured camera has metered. A frame of the previous camera arriving
 /// during a rapid change must never settle the new one, or its locks would

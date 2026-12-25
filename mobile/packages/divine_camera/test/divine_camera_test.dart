@@ -885,6 +885,70 @@ void main() {
         expect(mockPlatform.capturedExposurePoint, const Offset(0.3, 0.7));
       });
 
+      // The preview keeps its last frame, and stays tappable, during a switch.
+      test('meters no tap while the camera switches', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        // The platform's state, read on resume, says nothing about the switch.
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+        // The recorder sets slow motion up again on resume, and gives up on a
+        // speed that is refused.
+        expect(DivineCamera.instance.state.isSwitchingCamera, isFalse);
+        expect(mockPlatform.capturedFocusPoint, isNull);
+        expect(mockPlatform.capturedExposurePoint, isNull);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+        expect(mockPlatform.capturedFocusPoint, tap);
+      });
+
+      test('still meters no tap once slow motion is back before the switched '
+          'camera is', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setSlowMotionFrameRate(60), isTrue);
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+      });
+
+      // iOS only answers the newest of two overlapping switches.
+      test('meters taps again after a switch that replaced another', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.switchGate = Completer<void>();
+        unawaited(DivineCamera.instance.switchCamera());
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        mockPlatform.switchGate = null;
+        await DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+      });
+
       test(
         'maps focus/exposure onto sensor axes for a rotated preview',
         () async {
@@ -2433,18 +2497,54 @@ void main() {
       },
     );
 
-    test('setFocusPoint returns false when not supported', () async {
-      // Create mock that doesn't support focus
-      final noFocusMock = _NoFocusSupportMock();
-      DivineCameraPlatform.instance = noFocusMock;
+    group('setFocusPoint', () {
+      // Many iPhone front cameras have no autofocus. A tap on a backlit face
+      // still has to reach the camera so it can meter the exposure there.
+      test('meters the exposure on a camera without autofocus', () async {
+        final noFocusMock = _NoFocusSupportMock();
+        DivineCameraPlatform.instance = noFocusMock;
+        await DivineCamera.instance.initialize();
 
-      await DivineCamera.instance.initialize();
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.2, 0.4),
+        );
 
-      final result = await DivineCamera.instance.setFocusPoint(
-        const Offset(0.5, 0.5),
-      );
+        expect(result, isTrue);
+        expect(noFocusMock.capturedFocusPoint, const Offset(0.2, 0.4));
+      });
 
-      expect(result, isFalse);
+      test('releases only the exposure without autofocus', () async {
+        DivineCameraPlatform.instance = _NoFocusSupportMock();
+        await DivineCamera.instance.initialize();
+        const settings = CameraPictureSettings(
+          isExposureLocked: true,
+          manualFocus: CameraManualFocus(position: 0.3),
+        );
+        await DivineCamera.instance.setPictureSettings(settings);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualFocus: CameraManualFocus(position: 0.3),
+          ),
+        );
+      });
+
+      test('returns false when neither focus nor exposure can be '
+          'metered', () async {
+        final noMeteringMock = _NoMeteringSupportMock();
+        DivineCameraPlatform.instance = noMeteringMock;
+        await DivineCamera.instance.initialize();
+
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.5, 0.5),
+        );
+
+        expect(result, isFalse);
+        expect(noMeteringMock.capturedFocusPoint, isNull);
+      });
     });
 
     test('setExposurePoint returns false when not supported', () async {
@@ -2945,10 +3045,27 @@ class _NoFocusSupportMock extends MockDivineCameraPlatform {
     DivineVideoStabilizationMode videoStabilizationMode =
         DivineVideoStabilizationMode.off,
   }) async {
-    return const CameraState(
+    return _state = const CameraState(
       isInitialized: true,
       isExposurePointSupported: true,
     );
+  }
+}
+
+/// Mock that supports neither a focus nor an exposure point
+class _NoMeteringSupportMock extends MockDivineCameraPlatform {
+  @override
+  Future<CameraState> initializeCamera({
+    DivineCameraLens lens = DivineCameraLens.back,
+    DivineVideoQuality videoQuality = DivineVideoQuality.fhd,
+    bool enableScreenFlash = true,
+    bool mirrorFrontCameraOutput = false,
+    bool enableAutoLensSwitch = false,
+    bool preferUnprocessedAudio = false,
+    DivineVideoStabilizationMode videoStabilizationMode =
+        DivineVideoStabilizationMode.off,
+  }) async {
+    return const CameraState(isInitialized: true);
   }
 }
 

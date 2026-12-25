@@ -42,6 +42,12 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
   /// When set, [setSlowMotionFrameRate] throws.
   bool failSlowMotion = false;
 
+  /// Whether the opened camera can meter at a point.
+  bool metersPoints = false;
+
+  /// What [setFocusPoint] and [setExposurePoint] return.
+  bool acceptsMeteringPoint = true;
+
   /// What [stopRecording] returns.
   VideoRecordingResult? stopResult;
 
@@ -74,10 +80,17 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
       textureId: 1,
       hasFrontCamera: hasBothCameras,
       hasBackCamera: hasBothCameras,
+      isExposurePointSupported: metersPoints,
       isDualCameraSupported: dualCameraSupported,
       slowMotionFrameRates: slowMotionFrameRates,
     );
   }
+
+  @override
+  Future<bool> setFocusPoint(Offset offset) async => acceptsMeteringPoint;
+
+  @override
+  Future<bool> setExposurePoint(Offset offset) async => acceptsMeteringPoint;
 
   @override
   Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
@@ -463,6 +476,41 @@ void main() {
 
         expect(autoStopped, hasLength(1));
         expect(autoStopped.single?.file?.path, '/clips/auto.mp4');
+      });
+    });
+
+    // The recorder shows the focus ring on success, so a tap the camera did
+    // not take must not report one.
+    group('metering point', () {
+      const point = Offset(0.2, 0.4);
+
+      setUp(() {
+        platform
+          ..shouldFail = false
+          ..metersPoints = true;
+      });
+
+      test('reports a point the camera meters at', () async {
+        await service.initialize();
+
+        expect(await service.setFocusPoint(point), isTrue);
+        expect(await service.setExposurePoint(point), isTrue);
+      });
+
+      test('reports a point the camera refused', () async {
+        await service.initialize();
+        platform.acceptsMeteringPoint = false;
+
+        expect(await service.setFocusPoint(point), isFalse);
+        expect(await service.setExposurePoint(point), isFalse);
+      });
+
+      test('reports a camera that cannot meter at a point', () async {
+        platform.metersPoints = false;
+        await service.initialize();
+
+        expect(await service.setFocusPoint(point), isFalse);
+        expect(await service.setExposurePoint(point), isFalse);
       });
     });
 

@@ -1610,6 +1610,22 @@ void main() {
           });
         },
       );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'shows no focus ring when the camera refuses the point',
+        setUp: () {
+          when(
+            () => cameraService.setFocusPoint(any()),
+          ).thenAnswer((_) async => false);
+        },
+        build: buildBloc,
+        act: (bloc) =>
+            bloc.add(const VideoRecorderFocusPointSet(Offset(0.5, 0.5))),
+        expect: () => const <VideoRecorderBlocState>[],
+        verify: (_) => verify(
+          () => cameraService.setFocusPoint(const Offset(0.5, 0.5)),
+        ).called(1),
+      );
     });
 
     group('VideoRecorderRecordingToggleRequested', () {
