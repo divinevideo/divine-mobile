@@ -165,9 +165,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// from the list between it and [ProfileFeedState.nextBefore].
   int? _newestListed;
 
-  /// How often a refresh has replaced the list. A page asked for before the last
-  /// one can hold a video that was deleted since, also when the refreshed list
-  /// goes on at the same position.
+  /// How often a refresh has replaced the list, or a revalidation has dropped a
+  /// video from it. A page asked for before the last one can hold a video that
+  /// was deleted since, also when the list goes on at the same position.
   int _refreshes = 0;
 
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
@@ -379,8 +379,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         _unconfirmedSnapshot = null;
         _holdLoadedPinnedVideos();
       }
+      final stillListed = _withoutUnlisted(head);
+      if (stillListed.length < _unfilteredVideos.length) _refreshes++;
       final merged = _withoutTombstones(
-        mergeProfileFeedVideoLists(_withoutUnlisted(head), head.videos),
+        mergeProfileFeedVideoLists(stillListed, head.videos),
       );
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);

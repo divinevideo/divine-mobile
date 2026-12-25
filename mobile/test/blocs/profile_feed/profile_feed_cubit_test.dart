@@ -1877,6 +1877,43 @@ void main() {
           expect(cubit.state.isLoadingMore, isFalse);
         });
 
+        test('bring no video back that the first page no longer has', () async {
+          await seedSnapshot(
+            ProfileVideoSnapshot(
+              videos: everything.sublist(0, 50),
+              nextBefore: 4952,
+              newestListed: 5000,
+              totalVideoCount: null,
+              hasMoreContent: true,
+            ),
+          );
+          final held = holdPages({null, 4952});
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          final late = page(4952);
+          // The pages overlap by the last video of the first one.
+          final deleted = late.videos.first;
+          expect(cubit.state.videos.last, deleted);
+          everything.remove(deleted);
+
+          held[null]!.complete(page(null));
+          await pumpEventQueue();
+          expect(cubit.state.videos, isNot(contains(deleted)));
+          expect(cubit.state.nextBefore, 4952);
+          held[4952]!.complete(late);
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, isNot(contains(deleted)));
+          expect(cubit.state.isLoadingMore, isFalse);
+
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos, everything.take(99));
+        });
+
         test('bring nothing back that a refresh has dropped', () async {
           final held = holdPages({null});
           final cubit = await reopen();
