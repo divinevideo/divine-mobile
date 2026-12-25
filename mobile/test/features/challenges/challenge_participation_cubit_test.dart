@@ -227,21 +227,23 @@ void main() {
           ),
         );
         var fail = true;
-        final offsets = <int?>[];
+        final askedBefore = <int?>[];
         final picker = ChallengeParticipationCubit(
           coordinate: cubit.coordinate,
           submissions: h.repository,
           refresh: cubit.refresh,
           loadCandidates: cubit.loadCandidates,
-          loadCandidatePage: (offset) async {
-            offsets.add(offset);
-            if (offset == 20 && fail) throw TimeoutException('Synthetic page');
+          loadCandidatePage: (before) async {
+            askedBefore.add(before);
+            if (before != null && fail) {
+              throw TimeoutException('Synthetic page');
+            }
             return ChallengeCandidatePage(
               videos: [
                 challengeVideoModel(h.video)!,
-                if (offset != null) challengeVideoModel(older)!,
+                if (before != null) challengeVideoModel(older)!,
               ],
-              nextOffset: offset == null ? 20 : null,
+              nextBefore: before == null ? 2001 : null,
             );
           },
           exactVideo: (id) async => id == older.id ? older : h.video,
@@ -259,13 +261,50 @@ void main() {
         expect(picker.state.status, SubmissionStatus.readUnavailable);
         fail = false;
         await picker.moreVideos();
-        expect(offsets, [null, 20, 20]);
+        expect(askedBefore, [null, 2001, 2001]);
         expect(picker.state.candidates, hasLength(2));
         expect(picker.state.candidatesHaveMore, isFalse);
         h.videoId = older.id;
         await picker.selectVideo(older.id);
         expect(picker.state.review?.video.id, older.id);
         expect(h.signatures, 0);
+      },
+    );
+    test(
+      'candidate pages go on from an older time until the last one',
+      () async {
+        final askedBefore = <int?>[];
+        final picker = ChallengeParticipationCubit(
+          coordinate: cubit.coordinate,
+          submissions: h.repository,
+          refresh: cubit.refresh,
+          loadCandidates: cubit.loadCandidates,
+          loadCandidatePage: (before) async {
+            askedBefore.add(before);
+            return ChallengeCandidatePage(
+              videos: [challengeVideoModel(h.video)!],
+              nextBefore: switch (before) {
+                null => 3001,
+                3001 => 2001,
+                _ => null,
+              },
+            );
+          },
+          exactVideo: cubit.exactVideo,
+          clientTags: cubit.clientTags,
+          prepareRecording: cubit.prepareRecording,
+          handoffs: cubit.handoffs,
+          reviewPublished: cubit.reviewPublished,
+        );
+        addTearDown(picker.close);
+
+        await picker.chooseVideo();
+        await picker.moreVideos();
+        expect(picker.state.candidatesHaveMore, isTrue);
+        await picker.moreVideos();
+
+        expect(askedBefore, [null, 3001, 2001]);
+        expect(picker.state.candidatesHaveMore, isFalse);
       },
     );
     test(

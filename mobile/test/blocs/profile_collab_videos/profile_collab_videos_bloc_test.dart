@@ -11,7 +11,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_collab_videos/profile_collab_videos_bloc.dart';
 import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_page_size.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -466,12 +466,12 @@ void main() {
           const key = '$targetPubkey:profile_collab_videos';
           await cacheDao.write(
             key: key,
-            payload: ProfileVideoOffsetSnapshot(
+            payload: ProfileVideoSnapshot(
               videos: [
                 createTestVideo(id: 'cached-1', pubkey: authorPubkey),
                 createTestVideo(id: 'cached-2', pubkey: authorPubkey),
               ],
-              nextOffset: null,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
@@ -525,12 +525,12 @@ void main() {
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoOffsetSnapshot(
+            payload: ProfileVideoSnapshot(
               videos: [
                 createTestVideo(id: 'cached-1', pubkey: authorPubkey),
                 createTestVideo(id: 'cached-2', pubkey: authorPubkey),
               ],
-              nextOffset: null,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
@@ -577,7 +577,7 @@ void main() {
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoOffsetSnapshot(
+            payload: ProfileVideoSnapshot(
               videos: [
                 createTestVideo(
                   id: 'cached-1',
@@ -590,7 +590,7 @@ void main() {
                   createdAt: 100,
                 ),
               ],
-              nextOffset: null,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
@@ -645,9 +645,9 @@ void main() {
               .having((s) => s.nextOffset, 'nextOffset', 35),
         ],
         verify: (_) async {
-          final cached = await CacheSync.read<ProfileVideoOffsetSnapshot>(
+          final cached = await CacheSync.read<ProfileVideoSnapshot>(
             key: '$targetPubkey:profile_collab_videos',
-            fromJson: ProfileVideoOffsetSnapshot.fromJson,
+            fromJson: ProfileVideoSnapshot.fromJson,
           );
           expect(cached, isNotNull);
           expect(cached!.videos.map((v) => v.id), ['cached-1']);
@@ -674,13 +674,13 @@ void main() {
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoOffsetSnapshot(
+            payload: ProfileVideoSnapshot(
               videos: [
                 for (var i = 1; i < ProfileTabPagination.pageSize; i++)
                   createTestVideo(id: 'cached-$i', pubkey: authorPubkey),
                 createTestVideo(id: 'tail-1', pubkey: authorPubkey),
               ],
-              nextOffset: 36,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: true,
             ).toJson(),
@@ -1332,9 +1332,9 @@ void main() {
           rows = collabs('v', pageSize * 2);
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoOffsetSnapshot(
+            payload: ProfileVideoSnapshot(
               videos: rows.take(pageSize - 1).toList(),
-              nextOffset: null,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),

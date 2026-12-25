@@ -11,7 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_page_size.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -216,12 +216,12 @@ class ProfileCollabVideosBloc
   Iterable<VideoEvent> _withoutDeleted(Iterable<VideoEvent> videos) =>
       videos.where((v) => !_deletedVideoFilter(v));
 
-  Future<ProfileVideoOffsetSnapshot?> _readCachedSnapshot() async {
+  Future<ProfileVideoSnapshot?> _readCachedSnapshot() async {
     try {
       // Expired snapshots are served too; the sync revalidates right after.
-      final entry = await CacheSync.readEntry<ProfileVideoOffsetSnapshot>(
+      final entry = await CacheSync.readEntry<ProfileVideoSnapshot>(
         key: _cacheKey,
-        fromJson: ProfileVideoOffsetSnapshot.fromJson,
+        fromJson: ProfileVideoSnapshot.fromJson,
       );
       return entry == null ? null : _filterDeletedSnapshot(entry.data);
     } on Object catch (e) {
@@ -234,23 +234,23 @@ class ProfileCollabVideosBloc
     }
   }
 
-  ProfileVideoOffsetSnapshot _filterDeletedSnapshot(
-    ProfileVideoOffsetSnapshot snapshot,
-  ) => ProfileVideoOffsetSnapshot(
+  ProfileVideoSnapshot _filterDeletedSnapshot(
+    ProfileVideoSnapshot snapshot,
+  ) => ProfileVideoSnapshot(
     videos: _withoutDeleted(snapshot.videos).toList(),
-    nextOffset: snapshot.nextOffset,
+    nextBefore: snapshot.nextBefore,
     totalVideoCount: snapshot.totalVideoCount,
     hasMoreContent: snapshot.hasMoreContent,
   );
 
   Future<void> _persistSnapshot() async {
     try {
-      await CacheSync.write<ProfileVideoOffsetSnapshot>(
+      await CacheSync.write<ProfileVideoSnapshot>(
         key: _cacheKey,
-        value: ProfileVideoOffsetSnapshot.capped(
+        value: ProfileVideoSnapshot.capped(
           videos: state.videos,
           // Paging starts over when the tab is opened again.
-          nextOffset: null,
+          nextBefore: null,
           totalVideoCount: null,
           hasMoreContent: state.hasMoreContent,
         ),

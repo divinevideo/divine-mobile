@@ -125,10 +125,6 @@ const int _authorCatalogMaxVideos = 20000;
 /// Stored videos an author catalog read starts from.
 const int _authorCatalogLocalLimit = 500;
 
-/// Author-feed "has more" threshold for the relay-only page (REST
-/// unavailable). Mirrors `AppConstants.hasMoreContentThreshold` (10).
-const int _authorFeedHasMoreThreshold = 10;
-
 /// How many members one relay filter of a members feed names. A larger list
 /// is read as one filter per hundred members, in parallel, so every member
 /// is covered: the cap bounds the filter, not the feed.
@@ -6695,12 +6691,15 @@ class VideosRepository {
 
   /// Composes a single author's video feed page (profile feed).
   ///
-  /// Strategy (mirrors [getNewVideos], adapted to offset pagination):
-  /// 1. On the initial page (`offset == null`) returns the in-memory cached
+  /// Pages by the time videos were signed: [before] is the
+  /// [AuthorFeedResult.nextBefore] of the previous page. An offset would skip a
+  /// video for each one deleted between two pages.
+  ///
+  /// Strategy (mirrors [getNewVideos]):
+  /// 1. On the initial page (`before == null`) returns the in-memory cached
   ///    [AuthorFeedResult] when present, marked [AuthorFeedResult.isFromCache]
   ///    so callers can instant-reseed and then refresh (#4164, #4933).
-  /// 2. REST-first: fetches the Funnelcake author page at [offset], reading the
-  ///    v2 envelope (`totalCount`/`nextOffset`/`hasMore`); maps via
+  /// 2. REST-first: fetches the Funnelcake author page below [before]; maps via
   ///    `toVideoEvents()` (drops NIP-40 expired only — **no** block/content
   ///    filtering, so the cubit can re-filter on every emit, #4782); hydrates
   ///    engagement counts (bulk-stats then per-video views, filling live
@@ -6709,10 +6708,10 @@ class VideosRepository {
   ///    (`v.pubkey != authorPubkey`); merges with [relaySeed] under the #3384
   ///    cross-source max policy; caches the initial page.
   /// 3. When Funnelcake is not configured, or throws [FunnelcakeException]
-  ///    while [relaySeed] is non-empty, returns the [relaySeed] alone — the
-  ///    relay/realtime source is owned by the caller (the profile cubit, over
-  ///    `VideoEventService`); this package stays Flutter-free and does not
-  ///    query relays here.
+  ///    while [relaySeed] is non-empty, returns the [relaySeed] alone, with
+  ///    [AuthorFeedResult.hasMore] left `null` — the relay/realtime source is
+  ///    owned by the caller (the profile cubit, over `VideoEventService`);
+  ///    this package stays Flutter-free and does not query relays here.
   ///
   /// [relaySeed] is the caller's current relay snapshot for the author, merged
   /// as the cross-source "primary" set. Pass `const []` for load-more pages
@@ -6731,12 +6730,12 @@ class VideosRepository {
   /// * any non-[FunnelcakeException] error, unchanged.
   Future<AuthorFeedResult> getAuthorFeed({
     required String authorPubkey,
-    int? offset,
+    int? before,
     List<VideoEvent> relaySeed = const [],
     bool skipCache = false,
   }) async {
     final cacheKey = '$_authorFeedCacheKeyPrefix$authorPubkey';
-    final isInitialPage = offset == null;
+    final isInitialPage = before == null;
 
     if (!skipCache && isInitialPage) {
       final cached = _inMemoryFeedCache?.getAuthorFeed(cacheKey);
@@ -6747,7 +6746,7 @@ class VideosRepository {
       try {
         final response = await _funnelcakeApiClient.getVideosByAuthor(
           pubkey: authorPubkey,
-          offset: offset,
+          before: before,
         );
         final restVideos = response.videos.toVideoEvents();
         final hydrated = await _hydrateAuthorRestVideos(restVideos);
@@ -6762,16 +6761,11 @@ class VideosRepository {
           authorPubkey: authorPubkey,
           videos: merged,
           totalCount: response.totalCount,
-          nextOffset: _nextAuthorFeedOffset(
-            response: response,
-            offset: offset,
-            fetchedCount: hydrated.length,
-          ),
-          hasMore: _authorFeedHasMore(
-            response: response,
-            offset: offset,
-            fetchedCount: hydrated.length,
-          ),
+          nextBefore: _nextAuthorFeedBefore(response, before: before),
+          newestListed: authored.isEmpty
+              ? null
+              : authored.map((video) => video.nostrCreatedAt).reduce(max),
+          hasMore: _authorFeedGoesOn(response, before: before),
         );
 
         if (isInitialPage) {
@@ -6788,11 +6782,9 @@ class VideosRepository {
       }
     }
 
-    final seedOnly = mergeProfileFeedVideoLists(relaySeed, const []);
     return AuthorFeedResult(
       authorPubkey: authorPubkey,
-      videos: seedOnly,
-      hasMore: seedOnly.length >= _authorFeedHasMoreThreshold,
+      videos: mergeProfileFeedVideoLists(relaySeed, const []),
     );
   }
 
@@ -6851,7 +6843,9 @@ class VideosRepository {
           ),
       ]);
       offset += pages.length * _authorCatalogPageSize;
-      hasMore = pages.every(_isFullAuthorCatalogPage);
+      hasMore = pages.every(
+        (page) => _isFullAuthorPage(page, _authorCatalogPageSize),
+      );
 
       final read = _transformVideoStats(
         [for (final page in pages) ...page.videos],
@@ -6867,9 +6861,25 @@ class VideosRepository {
     }
   }
 
-  bool _isFullAuthorCatalogPage(VideosByAuthorResponse page) =>
-      page.hasMore ??
-      (page.rowCount ?? page.videos.length) >= _authorCatalogPageSize;
+  /// Whether more of an author's videos follow the profile feed's [page].
+  ///
+  /// If the server does not say, a first page with fewer rows than the total
+  /// is not the whole list either. A later one does not tell how many came
+  /// before it.
+  bool _authorFeedGoesOn(VideosByAuthorResponse page, {int? before}) {
+    if (_isFullAuthorPage(page, _authorFeedPaginationBatchSize)) return true;
+    final totalCount = page.totalCount;
+    return page.hasMore == null &&
+        before == null &&
+        totalCount != null &&
+        (page.rowCount ?? page.videos.length) < totalCount;
+  }
+
+  /// Whether more of an author's videos follow [page], which was asked for
+  /// [pageSize] of them. If the server does not say, counts the rows it sent,
+  /// not the videos: a row without a media URL is left out of those.
+  bool _isFullAuthorPage(VideosByAuthorResponse page, int pageSize) =>
+      page.hasMore ?? (page.rowCount ?? page.videos.length) >= pageSize;
 
   /// The videos [authorPubkey] pinned to their profile, from the API, in pin
   /// order: `coordinates` is the pin list as the API last indexed it, and
@@ -6902,33 +6912,18 @@ class VideosRepository {
     }
   }
 
-  int? _nextAuthorFeedOffset({
-    required VideosByAuthorResponse response,
-    required int? offset,
-    required int fetchedCount,
-  }) {
-    final currentOffset = offset ?? 0;
-    if (response.nextOffset != null) return response.nextOffset;
-    if (!_authorFeedHasMore(
-      response: response,
-      offset: offset,
-      fetchedCount: fetchedCount,
-    )) {
-      return null;
-    }
-    return currentOffset + fetchedCount;
-  }
-
-  bool _authorFeedHasMore({
-    required VideosByAuthorResponse response,
-    required int? offset,
-    required int fetchedCount,
-  }) {
-    if (response.hasMore != null) return response.hasMore!;
-    final totalCount = response.totalCount;
-    final currentOffset = offset ?? 0;
-    if (totalCount != null) return currentOffset + fetchedCount < totalCount;
-    return fetchedCount >= _authorFeedPaginationBatchSize;
+  /// The exclusive bound the page after [page] starts from, where [page] was
+  /// asked for the videos signed before [before]. `null` when no page follows,
+  /// the rows name no time, or a server that ignores [before] sent newer ones.
+  ///
+  /// The oldest second of [page] is asked for again, because [page] can stop
+  /// partway through it. If [page] got no further than the second it started
+  /// at, it would come back unchanged, so the rest of that second is skipped.
+  int? _nextAuthorFeedBefore(VideosByAuthorResponse page, {int? before}) {
+    final oldest = page.oldestCreatedAt;
+    if (oldest == null || !_authorFeedGoesOn(page, before: before)) return null;
+    if (before == null || oldest + 1 < before) return oldest + 1;
+    return oldest < before ? oldest : null;
   }
 
   /// Hydrates author REST videos with engagement counts: bulk-stats first
