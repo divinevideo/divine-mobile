@@ -213,6 +213,65 @@ void main() {
         },
       );
 
+      test(
+        'Save for Later keeps one retry address through rollback and restart',
+        () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          const request = NewVideoSeries(
+            name: 'Trip',
+            address: (listId: 'reserved', createdAt: 123),
+          );
+          final draft = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            pendingSeries: request,
+            title: 'Latest edit',
+          );
+          await service.saveDraft(draft);
+          bool matches(DivineVideoDraft source) =>
+              source.pendingSeries == request;
+          await db.customStatement('''
+          CREATE TRIGGER fail_save BEFORE DELETE ON drafts
+          WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+        ''');
+          await expectLater(
+            service.moveSeriesAutosaveToDraft(matches: matches),
+            throwsA(anything),
+          );
+          final restarted = DraftStorageService(
+            draftsDao: db.draftsDao,
+            clipsDao: db.clipsDao,
+            ownerPubkey: owner,
+          );
+          expect((await restarted.getDraftSummaries()).single.id, slot);
+          expect((await restarted.getDraftById(slot))!.pendingSeries, request);
+          await db.customStatement('DROP TRIGGER fail_save');
+          final kept = await restarted.moveSeriesAutosaveToDraft(
+            matches: matches,
+          );
+          expect(kept, isNotNull);
+          expect((await restarted.getDraftSummaries()).single.id, kept);
+          final restored = await restarted.getDraftById(kept!);
+          expect(restored!.title, 'Latest edit');
+          expect(restored.pendingSeries, request);
+          await restarted.saveDraft(
+            draft.copyWith(
+              pendingSeries: const NewVideoSeries(
+                name: 'Another recording',
+                address: (listId: 'other', createdAt: 456),
+              ),
+            ),
+          );
+          expect(
+            await restarted.moveSeriesAutosaveToDraft(matches: matches),
+            isNull,
+          );
+          expect(
+            (await restarted.getDraftById(slot))!.pendingSeries?.name,
+            'Another recording',
+          );
+        },
+      );
+
       test('a single-video recovery stays in the autosave slot', () async {
         const slot = VideoEditorConstants.autoSaveId;
         await service.saveDraft(makeDraft(slot));
