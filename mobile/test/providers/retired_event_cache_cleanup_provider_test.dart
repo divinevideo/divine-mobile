@@ -1,13 +1,16 @@
 // ABOUTME: Verifies cache cleanup waits for startup and yields to users.
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/container_swap_host.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
 
@@ -57,6 +60,63 @@ void main() {
       when(db.metrics.deleteOrphaned).thenAnswer((_) async => 0);
       when(() => db.profiles.enforceRowCap()).thenAnswer((_) async => 0);
     });
+
+    testWidgets(
+      'unmount stops cleanup while push deregistration retains the old container',
+      (tester) async {
+        await withClock(tester.binding.clock, () async {
+          ProviderContainer account() => ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              retiredEventCacheProvider.overrideWithValue(
+                _RetiredCache(() async => false),
+              ),
+            ],
+          );
+
+          final outgoing = account();
+          final incoming = account();
+          final controller = AccountSwitchController();
+          final deregistration = Completer<void>();
+          late WidgetRef shell;
+          await tester.pumpWidget(
+            ContainerSwapHost(
+              initialContainer: outgoing,
+              controller: controller,
+              child: Consumer(
+                builder: (_, ref, _) {
+                  shell = ref;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          );
+          outgoing.read(appForegroundProvider.notifier).setForeground(true);
+          startCacheCleanupForApp(shell);
+          await tester.pump(const Duration(seconds: 8));
+
+          await controller.swapTo(
+            incoming,
+            beforePreviousContainerDispose: () => deregistration.future,
+          );
+          await tester.pump();
+          incoming.read(appForegroundProvider.notifier).setForeground(true);
+          incoming.read(foregroundFeedActivityGateProvider).markActive();
+          startCacheCleanupForApp(shell);
+          await tester.pump(const Duration(seconds: 3));
+          expect(outgoing.read(appForegroundProvider), isTrue);
+          expect(db.metricsSweepPending, isTrue);
+          verifyNever(db.metrics.deleteOrphaned);
+
+          deregistration.complete();
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pump(const Duration(seconds: 1));
+          verify(db.metrics.deleteOrphaned).called(1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(minutes: 1));
+        });
+      },
+    );
 
     test('defers the metrics sweep until idle and runs it once '
         'across account switches', () async {

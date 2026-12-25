@@ -145,6 +145,17 @@ final retiredEventCacheProvider = Provider<RetiredEventCache>(
   (ref) => RetiredEventCache(ref.watch(databaseProvider)),
 );
 
+/// Binds cache cleanup to the mounted app shell. An account switch can
+/// retain the outgoing container for push deregistration after its shell
+/// stops receiving lifecycle and feed activity updates.
+void startCacheCleanupForApp(WidgetRef ref) {
+  ref.listenManual(
+    retiredEventCacheCleanupSchedulerProvider,
+    (_, scheduler) => scheduler.start(),
+    fireImmediately: true,
+  );
+}
+
 /// Sweeps orphaned metrics once and reclaims retired caches in small batches.
 /// The coordinator rechecks foreground and feed activity between tasks, and
 /// isolates failures so the remaining work can still run.
@@ -199,6 +210,8 @@ final retiredEventCacheCleanupSchedulerProvider =
         interval: _retiredCacheCleanupInterval,
       );
       ref.onDispose(coordinator.dispose);
+      // The shell's manual subscription closes synchronously at unmount.
+      ref.onCancel(scheduler.stop);
       ref.onDispose(scheduler.stop);
       return scheduler;
     });

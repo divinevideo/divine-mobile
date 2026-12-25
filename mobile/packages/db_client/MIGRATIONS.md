@@ -614,7 +614,7 @@ it traversed the entire existing encrypted event cache before the first frame.
 Version 36 instead retires `video_metrics` and `event` with metadata-only table
 renames and creates empty replacements. It never copies their rows. Durable
 tables, including drafts, clips, personal events and pending queues, stay in
-place. Metrics retire with events so startup's orphan sweep stays small.
+place. Metrics retire with events so the foreground-idle orphan sweep stays small.
 
 The rotation precedes historical upgrade steps, and upgrades targeting v36 skip
 the v35 index build. Historical v35 targets retain their original migration.

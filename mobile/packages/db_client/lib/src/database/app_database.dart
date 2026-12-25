@@ -2537,7 +2537,7 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Opening the database sets [includeMetricsSweep] to false. The app
   /// schedules [sweepOrphanedMetricsOnce] at idle instead. Explicit full
-  /// cleanups still return all deletion counts.
+  /// cleanups still report orphaned metrics and evicted profile counts.
   Future<CleanupResult> runStartupCleanup({
     bool includeMetricsSweep = true,
   }) async {
