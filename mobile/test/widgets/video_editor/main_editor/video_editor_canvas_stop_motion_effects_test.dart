@@ -640,6 +640,9 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.detached,
         );
+        // Beats found late change the effects like this too.
+        effectsCubit.selectType(EditorEffectType.echo);
+        await tester.pump();
         results.single.completeError(const RenderCanceledException());
         await settle(tester);
         // The queue waits this long for a native cancel that never returns.

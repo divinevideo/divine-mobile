@@ -57,9 +57,12 @@ class StopMotionPreviewRenderService {
 
   /// The native task of every assembly. A cancelled one reports back while its
   /// encoder is still unwinding, and the plugin only makes the next one wait
-  /// for that under the same id.
-  final _taskId =
+  /// for that under the same id. One that timed out may never unwind, so the
+  /// next one gets a new id instead of waiting for it.
+  String get _taskId => '${_taskPrefix}_$_timeouts';
+  final _taskPrefix =
       'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}';
+  var _timeouts = 0;
 
   /// The cancel on its way to the native side, which must not reach the
   /// assembly after the one it is meant for.
@@ -82,6 +85,7 @@ class StopMotionPreviewRenderService {
 
   final _pendingRenders = ValueNotifier<int>(0);
   var _suspended = false;
+  var _detached = false;
   var _disposed = false;
 
   /// How many stand-ins are queued or being assembled.
@@ -133,7 +137,7 @@ class StopMotionPreviewRenderService {
   /// a clip whose stills changed is cancelled, as is one running for a clip
   /// that is back on the stills of its finished stand-in.
   void ensureRendered(List<DivineVideoClip> clips) {
-    if (_disposed || _suspended) return;
+    if (_disposed || _suspended || _detached) return;
     final ids = {
       for (final clip in clips)
         if (clip.isStopMotion) clip.id,
@@ -167,7 +171,7 @@ class StopMotionPreviewRenderService {
   // Each native writer owns a decoder and a pixel-buffer pool, so only one
   // runs at a time. The watchdog bounds the wait for each.
   Future<void> _drain() async {
-    while (!_disposed && !_suspended && _pending.isNotEmpty) {
+    while (_pending.isNotEmpty) {
       final assembly = _running = _pending.values.first;
       try {
         await _render(assembly);
@@ -217,6 +221,7 @@ class StopMotionPreviewRenderService {
     } on RenderCanceledException {
       canceled = true;
     } catch (e) {
+      if (e case VideoRenderFailedException(reason: .timedOut)) _timeouts++;
       Log.warning(
         '⚠️ Stop-motion preview assembly failed: $e',
         name: _logName,
@@ -278,20 +283,27 @@ class StopMotionPreviewRenderService {
   void suspendRenders() {
     if (_disposed) return;
     _suspended = true;
-    cancelRenders();
+    _cancelAll();
   }
-
-  /// Cancels the running and the queued assemblies; finished stand-ins stay.
-  /// The next [ensureRendered] starts over.
-  void cancelRenders() => [..._pending.keys].forEach(_cancel);
 
   /// Lets [ensureRendered] start assemblies again.
   void resumeRenders() => _suspended = false;
 
+  /// Tells whether the app is [detached]. It cancels its native renders then, so
+  /// this ends every assembly and starts none until the app is back, whether an
+  /// export has suspended them or not.
+  void setDetached({required bool detached}) {
+    if (_disposed) return;
+    _detached = detached;
+    if (detached) _cancelAll();
+  }
+
+  void _cancelAll() => [..._pending.keys].forEach(_cancel);
+
   /// Cancels the running assemblies and deletes every stand-in.
   void dispose() {
     if (_disposed) return;
-    cancelRenders();
+    _cancelAll();
     _disposed = true;
     final wait = _cancelWait;
     if (wait != null && !wait.isCompleted) wait.complete();

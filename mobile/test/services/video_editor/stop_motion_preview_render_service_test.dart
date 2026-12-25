@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
@@ -397,21 +399,50 @@ void main() {
       );
     });
 
-    group('cancelRenders', () {
-      test('starts no replacement queued behind a cancelling assembly, and '
-          'starts over on the next request', () async {
-        final clip = _framesClip('c', aspectRatio: model.AspectRatio.square);
-        service
-          ..ensureRendered([_framesClip('c')])
-          ..ensureRendered([clip])
-          ..cancelRenders();
-        assemblies.single.result.completeError(const RenderCanceledException());
-        await pumpEventQueue();
-        expect(assemblies, hasLength(1));
-        expect(service.pendingRenders.value, 0);
+    group('setDetached', () {
+      test(
+        'ends every assembly and starts none until the app is back',
+        () async {
+          final clip = _framesClip('c', aspectRatio: model.AspectRatio.square);
+          service
+            ..ensureRendered([_framesClip('c')])
+            ..ensureRendered([clip])
+            ..setDetached(detached: true)
+            // Beats that arrive late ask for the videos again.
+            ..ensureRendered([clip])
+            // So does an export that ends.
+            ..resumeRenders()
+            ..ensureRendered([clip]);
+          assemblies.single.result.completeError(
+            const RenderCanceledException(),
+          );
+          await pumpEventQueue();
+          expect(assemblies, hasLength(1));
+          expect(service.pendingRenders.value, 0);
 
-        service.ensureRendered([clip]);
-        expect(assemblies, hasLength(2));
+          service
+            ..setDetached(detached: false)
+            ..ensureRendered([clip]);
+          expect(assemblies, hasLength(2));
+        },
+      );
+    });
+
+    group('timeout', () {
+      test('starts the next assembly under another native task', () {
+        fakeAsync((fake) {
+          service.ensureRendered([_framesClip('a'), _framesClip('b')]);
+          fake
+            ..elapse(VideoEditorConstants.previewRenderWatchdogTimeout)
+            ..flushMicrotasks();
+
+          expect(cancelledTasks, [assemblies.first.taskId]);
+          expect(assemblies, hasLength(2));
+          expect(assemblies.last.taskId, isNot(assemblies.first.taskId));
+
+          assemblies.last.result.completeError(const RenderCanceledException());
+          fake.flushMicrotasks();
+        });
       });
     });
 

@@ -1507,11 +1507,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.detached) {
-      // The app cancels its native renders now, and the queue must not go on
-      // with the next one.
-      _stopMotionPreviews.cancelRenders();
-    } else if (state == AppLifecycleState.resumed) {
+    _stopMotionPreviews.setDetached(
+      detached: state == AppLifecycleState.detached,
+    );
+    if (state == AppLifecycleState.resumed) {
       // Assembles again what a detach the app came back from cancelled.
       _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
     }

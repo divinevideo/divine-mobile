@@ -19,6 +19,24 @@ class _BlockedPathProvider extends PathProviderPlatform {
   Future<String?> getTemporaryPath() => temporaryPath.future;
 }
 
+/// Records what reaches the encoder.
+class _RecordingEncoder extends ProVideoEditor {
+  final outputs = <String>[];
+
+  @override
+  Stream<dynamic> initializeStream() => const Stream.empty();
+
+  @override
+  Future<String> renderStopMotionToFile(
+    String filePath,
+    StopMotionRenderData value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    outputs.add(filePath);
+    return filePath;
+  }
+}
+
 void main() {
   List<StopMotionClipFrame> framesOf(
     List<String> paths, {
@@ -135,6 +153,10 @@ void main() {
         addTearDown(() => PathProviderPlatform.instance = original);
         final paths = _BlockedPathProvider();
         PathProviderPlatform.instance = paths;
+        final originalEncoder = ProVideoEditor.instance;
+        addTearDown(() => ProVideoEditor.instance = originalEncoder);
+        final encoder = _RecordingEncoder();
+        ProVideoEditor.instance = encoder;
         Future<String?> assemble() => StopMotionRenderService.assemblePreview(
           frames: framesOf(const ['/a.jpg']),
           aspectRatio: model.AspectRatio.vertical,
@@ -150,8 +172,9 @@ void main() {
         paths.temporaryPath.complete(Directory.systemTemp.path);
 
         await cancelled;
-        // Reaches the encoder, which a unit test does not have.
-        expect(await next, isNull);
+        final output = await next;
+        expect(output, isNotNull);
+        expect(encoder.outputs, [output]);
       });
     });
 
