@@ -1038,14 +1038,16 @@ void main() {
 
             expect(result, isA<PublishSuccess>());
             // The 39307 targets the upload's vineId with the bare language.
-            verify(
+            final vtt = verify(
               () => mockVideoEventPublisher.publishSubtitleTrack(
                 vineId: 'test_video_id',
-                vttContent: any(named: 'vttContent'),
+                vttContent: captureAny(named: 'vttContent'),
                 blossomUrl: 'https://media.divine.video/vtt123',
                 lang: 'de',
               ),
-            ).called(1);
+            ).captured.single;
+            // The feed hides a marked track, and these are in no picture.
+            expect(SubtitleService.isBurnedIn(vtt as String), isFalse);
             final captured = verify(
               () => _verifyPublishVideoEvent(
                 mockVideoEventPublisher,

@@ -29,6 +29,18 @@ class CaptionsGeneratingView extends StatelessWidget {
   }
 }
 
+/// What a transcription without captions came to: [failure] is why it failed,
+/// or null when it heard no speech.
+String captionsFallbackTitle(
+  AppLocalizations l10n,
+  CaptionGenerationFailure? failure,
+) => switch (failure) {
+  null => l10n.videoEditorCaptionsNoSpeechTitle,
+  .recognizerUnavailable => l10n.videoEditorCaptionsUnavailableTitle,
+  .notAuthorized => l10n.videoEditorCaptionsNotAuthorizedTitle,
+  .unsupportedAudio || .failed => l10n.videoEditorCaptionsFailedTitle,
+};
+
 /// Shown when transcription found no speech or failed: says what happened and
 /// offers to write the captions by hand.
 class CaptionsFallbackView extends StatelessWidget {
@@ -48,25 +60,21 @@ class CaptionsFallbackView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (DivineStickerName sticker, title, subtitle) = switch (failure) {
+    final (DivineStickerName sticker, subtitle) = switch (failure) {
       null => (
         .headphones,
-        l10n.videoEditorCaptionsNoSpeechTitle,
         l10n.videoEditorCaptionsNoSpeechSubtitle,
       ),
       .recognizerUnavailable => (
         .oldFashionMic,
-        l10n.videoEditorCaptionsUnavailableTitle,
         l10n.videoEditorCaptionsUnavailableSubtitle,
       ),
       .notAuthorized => (
         .padlock,
-        l10n.videoEditorCaptionsNotAuthorizedTitle,
         l10n.videoEditorCaptionsNotAuthorizedSubtitle,
       ),
       .unsupportedAudio || .failed => (
         .alert,
-        l10n.videoEditorCaptionsFailedTitle,
         l10n.videoEditorCaptionsFailedSubtitle,
       ),
     };
@@ -78,7 +86,7 @@ class CaptionsFallbackView extends StatelessWidget {
               illustration: ExcludeSemantics(
                 child: DivineSticker(sticker: sticker),
               ),
-              title: title,
+              title: captionsFallbackTitle(l10n, failure),
               subtitle: subtitle,
             ),
           ),

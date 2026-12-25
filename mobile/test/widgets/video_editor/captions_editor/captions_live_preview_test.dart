@@ -1,10 +1,15 @@
 // ABOUTME: Tests for CaptionsLivePreview.
 // ABOUTME: Covers what the canvas shows during a captions session and after.
 
-import 'package:flutter/widgets.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
+import 'package:openvine/extensions/video_editor_extensions.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/captions_live_preview.dart';
@@ -17,6 +22,40 @@ class _MockProImageEditorState extends Mock implements ProImageEditorState {
 }
 
 class _MockStateManager extends Mock implements StateManager {}
+
+final Uint8List _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+Future<ProImageEditorState> _pumpEditor(WidgetTester tester) async {
+  final key = GlobalKey<ProImageEditorState>();
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ProImageEditor.memory(
+        _png,
+        key: key,
+        configs: const ProImageEditorConfigs(
+          progressIndicatorConfigs: ProgressIndicatorConfigs(
+            widgets: ProgressIndicatorWidgets(
+              circularProgressIndicator: SizedBox.shrink(),
+            ),
+          ),
+          imageGeneration: ImageGenerationConfigs(
+            enableIsolateGeneration: false,
+            enableBackgroundGeneration: false,
+          ),
+        ),
+        callbacks: ProImageEditorCallbacks(
+          onImageEditingComplete: (bytes) async {},
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return key.currentState!;
+}
 
 void main() {
   group(CaptionsLivePreview, () {
@@ -151,6 +190,49 @@ void main() {
         ..end();
 
       verifyNever(() => stateManager.activeLayers = any());
+    });
+
+    testWidgets('work that ends meanwhile saves the confirmed captions, not '
+        'the previewed ones', (tester) async {
+      final editor = await _pumpEditor(tester);
+      List<String> texts(List<Layer> layers) => [
+        for (final layer in layers) (layer as TextLayer).text,
+      ];
+      editor
+        ..addHistory(layers: [title])
+        ..commitCaptionState(
+          track: burnedIn.committedTrack,
+          captionLayers: [committed],
+        );
+      final session = CaptionsLivePreview(
+        editor: editor,
+        liveTrack: liveTrack,
+        canvasSize: canvasSize,
+        buildLayers: (track, splitOrigins) => buildCaptionLayers(
+          track,
+          frameSize: canvasSize.value,
+          scale: 1,
+          placed: const [],
+          splitOrigins: splitOrigins,
+        ),
+      );
+      addTearDown(session.end);
+      session.show(
+        burnedIn.copyWith(cues: [cue.copyWith(text: 'Changed.')]),
+      );
+
+      editor.addHistoryBehindCaptionPreview(
+        () => editor.addHistory(meta: {'sound': 'measured'}),
+      );
+      await tester.pump();
+
+      expect(texts(editor.activeLayers), ['My title', 'Changed.']);
+
+      session.end();
+
+      expect(editor.stateManager.activeMeta, {'sound': 'measured'});
+      expect(texts(editor.activeLayers), ['My title', 'Hello.']);
+      await tester.pumpAndSettle();
     });
   });
 }

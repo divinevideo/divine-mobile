@@ -220,18 +220,23 @@ class CaptionCue extends Equatable {
   }
 
   /// This cue and [next] as one, shown from where the first of them starts to
-  /// where the last of them ends. Recognized word timings of either survive.
-  CaptionCue mergedWith(CaptionCue next) => copyWith(
-    text: [
-      for (final part in [text.trim(), next.text.trim()])
-        if (part.isNotEmpty) part,
-    ].join(' '),
-    start: next.start < start ? next.start : start,
-    end: next.end > end ? next.end : end,
-    words: words.isEmpty && next.words.isEmpty
-        ? const []
-        : [...wordTimings, ...next.wordTimings],
-  );
+  /// where the last of them ends. The text reads in the order they are shown,
+  /// which a caption moved past its neighbour changes. Recognized word timings
+  /// of either survive.
+  CaptionCue mergedWith(CaptionCue next) {
+    final (first, second) = next.start < start ? (next, this) : (this, next);
+    return copyWith(
+      text: [
+        for (final part in [first.text.trim(), second.text.trim()])
+          if (part.isNotEmpty) part,
+      ].join(' '),
+      start: first.start,
+      end: next.end > end ? next.end : end,
+      words: words.isEmpty && next.words.isEmpty
+          ? const []
+          : [...first.wordTimings, ...second.wordTimings],
+    );
+  }
 
   static final _wordPattern = RegExp(r'\S+');
 

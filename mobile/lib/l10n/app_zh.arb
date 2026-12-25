@@ -5429,6 +5429,7 @@
   "videoEditorCaptionsEditTitle": "字幕",
   "videoEditorCaptionsGeneratingTitle": "正在识别语音…",
   "videoEditorCaptionsGeneratingSubtitle": "正在把你的音频转成字幕建议。",
+  "videoEditorCaptionsReadyAnnouncement": "字幕已准备好",
   "videoEditorCaptionsNoSpeechTitle": "我们没有听到任何语音",
   "videoEditorCaptionsNoSpeechSubtitle": "你仍然可以手动写字幕。",
   "videoEditorCaptionsUnavailableTitle": "此设备不支持语音识别",

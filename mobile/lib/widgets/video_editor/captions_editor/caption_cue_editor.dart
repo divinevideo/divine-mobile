@@ -128,103 +128,118 @@ class _CaptionCueEditorState extends State<CaptionCueEditor> {
     final colors = context.vineColors;
     final l10n = context.l10n;
     final cue = widget.cue;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.controlSelectedFill,
-        borderRadius: BorderRadius.circular(captionCueRadius),
-        border: Border.all(color: colors.accentPositive, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          Row(
-            crossAxisAlignment: .start,
-            children: [
-              Semantics(
-                button: true,
-                label: l10n.commonClose,
-                excludeSemantics: true,
-                onTap: () => _cubit.selectCue(null),
-                child: GestureDetector(
-                  behavior: .opaque,
+    // Without this a mouse or stylus on a button takes the focus from the
+    // text, and Split no longer knows where the cursor was.
+    return TextFieldTapRegion(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.controlSelectedFill,
+          borderRadius: BorderRadius.circular(captionCueRadius),
+          border: Border.all(color: colors.accentPositive, width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            Row(
+              crossAxisAlignment: .start,
+              children: [
+                Semantics(
+                  button: true,
+                  label: l10n.commonClose,
+                  excludeSemantics: true,
                   onTap: () => _cubit.selectCue(null),
+                  child: GestureDetector(
+                    behavior: .opaque,
+                    onTap: () => _cubit.selectCue(null),
+                    child: Padding(
+                      padding: captionCuePadding,
+                      child: CaptionCueTime(time: cue.start, emphasis: .open),
+                    ),
+                  ),
+                ),
+                Expanded(
                   child: Padding(
-                    padding: captionCuePadding,
-                    child: CaptionCueTime(time: cue.start, emphasis: .open),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 12),
-                  child: DivineTextField(
-                    controller: _textController,
-                    focusNode: _focusNode,
-                    hintText: l10n.videoEditorCaptionsCueTextHint,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    minLines: 1,
-                    maxLines: 4,
-                    keyboardType: .multiline,
-                    textInputAction: .newline,
-                    onChanged: (text) => _cubit.updateCueText(cue.id, text),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: _TimeStepper(
-                    label: l10n.videoEditorCaptionsCueStart,
-                    time: cue.start,
-                    onStep: _moveStart,
-                  ),
-                ),
-                Expanded(
-                  child: _TimeStepper(
-                    label: l10n.videoEditorCaptionsCueEnd,
-                    time: cue.end,
-                    onStep: _moveEnd,
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    // The hint names the field only while it is empty.
+                    child: MergeSemantics(
+                      child: Semantics(
+                        label: cue.text.isEmpty
+                            ? null
+                            : l10n.videoEditorCaptionsCueTextHint,
+                        child: DivineTextField(
+                          controller: _textController,
+                          focusNode: _focusNode,
+                          hintText: l10n.videoEditorCaptionsCueTextHint,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
+                          minLines: 1,
+                          maxLines: 4,
+                          keyboardType: .multiline,
+                          textInputAction: .newline,
+                          onChanged: (text) =>
+                              _cubit.updateCueText(cue.id, text),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _CueAction(
-                    icon: .scissors,
-                    label: l10n.videoEditorSplitLabel,
-                    onPressed: cue.canSplit ? _split : null,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: _TimeStepper(
+                      label: l10n.videoEditorCaptionsCueStart,
+                      time: cue.start,
+                      onStep: _moveStart,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _CueAction(
-                    icon: .stackSimple,
-                    label: l10n.videoEditorMergeLabel,
-                    onPressed: widget.canMerge
-                        ? () => _cubit.mergeWithNext(cue.id)
-                        : null,
+                  Expanded(
+                    child: _TimeStepper(
+                      label: l10n.videoEditorCaptionsCueEnd,
+                      time: cue.end,
+                      onStep: _moveEnd,
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _CueAction(
-                    icon: .trash,
-                    label: l10n.commonDelete,
-                    onPressed: () => _cubit.removeCue(cue.id),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _CueAction(
+                      icon: .scissors,
+                      label: l10n.videoEditorSplitLabel,
+                      onPressed: cue.canSplit ? _split : null,
+                    ),
+                  ),
+                  Expanded(
+                    child: _CueAction(
+                      icon: .stackSimple,
+                      label: l10n.videoEditorMergeLabel,
+                      onPressed: widget.canMerge
+                          ? () => _cubit.mergeWithNext(cue.id)
+                          : null,
+                    ),
+                  ),
+                  Expanded(
+                    child: _CueAction(
+                      icon: .trash,
+                      label: l10n.commonDelete,
+                      onPressed: () => _cubit.removeCue(cue.id),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -2665,6 +2665,7 @@
   "videoEditorCaptionsEditTitle": "Mga subtitle",
   "videoEditorCaptionsGeneratingTitle": "Nakikinig…",
   "videoEditorCaptionsGeneratingSubtitle": "Ginagawang mga suhestiyong subtitle ang audio mo.",
+  "videoEditorCaptionsReadyAnnouncement": "Handa na ang mga subtitle",
   "videoEditorCaptionsNoSpeechTitle": "Wala kaming narinig na boses",
   "videoEditorCaptionsNoSpeechSubtitle": "Puwede mo pa ring isulat ang mga subtitle.",
   "videoEditorCaptionsUnavailableTitle": "Hindi available ang speech recognition sa device na ito",

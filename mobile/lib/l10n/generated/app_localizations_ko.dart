@@ -11182,6 +11182,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '오디오로 자막 제안을 만들고 있어요.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => '자막이 준비됐어요';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => '음성이 들리지 않았어요';
 
   @override

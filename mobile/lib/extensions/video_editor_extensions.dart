@@ -365,6 +365,22 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Lets [addEntry] add a history entry that keeps the committed captions,
+  /// while [previewCaptionLayers] may be showing others.
+  ///
+  /// [addHistory] copies the layers on the canvas. Work that finishes with the
+  /// captions editor open would save captions nobody has confirmed.
+  void addHistoryBehindCaptionPreview(VoidCallback addEntry) {
+    if (identical(activeLayers, _committedLayers)) {
+      addEntry();
+      return;
+    }
+    final preview = activeLayers.where(isCaptionCueLayer).toList();
+    endCaptionPreview();
+    addEntry();
+    previewCaptionLayers(preview);
+  }
+
   /// The caption layers in the current history entry, whatever
   /// [previewCaptionLayers] shows meanwhile. The editor rescales these with
   /// the canvas.

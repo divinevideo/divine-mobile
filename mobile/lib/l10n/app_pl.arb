@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Napisy",
   "videoEditorCaptionsGeneratingTitle": "Słuchamy…",
   "videoEditorCaptionsGeneratingSubtitle": "Zamieniamy Twoje audio w propozycje napisów.",
+  "videoEditorCaptionsReadyAnnouncement": "Napisy są gotowe",
   "videoEditorCaptionsNoSpeechTitle": "Nie usłyszeliśmy żadnej mowy",
   "videoEditorCaptionsNoSpeechSubtitle": "Nadal możesz napisać napisy samodzielnie.",
   "videoEditorCaptionsUnavailableTitle": "Rozpoznawanie mowy nie jest dostępne na tym urządzeniu",

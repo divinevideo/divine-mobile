@@ -11915,6 +11915,9 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zamieniamy Twoje audio w propozycje napisów.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Napisy są gotowe';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Nie usłyszeliśmy żadnej mowy';
 
   @override

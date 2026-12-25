@@ -1125,8 +1125,27 @@ void main() {
           Stream<ClipEditorState>.fromIterable([successState]),
           initialState: const ClipEditorState(),
         );
+        // The captions editor is open and previews captions that are not in
+        // the history.
+        final title = TextLayer(id: 'title', text: 'My title');
+        var onCanvas = <Layer>[
+          title,
+          TextLayer(
+            text: 'Not confirmed',
+            meta: const {VideoEditorConstants.captionCueMetaKey: true},
+          ),
+        ];
+        List<Layer>? saved;
         when(() => mockEditor.stateManager).thenReturn(mockStateManager);
-        when(() => mockEditor.activeLayers).thenReturn(const []);
+        when(() => mockEditor.activeLayers).thenAnswer((_) => onCanvas);
+        when(() => mockStateManager.historyPointer).thenReturn(0);
+        when(() => mockStateManager.stateHistory).thenReturn([
+          EditorStateHistory(layers: [title]),
+        ]);
+        when(() => mockStateManager.activeLayers = any()).thenAnswer(
+          (invocation) =>
+              onCanvas = invocation.positionalArguments.single as List<Layer>,
+        );
         when(() => mockStateManager.activeMeta).thenReturn({
           VideoEditorConstants.timelineMarkersStateHistoryKey: [1250],
         });
@@ -1142,7 +1161,7 @@ void main() {
             heroScreenshotRequired: any(named: 'heroScreenshotRequired'),
             blockCaptureScreenshot: any(named: 'blockCaptureScreenshot'),
           ),
-        ).thenAnswer((_) {});
+        ).thenAnswer((_) => saved = onCanvas);
 
         await tester.pumpWidget(
           buildWidget(
@@ -1153,6 +1172,8 @@ void main() {
         );
         await tester.pump();
 
+        expect(saved, [title]);
+        expect(onCanvas, hasLength(2), reason: 'the preview is back');
         final captured =
             verify(
                   () => mockEditor.addHistory(meta: captureAny(named: 'meta')),

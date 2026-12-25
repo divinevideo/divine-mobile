@@ -3261,6 +3261,7 @@
   "videoEditorCaptionsEditTitle": "Subtitel",
   "videoEditorCaptionsGeneratingTitle": "Mendengarkan…",
   "videoEditorCaptionsGeneratingSubtitle": "Mengubah audiomu jadi saran subtitel.",
+  "videoEditorCaptionsReadyAnnouncement": "Subtitel sudah siap",
   "videoEditorCaptionsNoSpeechTitle": "Kami tidak mendengar suara apa pun",
   "videoEditorCaptionsNoSpeechSubtitle": "Kamu tetap bisa menulis subtitel sendiri.",
   "videoEditorCaptionsUnavailableTitle": "Pengenalan suara tidak tersedia di perangkat ini",

@@ -11788,6 +11788,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Transformamos seu áudio em sugestões de legenda.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'As legendas estão prontas';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Não ouvimos nenhuma fala';
 
   @override

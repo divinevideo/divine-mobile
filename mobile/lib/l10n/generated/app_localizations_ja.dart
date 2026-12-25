@@ -11168,6 +11168,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '音声から字幕の候補を作成しています。';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => '字幕の準備ができました';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => '音声が聞き取れませんでした';
 
   @override

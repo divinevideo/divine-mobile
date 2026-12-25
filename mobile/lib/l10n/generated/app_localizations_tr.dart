@@ -11597,6 +11597,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sesini altyazı önerilerine dönüştürüyoruz.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Altyazılar hazır';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Hiç konuşma duyamadık';
 
   @override

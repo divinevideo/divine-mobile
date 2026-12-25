@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/caption_generation_outcome.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/caption_cue_list.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/caption_style_picker.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
@@ -150,6 +151,19 @@ class _VideoEditorCaptionsEditorViewState
     );
   }
 
+  /// Tells a screen reader that the wait for the transcription is over.
+  void _announceTranscription(
+    BuildContext context,
+    CaptionsEditorState state,
+  ) => announceDetached(
+    context,
+    state.status == .ready
+        ? context.l10n.videoEditorCaptionsReadyAnnouncement
+        : captionsFallbackTitle(context.l10n, state.failure),
+    description: 'announce the end of the transcription',
+    logName: 'VideoEditorCaptionsEditorView',
+  );
+
   /// Shows a caption to try the styles on, unless one is on screen.
   void _onStyleTabOpened(BuildContext context, CaptionsEditorState state) {
     if (context.read<VideoEditorMainBloc>().state.isPlaying) return;
@@ -185,6 +199,11 @@ class _VideoEditorCaptionsEditorViewState
       listeners: [
         BlocListener<CaptionsEditorCubit, CaptionsEditorState>(
           listener: (context, state) => widget.onChanged(state),
+        ),
+        BlocListener<CaptionsEditorCubit, CaptionsEditorState>(
+          listenWhen: (previous, current) =>
+              previous.status == .generating && current.status != .generating,
+          listener: _announceTranscription,
         ),
         BlocListener<CaptionsEditorCubit, CaptionsEditorState>(
           listenWhen: (previous, current) =>

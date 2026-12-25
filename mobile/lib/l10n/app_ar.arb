@@ -3254,6 +3254,7 @@
   "videoEditorCaptionsEditTitle": "الترجمات",
   "videoEditorCaptionsGeneratingTitle": "نستمع الآن…",
   "videoEditorCaptionsGeneratingSubtitle": "نحوّل صوتك إلى اقتراحات ترجمة.",
+  "videoEditorCaptionsReadyAnnouncement": "الترجمات جاهزة",
   "videoEditorCaptionsNoSpeechTitle": "لم نسمع أي كلام",
   "videoEditorCaptionsNoSpeechSubtitle": "لا يزال بإمكانك كتابة الترجمات بنفسك.",
   "videoEditorCaptionsUnavailableTitle": "التعرف على الكلام غير متاح على هذا الجهاز",

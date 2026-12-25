@@ -3571,6 +3571,7 @@
   "videoEditorCaptionsEditTitle": "Субтитри",
   "videoEditorCaptionsGeneratingTitle": "Слушаме…",
   "videoEditorCaptionsGeneratingSubtitle": "Превръщаме аудиото ти в предложения за субтитри.",
+  "videoEditorCaptionsReadyAnnouncement": "Субтитрите са готови",
   "videoEditorCaptionsNoSpeechTitle": "Не чухме реч",
   "videoEditorCaptionsNoSpeechSubtitle": "Все пак можеш да напишеш субтитрите сам.",
   "videoEditorCaptionsUnavailableTitle": "Разпознаването на реч не е налично на това устройство",

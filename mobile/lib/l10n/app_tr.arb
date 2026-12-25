@@ -3261,6 +3261,7 @@
   "videoEditorCaptionsEditTitle": "Altyazılar",
   "videoEditorCaptionsGeneratingTitle": "Dinliyoruz…",
   "videoEditorCaptionsGeneratingSubtitle": "Sesini altyazı önerilerine dönüştürüyoruz.",
+  "videoEditorCaptionsReadyAnnouncement": "Altyazılar hazır",
   "videoEditorCaptionsNoSpeechTitle": "Hiç konuşma duyamadık",
   "videoEditorCaptionsNoSpeechSubtitle": "Altyazıları yine de kendin yazabilirsin.",
   "videoEditorCaptionsUnavailableTitle": "Konuşma tanıma bu cihazda kullanılamıyor",

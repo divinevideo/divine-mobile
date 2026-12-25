@@ -3254,6 +3254,7 @@
   "videoEditorCaptionsEditTitle": "字幕",
   "videoEditorCaptionsGeneratingTitle": "音声を聞き取っています…",
   "videoEditorCaptionsGeneratingSubtitle": "音声から字幕の候補を作成しています。",
+  "videoEditorCaptionsReadyAnnouncement": "字幕の準備ができました",
   "videoEditorCaptionsNoSpeechTitle": "音声が聞き取れませんでした",
   "videoEditorCaptionsNoSpeechSubtitle": "字幕は自分で書くこともできます。",
   "videoEditorCaptionsUnavailableTitle": "この端末では音声認識を利用できません",

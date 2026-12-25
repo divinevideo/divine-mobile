@@ -11764,6 +11764,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turning your audio into caption suggestions.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Captions are ready';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'We couldn\'t hear any speech';
 
   @override

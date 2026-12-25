@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Ondertitels",
   "videoEditorCaptionsGeneratingTitle": "We luisteren…",
   "videoEditorCaptionsGeneratingSubtitle": "We maken ondertitelsuggesties van je audio.",
+  "videoEditorCaptionsReadyAnnouncement": "De ondertitels zijn klaar",
   "videoEditorCaptionsNoSpeechTitle": "We hoorden geen spraak",
   "videoEditorCaptionsNoSpeechSubtitle": "Je kunt de ondertitels alsnog zelf schrijven.",
   "videoEditorCaptionsUnavailableTitle": "Spraakherkenning is niet beschikbaar op dit apparaat",

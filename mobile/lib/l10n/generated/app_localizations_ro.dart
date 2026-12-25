@@ -11912,6 +11912,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Transformăm audio-ul tău în sugestii de subtitrare.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Subtitrările sunt gata';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Nu am auzit nicio voce';
 
   @override

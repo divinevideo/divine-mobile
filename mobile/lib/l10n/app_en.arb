@@ -9813,6 +9813,10 @@
   "videoEditorCaptionsEditTitle": "Captions",
   "videoEditorCaptionsGeneratingTitle": "Listening for speech…",
   "videoEditorCaptionsGeneratingSubtitle": "Turning your audio into caption suggestions.",
+  "videoEditorCaptionsReadyAnnouncement": "Captions are ready",
+  "@videoEditorCaptionsReadyAnnouncement": {
+    "description": "Screen reader announcement once the automatic transcription in the captions editor has produced captions"
+  },
   "videoEditorCaptionsNoSpeechTitle": "We couldn't hear any speech",
   "videoEditorCaptionsNoSpeechSubtitle": "You can still write captions yourself.",
   "videoEditorCaptionsUnavailableTitle": "Speech recognition isn't available on this device",

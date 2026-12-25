@@ -11757,6 +11757,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Ginagawang mga suhestiyong subtitle ang audio mo.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'Handa na ang mga subtitle';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Wala kaming narinig na boses';
 
   @override

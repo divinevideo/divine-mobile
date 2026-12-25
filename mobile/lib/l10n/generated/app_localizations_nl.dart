@@ -11727,6 +11727,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'We maken ondertitelsuggesties van je audio.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'De ondertitels zijn klaar';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'We hoorden geen spraak';
 
   @override

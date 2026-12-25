@@ -11814,6 +11814,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir machen aus deinem Audio Untertitel-Vorschläge.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Untertitel sind fertig';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'Wir konnten keine Sprache hören';
 

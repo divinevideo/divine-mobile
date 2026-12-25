@@ -291,6 +291,45 @@ void main() {
       expect(result.isBurnedIn, isTrue);
     });
 
+    group('without cues still says that the picture shows the captions', () {
+      final marked = SubtitleService.generateVtt(const [
+        SubtitleCue(start: 0, end: 1000, text: 'older'),
+      ], burnedIn: true);
+
+      test('when the track holds none', () async {
+        final result = await fetchSubtitleCues(
+          httpClient: _FakeClient(
+            (_) async => http.Response(
+              SubtitleService.generateVtt(const [], burnedIn: true),
+              200,
+            ),
+          ),
+          nostrClient: null,
+          delay: (_) async {},
+          textTrackRefs: const ['https://example.com/en.vtt'],
+        );
+
+        expect(result.status, SubtitleFetchStatus.empty);
+        expect(result.isBurnedIn, isTrue);
+      });
+
+      test('when the tracks fail and only an older copy is embedded', () async {
+        final result = await fetchSubtitleCues(
+          httpClient: _FakeClient((_) async => http.Response('', 503)),
+          nostrClient: null,
+          delay: (_) async {},
+          textTrackContent: marked,
+          textTrackRefs: ['https://example.com/${'a' * 64}.vtt'],
+          sourcePreference: SubtitleSourcePreference.refsFirst,
+          allowAutoTranscriptFallback: false,
+        );
+
+        expect(result.status, SubtitleFetchStatus.unavailable);
+        expect(result.cues, isEmpty);
+        expect(result.isBurnedIn, isTrue);
+      });
+    });
+
     test('names the subtitle event address that served the cues', () async {
       final address = '39307:${'a' * 64}:subtitles:clip';
       registerFallbackValue(<Filter>[]);

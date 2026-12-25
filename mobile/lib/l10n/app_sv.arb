@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Undertexter",
   "videoEditorCaptionsGeneratingTitle": "Lyssnar…",
   "videoEditorCaptionsGeneratingSubtitle": "Vi gör undertextförslag av ditt ljud.",
+  "videoEditorCaptionsReadyAnnouncement": "Undertexterna är klara",
   "videoEditorCaptionsNoSpeechTitle": "Vi hörde inget tal",
   "videoEditorCaptionsNoSpeechSubtitle": "Du kan ändå skriva undertexterna själv.",
   "videoEditorCaptionsUnavailableTitle": "Taligenkänning är inte tillgängligt på den här enheten",

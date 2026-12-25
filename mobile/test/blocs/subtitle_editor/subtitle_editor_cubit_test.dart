@@ -244,6 +244,63 @@ void main() {
         ).called(1);
       });
 
+      for (final (name, load, burnedIn) in [
+        (
+          'looks for the mark again when the track could not be read',
+          () async =>
+              const SubtitleFetchResult(SubtitleFetchStatus.unavailable),
+          null,
+        ),
+        (
+          'looks for the mark again when loading the track threw',
+          () async => throw Exception('offline'),
+          null,
+        ),
+        (
+          'keeps the mark an unreadable track left behind',
+          () async => const SubtitleFetchResult(
+            SubtitleFetchStatus.unavailable,
+            isBurnedIn: true,
+          ),
+          true,
+        ),
+      ]) {
+        test('save of captions written anew $name', () async {
+          when(() => repo.loadCues(any())).thenAnswer((_) => load());
+          when(
+            () => repo.publishEditedSubtitles(
+              video: any(named: 'video'),
+              cues: any(named: 'cues'),
+              burnedIn: any(named: 'burnedIn'),
+            ),
+          ).thenAnswer((_) async => _updatedVideo);
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(
+              textTrackRef: 'https://media.divine.video/edited.vtt',
+              textTrackRefs: const ['https://media.divine.video/edited.vtt'],
+            ),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          expect(cubit.state.status, SubtitleEditorStatus.trackUnreadable);
+          cubit
+            ..addCue()
+            ..updateCueText(0, 'written anew');
+          await cubit.save();
+
+          final captured = verify(
+            () => repo.publishEditedSubtitles(
+              video: any(named: 'video'),
+              cues: any(named: 'cues'),
+              burnedIn: captureAny(named: 'burnedIn'),
+            ),
+          ).captured.single;
+          expect(captured, burnedIn);
+        });
+      }
+
       test('a reload from embedded cues forgets the earlier track', () async {
         var result = fallbackResult;
         when(() => repo.loadCues(any())).thenAnswer((_) async => result);
