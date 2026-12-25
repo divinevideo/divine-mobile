@@ -281,6 +281,20 @@ void main() {
         });
       });
 
+      test('re-issues the whole feed when a later failure asked for that', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag);
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [null]);
+        });
+      });
+
       test('leaves out a request that was asked for afresh meanwhile', () {
         fakeAsync((fake) {
           final scheduler = build();
