@@ -150,8 +150,8 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// The REST source is already parse-gated by the repository, so this
   /// seam mainly covers the WebSocket source and hides a just-blocked
   /// account immediately (the [blocklistVersionProvider] watch in [build]
-  /// re-runs it). Unblocked authors reappear via the version-triggered
-  /// REST refetch in [build]. See #4782, #948.
+  /// re-runs it). Unblocked authors, and videos a changed setting shows again,
+  /// reappear via the refetches in [build]. See #4782, #948, #12472.
   List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
     final videoEventService = ref.read(videoEventServiceProvider);
@@ -272,6 +272,24 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
         category: LogCategory.video,
       );
     });
+
+    // The relay feed drops hidden videos as they arrive, so a changed video
+    // setting or content filter asks both sources again. See #12472.
+    for (final version in [
+      divineHostFilterVersionProvider,
+      videoProvenanceFilterVersionProvider,
+      contentFilterVersionProvider,
+    ]) {
+      ref.listen<int>(version, (previous, next) {
+        if (previous == next || !mounted) return;
+        runDetached(
+          _loadHashtagVideos(refresh: true),
+          'reload hashtag videos',
+          logName: 'HashtagFeedScreen',
+          category: LogCategory.video,
+        );
+      });
+    }
 
     ref.watch(hashtagServiceProvider);
     // Reapply the visibility policy immediately on block or mute changes.

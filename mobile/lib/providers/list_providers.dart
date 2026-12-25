@@ -4,8 +4,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
+import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -70,12 +71,28 @@ Future<List<String>> curatedListVideos(Ref ref, String listId) async {
 /// A `null` return means the body abandons its work rather than fetching on
 /// behalf of something nobody is listening to any more.
 class _LiveDeps {
-  _LiveDeps(this._ref) {
+  _LiveDeps(this._ref, {required Object list})
+    : _onScreen = _ref.watch(_listOnScreenProvider(list)) {
     _ref.onDispose(() => _torndown = true);
   }
 
   final Ref _ref;
+  final _ListOnScreen _onScreen;
   bool _torndown = false;
+
+  /// What the previous read of the same [videoRefs] showed last.
+  List<VideoEvent> shownFor(List<String> videoRefs) =>
+      listEquals(_onScreen.videoRefs, videoRefs) ? _onScreen.videos : const [];
+
+  /// Remembers [videos] for the next read, and returns them.
+  List<VideoEvent> show(List<String> videoRefs, List<VideoEvent> videos) {
+    if (!_torndown) {
+      _onScreen
+        ..videoRefs = videoRefs
+        ..videos = videos;
+    }
+    return videos;
+  }
 
   VideoEventService? get videoEventService =>
       _torndown ? null : _ref.read(videoEventServiceProvider);
@@ -83,10 +100,47 @@ class _LiveDeps {
   VideosRepository? get videosRepository =>
       _torndown ? null : _ref.read(videosRepositoryProvider);
 
+  /// Whether the viewer never sees videos by [pubkey], whatever copy is read.
+  bool isAuthorBlocked(String pubkey) =>
+      !_torndown &&
+      _ref
+          .read(contentBlocklistRepositoryProvider)
+          .shouldFilterFromFeeds(pubkey);
+
   void settleVideoEventsByIds(List<String> videoIds) {
     if (_torndown) return;
     _ref.read(videoEventsByIdsSettledProvider(videoIds).notifier).settle();
   }
+}
+
+/// What a list provider showed last. A provider cannot read its own previous
+/// value, and the next read needs it: videos on screen stay there while it
+/// runs, unless they are hidden now.
+class _ListOnScreen {
+  List<String> videoRefs = const [];
+  List<VideoEvent> videos = const [];
+}
+
+/// Keyed by the list provider, which keeps it alive from one read to the next.
+final ProviderFamily<_ListOnScreen, Object> _listOnScreenProvider = Provider
+    .autoDispose
+    .family<_ListOnScreen, Object>((ref, list) => _ListOnScreen());
+
+/// Re-runs the calling provider when what the viewer may see changes.
+///
+/// A broad block change (account switch / identity adoption, relay-synced
+/// blocked-by-others, mute-list recovery) emits no granular removed-id signal,
+/// so watching the version is the only way a loaded list drops a newly blocked
+/// author without a manual refresh (#5104). The video settings and the content
+/// filters need the same (#12472). Not the repository, which also follows
+/// them: finishing sign-in replaces it too, and no list has to be read again
+/// for that.
+void _watchVideoVisibility(Ref ref) {
+  ref
+    ..watch(blocklistVersionProvider)
+    ..watch(divineHostFilterVersionProvider)
+    ..watch(videoProvenanceFilterVersionProvider)
+    ..watch(contentFilterVersionProvider);
 }
 
 /// Riverpod's default retries a failed provider ten times with backoff, and
@@ -238,12 +292,7 @@ Future<UserList?> publicPeopleList(
 /// which disposes the previous build while it is still awaiting its reads.
 @riverpod
 Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
-  // Re-run (and therefore re-filter) when the blocklist changes. Broad changes
-  // (account switch / identity adoption, relay-synced blocked-by-others,
-  // mute-list recovery) bump this version but emit no granular removed-id
-  // signal, so version-reactivity is the only way the grid drops a newly
-  // blocked author without a manual refresh (#5104).
-  ref.watch(blocklistVersionProvider);
+  _watchVideoVisibility(ref);
 
   final list = ref
       .read(curatedListsStateProvider.notifier)
@@ -255,7 +304,7 @@ Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
     // the future itself is awaited inside the helper below.
     videoIdsFuture: ref.watch(curatedListVideosProvider(listId).future),
     series: list != null && list.isSeries ? list : null,
-    live: _LiveDeps(ref),
+    live: _LiveDeps(ref, list: curatedListVideoEventsProvider(listId)),
   );
 }
 
@@ -295,15 +344,13 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
 /// through [_LiveDeps] — see there for why an `async*` body cannot touch `Ref`.
 @riverpod
 Stream<List<VideoEvent>> videoEventsByIds(Ref ref, List<String> videoIds) {
-  // Re-run (and therefore re-filter) when the blocklist changes — broad changes
-  // bump this version but emit no granular removed-id signal (#5104).
-  ref.watch(blocklistVersionProvider);
+  _watchVideoVisibility(ref);
   // Lives as long as this read, so a screen that asks after it ended knows.
   ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
   return _videoEventsByIds(
     videoIds,
-    _LiveDeps(ref),
+    _LiveDeps(ref, list: videoEventsByIdsProvider(videoIds)),
     logName: 'VideoEventsByIds',
   );
 }
@@ -334,13 +381,12 @@ Stream<List<VideoEvent>> storedListVideoEventsByIds(
   Ref ref,
   List<String> videoIds,
 ) {
-  ref
-    ..watch(blocklistVersionProvider)
-    ..listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
+  _watchVideoVisibility(ref);
+  ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
   return _videoEventsByIds(
     videoIds,
-    _LiveDeps(ref),
+    _LiveDeps(ref, list: storedListVideoEventsByIdsProvider(videoIds)),
     logName: 'StoredListVideoEventsByIds',
     relayOnly: true,
   );
@@ -353,8 +399,8 @@ Stream<List<VideoEvent>> storedListVideoEventsByIds(
 class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
   @override
   bool build(List<String> videoIds) {
-    // The read starts over when this changes, so it is unsettled again.
-    ref.watch(blocklistVersionProvider);
+    // The read starts over when these change, so it is unsettled again.
+    _watchVideoVisibility(ref);
     return false;
   }
 
@@ -365,25 +411,31 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// coordinates) in the list's order, those the feed pool already holds
 /// first.
 ///
-/// Pooled videos show at once. The rest come from
+/// Pooled videos show at once. So do those the list showed before it was read
+/// again, unless they are hidden now; one the read no longer finds leaves the
+/// list when the read ends. The rest come from
 /// [VideosRepository.watchVideosForList]: Funnelcake first, the relays for
 /// what it does not hold, or the relays alone when [relayOnly] is set, and
 /// are added to the pool. Every emission is put back into the list's order
 /// (#8105), whatever order the pool and the read return them in. The
 /// viewer's feed-shape preference does not apply, because the list's author
-/// chose these videos; videos [VideoEventService.shouldHideVideo] hides are
-/// left out. A reference of any other shape is skipped.
+/// chose these videos; blocked authors, the viewer's video settings and the
+/// content filters do. A reference of any other shape is skipped.
 ///
 /// A list can name an old event id and the current coordinate of the same
 /// video, so revisions share a tile: the newest is shown, at the earliest
 /// position that names any of them. Older Divine lists used 34236 for
-/// regular-length addressable videos, so a pooled 34235 video with the same
-/// author and d-tag stands in for a 34236 coordinate until the read finds the
-/// exact address with media.
+/// regular-length addressable videos, so a 34235 video with the same author
+/// and d-tag, pooled or shown before, stands in for a 34236 coordinate until
+/// the read finds the exact address with media.
 ///
-/// A read that fails with an [Exception] after pooled videos showed keeps
-/// them; one that fails with nothing to show surfaces the error. An [Error]
-/// is a bug and always surfaces.
+/// A hidden pooled video is read again, unless its author is blocked: only the
+/// server's copy of an archived Vine carries the verdict that lets it pass the
+/// camera-verified setting.
+///
+/// A read that fails with an [Exception] after the list showed videos keeps
+/// those still allowed; one that fails with nothing shown surfaces the error.
+/// An [Error] is a bug and always surfaces.
 Stream<List<VideoEvent>> _listVideos({
   required List<String> videoRefs,
   required _LiveDeps live,
@@ -398,16 +450,20 @@ Stream<List<VideoEvent>> _listVideos({
   // Null means the provider was disposed while this body was suspended —
   // abandon the fetch instead of reading a dead Ref (#7294).
   final videoEventService = live.videoEventService;
-  if (videoEventService == null) return;
+  final repository = live.videosRepository;
+  if (videoEventService == null || repository == null) return;
 
   final order = ListVideoOrder(videoRefs);
   // One tile per video, by feedDedupKey, in arrival order.
   final tiles = <String, VideoEvent>{};
   // The earliest list position that names each tile.
   final positions = <String, int>{};
-  // The pooled 34235 video standing in for each 34236 coordinate.
+  // The 34235 video standing in for each 34236 coordinate.
   final legacyHits = <AId, VideoEvent>{};
-  final missingRefs = <String>[];
+  final refsToRead = <String>[];
+  final shownBefore = live.shownFor(videoRefs);
+  // The tiles only [shownBefore] holds, until the read finds them again.
+  final unconfirmed = <String>{};
 
   void place(String videoKey, int? position) {
     if (position == null) return;
@@ -457,58 +513,102 @@ Stream<List<VideoEvent>> _listVideos({
     }
   }
 
-  // Hidden videos are skipped on a pool hit too, or a blocked author would
-  // pass through unfiltered (#5104).
+  // The pool can hold a video that a block (#5104) or a setting has hidden
+  // since it arrived, so a pool hit passes the same checks as a video read now.
+  VideoEvent? visible(VideoEvent? pooled) =>
+      pooled == null || videoEventService.shouldHideVideo(pooled)
+      ? null
+      : repository.applyContentPreferences([
+          pooled,
+        ], includeFeedShape: false).firstOrNull;
+
+  // The pool's newer revision hides the one shown before when it is hidden.
+  VideoEvent? stillVisible(VideoEvent? shown) {
+    if (shown == null) return null;
+    final pooled = pooledByAddress[ListVideoOrder.addressOf(shown)];
+    return pooled != null &&
+            isNewerVideoRevision(pooled, shown) &&
+            visible(pooled) == null
+        ? null
+        : visible(shown);
+  }
+
+  // Only a stand-in has no position of its own.
+  final standInsShown = {
+    for (final video in shownBefore)
+      if (order.positionOf(video) == null)
+        ListVideoOrder.addressOf(video): video,
+  };
   for (final ref in videoRefs) {
     final address = ListVideoOrder.parseAddress(ref);
     final VideoEvent? pooled;
     if (address != null) {
       pooled = pooledByAddress[address];
     } else if (_hexEventId.hasMatch(ref)) {
-      pooled = videoEventService.getVideoById(ref.toLowerCase());
+      pooled = videoEventService.getVideoEventById(ref.toLowerCase());
     } else {
       continue;
     }
-    if (pooled != null) {
-      if (!videoEventService.shouldHideVideo(pooled)) keepNewest(pooled);
+    if (visible(pooled) case final video?) {
+      keepNewest(video);
       continue;
     }
-    missingRefs.add(ref);
-
-    if (address == null ||
+    if (pooled != null && live.isAuthorBlocked(pooled.pubkey)) continue;
+    refsToRead.add(ref);
+    if (pooled != null ||
+        address == null ||
         address.kind != NIP71VideoKinds.addressableShortVideo) {
       continue;
     }
-    final legacy =
-        pooledByAddress[AId(
-          kind: NIP71VideoKinds.addressableNormalVideo,
-          pubkey: address.pubkey,
-          dTag: address.dTag,
-        )];
-    if (legacy == null || videoEventService.shouldHideVideo(legacy)) continue;
+    final legacyAddress = AId(
+      kind: NIP71VideoKinds.addressableNormalVideo,
+      pubkey: address.pubkey,
+      dTag: address.dTag,
+    );
+    final pooledLegacy = visible(pooledByAddress[legacyAddress]);
+    final legacy = pooledLegacy ?? stillVisible(standInsShown[legacyAddress]);
+    if (legacy == null) continue;
+    if (pooledLegacy == null) unconfirmed.add(legacy.feedDedupKey);
     legacyHits[address] = legacy;
     keepNewest(legacy);
     place(legacy.feedDedupKey, order.positionOfReference(ref));
   }
 
+  for (final video in shownBefore) {
+    // Stand-ins are placed above.
+    if (order.positionOf(video) == null ||
+        legacyHits.containsKey(ListVideoOrder.addressOf(video))) {
+      continue;
+    }
+    if (stillVisible(video) case final shown?) {
+      if (!tiles.containsKey(shown.feedDedupKey)) {
+        unconfirmed.add(shown.feedDedupKey);
+      }
+      keepNewest(shown);
+    }
+  }
+
   Log.info(
-    '📋 Found ${tiles.length} of ${videoRefs.length} videos in the pool; '
-    'reading ${missingRefs.length}',
+    '📋 Found ${tiles.length} of ${videoRefs.length} videos at hand; '
+    'reading ${refsToRead.length}',
     name: logName,
     category: LogCategory.video,
   );
 
-  // An empty yield would show "No videos" instead of the loading state.
-  if (tiles.isNotEmpty) yield inListOrder();
+  // While a list opens, an empty yield would show "No videos" instead of the
+  // loading state. An open one whose videos are all hidden now empties at once.
+  if (tiles.isNotEmpty || shownBefore.isNotEmpty) {
+    yield live.show(videoRefs, inListOrder());
+  }
 
-  if (missingRefs.isNotEmpty) {
+  if (refsToRead.isNotEmpty) {
     // Null once the provider is disposed — see the pool lookup above.
     final repository = live.videosRepository;
     if (repository == null) return;
 
     try {
       await for (final videos in repository.watchVideosForList(
-        missingRefs,
+        refsToRead,
         includeFeedShape: false,
         relayOnly: relayOnly,
         prioritizeFirstPage: true,
@@ -518,24 +618,26 @@ Stream<List<VideoEvent>> _listVideos({
           final address = ListVideoOrder.addressOf(video);
           final legacy = legacyHits[address];
           if (legacy != null) {
-            // A read without media cannot replace a playable pooled video.
+            // A read without media cannot replace a playable stand-in.
             if (video.videoUrl?.trim().isNotEmpty != true) continue;
             legacyHits.remove(address);
             tiles.remove(legacy.feedDedupKey);
             changed = true;
           }
-          if (videoEventService.shouldHideVideo(video) || !keepNewest(video)) {
-            continue;
-          }
-          changed = true;
-          videoEventService.addVideoEvent(video);
+          if (videoEventService.shouldHideVideo(video)) continue;
+          // The pool may have lost a video that is still on screen.
+          final confirmed = unconfirmed.remove(video.feedDedupKey);
+          final isNewer = keepNewest(video);
+          if (isNewer || confirmed) videoEventService.addVideoEvent(video);
+          if (isNewer) changed = true;
         }
-        if (changed) yield inListOrder();
+        if (changed) yield live.show(videoRefs, inListOrder());
       }
     } on Exception catch (error, stackTrace) {
-      if (tiles.isEmpty) rethrow;
+      if (tiles.isEmpty && shownBefore.isEmpty) rethrow;
+      unconfirmed.clear();
       Log.warning(
-        "📋 Reading the list's other videos failed; keeping the pooled ones",
+        "📋 Reading the list's other videos failed; keeping what it shows",
         name: logName,
         category: LogCategory.video,
         error: error,
@@ -544,7 +646,8 @@ Stream<List<VideoEvent>> _listVideos({
     }
   }
 
-  yield inListOrder();
+  unconfirmed.forEach(tiles.remove);
+  yield live.show(videoRefs, inListOrder());
 }
 
 final _hexEventId = RegExp(r'^[a-fA-F0-9]{64}$');

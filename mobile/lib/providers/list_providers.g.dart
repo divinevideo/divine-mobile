@@ -582,7 +582,7 @@ final class CuratedListVideoEventsProvider
 }
 
 String _$curatedListVideoEventsHash() =>
-    r'7ac32ba0446b0410ea7e61de61c1885b27b7753f';
+    r'4f4014c30ea83ab6a052e5873862fa3a46b9944f';
 
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them, from the relays
@@ -704,7 +704,7 @@ final class VideoEventsByIdsProvider
   }
 }
 
-String _$videoEventsByIdsHash() => r'7db4f698a5a5d636b09a24b371919e3a87302e1b';
+String _$videoEventsByIdsHash() => r'4bbafe27b2cec41ead36cfe9cfd79d334e171c65';
 
 /// The videos a list names, for a discovered list that is not in local
 /// storage, as [_listVideos] reads them.
@@ -813,7 +813,7 @@ final class StoredListVideoEventsByIdsProvider
 }
 
 String _$storedListVideoEventsByIdsHash() =>
-    r'fb3464e9d5f4ad00bac0024db35af1ba6dca1a14';
+    r'7286a96647a97d5f0dec0db49e1e01f9b8a08825';
 
 /// The videos of some of the items of a stored list, read from the relays
 /// alone as [curatedListVideoEvents] reads a whole one: a private list's
@@ -908,7 +908,7 @@ final class VideoEventsByIdsSettledProvider
 }
 
 String _$videoEventsByIdsSettledHash() =>
-    r'd85f739747af45387ab484792f17df6c15ecc9e2';
+    r'ac0b36d0980329e83c9bf2026acf8649077c57b1';
 
 /// Whether [videoEventsByIds] has finished reading these ids, so a video it
 /// has not shown is not coming. The stream itself cannot tell: a read that

@@ -5,9 +5,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive_ce.dart';
 import 'package:mocktail/mocktail.dart';
@@ -81,6 +82,37 @@ VideoEvent _video({
     rawTags: dTag == null ? const {} : {'d': dTag},
   );
 }
+
+/// A repository whose content filters hide nothing and whose reads find
+/// nothing.
+_MockVideosRepository _repositoryHidingNothing() {
+  final repository = _MockVideosRepository();
+  when(
+    () => repository.applyContentPreferences(any(), includeFeedShape: false),
+  ).thenAnswer(
+    (invocation) => invocation.positionalArguments.single as List<VideoEvent>,
+  );
+  when(
+    () => repository.watchVideosForList(
+      any(),
+      includeFeedShape: any(named: 'includeFeedShape'),
+      relayOnly: any(named: 'relayOnly'),
+      prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+    ),
+  ).thenAnswer((_) => const Stream.empty());
+  return repository;
+}
+
+/// The video settings a list follows, which these tests never change, and a
+/// block list without anyone on it.
+final List<Override> _unchangedSettings = [
+  contentBlocklistRepositoryProvider.overrideWith(
+    (_) => ContentBlocklistRepository(),
+  ),
+  divineHostFilterVersionProvider.overrideWithBuild((_, _) => 0),
+  videoProvenanceFilterVersionProvider.overrideWithBuild((_, _) => 0),
+  contentFilterVersionProvider.overrideWithBuild((_, _) => 0),
+];
 
 /// The video ids of every value [provider] emits until [done] completes.
 Future<List<List<String>>> _emittedIds(
@@ -569,11 +601,11 @@ void main() {
     setUp(() {
       registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
       videoEventService = _MockVideoEventService();
-      videosRepository = _MockVideosRepository();
+      videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
-      when(() => videoEventService.getVideoById(any())).thenReturn(null);
+      when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     });
 
@@ -595,6 +627,7 @@ void main() {
       ).thenAnswer((_) => Stream.value([episode]));
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(videosRepository),
         ],
@@ -627,24 +660,34 @@ void main() {
       ).thenAnswer((_) => answer);
     }
 
-    Future<List<AsyncValue<List<VideoEvent>>>> collect(
+    Future<(ProviderContainer, List<AsyncValue<List<VideoEvent>>>)> openList(
       List<String> videoRefs,
     ) async {
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(videosRepository),
         ],
       );
       addTearDown(container.dispose);
-      final provider = videoEventsByIdsProvider(videoRefs);
       final states = <AsyncValue<List<VideoEvent>>>[];
       final subscription = container.listen(
-        provider,
+        videoEventsByIdsProvider(videoRefs),
         (_, next) => states.add(next),
       );
       addTearDown(subscription.close);
-      await container.read(provider.future).then<void>((_) {}, onError: (_) {});
+      await pumpEventQueue();
+      return (container, states);
+    }
+
+    Future<List<AsyncValue<List<VideoEvent>>>> collect(
+      List<String> videoRefs,
+    ) async {
+      final (container, states) = await openList(videoRefs);
+      await container
+          .read(videoEventsByIdsProvider(videoRefs).future)
+          .then<void>((_) {}, onError: (_) {});
       await pumpEventQueue();
       return states;
     }
@@ -659,7 +702,7 @@ void main() {
       () async {
         final pooled = _video(id: _allowedVideoId, pubkey: _ownerA);
         when(
-          () => videoEventService.getVideoById(_allowedVideoId),
+          () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(pooled);
         answerRepository(Stream.value(const []));
 
@@ -683,7 +726,7 @@ void main() {
         final pooled = _video(id: _allowedVideoId, pubkey: _ownerA);
         final fetched = _video(id: missingVideoId, pubkey: _ownerB);
         when(
-          () => videoEventService.getVideoById(_allowedVideoId),
+          () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(pooled);
         answerRepository(Stream.value([fetched]));
 
@@ -745,7 +788,7 @@ void main() {
       when(() => videoEventService.discoveryVideos)
           .thenReturn([wrong, expected]);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(expected);
 
       final states = await collect([
@@ -788,6 +831,7 @@ void main() {
         answerRepository(read.stream);
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(videosRepository),
           ],
@@ -885,10 +929,242 @@ void main() {
       verifyNever(() => videoEventService.addVideoEvent(any()));
     });
 
+    test('reads a classic Vine again when the viewer hides its relay copy, '
+        'which lacks the archive verdict', () async {
+      final relayCopy = _video(
+        id: _allowedVideoId,
+        pubkey: _ownerA,
+        dTag: 'classic',
+      ).copyWith(eventKind: 34236, addressableDTag: 'classic');
+      final verified = relayCopy.copyWith(isVerifiedArchive: true);
+      when(() => videoEventService.discoveryVideos).thenReturn([relayCopy]);
+      when(() => videoEventService.shouldHideVideo(any())).thenAnswer(
+        (call) =>
+            !(call.positionalArguments.single as VideoEvent).isVerifiedArchive,
+      );
+      answerRepository(Stream.value([verified]));
+
+      final states = await collect(['34236:$_ownerA:classic']);
+
+      expect(states.last.requireValue, [verified]);
+    });
+
+    group('read again', () {
+      Future<void> readAgain(ProviderContainer container) async {
+        container.read(blocklistVersionProvider.notifier).increment();
+        await pumpEventQueue();
+      }
+
+      test('keeps an archived Vine on screen meanwhile', () async {
+        final relayCopy = _video(
+          id: _blockedVideoId,
+          pubkey: _ownerA,
+          dTag: 'classic',
+        ).copyWith(eventKind: 34236, addressableDTag: 'classic');
+        final verified = relayCopy.copyWith(isVerifiedArchive: true);
+        final other = _video(
+          id: _allowedVideoId,
+          pubkey: _ownerA,
+        ).copyWith(isVerifiedArchive: true);
+        when(() => videoEventService.discoveryVideos).thenReturn([relayCopy]);
+        when(
+          () => videoEventService.getVideoEventById(_allowedVideoId),
+        ).thenReturn(other);
+        when(() => videoEventService.shouldHideVideo(any())).thenAnswer(
+          (call) => !(call.positionalArguments.single as VideoEvent)
+              .isVerifiedArchive,
+        );
+        answerRepository(Stream.value([verified]));
+        final (container, states) = await openList([
+          '34236:$_ownerA:classic',
+          _allowedVideoId,
+        ]);
+        expect(idsOf(states).last, [_blockedVideoId, _allowedVideoId]);
+
+        states.clear();
+        answerRepository(Stream.value([verified]));
+        await readAgain(container);
+
+        expect(states, isNotEmpty);
+        expect(
+          idsOf(states),
+          everyElement([_blockedVideoId, _allowedVideoId]),
+        );
+      });
+
+      test('drops a video that is gone', () async {
+        final deleted = _video(id: missingVideoId, pubkey: _ownerA);
+        answerRepository(Stream.value([deleted]));
+        final (container, states) = await openList([missingVideoId]);
+        expect(states.last.value, [deleted]);
+
+        answerRepository(Stream.value(const []));
+        await readAgain(container);
+
+        expect(states.last.value, isEmpty);
+      });
+
+      test('ignores what a replaced read finds late', () async {
+        final deleted = _video(id: missingVideoId, pubkey: _ownerA);
+        final replaced = StreamController<List<VideoEvent>>();
+        addTearDown(replaced.close);
+        answerRepository(replaced.stream);
+        final (container, states) = await openList([missingVideoId]);
+        answerRepository(Stream.value(const []));
+        await readAgain(container);
+        expect(states.last.value, isEmpty);
+
+        replaced.add([deleted]);
+        await pumpEventQueue();
+        states.clear();
+        final silent = StreamController<List<VideoEvent>>();
+        addTearDown(silent.close);
+        answerRepository(silent.stream);
+        await readAgain(container);
+
+        expect(states, isNotEmpty);
+        expect(states.last.value, isEmpty);
+      });
+
+      test('keeps what it showed when the read fails', () async {
+        final video = _video(id: missingVideoId, pubkey: _ownerA);
+        answerRepository(Stream.value([video]));
+        final (container, states) = await openList([missingVideoId]);
+        expect(states.last.value, [video]);
+
+        states.clear();
+        answerRepository(Stream.error(Exception('relays down')));
+        await readAgain(container);
+
+        expect(states, isNotEmpty);
+        expect(states.last.hasError, isFalse);
+        expect(states.last.value, [video]);
+      });
+
+      test('refills an emptied pool, so an offline read keeps it', () async {
+        final pool = <VideoEvent>[];
+        when(() => videoEventService.discoveryVideos).thenAnswer((_) => pool);
+        when(() => videoEventService.addVideoEvent(any())).thenAnswer((call) {
+          pool.add(call.positionalArguments.single as VideoEvent);
+        });
+        final video = _video(id: missingVideoId, pubkey: _ownerA, dTag: 'clip');
+        answerRepository(Stream.value([video]));
+        final (container, states) = await openList(['34236:$_ownerA:clip']);
+        expect(states.last.value, [video]);
+
+        // Finishing sign-in replaces the video service.
+        pool.clear();
+        answerRepository(Stream.value([video]));
+        await readAgain(container);
+        // Offline, the repository answers with nothing instead of throwing.
+        answerRepository(Stream.value(const []));
+        await readAgain(container);
+
+        expect(states.last.value, [video]);
+      });
+
+      test('keeps a legacy video it names by id and old coordinate', () async {
+        final legacy = _video(
+          id: _allowedVideoId,
+          pubkey: _ownerA,
+        ).copyWith(eventKind: 34235, addressableDTag: 'episode');
+        // Pooled by a hashtag page, so only its id finds it.
+        when(
+          () => videoEventService.getVideoEventById(_allowedVideoId),
+        ).thenReturn(legacy);
+        answerRepository(Stream.value(const []));
+        final (container, states) = await openList([
+          _allowedVideoId,
+          '34236:$_ownerA:episode',
+        ]);
+        expect(states.last.value, [legacy]);
+
+        answerRepository(Stream.value(const []));
+        await readAgain(container);
+
+        expect(states.last.value, [legacy]);
+      });
+
+      group('with a legacy stand-in', () {
+        final standIn = _video(
+          id: 'legacy-video',
+          pubkey: _ownerA,
+        ).copyWith(eventKind: 34235, addressableDTag: 'episode');
+        final exact = _video(
+          id: 'exact-video',
+          pubkey: _ownerA,
+        ).copyWith(eventKind: 34236, addressableDTag: 'episode');
+        final later = _video(id: _allowedVideoId, pubkey: _ownerA);
+        final silent = StreamController<List<VideoEvent>>.broadcast();
+        // The last one keeps the read open.
+        const videoRefs = [
+          '34236:$_ownerA:episode',
+          _allowedVideoId,
+          missingVideoId,
+        ];
+
+        tearDownAll(silent.close);
+
+        setUp(() {
+          when(
+            () => videoEventService.getVideoEventById(_allowedVideoId),
+          ).thenReturn(later);
+          when(() => videoEventService.discoveryVideos).thenReturn([standIn]);
+          answerRepository(silent.stream);
+        });
+
+        test('shows the exact video alone once the pool has it', () async {
+          final (container, states) = await openList(videoRefs);
+          expect(states.last.value, [standIn, later]);
+
+          when(
+            () => videoEventService.discoveryVideos,
+          ).thenReturn([standIn, exact]);
+          await readAgain(container);
+
+          expect(states.last.value, [exact, later]);
+        });
+
+        test('shows it alone once the pool lost the exact video', () async {
+          when(() => videoEventService.discoveryVideos).thenReturn([exact]);
+          final (container, states) = await openList(videoRefs);
+          expect(states.last.value, [exact, later]);
+
+          when(() => videoEventService.discoveryVideos).thenReturn([standIn]);
+          await readAgain(container);
+
+          expect(states.last.value, [standIn, later]);
+        });
+
+        test('drops it once the pool and the read both lost it', () async {
+          final (container, states) = await openList(videoRefs);
+          expect(states.last.value, [standIn, later]);
+
+          when(() => videoEventService.discoveryVideos).thenReturn(const []);
+          answerRepository(Stream.value(const []));
+          await readAgain(container);
+
+          expect(states.last.value, [later]);
+        });
+
+        test('keeps its place when the pool lost it', () async {
+          final (container, states) = await openList(videoRefs);
+          expect(states.last.value, [standIn, later]);
+
+          states.clear();
+          when(() => videoEventService.discoveryVideos).thenReturn(const []);
+          await readAgain(container);
+
+          expect(states, isNotEmpty);
+          expect(states.last.value, [standIn, later]);
+        });
+      });
+    });
+
     test('keeps pooled videos when the read fails', () async {
       final pooled = _video(id: _allowedVideoId, pubkey: _ownerA);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(pooled);
       answerRepository(Stream.error(Exception('relays down')));
 
@@ -940,7 +1216,11 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(
+              _repositoryHidingNothing(),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -969,10 +1249,10 @@ void main() {
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn(const []);
         when(
-          () => videoEventService.getVideoById(_blockedVideoId),
+          () => videoEventService.getVideoEventById(_blockedVideoId),
         ).thenReturn(blockedVideo);
         when(
-          () => videoEventService.getVideoById(_allowedVideoId),
+          () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(allowedVideo);
         when(
           () => videoEventService.shouldHideVideo(blockedVideo),
@@ -983,7 +1263,11 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(
+              _repositoryHidingNothing(),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1007,14 +1291,18 @@ void main() {
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
       // Initially the author is visible.
       when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
 
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(
+            _repositoryHidingNothing(),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -1041,13 +1329,13 @@ void main() {
         'paint, and unsettles when it starts over', () async {
       registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _MockVideosRepository();
+      final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
-      when(() => videoEventService.getVideoById(any())).thenReturn(null);
+      when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       final reads = <StreamController<List<VideoEvent>>>[];
@@ -1066,6 +1354,7 @@ void main() {
       });
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(videosRepository),
         ],
@@ -1105,12 +1394,12 @@ void main() {
       ).copyWith(eventKind: 34236);
       final pooled = _video(id: _allowedVideoId, pubkey: _ownerA);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _MockVideosRepository();
+      final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(pooled);
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
@@ -1123,6 +1412,7 @@ void main() {
       ).thenAnswer((_) => Stream.value([fromRead]));
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           curatedListsStateProvider.overrideWith(
             () => _StubCuratedListsState(null),
@@ -1169,13 +1459,13 @@ void main() {
       final service = _MockCuratedListService();
       when(() => service.getListById(listId)).thenReturn(series);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _MockVideosRepository();
+      final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       // The pool already holds the entry that is not an episode.
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
@@ -1188,6 +1478,7 @@ void main() {
       ).thenAnswer((_) => Stream.value([episode]));
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(videosRepository),
           curatedListsStateProvider.overrideWith(
@@ -1240,7 +1531,7 @@ void main() {
       final service = _MockCuratedListService();
       when(() => service.getListById(listId)).thenReturn(series);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _MockVideosRepository();
+      final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
@@ -1255,6 +1546,7 @@ void main() {
       ).thenAnswer((_) => Stream.value([ep2, ep1]));
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(videosRepository),
           curatedListsStateProvider.overrideWith(
@@ -1278,12 +1570,12 @@ void main() {
       const listId = 'repository-list';
       final fetched = _video(id: _allowedVideoId, pubkey: _ownerA);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _MockVideosRepository();
+      final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(null);
       when(() => videoEventService.shouldHideVideo(fetched)).thenReturn(false);
       when(
@@ -1298,6 +1590,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           curatedListsStateProvider.overrideWith(
             () => _StubCuratedListsState(null),
@@ -1332,10 +1625,10 @@ void main() {
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn(const []);
         when(
-          () => videoEventService.getVideoById(_blockedVideoId),
+          () => videoEventService.getVideoEventById(_blockedVideoId),
         ).thenReturn(blockedVideo);
         when(
-          () => videoEventService.getVideoById(_allowedVideoId),
+          () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(allowedVideo);
         when(
           () => videoEventService.shouldHideVideo(blockedVideo),
@@ -1346,7 +1639,11 @@ void main() {
 
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(
+              _repositoryHidingNothing(),
+            ),
             curatedListsStateProvider.overrideWith(
               () => _StubCuratedListsState(null),
             ),
@@ -1374,13 +1671,17 @@ void main() {
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
       when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
 
       final container = ProviderContainer(
         overrides: [
+          ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(
+            _repositoryHidingNothing(),
+          ),
           curatedListsStateProvider.overrideWith(
             () => _StubCuratedListsState(null),
           ),
@@ -1419,7 +1720,7 @@ void main() {
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
-        () => videoEventService.getVideoById(_allowedVideoId),
+        () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
       when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
       return videoEventService;
@@ -1431,7 +1732,11 @@ void main() {
         final videoEventService = buildVideoEventService();
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(
+              _repositoryHidingNothing(),
+            ),
           ],
         );
         addTearDown(container.dispose);
@@ -1448,7 +1753,7 @@ void main() {
         expect(uncaughtErrors, isEmpty);
         // The work is abandoned, not merely silent: nothing reads the cache
         // on behalf of a provider that no longer exists.
-        verifyNever(() => videoEventService.getVideoById(any()));
+        verifyNever(() => videoEventService.getVideoEventById(any()));
       },
     );
 
@@ -1459,7 +1764,11 @@ void main() {
         final videoEventService = buildVideoEventService();
         final container = ProviderContainer(
           overrides: [
+            ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(
+              _repositoryHidingNothing(),
+            ),
             curatedListsStateProvider.overrideWith(
               () => _StubCuratedListsState(null),
             ),
@@ -1481,7 +1790,7 @@ void main() {
         });
 
         expect(uncaughtErrors, isEmpty);
-        verifyNever(() => videoEventService.getVideoById(any()));
+        verifyNever(() => videoEventService.getVideoEventById(any()));
       },
     );
   });
