@@ -747,13 +747,13 @@ class DraftStorageService {
     final render = draft.finalRenderedClip;
     if (render != null && !draft.hasStaleFinalRender) {
       if (render.hasResolvableVideoFile) return draft;
-      // An unresolved last cut or append can finish without a render.
+      // Reconcile saved cuts, pending membership or final cleanup first.
       // Keep the original timeline for the publisher's exact window check.
       final plan = draft.remainingSeriesPlan;
-      if (draft.seriesEpisodeNotAdded != null && plan.windows.isEmpty) {
+      if (plan.firstIndex > 0 && plan.windows.isEmpty) {
         return draft;
       }
-      if (draft.seriesEpisodeNotAdded == null && plan.windows.length == 1) {
+      if (draft.seriesEpisodeNotAdded == null && plan.windows.isNotEmpty) {
         final part = await getDraftById(
           seriesPartDraftId(draft.id, draft.seriesPartsPublished),
         );
