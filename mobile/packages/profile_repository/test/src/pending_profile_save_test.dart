@@ -95,7 +95,7 @@ void main() {
       },
     );
 
-    test('withKnownProfileCreatedAt changes only that timestamp', () {
+    test('withProfileEvidence changes only the timestamps', () {
       final payload = PendingProfileSave(
         pubkey: pubkey,
         displayName: 'Alice',
@@ -119,16 +119,20 @@ void main() {
         openingTaggedProfileCreatedAt: DateTime.utc(2026, 9),
         knownProfileCreatedAt: DateTime.utc(2026, 10),
       );
-      final later = DateTime.utc(2026, 11);
+      final tagged = DateTime.utc(2026, 11);
+      final known = DateTime.utc(2026, 12);
 
-      final copy = payload.withKnownProfileCreatedAt(later);
+      final copy = payload.withProfileEvidence(
+        openingTaggedProfileCreatedAt: tagged,
+        knownProfileCreatedAt: known,
+      );
 
-      expect(copy.knownProfileCreatedAt, later);
       expect(
         copy.toJson(),
         equals({
           ...payload.toJson(),
-          'knownProfileCreatedAt': later.millisecondsSinceEpoch,
+          'openingTaggedProfileCreatedAt': tagged.millisecondsSinceEpoch,
+          'knownProfileCreatedAt': known.millisecondsSinceEpoch,
         }),
       );
     });

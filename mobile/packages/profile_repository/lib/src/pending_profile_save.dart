@@ -110,35 +110,40 @@ class PendingProfileSave {
   /// fields the screen never edited are read at publish time.
   final bool useLatestProfileFields;
 
-  /// Timestamp of the raw profile whose tags were observed by the editor.
-  /// Retained across retries so a tagless cache cannot erase known tags.
+  /// Timestamp of the newest raw profile whose tags were seen, by the editor or
+  /// before a failed drive ended. Retained across retries so a tagless cache
+  /// cannot erase known tags.
   final DateTime? openingTaggedProfileCreatedAt;
 
   /// Newest authoritative profile timestamp known for this save: the profile
   /// the editor loaded, raw or REST, or a newer one a failed drive saw, either
   /// a raw Kind 0 its seed read returned or, for a settings-only save, a REST
   /// one. Even if the REST API is unavailable, a retry waits until the relays
-  /// serve at least that version or this session has confirmed a newer save.
+  /// serve at least that version, this session has confirmed a newer save, or
+  /// the cache holds that raw version with no known tags to lose and REST does
+  /// not report a version the relays lack.
   final DateTime? knownProfileCreatedAt;
 
-  /// A copy of this save that knows of a profile at [createdAt].
-  PendingProfileSave withKnownProfileCreatedAt(DateTime createdAt) =>
-      PendingProfileSave(
-        pubkey: pubkey,
-        displayName: displayName,
-        about: about,
-        website: website,
-        username: username,
-        nip05: nip05,
-        clearNip05: clearNip05,
-        picture: picture,
-        banner: banner,
-        monetizationLinks: monetizationLinks,
-        allowVideoReuse: allowVideoReuse,
-        useLatestProfileFields: useLatestProfileFields,
-        openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-        knownProfileCreatedAt: createdAt,
-      );
+  /// A copy of this save with the profile timestamps a failed drive saw.
+  PendingProfileSave withProfileEvidence({
+    required DateTime? openingTaggedProfileCreatedAt,
+    required DateTime? knownProfileCreatedAt,
+  }) => PendingProfileSave(
+    pubkey: pubkey,
+    displayName: displayName,
+    about: about,
+    website: website,
+    username: username,
+    nip05: nip05,
+    clearNip05: clearNip05,
+    picture: picture,
+    banner: banner,
+    monetizationLinks: monetizationLinks,
+    allowVideoReuse: allowVideoReuse,
+    useLatestProfileFields: useLatestProfileFields,
+    openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+    knownProfileCreatedAt: knownProfileCreatedAt,
+  );
 
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
@@ -183,8 +188,9 @@ enum PendingSaveDriveOutcome {
   confirmed,
 
   /// The publish did not land (no relays connected, relay rejected, or a
-  /// transient claim network error), or it was held back until the relays
-  /// serve the newest known profile. Safe to retry later — the slot is kept.
+  /// transient claim network error), or it was held back because no complete
+  /// copy of the newest known profile was available. Safe to retry later — the
+  /// slot is kept.
   retryableFailure,
 
   /// The divine.video username claim failed terminally (taken / reserved), so

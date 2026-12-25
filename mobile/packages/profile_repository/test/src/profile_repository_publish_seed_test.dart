@@ -1052,6 +1052,241 @@ void main() {
         );
       });
 
+      group('when only the cache still holds the newer Kind 0', () {
+        Event kind0(
+          int createdAt,
+          String name, {
+          List<List<String>> tags = const [],
+        }) => Event(
+          pubkey,
+          0,
+          tags,
+          jsonEncode({'display_name': name}),
+          createdAt: createdAt,
+        );
+        final older = kind0(1790000000, 'Older');
+
+        Future<void> queueNip05Save(Event known) =>
+            repository.enqueuePendingSave(
+              PendingProfileSave(
+                pubkey: pubkey,
+                displayName: 'Ignored',
+                nip05: 'alice@example.com',
+                useLatestProfileFields: true,
+                knownProfileCreatedAt: known.createdAtDateTime,
+              ),
+              claimConfirmed: true,
+            );
+
+        for (final (:description, :served) in [
+          (description: 'an older one', served: [older]),
+          (description: 'none', served: <Event>[]),
+        ]) {
+          test('a queued save builds on it when the relays serve '
+              '$description', () async {
+            final newer = kind0(1790000100, 'Newer');
+            await cacheAndReadBack(newer);
+            await queueNip05Save(newer);
+            stubRelayRead(
+              () async => (events: served, timedOut: false, noRelays: false),
+            );
+
+            final read = await repository.readProfileForSettingsSave(
+              pubkey: pubkey,
+            );
+            expect(read.conclusive, isTrue);
+            expect(read.profile?.displayName, 'Newer');
+
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+            final published =
+                verify(
+                      () => client.sendProfileAwaitOk(
+                        profileContent: captureAny(named: 'profileContent'),
+                        tags: any(named: 'tags'),
+                        requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                      ),
+                    ).captured.single
+                    as Map<String, dynamic>;
+            expect(published, {
+              'display_name': 'Newer',
+              'nip05': 'alice@example.com',
+            });
+          });
+        }
+
+        for (final restarts in [false, true]) {
+          test('a queued save waits when an earlier attempt saw its tags'
+              '${restarts ? ', also after a restart' : ''}', () async {
+            final newer = kind0(1790000100, 'Newer', tags: relayTags);
+            await queueNip05Save(older);
+            stubRelayRead(
+              () async => (events: [newer], timedOut: false, noRelays: false),
+            );
+            PublishResult publishResult = const PublishFailed();
+            when(
+              () => client.sendProfileAwaitOk(
+                profileContent: any(named: 'profileContent'),
+                tags: any(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).thenAnswer((_) async => publishResult);
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            clearInteractions(client);
+            publishResult = PublishSuccess(event: kind0(1790000200, 'Saved'));
+            final cached = await db.userProfilesDao.getProfile(pubkey);
+            expect(cached?.displayName, 'Newer');
+            expect(cached?.rawTags, isEmpty);
+
+            if (restarts) {
+              repository = ProfileRepository(
+                nostrClient: client,
+                userProfilesDao: db.userProfilesDao,
+                httpClient: _MockHttpClient(),
+                pendingProfileSavesDao: db.pendingProfileSavesDao,
+              );
+            }
+            stubRelayRead(
+              () async => (events: [older], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+          });
+        }
+
+        for (final (:description, :see) in [
+          (
+            description: 'the editor read',
+            see: (Event newer) async {
+              stubRelayRead(
+                () async => (events: [newer], timedOut: false, noRelays: false),
+              );
+              await repository.readProfileForEditing(pubkey: pubkey);
+            },
+          ),
+          (
+            description: 'an editor read before the client knew its key',
+            see: (Event newer) async {
+              when(() => client.publicKey).thenReturn('');
+              stubRelayRead(
+                () async => (events: [newer], timedOut: false, noRelays: false),
+              );
+              await repository.readProfileForEditing(pubkey: pubkey);
+              when(() => client.publicKey).thenReturn(pubkey);
+            },
+          ),
+          (
+            description: 'a batch read',
+            see: (Event newer) async {
+              when(
+                () => client.fetchProfile(pubkey),
+              ).thenAnswer((_) async => newer);
+              await repository.fetchBatchProfiles(pubkeys: [pubkey]);
+            },
+          ),
+        ]) {
+          test('a queued save waits when $description had its tags', () async {
+            final newer = kind0(1790000100, 'Newer', tags: relayTags);
+            await see(newer);
+            final cached = await db.userProfilesDao.getProfile(pubkey);
+            expect(cached?.displayName, 'Newer');
+            expect(cached?.rawTags, isEmpty);
+            await queueNip05Save(newer);
+            stubRelayRead(
+              () async => (events: [older], timedOut: false, noRelays: false),
+            );
+
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+          });
+        }
+
+        test('a save waits when a settings load sees its tags while the save '
+            'reads the relays', () async {
+          final newer = kind0(1790000100, 'Newer', tags: relayTags);
+          // Relay ingestion writes past the repository, tags dropped.
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromNostrEvent(newer),
+          );
+          final saveRead = Completer<_RelayRead>();
+          stubRelayRead(() => saveRead.future);
+          final saving = expectLater(
+            repository.saveProfileEvent(
+              displayName: 'Edited',
+              currentProfile: await db.userProfilesDao.getProfile(pubkey),
+              knownProfileCreatedAt: newer.createdAtDateTime,
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          await pumpEventQueue();
+          expect(relayReads(), 1);
+
+          stubRelayRead(
+            () async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          final load = await repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+          expect(load.profile?.rawTags, relayTags);
+          saveRead.complete(
+            (events: [older], timedOut: false, noRelays: false),
+          );
+
+          await saving;
+          expectNoPublish();
+        });
+
+        test('a hanging indexer holds back neither the settings read nor a '
+            'queued save', () {
+          final newer = kind0(1790000100, 'Newer');
+          fakeAsync((async) {
+            unawaited(cacheAndReadBack(newer));
+            unawaited(queueNip05Save(newer));
+            async.flushMicrotasks();
+            stubRelayRead(
+              () async => (events: [older], timedOut: false, noRelays: false),
+            );
+            when(
+              () => client.queryEvents(
+                any(),
+                tempRelays: any(named: 'tempRelays'),
+                useCache: any(named: 'useCache'),
+              ),
+            ).thenAnswer((_) => Completer<List<Event>>().future);
+
+            FreshProfileRead? read;
+            unawaited(
+              repository
+                  .readProfileForSettingsSave(pubkey: pubkey)
+                  .then((value) => read = value),
+            );
+            async.elapse(const Duration(seconds: 6));
+            expect(read?.conclusive, isTrue);
+            expect(read?.profile?.displayName, 'Newer');
+
+            PendingSaveDriveOutcome? outcome;
+            unawaited(
+              repository
+                  .drivePendingSave(pubkey)
+                  .then((value) => outcome = value),
+            );
+            async.elapse(const Duration(seconds: 6));
+            expect(outcome, PendingSaveDriveOutcome.confirmed);
+          });
+        });
+      });
+
       group(
         'when the relays settle without a profile a full save knows of',
         () {
