@@ -97,42 +97,42 @@ class SplitScreenCellActions extends StatelessWidget {
         child: AnimatedOpacity(
           opacity: isHidden ? 0 : 1,
           duration: const Duration(milliseconds: 150).autoReduceMotion(context),
-          // Takes a tap between the buttons, which the cell would answer.
-          child: GestureDetector(
-            behavior: .translucent,
-            excludeFromSemantics: true,
-            onTap: () {},
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: VineTheme.scrim80,
-                        borderRadius: .circular(_short / 2),
-                      ),
+          // A tap beside the round ends belongs to the cell that shows there,
+          // which can be another one.
+          child: ClipPath.shape(
+            shape: const StadiumBorder(),
+            // Takes a tap between the buttons, which the cell would answer.
+            child: GestureDetector(
+              behavior: .translucent,
+              excludeFromSemantics: true,
+              onTap: () {},
+              child: Stack(
+                children: [
+                  const Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(color: VineTheme.scrim80),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const .all(_padding),
-                  child: Flex(
-                    direction: isRow ? .horizontal : .vertical,
-                    children: [
-                      _ActionButton(
-                        icon: .arrowsClockwise,
-                        label: context.l10n.videoEditorLayoutReplaceClipLabel,
-                        onTap: isHidden ? null : onReplace,
-                      ),
-                      _ActionButton(
-                        icon: .trash,
-                        label: context.l10n.videoEditorLayoutRemoveClipLabel,
-                        onTap: isHidden ? null : onRemove,
-                      ),
-                    ],
+                  Padding(
+                    padding: const .all(_padding),
+                    child: Flex(
+                      direction: isRow ? .horizontal : .vertical,
+                      children: [
+                        _ActionButton(
+                          icon: .arrowsClockwise,
+                          label: context.l10n.videoEditorLayoutReplaceClipLabel,
+                          onTap: isHidden ? null : onReplace,
+                        ),
+                        _ActionButton(
+                          icon: .trash,
+                          label: context.l10n.videoEditorLayoutRemoveClipLabel,
+                          onTap: isHidden ? null : onRemove,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
