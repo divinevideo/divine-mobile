@@ -467,6 +467,26 @@ void main() {
       });
     });
 
+    group('isThreadOnlyReply', () {
+      test('answers for a reply that other rules hide too', () {
+        final (:policy, :video) = _breaking(const {
+          VideoVisibilityRule.blocked,
+          VideoVisibilityRule.threadOnlyReply,
+          VideoVisibilityRule.expired,
+        });
+
+        expect(
+          policy.decide(video, now: _now).hiddenBy,
+          equals(VideoVisibilityRule.blocked),
+        );
+        expect(VideoVisibilityPolicy.isThreadOnlyReply(video), isTrue);
+      });
+
+      test('is false for a video that answers nothing', () {
+        expect(VideoVisibilityPolicy.isThreadOnlyReply(_video()), isFalse);
+      });
+    });
+
     group('isHiddenByLabels', () {
       for (final rule in VideoVisibilityRule.values) {
         final applies = rule == VideoVisibilityRule.contentLabel;

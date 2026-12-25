@@ -24,6 +24,7 @@ import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 class HashtagFeedScreen extends ConsumerStatefulWidget {
   const HashtagFeedScreen({
@@ -151,16 +152,12 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// account immediately (the [blocklistVersionProvider] watch in [build]
   /// re-runs it). Unblocked authors, and videos a changed setting shows again,
   /// reappear via the refetches in [build]. See #4782, #948, #12472.
-  List<VideoEvent> _applyFeedFilters(
-    List<VideoEvent> videos, {
-    bool includeReplyOnly = false,
-  }) {
+  List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
     return ref
         .read(videosRepositoryProvider)
         .applyContentPreferences(
           videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-          includeReplyOnly: includeReplyOnly,
         );
   }
 
@@ -189,13 +186,14 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     // Find WebSocket videos NOT in Funnelcake results (new/real-time videos)
     // Use case-insensitive comparison to prevent duplicates
     final additionalVideos = <VideoEvent>[];
-    final relayCopies = <VideoEvent>[];
     for (final video in webSocketVideos) {
       final isInFunnelcake =
           funnelcakeIds.contains(video.id.toLowerCase()) ||
           (video.vineId != null &&
               funnelcakeIds.contains(video.vineId!.toLowerCase()));
-      (isInFunnelcake ? relayCopies : additionalVideos).add(video);
+      if (!isInFunnelcake) {
+        additionalVideos.add(video);
+      }
     }
 
     // Sort additional videos by local popularity
@@ -204,10 +202,9 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     // Funnelcake's hashtag list has no tags, so only the WebSocket copy can
     // tell that a video is a reply kept in its thread. No other rule counts
     // here: a WebSocket copy can be a repost, and lacks what the server knows.
-    final threadReplies = _applyFeedFilters(
-      relayCopies,
-      includeReplyOnly: true,
-    ).toSet().difference(_applyFeedFilters(relayCopies).toSet());
+    final threadReplies = webSocketVideos
+        .where(VideoVisibilityPolicy.isThreadOnlyReply)
+        .toSet();
 
     // Return Funnelcake videos (already sorted by API) + additional WebSocket
     // videos, with blocked/muted authors removed from both sources.

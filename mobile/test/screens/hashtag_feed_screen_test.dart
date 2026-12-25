@@ -306,6 +306,36 @@ void main() {
         expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
       });
 
+      testWidgets('hides a thread reply that a blocked account reposted', (
+        tester,
+      ) async {
+        final listed = _video('video-1');
+        final kept = _video('video-2');
+        stubVideoVisibility(
+          videosRepository,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isReposterBlocked: (pubkey) => pubkey == 'reposter',
+          ),
+        );
+        when(
+          () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
+        ).thenAnswer(
+          (_) async => HashtagFeedVideosResult.success([listed, kept]),
+        );
+        when(() => hashtagService.getVideosByHashtags(any())).thenReturn([
+          listed.copyWith(
+            eventKind: 34236,
+            rawTags: const {'E': 'root', 'e': 'parent'},
+            reposterPubkey: 'reposter',
+          ),
+        ]);
+
+        await pumpScreen(tester, 'loops');
+
+        final grid = find.byType(ComposableVideoGrid);
+        expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
+      });
+
       for (final (name, relayCopy, policy) in [
         (
           'the server knows from the Vine archive',

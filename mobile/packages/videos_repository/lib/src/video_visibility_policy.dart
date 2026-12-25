@@ -129,6 +129,17 @@ class VideoVisibilityPolicy {
   bool isBlockedOrSourceHidden(VideoEvent video) =>
       isBlocked(video) || _comesFromHiddenSource(video);
 
+  /// Whether [video] names both the root and the parent it answers, and its
+  /// creator did not also share it to feeds, whatever the other rules say.
+  static bool isThreadOnlyReply(VideoEvent video) {
+    if (video.eventKind != EventKind.videoVertical) return false;
+    final tags = video.rawTags;
+    bool names(String tag) => tags[tag]?.isNotEmpty ?? false;
+    return (names('E') || names('A')) &&
+        (names('e') || names('a')) &&
+        tags[videoReplyVisibilityTagName] != videoReplyVisibilityFeedValue;
+  }
+
   /// Whether the content labels on [video] hide it, whatever the other rules
   /// say: which loaded videos go when the viewer withdraws the 18+
   /// confirmation.
@@ -165,7 +176,7 @@ class VideoVisibilityPolicy {
     if (!ignoreBlocks && isBlocked(video)) {
       return _hiddenBy(VideoVisibilityRule.blocked);
     }
-    if (!includeReplyOnly && _isThreadOnlyReply(video)) {
+    if (!includeReplyOnly && isThreadOnlyReply(video)) {
       return _hiddenBy(VideoVisibilityRule.threadOnlyReply);
     }
     if (!video.hasVideo) return _hiddenBy(VideoVisibilityRule.missingMedia);
@@ -208,17 +219,6 @@ class VideoVisibilityPolicy {
 
   bool _comesFromHiddenSource(VideoEvent video) =>
       _isSourceHidden?.call(video) ?? false;
-
-  /// Whether [video] names both the root and the parent it answers, and its
-  /// creator did not also share it to feeds.
-  static bool _isThreadOnlyReply(VideoEvent video) {
-    if (video.eventKind != EventKind.videoVertical) return false;
-    final tags = video.rawTags;
-    bool names(String tag) => tags[tag]?.isNotEmpty ?? false;
-    return (names('E') || names('A')) &&
-        (names('e') || names('a')) &&
-        tags[videoReplyVisibilityTagName] != videoReplyVisibilityFeedValue;
-  }
 
   /// Whether a released app may request [url].
   ///
