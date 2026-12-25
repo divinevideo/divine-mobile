@@ -217,16 +217,24 @@ class _SelectedCellActions extends StatelessWidget {
       );
     });
     if (!isFilled) return const SizedBox.shrink();
+    final cubit = context.read<SplitScreenLayoutCubit>();
+    // Another cell can be tapped just before a button is let go, in the frame
+    // that still shows it.
+    void onThisCell(VoidCallback action) {
+      if (cubit.state.preset != preset) return;
+      if (cubit.state.selectedCellIndex == index) action();
+    }
+
     return SplitScreenCellActions(
       // A finger held on a button lets go of it when another cell is tapped,
-      // rather than removing that cell's clip.
+      // rather than changing that cell.
       key: ValueKey((preset, index)),
       cell: _inFrame(cell, frame),
       frame: frame,
       isWindow: isWindow,
       isHidden: isHidden,
-      onReplace: onReplace,
-      onRemove: context.read<SplitScreenLayoutCubit>().selectedCellCleared,
+      onReplace: () => onThisCell(onReplace),
+      onRemove: () => onThisCell(cubit.selectedCellCleared),
     );
   }
 }

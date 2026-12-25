@@ -126,6 +126,38 @@ void main() {
       );
     }
 
+    testWidgets('picks a tapped neighbour before it is in the middle', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tapAt(const Offset(380, 250));
+      await tester.pump(const Duration(milliseconds: 10));
+
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.sideBySide);
+      await tester.pumpAndSettle();
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.stacked);
+    });
+
+    testWidgets('picks the layout a finger stops at on the way to a tapped '
+        'neighbour', (tester) async {
+      await pump(tester);
+
+      await tester.tapAt(const Offset(380, 250));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      final finger = await tester.startGesture(const Offset(195, 250));
+      await finger.moveBy(const Offset(120, 0));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.preset, layoutAt(tester, 0));
+      expect(layoutAt(tester, 0), isNot(SplitScreenLayoutPreset.stacked));
+    });
+
     testWidgets('hands on a tap on a cell of the layout in the middle', (
       tester,
     ) async {

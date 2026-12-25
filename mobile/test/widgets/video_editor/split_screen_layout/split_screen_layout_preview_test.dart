@@ -400,27 +400,30 @@ void main() {
       expect(cubit.state.selectedCellIndex, 2);
     });
 
-    testWidgets('keeps the clip of a cell tapped while a finger is held on '
-        'the remove button of another', (tester) async {
-      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
-      await tester.pumpAndSettle();
+    for (final isRebuilt in [true, false]) {
+      testWidgets('keeps the clip of a cell tapped while a finger is held on '
+          'the remove button of another ${isRebuilt ? 'until' : 'in'} the next '
+          'frame', (tester) async {
+        final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+        await tester.pumpAndSettle();
 
-      final held = await tester.startGesture(
-        tester.getCenter(
-          find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
-        ),
-      );
-      final other = tester.getRect(
-        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
-      );
-      await tester.tapAt(other.topCenter + const Offset(0, 40));
-      await tester.pump();
-      expect(cubit.state.selectedCellIndex, 1);
-      await held.up();
-      await tester.pumpAndSettle();
+        final held = await tester.startGesture(
+          tester.getCenter(
+            find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
+          ),
+        );
+        final other = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+        );
+        await tester.tapAt(other.topCenter + const Offset(0, 40));
+        if (isRebuilt) await tester.pump();
+        expect(cubit.state.selectedCellIndex, 1);
+        await held.up();
+        await tester.pumpAndSettle();
 
-      expect(cubit.state.cells.take(2), everyElement(isNotNull));
-    });
+        expect(cubit.state.cells.take(2), everyElement(isNotNull));
+      });
+    }
 
     for (final marksCell in [true, false]) {
       testWidgets('reads a filled cell as ${marksCell ? '' : 'not '}selected '

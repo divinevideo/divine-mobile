@@ -119,6 +119,10 @@ class _LayoutsState extends State<_Layouts> {
   static const int _roundsBefore = 1000;
 
   late int _page;
+
+  /// The page a tap brings to the middle, until it is there: the pages passed
+  /// on the way are not picked.
+  int? _target;
   late final PageController _controller;
 
   @override
@@ -146,19 +150,31 @@ class _LayoutsState extends State<_Layouts> {
   SplitScreenLayoutPreset _presetAt(int page) =>
       widget.presets[page % widget.presets.length];
 
-  void _goTo(int page) {
+  Future<void> _goTo(int page) async {
     if (context.reduceMotion) {
       _controller.jumpToPage(page);
       return;
     }
-    _controller.animateToPage(
+    // Picked before it gets there, so Done right after the tap renders it.
+    _pick(page);
+    _target = page;
+    await _controller.animateToPage(
       page,
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
     );
+    if (!mounted || _target != page) return;
+    _target = null;
+    // A finger can stop the layouts on the way, closer to another one.
+    final nearest = _controller.page?.round();
+    if (nearest != null && nearest != page) _pick(nearest);
   }
 
   void _onPageChanged(int page) {
+    if (_target == null) _pick(page);
+  }
+
+  void _pick(int page) {
     final cubit = context.read<SplitScreenLayoutCubit>();
     // An outgoing carousel fading out in AnimatedSwitcher must not jump the
     // clip count back if its swipe settles past the halfway point.
