@@ -4,7 +4,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -63,7 +62,6 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   }
 
   Future<void> _onSaveForLater(BuildContext context, WidgetRef ref) async {
-    final isCollabRoomPost = ref.read(collabRoomPostProvider) != null;
     final notifier = ref.read(videoEditorProvider.notifier);
     final outcome = await notifier.saveDraftForLater(() async {
       await saveToGallery(context, ref);
@@ -105,13 +103,14 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       // removed; awaiting it would mean waiting for the very render the user is
       // walking away from.
       unawaited(notifier.cancelRenderVideo());
-      router.go(VideoFeedPage.pathForIndex(0));
-      // Clear editor state after navigation animation completes (~600ms)
+      // The save already handled its own autosave. A different recording
+      // may own the slot, or the entire editor, by the end of navigation.
+      final current = notifier.currentDraftGuard();
       final publish = ref.read(videoPublishProvider.notifier);
-      Future.delayed(
-        const Duration(milliseconds: 600),
-        () => publish.clearAll(keepAutosavedDraft: isCollabRoomPost),
-      );
+      router.go(VideoFeedPage.pathForIndex(0));
+      Future.delayed(const Duration(milliseconds: 600), () async {
+        if (current()) await publish.clearAll(keepAutosavedDraft: true);
+      });
     }
   }
 
