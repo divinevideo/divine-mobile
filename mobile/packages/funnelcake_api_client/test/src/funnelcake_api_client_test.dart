@@ -1713,6 +1713,53 @@ void main() {
         },
       );
 
+      test(
+        'names the oldest signed time of a page, also on a row dropped for '
+        'no media URL',
+        () async {
+          final row =
+              (jsonDecode(validResponseBody) as List).first
+                  as Map<String, dynamic>;
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(
+              jsonEncode([
+                {...row, 'created_at': 1700000300},
+                {...row, 'created_at': 1700000100, 'video_url': ''},
+                {...row, 'created_at': 1700000200},
+              ]),
+              200,
+            ),
+          );
+
+          final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+          expect(result.oldestCreatedAt, equals(1700000100));
+        },
+      );
+
+      test('names no oldest signed time when no row carries one', () async {
+        final row =
+            (jsonDecode(validResponseBody) as List).first
+                as Map<String, dynamic>;
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode([
+              {...row}..remove('created_at'),
+            ]),
+            200,
+          ),
+        );
+
+        final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+        expect(result.videos, hasLength(1));
+        expect(result.oldestCreatedAt, isNull);
+      });
+
       test('returns videos on successful response', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
