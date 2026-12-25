@@ -30,6 +30,14 @@ final String _video = '2' * 64;
 final String _unrelated = '3' * 64;
 final _stamp = DateTime.utc(2025, 12);
 
+/// The shipped snapshot's stamps carry no time zone.
+final String _manifestStamp = _stamp.toIso8601String().replaceFirst('Z', '');
+
+/// The 2100 expiry released importers stored. A literal, so that changing
+/// [neverExpiresAtUnix] fails these tests.
+const _importedExpiry = 4102444800;
+const _networkExpiry = 2000000000;
+
 String _manifest() => jsonEncode({
   'meta': {'generated_at': '2026-04-18T00:00:00Z'},
   'events': [
@@ -49,11 +57,11 @@ String _manifest() => jsonEncode({
       'pubkey': _author,
       'event_id': _profile,
       'created_at': '2025-11-01T00:00:00Z',
-      'last_fetched': _stamp.toIso8601String(),
+      'last_fetched': _manifestStamp,
     },
   ],
   'metrics': [
-    {'event_id': _video, 'updated_at': _stamp.toIso8601String()},
+    {'event_id': _video, 'updated_at': _manifestStamp},
   ],
 });
 
@@ -64,6 +72,7 @@ void main() {
     late AppDatabase db;
     late _ClassicVinerService classic;
     late String payload;
+    late int assetReads;
     late SharedPreferences preferences;
 
     setUp(() async {
@@ -72,6 +81,7 @@ void main() {
       db = AppDatabase.test(NativeDatabase.memory());
       classic = _ClassicVinerService();
       payload = _manifest();
+      assetReads = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMessageHandler('flutter/assets', (message) async {
             if (message == null ||
@@ -79,6 +89,7 @@ void main() {
                     'assets/seed_data/seed_events.json') {
               return null;
             }
+            assetReads++;
             return ByteData.sublistView(
               Uint8List.fromList(utf8.encode(payload)),
             );
@@ -110,7 +121,7 @@ void main() {
                 tags: '[]',
                 content: '{}',
                 sig: 'b' * 128,
-                expireAt: neverExpiresAtUnix,
+                expireAt: id == _unrelated ? _networkExpiry : _importedExpiry,
                 signatureVerified: false,
               ),
             );
@@ -134,6 +145,7 @@ void main() {
 
     test('fresh installs never import the retired snapshot', () async {
       await run();
+      expect(assetReads, 0);
       expect(await db.nostrEventsDao.getEventCount(), 0);
       expect(await db.select(db.userProfiles).get(), isEmpty);
       expect(await db.select(db.videoMetrics).get(), isEmpty);
@@ -142,11 +154,24 @@ void main() {
 
     test('upgrade removes only the bundled revisions and metrics', () async {
       await populate();
+      await db
+          .into(db.videoMetrics)
+          .insert(VideoMetricRow(eventId: _unrelated, updatedAt: _stamp));
       expect(await db.nostrEventsDao.getEventCount(), 3);
       await run();
       expect((await db.select(db.nostrEvents).getSingle()).id, _unrelated);
       expect(await db.select(db.userProfiles).get(), isEmpty);
-      expect(await db.select(db.videoMetrics).get(), isEmpty);
+      expect(
+        (await db.select(db.videoMetrics).getSingle()).eventId,
+        _unrelated,
+      );
+      expect(classic.imported, isTrue);
+    });
+
+    test('later launches still import curated profiles', () async {
+      await run();
+      classic.imported = false;
+      await run();
       expect(classic.imported, isTrue);
     });
 
@@ -178,12 +203,31 @@ void main() {
       },
     );
 
+    test(
+      'an asset of the wrong shape does not stop curated profiles',
+      () async {
+        await populate();
+        payload = '[]';
+        await run();
+        expect(classic.imported, isTrue);
+        expect(await db.nostrEventsDao.getEventCount(), 3);
+      },
+    );
+
     test('removes a leftover projection even after event eviction', () async {
       await populate();
       await db.delete(db.nostrEvents).go();
       await run();
       expect(await db.select(db.userProfiles).get(), isEmpty);
       expect(await db.select(db.videoMetrics).get(), isEmpty);
+    });
+
+    test('removes a profile left over on its own', () async {
+      await populate();
+      await db.delete(db.nostrEvents).go();
+      await db.delete(db.videoMetrics).go();
+      await run();
+      expect(await db.select(db.userProfiles).get(), isEmpty);
     });
 
     test('keeps a newer revision from the same author', () async {
@@ -241,6 +285,46 @@ void main() {
         expect(await db.nostrEventsDao.getEventCount(), 3);
       },
     );
+
+    // The projection stamps move 15 hours, just outside the 14-hour window.
+    for (final (refreshed, update, kept) in [
+      (
+        'profile event',
+        "UPDATE event SET signature_verified = 1 WHERE id = '$_profile'",
+        _profile,
+      ),
+      (
+        'video event',
+        "UPDATE event SET expire_at = $_networkExpiry WHERE id = '$_video'",
+        _video,
+      ),
+      (
+        'cached profile',
+        'UPDATE user_profiles SET last_fetched = last_fetched + 54000',
+        _profile,
+      ),
+      (
+        'metrics row',
+        'UPDATE video_metrics SET updated_at = updated_at - 54000',
+        _video,
+      ),
+    ]) {
+      test('a refreshed $refreshed stays while the rest is removed', () async {
+        await populate();
+        await db.customStatement(update);
+        await run();
+        final events = await db.select(db.nostrEvents).get();
+        expect(events.map((e) => e.id), unorderedEquals([kept, _unrelated]));
+        expect(
+          await db.select(db.userProfiles).get(),
+          hasLength(kept == _profile ? 1 : 0),
+        );
+        expect(
+          await db.select(db.videoMetrics).get(),
+          hasLength(kept == _video ? 1 : 0),
+        );
+      });
+    }
 
     test('rolls back, retries and leaves later writes alone', () async {
       await populate();
