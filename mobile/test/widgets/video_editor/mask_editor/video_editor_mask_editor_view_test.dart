@@ -842,6 +842,74 @@ void main() {
         expect(changes.last, sliding);
       });
 
+      testWidgets('comes back as it was at every keyframe when only the '
+          'corners of another shape were changed', (tester) async {
+        final sliding = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 2),
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .singleWhere(
+              (slider) => slider.semanticLabel!.startsWith(
+                l10n.videoEditorShapeMaskCornersLabel,
+              ),
+            )
+            .onChanged!(0.5);
+        await tester.pump();
+        expect(changes.last!.cornerRadius, 0.5);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last, sliding);
+      });
+
+      testWidgets('grows by a pinch where it is nothing right beside a '
+          'keyframe', (tester) async {
+        const playhead = Duration(milliseconds: 40);
+        final springing = square.withKeyframes(const [
+          LayerMaskKeyframe(
+            time: Duration.zero,
+            size: Size(0.8, 0.8),
+            curve: AnimationCurve.elasticInOut,
+          ),
+          LayerMaskKeyframe(
+            time: Duration(milliseconds: 70),
+            size: Size(0.05, 0.05),
+          ),
+        ]);
+        expect(springing.at(playhead).size, Size.zero);
+        await tester.pumpWidget(
+          buildEditor(initialMask: springing, keyframeTime: playhead),
+        );
+        await tester.pump();
+
+        final first = await tester.startGesture(const Offset(180, 300));
+        final second = await tester.startGesture(const Offset(220, 300));
+        await tester.pump();
+        for (var step = 1; step <= 4; step++) {
+          await second.moveBy(const Offset(20, 0));
+          await tester.pump();
+        }
+        await first.up();
+        await second.up();
+        await tester.pump();
+
+        final grown = changes.last!;
+        expect(grown.at(playhead).size.shortestSide, greaterThan(0.05));
+        expect(grown.keyframes, hasLength(3));
+        expect(grown.keyframes.first, springing.keyframes.first);
+        expect(grown.keyframes.last, springing.keyframes.last);
+      });
+
       testWidgets('is drawn onto the item at every keyframe', (tester) async {
         final sliding = const LayerMask(shape: LayerMaskShape.heart)
             .withKeyframes(const [

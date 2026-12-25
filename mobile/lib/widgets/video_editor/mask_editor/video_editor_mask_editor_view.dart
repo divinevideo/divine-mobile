@@ -344,7 +344,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       mask.withKeyframeAt(
         widget.keyframeTime,
         geometry: shown,
-        tolerance: VideoEditorConstants.keyframeTolerance,
+        // Exactly there where the mask is nothing: changing a keyframe next to
+        // it could leave it so.
+        tolerance: isCollapsedEditorMask(mask.at(widget.keyframeTime))
+            ? Duration.zero
+            : VideoEditorConstants.keyframeTolerance,
       ),
     );
   }
@@ -398,11 +402,16 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     if (reshaped) _keepOnItem();
   }
 
-  /// Whether nothing but the inversion changed since picking another shape than
-  /// the custom one, which leaves its geometry and keyframes to go back to.
+  /// Whether nothing but the inversion and the corners changed since picking
+  /// another shape than the custom one, which leaves its geometry and keyframes
+  /// to go back to.
   bool get _isOnlySwitched =>
       _switchedMask != null &&
-      _mask == _switchedMask?.copyWith(invert: _mask?.invert);
+      _mask ==
+          _switchedMask?.copyWith(
+            invert: _mask?.invert,
+            cornerRadius: _mask?.cornerRadius,
+          );
 
   /// Shows [next], another shape picked for the mask.
   void _switchTo(LayerMask next) {
