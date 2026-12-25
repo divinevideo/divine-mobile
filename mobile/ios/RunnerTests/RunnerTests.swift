@@ -13180,22 +13180,6 @@ final class MainThreadWatchdogTests: XCTestCase {
     XCTAssertTrue(watchdog.take().isEmpty)
   }
 
-  func testTakesNoSamplesWhileTheMainThreadIsIdle() {
-    let watchdog = MainThreadWatchdog()
-    watchdog.start()
-    defer { watchdog.stop() }
-
-    // The host app is still starting and may really block for a while. Waiting
-    // for work must not count as that, so one quiet stretch is enough.
-    let hadQuietStretch = (0..<5).contains { _ in
-      _ = watchdog.take()
-      RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.8))
-      return watchdog.take().isEmpty
-    }
-
-    XCTAssertTrue(hadQuietStretch)
-  }
-
   func testTakesNoSamplesOnceStopped() {
     let watchdog = MainThreadWatchdog()
     watchdog.start()

@@ -62,6 +62,8 @@ internal class MainThreadWatchdog(
 
         /** Ten seconds' worth. The first samples of a longer hang are kept. */
         const val MAXIMUM_SAMPLES = 20
+
+        /** Dart knows this limit too: `MainThreadSample.maximumFrames`. */
         const val MAXIMUM_FRAMES = 1024
     }
 }

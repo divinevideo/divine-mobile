@@ -1,6 +1,7 @@
 // ABOUTME: Verifies which hangs are logged, with their screen and stacks.
 // ABOUTME: Blocks the fake main thread by moving the clock without its timers.
 
+import 'dart:async';
 import 'dart:ui' show FrameTiming, TimingsCallback;
 
 import 'package:clock/clock.dart';
@@ -46,6 +47,7 @@ class _FakeTimings implements FrameTimingsSource {
 class _FakeStacks implements MainThreadStacks {
   List<MainThreadSample> samples = [];
   bool watching = false;
+  Duration delay = Duration.zero;
 
   @override
   Future<void> start() async => watching = true;
@@ -54,7 +56,15 @@ class _FakeStacks implements MainThreadStacks {
   Future<void> stop() async => watching = false;
 
   @override
-  Future<List<MainThreadSample>> take() async => samples;
+  Future<List<MainThreadSample>> take() async {
+    if (delay > Duration.zero) {
+      final answered = Completer<void>();
+      final timer = Timer(delay, answered.complete);
+      await answered.future;
+      timer.cancel();
+    }
+    return samples;
+  }
 }
 
 MainThreadSample _sample(int ageMs, List<String> frames) => MainThreadSample(
@@ -68,13 +78,15 @@ void main() {
     late _FakeStacks stacks;
     late AppHangMonitor monitor;
     late Clock stopwatchClock;
+    late String screen;
 
     setUp(() async {
       await LogCaptureService().clearAllLogs();
       timings = _FakeTimings();
       stacks = _FakeStacks();
+      screen = 'conversation';
       monitor = AppHangMonitor(
-        currentScreen: () => 'conversation',
+        currentScreen: () => screen,
         stacks: stacks,
         timings: timings,
         stopwatch: () => stopwatchClock.stopwatch(),
@@ -203,6 +215,26 @@ void main() {
         );
       });
 
+      test('show one sample as a moment, not as what lasted', () {
+        stacks.samples = [
+          _sample(200, ['sort', 'main']),
+        ];
+        watch((async) => hang(async, 1500));
+
+        expect(stackLines(), ['Blocked in, at 1300 ms: sort < main']);
+      });
+
+      test('are not compared once they lost their outermost frames', () {
+        final cut = [
+          for (var i = 0; i < MainThreadSample.maximumFrames; i++) 'build',
+        ];
+        stacks.samples = [_sample(4200, cut), _sample(3700, cut)];
+        watch(hang);
+
+        expect(stackLines(), hasLength(2));
+        expect(stackLines(), everyElement(startsWith('Blocked in, at ')));
+      });
+
       test('are left out soon after others, except for a longer hang', () {
         stacks.samples = [
           _sample(200, ['main']),
@@ -219,6 +251,46 @@ void main() {
 
         expect(stackLines(), hasLength(3));
         expect(logged(), hasLength(7));
+      });
+
+      test('are logged for a shorter hang on another screen', () {
+        stacks.samples = [
+          _sample(200, ['main']),
+        ];
+        watch((async) {
+          screen = 'home';
+          hang(async, 6000);
+          screen = 'conversation';
+          hang(async, 4500);
+        });
+
+        expect(stackLines(), hasLength(2));
+      });
+
+      test('are logged after a hang that had none', () {
+        watch((async) {
+          hang(async, 2000);
+          stacks.samples = [
+            _sample(200, ['main']),
+          ];
+          hang(async, 1500);
+        });
+
+        expect(stackLines(), hasLength(1));
+      });
+
+      test('leaves out samples from after the hang', () {
+        stacks
+          ..samples = [
+            _sample(1000, ['later']),
+          ]
+          ..delay = const Duration(seconds: 2);
+        watch((async) {
+          hang(async, 2000);
+          async.elapse(const Duration(seconds: 2));
+        });
+
+        expect(logged(), hasLength(1));
       });
 
       test('leaves out samples from before the hang', () {

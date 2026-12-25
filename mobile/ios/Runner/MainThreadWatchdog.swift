@@ -19,7 +19,8 @@ final class MainThreadWatchdog {
   /// Ten seconds' worth. The first samples of a longer hang are kept.
   static let maximumSamples = 20
   /// Building or laying out a deep widget tree nests hundreds of calls, and
-  /// comparing samples needs their outermost ones.
+  /// comparing samples needs their outermost ones. Dart knows this limit too:
+  /// `MainThreadSample.maximumFrames`.
   static let maximumFrames = 1024
 
   private struct Sample {
@@ -79,18 +80,19 @@ final class MainThreadWatchdog {
     let taken = samples
     samples = []
     lock.unlock()
-    let now = DispatchTime.now().uptimeNanoseconds
     var names: [UInt: String] = [:]
-    return taken.map { sample in
-      [
-        "age_ms": Int((now - sample.takenAt) / 1_000_000),
-        "frames": sample.addresses.map { address -> String in
-          if let name = names[address] { return name }
-          let name = Self.describe(address)
-          names[address] = name
-          return name
-        },
-      ]
+    let stacks = taken.map { sample in
+      sample.addresses.map { address -> String in
+        if let name = names[address] { return name }
+        let name = Self.describe(address)
+        names[address] = name
+        return name
+      }
+    }
+    // Read last, or the ages would leave out the time the names took.
+    let now = DispatchTime.now().uptimeNanoseconds
+    return zip(taken, stacks).map { sample, frames in
+      ["age_ms": Int((now - sample.takenAt) / 1_000_000), "frames": frames]
     }
   }
 

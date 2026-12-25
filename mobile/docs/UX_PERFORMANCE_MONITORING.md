@@ -221,8 +221,8 @@ nothing to Firebase and does not run on the web.
 | Line | Meaning |
 | --- | --- |
 | `Main thread blocked for 4500 ms from <time> on conversation` | Nothing on the main thread ran: no touches, no Dart, no new frames. The true length is up to 250 ms more |
-| `Blocked in, all 8 samples: a < b < c` | The calls that lasted the whole hang, innermost first. Start with `a`. If only the run loop is left here, the hang was several calls in a row |
-| `Blocked in, at 550 ms: d < e` | What ran inside those calls at that moment, for up to three moments from start to end. `…` stands for frames left out |
+| `Blocked in, all 8 samples: a < b < c` | The calls every sample was inside, innermost first. Start with `a`: it is the call that lasted. If only the run loop is left here, the hang was several calls in a row |
+| `Blocked in, at 550 ms: d < e` | What ran inside those calls at that moment, for up to three moments. Without the line above, the whole stack at that moment. `…` stands for frames left out |
 | `Drawing blocked: one frame took 900 ms on the raster thread` | The main thread was free, but the screen could not update. The engine reports frame timings up to a second late |
 
 Not every hang gets every line:
@@ -232,7 +232,9 @@ Not every hang gets every line:
   inactive, such as behind a system prompt.
 - The main thread is sampled every half second and first after 0.5 to 1 second,
   so a short hang can have no stacks. Only iOS and Android take them.
-- For five minutes after a hang with stacks, only a longer hang gets its own.
+- Samples cover the first ten seconds of a hang.
+- For five minutes after a hang with stacks, only a longer hang on the same
+  screen gets its own.
 
 A freeze without any of these lines may be a slow load instead: look for
 `PERF: conversation — visible: 12ms, data: 4100ms` in the same log.
@@ -248,8 +250,9 @@ atos -arch arm64 -o App.framework.dSYM/Contents/Resources/DWARF/App -offset 0x1a
 Code installed by a Shorebird patch is not in those dSYMs. iPhones hide the
 names of most system functions, so `UIKitCore+0x…` often has none. Look it up
 the same way in Xcode's copy of that iOS build, under
-`~/Library/Developer/Xcode/iOS DeviceSupport`; an exported log names the build
-in its `Platform:` line.
+`~/Library/Developer/Xcode/iOS DeviceSupport`, with `-arch arm64e` if
+`lipo -archs` lists that for the file. An exported log names the build in its
+`Platform:` line.
 
 **Android stacks show Java and Kotlin only.** A hang in Dart code shows the
 Flutter call that entered it, or the message queue, but not the Dart function.

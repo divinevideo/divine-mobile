@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 class MainThreadSample {
   const MainThreadSample({required this.age, required this.frames});
 
+  /// The most frames the native watchdogs keep. A stack this long has lost its
+  /// outermost ones.
+  static const maximumFrames = 1024;
+
   /// How long ago the sample was taken.
   final Duration age;
 

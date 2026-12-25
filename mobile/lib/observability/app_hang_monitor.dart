@@ -41,7 +41,7 @@ class AppHangMonitor {
   static const checkInterval = Duration(milliseconds: 250);
 
   /// Stacks are long, and a bug report has room for few. Within this time of
-  /// the last ones, only a longer hang gets its own.
+  /// a screen's last ones, only a longer hang there gets its own.
   static const stacksInterval = Duration(minutes: 5);
 
   static const _maximumSamples = 3;
@@ -60,8 +60,7 @@ class AppHangMonitor {
 
   Timer? _timer;
   late Stopwatch _sinceCheck;
-  Stopwatch? _sinceStacks;
-  Duration _lastWithStacks = Duration.zero;
+  final _lastStacks = <String, ({Stopwatch since, Duration blocked})>{};
 
   /// Watches only in the foreground: the system holds back a background app's
   /// timers, which would look like a hang.
@@ -87,33 +86,38 @@ class AppHangMonitor {
     _sinceCheck.reset();
     final blocked = gap - checkInterval;
     if (blocked < threshold) return;
+    final screen = _screen();
     final startedAt = clock.now().toUtc().subtract(blocked);
     _log(
       'Main thread blocked for ${blocked.inMilliseconds} ms '
-      'from ${startedAt.toIso8601String()} on ${_screen()}',
+      'from ${startedAt.toIso8601String()} on $screen',
     );
-    final sinceStacks = _sinceStacks?.elapsed;
-    if (sinceStacks != null &&
-        sinceStacks < stacksInterval &&
-        blocked <= _lastWithStacks) {
+    if (_lastStacks[screen] case final last?
+        when last.since.elapsed < stacksInterval && blocked <= last.blocked) {
       return;
     }
-    _sinceStacks = _stopwatch()..start();
-    _lastWithStacks = blocked;
-    _detach(_logStacks(gap), 'log main thread stacks');
+    _detach(_logStacks(gap, blocked, screen), 'log main thread stacks');
   }
 
-  Future<void> _logStacks(Duration gap) async {
+  Future<void> _logStacks(
+    Duration gap,
+    Duration blocked,
+    String screen,
+  ) async {
     final sinceEnd = _stopwatch()..start();
     final samples = await _stacks.take();
-    // An older sample belongs to a stall too short to be logged.
+    // An older sample belongs to a stall too short to be logged, a newer one
+    // to work that held up the answer.
     final stacks = [
       for (final sample in samples)
         if (gap + sinceEnd.elapsed - sample.age case final offset
-            when !offset.isNegative && sample.frames.isNotEmpty)
+            when !offset.isNegative &&
+                offset <= gap &&
+                sample.frames.isNotEmpty)
           (offset: offset, frames: sample.frames),
     ];
     if (stacks.isEmpty) return;
+    _lastStacks[screen] = (since: _stopwatch()..start(), blocked: blocked);
     final shared = _sharedCallers([for (final stack in stacks) stack.frames]);
     final first = stacks.first.frames;
     if (shared > 0) {
@@ -136,8 +140,13 @@ class AppHangMonitor {
   ///
   /// A caller that is still waiting keeps its return address, so the innermost
   /// shared frame is the call that lasted. The frames inside it differ from
-  /// sample to sample even when it is one long call.
+  /// sample to sample even when it is one long call. One sample cannot tell
+  /// what lasted, and neither can stacks that lost their outermost frames.
   static int _sharedCallers(List<List<String>> stacks) {
+    if (stacks.length < 2 ||
+        stacks.any((s) => s.length >= MainThreadSample.maximumFrames)) {
+      return 0;
+    }
     final first = stacks.first;
     var shared = 0;
     while (stacks.every(
