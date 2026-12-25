@@ -418,6 +418,25 @@ void main() {
         await tester.pump();
       });
 
+      testWidgets('is not made under a color picker opened after Done, while '
+          'the layouts still move', (tester) async {
+        await pumpFilled(tester);
+        await tester.tap(find.text(l10n.videoEditorChromaKeyBackgroundColor));
+        await tester.pumpAndSettle();
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.tap(anyColor());
+        await tester.pump();
+        expect(layoutCubit.state.isApplying, isFalse);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(layoutCubit.state.status, SplitScreenLayoutStatus.editing);
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.stacked);
+      });
+
       testWidgets('is made when the layouts were changed on the way to '
           'another one', (tester) async {
         final rendered = Completer<DivineVideoClip>();
@@ -467,6 +486,51 @@ void main() {
         expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
           'a',
           'recorded',
+        ]);
+      });
+
+      testWidgets('stays when a recording for it comes in while another cell '
+          'is given a clip', (tester) async {
+        final recording = Completer<List<DivineVideoClip>?>();
+        await pumpFilled(
+          tester,
+          recordWithCamera: (
+            context, {
+            required cellAspectRatio,
+            required cellShape,
+            required maxClips,
+          }) => recording.future,
+        );
+        layoutCubit
+          ..clipsPicked([_clip('b')], cellIndex: 1)
+          ..cellSelected(0);
+        await mark(tester);
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorCameraLabel));
+        await tester.pumpAndSettle();
+
+        await tester.tapAt(
+          tester
+                  .getRect(
+                    find.bySemanticsLabel(
+                      l10n.videoEditorLayoutCellSemanticLabel('2'),
+                    ),
+                  )
+                  .bottomCenter -
+              const Offset(0, 40),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        recording.complete([_clip('recorded')]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'recorded',
+          'picked',
         ]);
       });
 

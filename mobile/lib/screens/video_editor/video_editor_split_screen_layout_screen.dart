@@ -216,7 +216,9 @@ class _VideoEditorSplitScreenLayoutViewState
     _isMoving = isMoving;
     if (isMoving || !_appliesOnceStill) return;
     _appliesOnceStill = false;
-    _apply();
+    // Whatever was opened since Done was tapped goes on instead: the finished
+    // layout closes the topmost route, which must be this one.
+    if (ModalRoute.of(context)?.isCurrent ?? true) _apply();
   }
 
   void _apply() => runDetached(
@@ -246,7 +248,10 @@ class _VideoEditorSplitScreenLayoutViewState
   void _chooseSource() {
     // A finger already down when Done was tapped gets here past the overlay.
     // The finished layout closes the topmost route, which must be this one.
-    if (context.read<SplitScreenLayoutCubit>().state.isApplying) return;
+    final state = context.read<SplitScreenLayoutCubit>().state;
+    if (state.isApplying) return;
+    // A recording that comes in while the sheet is open moves the selection.
+    final cellIndex = state.selectedCellIndex;
     runDetached(
       VineBottomSheetActionMenu.show(
         context: context,
@@ -254,12 +259,12 @@ class _VideoEditorSplitScreenLayoutViewState
           VineBottomSheetActionData(
             iconPath: DivineIconName.images.assetPath,
             label: context.l10n.videoEditorLibraryLabel,
-            onTap: () => _fillSelectedCell(widget.pickFromLibrary),
+            onTap: () => _fillCell(cellIndex, widget.pickFromLibrary),
           ),
           VineBottomSheetActionData(
             iconPath: DivineIconName.camera.assetPath,
             label: context.l10n.videoEditorCameraLabel,
-            onTap: () => _fillSelectedCell(widget.recordWithCamera),
+            onTap: () => _fillCell(cellIndex, widget.recordWithCamera),
           ),
         ],
       ),
@@ -285,26 +290,29 @@ class _VideoEditorSplitScreenLayoutViewState
     }
   }
 
-  /// Opens [picker] for the selected cell and puts what comes back into the
+  /// Opens [picker] for the cell at [index] and puts what comes back into the
   /// layout, telling the user when some of it found no empty cell.
-  Future<void> _fillSelectedCell(SplitScreenCellPicker picker) async {
+  Future<void> _fillCell(int index, SplitScreenCellPicker picker) async {
     final cubit = context.read<SplitScreenLayoutCubit>();
     final state = cubit.state;
-    if (state.isApplying) return;
+    if (state.isApplying || index >= state.preset.cellCount) return;
+    final request = cubit.clipsRequested();
     final clips = await picker(
       context,
       cellAspectRatio: splitScreenCellAspectRatio(
-        state.cellRects[state.selectedCellIndex],
+        state.cellRects[index],
         state.frameAspectRatio,
       ),
-      cellShape: state.cellShapes[state.selectedCellIndex],
-      maxClips: state.pickableClipCount,
+      cellShape: state.cellShapes[index],
+      maxClips: state.pickableClipCountFor(index),
     );
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
-    // Another cell can be tapped while a recording is still being processed.
+    // Another cell can be tapped, or this one filled, while a recording is
+    // still being processed.
     final leftOver = cubit.clipsPicked(
       clips,
-      cellIndex: state.selectedCellIndex,
+      cellIndex: index,
+      request: request,
     );
     if (!mounted) return;
     setState(() => _marksCell = false);

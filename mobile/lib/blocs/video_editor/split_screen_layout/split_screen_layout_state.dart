@@ -22,6 +22,7 @@ class SplitScreenLayoutCell extends Equatable {
     required this.clip,
     this.alignment = Alignment.center,
     this.zoom = 1,
+    this.request = 0,
   });
 
   /// The clip as it was picked.
@@ -34,6 +35,10 @@ class SplitScreenLayoutCell extends Equatable {
   /// How far the cell is zoomed into the clip, from 1 — the frame just
   /// covering the cell — up to [SplitScreenLayoutGeometry.maxZoom].
   final double zoom;
+
+  /// Which request for clips filled the cell, counted by
+  /// [SplitScreenLayoutState.requestCount].
+  final int request;
 
   /// How long the cell plays in the layout. A stop-motion set shorter than
   /// the shortest assembly is looped up to it when it is assembled — see
@@ -52,10 +57,11 @@ class SplitScreenLayoutCell extends Equatable {
         clip: clip,
         alignment: alignment ?? this.alignment,
         zoom: zoom ?? this.zoom,
+        request: request,
       );
 
   @override
-  List<Object?> get props => [clip, alignment, zoom];
+  List<Object?> get props => [clip, alignment, zoom, request];
 }
 
 class SplitScreenLayoutState extends Equatable {
@@ -67,6 +73,7 @@ class SplitScreenLayoutState extends Equatable {
     this.gap = 0,
     this.cells = const [null, null, null, null],
     this.selectedCellIndex = 0,
+    this.requestCount = 0,
     this.status = SplitScreenLayoutStatus.editing,
     this.applyRenderId,
     this.applyStep = 0,
@@ -98,6 +105,10 @@ class SplitScreenLayoutState extends Equatable {
   /// The cell the next clip goes into, always one of [preset]'s.
   final int selectedCellIndex;
 
+  /// How many times clips were asked for. A recording can still be processed
+  /// while the next clip is picked, so they need not come in that order.
+  final int requestCount;
+
   final SplitScreenLayoutStatus status;
 
   /// Progress-stream key of the render in flight while [status] is
@@ -128,14 +139,15 @@ class SplitScreenLayoutState extends Equatable {
   /// The cell [selectedCellIndex] points at, or `null` when it is empty.
   SplitScreenLayoutCell? get selectedCell => cells[selectedCellIndex];
 
-  /// How many clips one pick can place: one for the selected cell, whether
-  /// it is filled or not, and one for each other empty cell — those of the
-  /// bigger layouts included, where clips wait until the user switches.
-  int get pickableClipCount =>
+  /// How many clips one pick for the cell at [cellIndex] can place: one for
+  /// that cell, whether it is filled or not, and one for each other empty cell
+  /// — those of the bigger layouts included, where clips wait until the user
+  /// switches.
+  int pickableClipCountFor(int cellIndex) =>
       1 +
       [
         for (final (index, cell) in cells.indexed)
-          if (index != selectedCellIndex && cell == null) index,
+          if (index != cellIndex && cell == null) index,
       ].length;
 
   /// Whether any cell holds a clip, which is what a layout needs to be placed.
@@ -152,6 +164,7 @@ class SplitScreenLayoutState extends Equatable {
     Color? borderColor,
     List<SplitScreenLayoutCell?>? cells,
     int? selectedCellIndex,
+    int? requestCount,
     SplitScreenLayoutStatus? status,
     String? applyRenderId,
     bool clearApplyRenderId = false,
@@ -167,6 +180,7 @@ class SplitScreenLayoutState extends Equatable {
       borderColor: borderColor ?? this.borderColor,
       cells: cells ?? this.cells,
       selectedCellIndex: selectedCellIndex ?? this.selectedCellIndex,
+      requestCount: requestCount ?? this.requestCount,
       status: status ?? this.status,
       applyRenderId: clearApplyRenderId
           ? null
@@ -186,6 +200,7 @@ class SplitScreenLayoutState extends Equatable {
     borderColor,
     cells,
     selectedCellIndex,
+    requestCount,
     status,
     applyRenderId,
     applyStep,

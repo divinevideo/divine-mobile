@@ -134,6 +134,89 @@ void main() {
         expect(cubit.state.selectedCellIndex, 1);
         addTearDown(cubit.close);
       });
+
+      test('puts a clip into a cell the layout has stopped showing', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.grid)
+          ..clipsPicked([_clip('a'), _clip('b')])
+          ..cellSelected(3)
+          ..presetSelected(SplitScreenLayoutPreset.sideBySide);
+        addTearDown(cubit.close);
+
+        final leftOver = cubit.clipsPicked([_clip('recorded')], cellIndex: 3);
+
+        expect(leftOver, 0);
+        expect(cubit.state.cells.map((cell) => cell?.clip.id), [
+          'a',
+          'b',
+          null,
+          'recorded',
+        ]);
+        expect(cubit.state.selectedCellIndex, 1);
+      });
+
+      test('keeps what was picked later than a recording that comes in '
+          'last', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final recording = cubit.clipsRequested();
+        final pick = cubit.clipsRequested();
+
+        cubit
+          ..clipsPicked([_clip('picked')], cellIndex: 0, request: pick)
+          ..clipsPicked(
+            [_clip('recorded')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'picked',
+          'recorded',
+        ]);
+      });
+
+      test('replaces a recording with one asked for later', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final first = cubit.clipsRequested();
+        final second = cubit.clipsRequested();
+
+        cubit
+          ..clipsPicked([_clip('first')], cellIndex: 0, request: first)
+          ..clipsPicked([_clip('second')], cellIndex: 0, request: second);
+
+        expect(cubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'second',
+          null,
+        ]);
+      });
+
+      test('reports a late recording when every cell is taken', () {
+        final cubit = renders.cubit();
+        addTearDown(cubit.close);
+        final recording = cubit.clipsRequested();
+        cubit.clipsPicked(
+          [
+            for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+          ],
+          request: cubit.clipsRequested(),
+        );
+
+        final leftOver = cubit.clipsPicked(
+          [_clip('recorded')],
+          cellIndex: 0,
+          request: recording,
+        );
+
+        expect(leftOver, 1);
+        expect(cubit.state.cells.map((cell) => cell?.clip.id), [
+          'a',
+          'b',
+          'c',
+          'd',
+        ]);
+      });
     });
 
     group('presetSelected', () {
@@ -200,25 +283,24 @@ void main() {
       });
     });
 
-    group('pickableClipCount', () {
-      test('counts the selected cell and every other empty one', () {
+    group('pickableClipCountFor', () {
+      test('counts the cell and every other empty one', () {
         final cubit = renders.cubit()
           ..presetSelected(SplitScreenLayoutPreset.grid)
-          ..clipsPicked([_clip('a')])
-          ..cellSelected(0);
+          ..clipsPicked([_clip('a')]);
 
-        expect(cubit.state.pickableClipCount, 4);
-
-        cubit.cellSelected(2);
-
-        expect(cubit.state.pickableClipCount, 3);
+        expect(cubit.state.pickableClipCountFor(0), 4);
+        expect(cubit.state.pickableClipCountFor(2), 3);
         addTearDown(cubit.close);
       });
 
       test('counts the cells only a bigger layout shows', () {
         final cubit = renders.cubit();
 
-        expect(cubit.state.pickableClipCount, cubit.state.cells.length);
+        expect(
+          cubit.state.pickableClipCountFor(0),
+          cubit.state.cells.length,
+        );
         addTearDown(cubit.close);
       });
 
