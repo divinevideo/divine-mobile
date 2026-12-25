@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
@@ -53,6 +54,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/app_shell.dart';
+import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -66,6 +68,7 @@ import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/services/geo_blocking_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
@@ -79,6 +82,7 @@ import 'package:openvine/widgets/video_feed_item/inline_comment_composer_bar.dar
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/reel_dm_reply_bar.dart';
+import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -186,6 +190,10 @@ final _eligibilityProvider = NotifierProvider<_Eligibility, bool>(
 class MockFullscreenFeedBloc
     extends MockBloc<FullscreenFeedEvent, FullscreenFeedState>
     implements FullscreenFeedBloc {}
+
+class _MockBackgroundPublishBloc
+    extends MockBloc<BackgroundPublishEvent, BackgroundPublishState>
+    implements BackgroundPublishBloc {}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
@@ -2804,6 +2812,242 @@ void main() {
           startsWith('Failed to open comments from fullscreen feed: '),
         );
         expect(failures.single.message, contains('tracker unavailable'));
+      });
+    });
+
+    group('comments panel', () {
+      /// The iPhone Duo's inner display in landscape.
+      const duoLandscape = Size(951, 669);
+      const homeIndicator = 34.0;
+
+      /// The column down its right edge that holds the status bar.
+      const statusBarColumn = 84.0;
+
+      Finder composer({bool skipOffstage = true}) => find.descendant(
+        of: find.byType(
+          InlineCommentComposerBar,
+          skipOffstage: skipOffstage,
+        ),
+        matching: find.byType(EditableText, skipOffstage: skipOffstage),
+        skipOffstage: skipOffstage,
+      );
+
+      Future<void> pumpReel(WidgetTester tester) async {
+        tester.view.physicalSize = duoLandscape;
+        tester.view.devicePixelRatio = 1;
+        const insets = FakeViewPadding(
+          right: statusBarColumn,
+          bottom: homeIndicator,
+        );
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        addTearDown(tester.view.reset);
+        final nativePlayer = _NativePlayerHarness(tester)..install();
+        addTearDown(nativePlayer.dispose);
+        final nostr = createMockNostrService();
+        when(() => nostr.unsubscribe(any())).thenAnswer((_) async {});
+        // The comments show video replies still being published.
+        final publish = _MockBackgroundPublishBloc();
+        when(() => publish.state).thenReturn(const BackgroundPublishState());
+        addTearDown(publish.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(count: 1),
+            ),
+            mockAuthService: createMockAuthService(
+              authState: AuthState.authenticated,
+              currentPublicKeyHex: testPubkey,
+            ),
+            mockNostrService: nostr,
+            additionalOverrides: [
+              pendingActionServiceProvider.overrideWithValue(null),
+            ],
+            wrapContent: (child) => AdaptiveLayoutScope(
+              child: BlocProvider<BackgroundPublishBloc>.value(
+                value: publish,
+                child: child,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      CommentsPanelCubit panelOf(WidgetTester tester) =>
+          CommentsPanelScope.maybeOf(tester.element(find.byType(FeedVideos)))!;
+
+      Future<void> openPanel(WidgetTester tester) async {
+        unawaited(
+          panelOf(tester).open(
+            CommentsPanelRequest(video: createTestVideos(count: 1).single),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      testWidgets('has the only comment field while it is open', (
+        tester,
+      ) async {
+        await pumpReel(tester);
+        final reelHeight = tester.getSize(find.byType(FeedVideos)).height;
+        expect(composer(), findsOneWidget);
+
+        await openPanel(tester);
+
+        expect(find.byType(CommentsPanel), findsOneWidget);
+        expect(composer(), findsNothing);
+        expect(find.byType(EditableText), findsOneWidget);
+        // The reel takes the space the field left.
+        expect(
+          tester.getSize(find.byType(FeedVideos)).height,
+          greaterThan(reelHeight),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('leaves room for every action, from the heart down', (
+        tester,
+      ) async {
+        double hiddenActions() => tester
+            .state<ScrollableState>(
+              find
+                  .ancestor(
+                    of: find.byType(LikeActionButton),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position
+            .maxScrollExtent;
+
+        await pumpReel(tester);
+        expect(hiddenActions(), equals(0));
+
+        await openPanel(tester);
+        expect(hiddenActions(), equals(0));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('keeps the actions clear of the home indicator', (
+        tester,
+      ) async {
+        double spaceBelowActions() =>
+            tester.getRect(find.byType(FeedVideos)).bottom -
+            tester.getRect(find.byType(VideoOverlayActionColumn)).bottom;
+
+        await pumpReel(tester);
+        // The comment field below the reel keeps clear of it.
+        final aboveField = spaceBelowActions();
+        expect(aboveField, lessThan(homeIndicator / 2));
+
+        await openPanel(tester);
+        expect(
+          tester.getRect(find.byType(FeedVideos)).bottom,
+          equals(duoLandscape.height),
+        );
+        expect(spaceBelowActions(), greaterThan(homeIndicator / 2));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('brings the field back with its draft once it closes', (
+        tester,
+      ) async {
+        const draft = 'half a thought';
+        await pumpReel(tester);
+        await tester.enterText(composer(), draft);
+        await tester.pump();
+
+        await openPanel(tester);
+        expect(find.text(draft), findsNothing);
+        expect(
+          tester
+              .widget<EditableText>(composer(skipOffstage: false))
+              .focusNode
+              .hasFocus,
+          isFalse,
+        );
+
+        panelOf(tester).dismiss();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+
+        expect(find.byType(CommentsPanel), findsNothing);
+        expect(find.text(draft).hitTestable(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets(
+        'slides without the reel jumping over the status bar column',
+        (
+          tester,
+        ) async {
+          Rect reel() => tester.getRect(find.byType(FeedVideos));
+          double actionsBottom() =>
+              tester.getRect(find.byType(VideoOverlayActionColumn)).bottom;
+
+          /// The reel's right edge and the actions' bottom edge on every frame
+          /// of the slide.
+          Future<List<(double, double)>> framesOfSlide() async {
+            final frames = [(reel().right, actionsBottom())];
+            for (var i = 0; i < 30; i++) {
+              await tester.pump(const Duration(milliseconds: 16));
+              frames.add((reel().right, actionsBottom()));
+            }
+            return frames;
+          }
+
+          await pumpReel(tester);
+          final closedRight = reel().right;
+          expect(closedRight, equals(duoLandscape.width - statusBarColumn));
+
+          unawaited(
+            panelOf(tester).open(
+              CommentsPanelRequest(video: createTestVideos(count: 1).single),
+            ),
+          );
+          final opening = await framesOfSlide();
+          expect(opening.last.$1, lessThan(closedRight));
+          panelOf(tester).dismiss();
+          final closing = await framesOfSlide();
+          expect(closing.last.$1, equals(closedRight));
+
+          for (final (right, _) in [...opening, ...closing]) {
+            expect(right, lessThanOrEqualTo(closedRight));
+          }
+          // The slide eases out, so its last frames barely move anything.
+          final moving = closing.lastIndexWhere(
+            (frame) => frame != closing.last,
+          );
+          expect(
+            closing[moving].$2,
+            moreOrLessEquals(closing.last.$2, epsilon: 4),
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+
+      testWidgets('brings the field back while the window is too narrow for '
+          'it', (tester) async {
+        await pumpReel(tester);
+        await openPanel(tester);
+        expect(composer(), findsNothing);
+
+        tester.view.physicalSize = duoLandscape.flipped;
+        await tester.pump();
+        await tester.pump();
+
+        expect(composer(), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       });
     });
 

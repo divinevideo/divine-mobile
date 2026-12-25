@@ -41,6 +41,7 @@ import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/classics_playback_page.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
@@ -1483,9 +1484,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               showCommentBar || showBottomBar,
                                           child: NotificationListener<ScrollNotification>(
                                             onNotification: _onEndSwipe,
-                                            child: MediaQuery.removePadding(
-                                              context: context,
-                                              removeBottom: true,
+                                            child: _ReelBottomInset(
+                                              commentBarBelow: showCommentBar,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
                                                 playbackBudget:
@@ -1595,15 +1595,18 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                   ),
                                 ),
                               if (showCommentBar)
-                                InlineCommentComposerBar(
-                                  onFocusChanged: (focused) {
-                                    if (mounted &&
-                                        focused != _inlineComposerFocused) {
-                                      setState(
-                                        () => _inlineComposerFocused = focused,
-                                      );
-                                    }
-                                  },
+                                HiddenBesideCommentsPanel(
+                                  child: InlineCommentComposerBar(
+                                    onFocusChanged: (focused) {
+                                      if (mounted &&
+                                          focused != _inlineComposerFocused) {
+                                        setState(
+                                          () =>
+                                              _inlineComposerFocused = focused,
+                                        );
+                                      }
+                                    },
+                                  ),
                                 ),
                               if (showDmReplyBar)
                                 ReelReplyBridge(
@@ -1719,6 +1722,44 @@ class _MaybeRoundFeedBottom extends StatelessWidget {
     // continuously into the bar.
     return NavRoundedShell(
       innerColor: context.vineColors.surfaceContainerHigh,
+      child: child,
+    );
+  }
+}
+
+/// Takes the home indicator's inset off the reel, whose bottom bar keeps
+/// clear of it.
+///
+/// The reel gets the inset back beside the comments panel, as far as it has
+/// slid in: the comment bar folds away there, and the reel reaches the
+/// window's bottom edge.
+class _ReelBottomInset extends StatelessWidget {
+  const _ReelBottomInset({required this.commentBarBelow, required this.child});
+
+  final bool commentBarBelow;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final slide = CommentsPanelScope.slideOf(context);
+    final media = MediaQuery.of(context);
+    final removed = media.removePadding(removeBottom: true);
+    return AnimatedBuilder(
+      animation: slide,
+      builder: (context, child) {
+        final kept = commentBarBelow ? slide.value : 0.0;
+        return MediaQuery(
+          data: removed.copyWith(
+            padding: EdgeInsets.lerp(removed.padding, media.padding, kept),
+            viewPadding: EdgeInsets.lerp(
+              removed.viewPadding,
+              media.viewPadding,
+              kept,
+            ),
+          ),
+          child: child!,
+        );
+      },
       child: child,
     );
   }
