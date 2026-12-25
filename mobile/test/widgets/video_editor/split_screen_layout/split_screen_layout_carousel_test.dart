@@ -312,6 +312,27 @@ void main() {
       expect(isMoving, isFalse);
     });
 
+    testWidgets(
+      'shows the last clip count when one before it was left twice during '
+      'the fade',
+      (tester) async {
+        await pump(tester);
+
+        for (final count in [3, 2, 4]) {
+          cubit.clipCountSelected(count);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.byType(PageView), findsOneWidget);
+        expect(layoutAt(tester, 0), SplitScreenLayoutPreset.grid);
+        expect(cubit.state.preset, SplitScreenLayoutPreset.grid);
+        expect(isMoving, isFalse);
+      },
+    );
+
     testWidgets('keeps its name while the layouts of another clip count fade '
         'in', (tester) async {
       await pump(tester);

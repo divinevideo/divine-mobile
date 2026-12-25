@@ -48,6 +48,17 @@ class SplitScreenLayoutCarousel extends StatelessWidget {
   /// the picked one by then.
   final ValueChanged<bool> onMovingChanged;
 
+  /// Stacks the fading carousels under [current], one for each clip count: a
+  /// count that was left twice during a fade is in [previous] twice, under the
+  /// same key.
+  static Widget _stackOfEachCount(Widget? current, List<Widget> previous) {
+    final byKey = {for (final child in previous) child.key: child};
+    return Stack(
+      alignment: .center,
+      children: [...byKey.values, ?current],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (:frameAspectRatio, :clipCount) = context.select(
@@ -70,6 +81,7 @@ class SplitScreenLayoutCarousel extends StatelessWidget {
         if (frame.isEmpty) return const SizedBox.shrink();
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 200).autoReduceMotion(context),
+          layoutBuilder: _stackOfEachCount,
           child: KeyedSubtree(
             key: ValueKey(clipCount),
             child: _Layouts(
