@@ -22,6 +22,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -778,6 +779,44 @@ void main() {
       expect(find.text(l10n.videoRecorderAutosaveFoundTitle), findsOneWidget);
       return l10n;
     }
+
+    testWidgets('does not bring a 60s recording back as a reply', (
+      tester,
+    ) async {
+      when(() => mockDraftStorageService.getAutosaveDraft()).thenAnswer(
+        (_) async => DivineVideoDraft.create(
+          id: VideoEditorConstants.autoSaveId,
+          clips: [offeredClip],
+          title: '',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          videoReplyContext: const VideoReplyContext(
+            rootEventId: 'root',
+            rootEventKind: 34236,
+            rootAuthorPubkey: 'author',
+          ),
+        ).copyWith(maxOutputDuration: VideoEditorConstants.seriesMaxDuration),
+      );
+      await tester.pumpWidget(buildHarness(pushRecorder: true));
+      await tester.pumpAndSettle();
+      unawaited(
+        GoRouter.of(tester.element(find.text('home'))).push<void>('/recorder'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('offer-autosave')));
+      await tester.pumpAndSettle();
+
+      verify(() => mockDraftStorageService.getAutosaveDraft()).called(1);
+      expect(
+        find.text(
+          lookupAppLocalizations(
+            const Locale('en'),
+          ).videoRecorderAutosaveFoundTitle,
+        ),
+        findsNothing,
+      );
+    });
 
     testWidgets('holds remote record while the offer is open', (
       tester,

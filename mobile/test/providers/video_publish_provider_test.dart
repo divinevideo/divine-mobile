@@ -1582,6 +1582,46 @@ void main() {
           );
         });
 
+        testWidgets('creates and renders nothing for a reply', (tester) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                minuteDraft().copyWith(
+                  clips: [
+                    clip().copyWith(duration: const Duration(seconds: 12)),
+                  ],
+                  videoReplyContext: const VideoReplyContext(
+                    rootEventId: 'root',
+                    rootEventKind: 34236,
+                    rootAuthorPubkey: 'author',
+                  ),
+                ),
+              );
+          await tester.pump();
+
+          expect(steps, isEmpty);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsOneWidget,
+          );
+        });
+
         testWidgets('renders nothing and says why while series are off', (
           tester,
         ) async {

@@ -35,6 +35,7 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/challenge_recording_gate.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -597,11 +598,14 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
   }
 
   /// The mode the open asks the bloc for, or `null` to restore the
-  /// last-used one. The hold-to-record shortcut always opens in capture mode.
+  /// last-used one. The hold-to-record shortcut always opens in capture mode,
+  /// and so do a challenge and a video reply instead of 60s: neither can be a
+  /// series.
   VideoRecorderMode? get _requestedRecorderMode =>
       widget.autoRecord ||
           widget.collabPart ||
-          (widget.challengeRecording &&
+          ((widget.challengeRecording ||
+                  ref.read(videoReplyContextProvider) != null) &&
               _lastUsedRecorderMode == VideoRecorderMode.sixtySeconds)
       ? VideoRecorderMode.capture
       : null;

@@ -7060,6 +7060,31 @@ void main() {
       return container;
     }
 
+    test('creates no series for a 60s recording that is a reply', () async {
+      final container = await containerFor(
+        clipDuration: const Duration(seconds: 12),
+      );
+      container
+          .read(clipManagerProvider.notifier)
+          .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+      container
+          .read(videoReplyContextProvider.notifier)
+          .set(
+            const VideoReplyContext(
+              rootEventId: 'root',
+              rootEventKind: 34236,
+              rootAuthorPubkey: 'author',
+            ),
+          );
+      creation.complete(created);
+
+      await expectLater(
+        container.read(videoEditorProvider.notifier).createRequestedSeries(),
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+      expect(requests, isEmpty);
+    });
+
     test('rejects a trimmed sliver before creating a public series', () async {
       final container = await containerFor(
         clipDuration: const Duration(milliseconds: 250),

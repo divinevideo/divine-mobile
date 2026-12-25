@@ -17,9 +17,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
@@ -65,6 +67,7 @@ void main() {
       bool seriesPlayerOn = true,
       bool sixtySecondSeriesOn = true,
       bool allowSeries = true,
+      bool isReply = false,
       ClipManagerState? clipManagerState,
     }) {
       return ProviderScope(
@@ -72,6 +75,14 @@ void main() {
           if (clipManagerState != null)
             clipManagerProvider.overrideWith(
               () => _ClipManagerHolding(clipManagerState),
+            ),
+          if (isReply)
+            videoReplyContextProvider.overrideWithBuild(
+              (_, _) => const VideoReplyContext(
+                rootEventId: 'root',
+                rootEventKind: 34236,
+                rootAuthorPubkey: 'author',
+              ),
             ),
           clipLibraryServiceProvider.overrideWithValue(mockClipLibrary),
           isDmRestrictedProvider.overrideWithValue(dmRestricted),
@@ -194,6 +205,16 @@ void main() {
         tester,
       ) async {
         await tester.pumpWidget(buildTestWidget(allowSeries: false));
+
+        expect(
+          offeredModes(tester),
+          isNot(contains(VideoRecorderMode.sixtySeconds)),
+        );
+        expect(offeredModes(tester), contains(VideoRecorderMode.capture));
+      });
+
+      testWidgets('is left out for a video reply', (tester) async {
+        await tester.pumpWidget(buildTestWidget(isReply: true));
 
         expect(
           offeredModes(tester),
