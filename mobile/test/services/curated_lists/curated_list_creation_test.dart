@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -12,6 +13,11 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +31,16 @@ import '../../helpers/test_pubkeys.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _ListsState extends CuratedListsState {
+  _ListsState(this.service);
+
+  @override
+  final CuratedListService service;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
 
 /// Can fail or hold the next write of the list cache.
 class _Storage extends InMemorySharedPreferencesStore {
@@ -531,25 +547,69 @@ void main() {
           expect(sent.last.createdAt, greaterThan(address.createdAt));
         });
 
-        test(
-          'takes a new address once the owner deleted that series',
-          () async {
-            final service = await restart(await loseFirstTry());
-            answerListSyncWith(sent.toList());
-            await service.fetchUserListsFromRelays(force: true);
-            await service.deleteOwnedList('$_owner:${address.listId}');
-            expect(service.getListById(address.listId), isNull);
+        ProviderContainer session(CuratedListService service) {
+          final container = ProviderContainer(
+            overrides: [
+              curatedListsStateProvider.overrideWith(
+                () => _ListsState(service),
+              ),
+              canPostIntoSeriesProvider.overrideWithValue(true),
+              isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                  .overrideWithValue(true),
+            ],
+          );
+          addTearDown(container.dispose);
+          return container;
+        }
 
-            final result = await service.createSeries(
-              'Road trip',
-              address: address,
-            );
+        test('saves a replacement address before sending and recovers it '
+            'after a second local failure', () async {
+          final service = await restart(await loseFirstTry());
+          answerListSyncWith(sent.toList());
+          await service.fetchUserListsFromRelays(force: true);
+          await service.deleteOwnedList('$_owner:${address.listId}');
+          expect(service.getListById(address.listId), isNull);
+          answerListSyncWith(const []);
+          final afterDeletion = sent.length;
 
-            final series = (result as SeriesCreated).series;
-            expect(series.id, isNot(address.listId));
-            expect(series.name, equals('Road trip'));
-          },
-        );
+          var saved = NewVideoSeries(name: 'Road trip', address: address);
+          Future<ExistingVideoSeries?> post(
+            CuratedListService lists, {
+            bool refuseReplacement = false,
+          }) => createSeriesAtSavedAddress(
+            request: const NewVideoSeries(name: 'Road trip'),
+            previous: saved,
+            save: (attempt) async {
+              if (refuseReplacement && attempt.address != address) return false;
+              saved = attempt;
+              return true;
+            },
+            createSeries: session(lists).read(createSeriesForPublishProvider)!,
+          );
+
+          expect(await post(service, refuseReplacement: true), isNull);
+          expect(sent, hasLength(afterDeletion));
+          expect(saved.address, address);
+
+          answerPublishes((event) {
+            storage.rejectNextListWrite = true;
+            return acceptedOutcome(event);
+          });
+          expect(await post(service), isNull);
+          final accepted = sent.last;
+          expect(sent, hasLength(afterDeletion + 1));
+          expect(accepted.dTagValue, isNot(address.listId));
+          expect(saved.address?.listId, accepted.dTagValue);
+
+          final restored = await restart(service);
+          saved =
+              VideoSeriesSelection.fromJson(saved.toJson())! as NewVideoSeries;
+          stubAuthoritativeListRead(client, events: () => [accepted]);
+          final series = await post(restored);
+          expect(series?.coordinate, '30005:$_owner:${accepted.dTagValue}');
+          expect((await savedLists()).single.nostrEventId, accepted.id);
+          expect(sent, hasLength(afterDeletion + 1));
+        });
       });
 
       test('publishes the series once when a relay sync runs while it is '
