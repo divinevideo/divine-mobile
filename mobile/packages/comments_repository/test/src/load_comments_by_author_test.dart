@@ -446,6 +446,24 @@ void main() {
         );
       });
 
+      test('fails when a relay spent its answer on events nobody asked '
+          'for', () async {
+        stubRead(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            answeredRelays: ['wss://one.test'],
+            cappedWithoutEvents: ['wss://one.test'],
+          ),
+        );
+
+        await expectLater(
+          loadPage(before: at(1000)),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
       test('does not end when an empty answer asks for a login', () async {
         stubRead(
           const QueryResult(
@@ -454,6 +472,7 @@ void main() {
             answeredNetworkRelayCount: 1,
             answeredRelays: ['wss://one.test'],
             authRestrictedRelays: ['wss://one.test'],
+            cappedWithoutEvents: ['wss://one.test'],
           ),
         );
 

@@ -61,26 +61,38 @@ void main() {
       ///
       /// Asks again for a page that a relay did not finish, as the Comments
       /// tab does: once, unless the same relays left the one before unfinished.
+      /// Both tries of a page then count for where the list goes on.
       Future<List<String>> loadAll(CommentsRepository repository) async {
         final ids = <String>{};
         DateTime? before;
+        DateTime? firstTry;
         var unanswered = 0;
         var answering = <String>{};
         for (var i = 0; i < _maxPages; i++) {
           final page = await loadPage(repository, before: before);
           ids.addAll(page.comments.map((comment) => comment.id));
           if (!page.hasMore) return ids.toList();
+          final isSecondTry = unanswered == 1 && !page.relaysAnswered;
           if (page.relaysAnswered) {
             unanswered = 0;
-          } else if (unanswered != 1 &&
+          } else if (!isSecondTry &&
               !page.answeringRelays.containsAll(answering)) {
             unanswered = 1;
           } else {
             unanswered++;
           }
-          answering = page.answeringRelays;
-          if (unanswered == 1) continue;
-          before = page.nextCursor?.subtract(const Duration(seconds: 1));
+          answering = {if (isSecondTry) ...answering, ...page.answeringRelays};
+          if (unanswered == 1) {
+            firstTry = page.nextCursor;
+            continue;
+          }
+          var next = page.nextCursor;
+          if (isSecondTry &&
+              firstTry != null &&
+              (next == null || firstTry.isAfter(next))) {
+            next = firstTry;
+          }
+          before = next?.subtract(const Duration(seconds: 1));
         }
         fail('The list never ended');
       }
