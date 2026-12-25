@@ -158,6 +158,16 @@ void main() {
           throwsA(isA<LoadCommentsByAuthorFailedException>()),
         );
       });
+
+      test('fails when a relay is cut off and another has nothing', () async {
+        final cutOff = relayWith(comments)..cutOffNextAnswerAfter = 0;
+        final repository = await repositoryOn([cutOff, relayWith(const [])]);
+
+        await expectLater(
+          loadPage(repository),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
     });
   });
 }

@@ -482,6 +482,99 @@ void main() {
         );
       });
 
+      test('throws when every relay refuses', () async {
+        stubRead(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.relayClosed,
+            rateLimitedRelayCount: 1,
+            closedRelayReasons: {'wss://one.test': 'rate-limited'},
+          ),
+        );
+
+        await expectLater(
+          repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
+      test(
+        'throws when a relay stays silent and another wants a login',
+        () async {
+          stubRead(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+              answeredNetworkRelayCount: 1,
+              unansweredRelayCount: 1,
+              closedRelayReasons: {'wss://one.test': 'auth-required'},
+            ),
+          );
+
+          await expectLater(
+            repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+            throwsA(isA<LoadCommentsByAuthorFailedException>()),
+          );
+        },
+      );
+
+      for (final (reason, endedBy) in const [
+        // A read that is cut off does not name a relay that dropped.
+        ('rate-limited', QueryEnd.deadline),
+        ('auth-required', QueryEnd.socketDropped),
+      ]) {
+        test(
+          'throws when a relay drops and another refuses: $reason',
+          () async {
+            stubRead(
+              QueryResult(
+                events: const [],
+                endedBy: endedBy,
+                answeredNetworkRelayCount: 1,
+                rateLimitedRelayCount: reason == 'rate-limited' ? 1 : 0,
+                closedRelayReasons: {'wss://one.test': reason},
+              ),
+            );
+
+            await expectLater(
+              repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+              throwsA(isA<LoadCommentsByAuthorFailedException>()),
+            );
+          },
+        );
+      }
+
+      for (final (reason, endedBy) in const [
+        ('rate-limited', QueryEnd.relayClosed),
+        ('auth-required', QueryEnd.relayClosed),
+        ('other', QueryEnd.relayClosed),
+        // A login that never completes holds the read until it is cut off.
+        ('auth-required', QueryEnd.deadline),
+      ]) {
+        test(
+          'does not end a list while a relay refuses for now: '
+          '$reason, ${endedBy.name}',
+          () async {
+            stubRead(
+              QueryResult(
+                events: const [],
+                endedBy: endedBy,
+                answeredNetworkRelayCount: 1,
+                rateLimitedRelayCount: reason == 'rate-limited' ? 1 : 0,
+                closedRelayReasons: {'wss://one.test': reason},
+              ),
+            );
+
+            final page = await repository.loadCommentsByAuthor(
+              authorPubkey: testAuthorPubkey,
+            );
+
+            expect(page.comments, isEmpty);
+            expect(page.hasMore, isTrue);
+          },
+        );
+      }
+
       test('does not end a list while a relay cannot be asked', () async {
         stubRead(relayRead([], unsent: 1));
 

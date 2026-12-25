@@ -1372,7 +1372,8 @@ class CommentsRepository {
   /// Throws:
   ///
   /// * [LoadCommentsByAuthorFailedException] if the query fails, or if a relay
-  ///   did not finish its answer and there is nothing to show or go on from.
+  ///   did not finish its answer and there is nothing to show or go on from. A
+  ///   relay that refused the request does not count once another one answered.
   Future<AuthorCommentsPage> loadCommentsByAuthor({
     required String authorPubkey,
     int limit = _authorCommentsLimit,
@@ -1411,11 +1412,24 @@ class CommentsRepository {
               .toList()
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
+      final answered = read.answeredNetworkRelayCount > 0;
       final finished =
-          read.answeredNetworkRelayCount > 0 &&
+          answered &&
           (read.isComplete || NostrClient.isSettledByRefusals(read));
+      final reasons = read.closedRelayReasons;
+      // A login that never completes holds the read until it is cut off.
+      final loginNeverCompleted =
+          read.endedBy == QueryEnd.deadline &&
+          read.unansweredRelayCount == 0 &&
+          reasons.containsValue('auth-required');
+      // `error` is an answer that broke off, not a refusal: the relay may hold
+      // the comments the others don't have.
+      final refused =
+          answered &&
+          (read.endedBy == QueryEnd.relayClosed || loginNeverCompleted) &&
+          !reasons.containsValue('error');
       final nextCursor = _authorCommentsCursor(read, limit: limit);
-      if (!finished && nextCursor == null && kept.isEmpty) {
+      if (!finished && !refused && nextCursor == null && kept.isEmpty) {
         throw LoadCommentsByAuthorFailedException(
           'A relay did not finish its answer (${read.endedBy.name})',
         );
