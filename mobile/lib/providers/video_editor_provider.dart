@@ -1589,7 +1589,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // wipe the recovery point of whatever editor session is active by then,
       // corrupting that session. Blocking here (the button stays disabled until
       // it lands) is the safe trade-off; only the write above needs a timeout.
-      if (!keepAutosave && !series) await removeAutosavedDraft();
+      if (!keepAutosave && !series) {
+        // An autosave finishing after the delete would write the video back.
+        final session = _autosaveSession;
+        _autosaveTimer?.cancel();
+        await Future.wait(_activeAutosaves.toList());
+        if (session == _autosaveSession) await removeAutosavedDraft();
+      }
 
       Log.info(
         '✅ Draft saved successfully: $draftId',

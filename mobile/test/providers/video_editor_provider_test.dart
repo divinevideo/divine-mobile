@@ -8004,6 +8004,73 @@ void main() {
       expect(await Future.wait([first, second, third]), [true, true, true]);
     });
 
+    group('while Save for Later runs', () {
+      late List<String> calls;
+
+      setUp(() {
+        calls = [];
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {
+          calls.add('draft');
+        });
+        when(mockDraftStorage.deleteAutosavedDraft).thenAnswer((_) async {
+          calls.add('delete autosave');
+          return true;
+        });
+      });
+
+      test('a pending autosave cannot bring the camera copy back', () {
+        fakeAsync((async) {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..updateMetadata(title: 'Just edited');
+          async.elapse(const Duration(milliseconds: 500));
+
+          DraftSaveOutcome? outcome;
+          unawaited(
+            notifier
+                .saveAsDraft(enforceCreateNewDraft: true)
+                .then((value) => outcome = value),
+          );
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 2));
+
+          expect(outcome, DraftSaveOutcome.saved);
+          expect(calls, ['draft', 'delete autosave']);
+          expect(writes, isEmpty, reason: 'the draft already has the edit');
+        });
+      });
+
+      test('the camera copy goes after an autosave still writing', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        unawaited(notifier.autosaveChanges());
+        await pumpEventQueue();
+        expect(writes, hasLength(1));
+
+        final saved = notifier.saveAsDraft(enforceCreateNewDraft: true);
+        await pumpEventQueue();
+        expect(calls, ['draft']);
+
+        writes.single.complete();
+        expect(await saved, DraftSaveOutcome.saved);
+        expect(calls, ['draft', 'delete autosave']);
+      });
+
+      test("the next recording's autosave is left alone", () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        unawaited(notifier.autosaveChanges());
+        await pumpEventQueue();
+
+        final saved = notifier.saveAsDraft(enforceCreateNewDraft: true);
+        await pumpEventQueue();
+        expect(calls, ['draft']);
+        await notifier.reset(keepAutosavedDraft: true);
+
+        writes.single.complete();
+        expect(await saved, DraftSaveOutcome.saved);
+        expect(calls, ['draft']);
+      });
+    });
+
     test('the waiting autosave writes the state from when it starts', () async {
       final notifier = container.read(videoEditorProvider.notifier);
 
