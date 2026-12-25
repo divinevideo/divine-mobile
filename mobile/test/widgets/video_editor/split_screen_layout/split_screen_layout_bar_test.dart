@@ -120,6 +120,27 @@ void main() {
       expect(cubit.state.borderColor, color);
     });
 
+    testWidgets('takes a tap just outside a swatch and a count', (
+      tester,
+    ) async {
+      final cubit = await pump(tester);
+      final count = tester.getCenter(find.text('3'));
+      await tester.tapAt(count - const Offset(0, 23.5));
+      await tester.pumpAndSettle();
+      expect(cubit.state.preset.cellCount, 3);
+
+      await tester.tap(colorButton());
+      await tester.pumpAndSettle();
+      final color = VideoEditorConstants.colors.first;
+      final swatch = find.byWidgetPredicate(
+        (widget) => widget is ColorSwatchButton && widget.color == color,
+      );
+      await tester.tapAt(tester.getCenter(swatch) - const Offset(0, 23.5));
+      await tester.pump();
+      expect(cubit.state.borderColor, color);
+      expect(tester.getSize(swatch).shortestSide, greaterThanOrEqualTo(48));
+    });
+
     testWidgets('fits a narrow screen at the largest text size', (
       tester,
     ) async {

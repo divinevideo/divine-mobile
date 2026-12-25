@@ -253,7 +253,6 @@ class _ClipCounts extends StatelessWidget {
             child: Container(
               width: counts.length * _segmentWidth + 2 * _padding,
               height: SplitScreenLayoutBar._controlHeight,
-              padding: const .all(_padding),
               decoration: ShapeDecoration(
                 shape: const StadiumBorder(),
                 color: _track(context),
@@ -261,36 +260,43 @@ class _ClipCounts extends StatelessWidget {
               child: Stack(
                 fit: .expand,
                 children: [
-                  AnimatedAlign(
-                    duration: const Duration(
-                      milliseconds: 200,
-                    ).autoReduceMotion(context),
-                    curve: Curves.easeOutCubic,
-                    alignment: AlignmentDirectional(
-                      2 * counts.indexOf(selected) / (counts.length - 1) - 1,
-                      0,
-                    ),
-                    child: FractionallySizedBox(
-                      widthFactor: 1 / counts.length,
-                      heightFactor: 1,
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: const StadiumBorder(),
-                          color: colors.primaryText,
+                  Padding(
+                    padding: const .all(_padding),
+                    child: AnimatedAlign(
+                      duration: const Duration(
+                        milliseconds: 200,
+                      ).autoReduceMotion(context),
+                      curve: Curves.easeOutCubic,
+                      alignment: AlignmentDirectional(
+                        2 * counts.indexOf(selected) / (counts.length - 1) - 1,
+                        0,
+                      ),
+                      child: FractionallySizedBox(
+                        widthFactor: 1 / counts.length,
+                        heightFactor: 1,
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: const StadiumBorder(),
+                            color: colors.primaryText,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  Row(
-                    children: [
-                      for (final count in counts)
-                        Expanded(
-                          child: _ClipCount(
-                            count: count,
-                            isSelected: count == selected,
+                  // As high as the pill, for a finger.
+                  Padding(
+                    padding: const .symmetric(horizontal: _padding),
+                    child: Row(
+                      children: [
+                        for (final count in counts)
+                          Expanded(
+                            child: _ClipCount(
+                              count: count,
+                              isSelected: count == selected,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -365,6 +371,14 @@ class _BorderColors extends StatelessWidget {
   const _BorderColors();
 
   static const double _swatchSize = 36;
+  static const double _spacing = 14;
+
+  /// Half of what lies between two swatches belongs to each, and all of what
+  /// lies above and below them.
+  static const EdgeInsets _hitPadding = .symmetric(
+    horizontal: _spacing / 2,
+    vertical: (SplitScreenLayoutBar._controlHeight - _swatchSize) / 2,
+  );
 
   /// How much of either end fades, which the first and last swatch keep clear.
   static const double _fade = 16;
@@ -401,55 +415,46 @@ class _BorderColors extends StatelessWidget {
           },
           child: ListView(
             scrollDirection: .horizontal,
-            padding: const .symmetric(
-              horizontal: _fade,
-              vertical: (SplitScreenLayoutBar._controlHeight - _swatchSize) / 2,
-            ),
+            padding: const .symmetric(horizontal: _fade - _spacing / 2),
+            itemExtent: _swatchSize + _spacing,
             children: [
-              SizedBox(
-                width: _swatchSize,
-                child: ColorSwatchButton(
-                  color: isOnPalette ? _track(context) : borderColor,
-                  isSelected: !isOnPalette,
-                  semanticLabel: context.l10n
-                      .videoEditorColorPickerSwatchSemanticLabel(
-                        context.l10n.videoEditorColorPickerSemanticLabel,
-                        ColorSwatchButton.rgbSemanticLabel(
-                          context,
-                          borderColor,
-                        ),
+              ColorSwatchButton(
+                hitPadding: _hitPadding,
+                color: isOnPalette ? _track(context) : borderColor,
+                isSelected: !isOnPalette,
+                semanticLabel: context.l10n
+                    .videoEditorColorPickerSwatchSemanticLabel(
+                      context.l10n.videoEditorColorPickerSemanticLabel,
+                      ColorSwatchButton.rgbSemanticLabel(
+                        context,
+                        borderColor,
                       ),
-                  onTap: () => _pickAnyColor(context, borderColor),
-                  child: DivineIcon(
-                    icon: .paintBrush,
-                    size: 20,
-                    color: isOnPalette
-                        ? colors.primaryText
-                        : switch (ThemeData.estimateBrightnessForColor(
-                            borderColor,
-                          )) {
-                            .light => VineTheme.onPrimary,
-                            .dark => VineTheme.whiteText,
-                          },
-                  ),
+                    ),
+                onTap: () => _pickAnyColor(context, borderColor),
+                child: DivineIcon(
+                  icon: .paintBrush,
+                  size: 20,
+                  color: isOnPalette
+                      ? colors.primaryText
+                      : switch (ThemeData.estimateBrightnessForColor(
+                          borderColor,
+                        )) {
+                          .light => VineTheme.onPrimary,
+                          .dark => VineTheme.whiteText,
+                        },
                 ),
               ),
               for (final color in VideoEditorConstants.colors)
-                Padding(
-                  padding: const .directional(start: 14),
-                  child: SizedBox(
-                    width: _swatchSize,
-                    child: ColorSwatchButton(
-                      color: color,
-                      isSelected: color.toARGB32() == borderColor.toARGB32(),
-                      borderColor: outline,
-                      semanticLabel: ColorSwatchButton.rgbSemanticLabel(
-                        context,
-                        color,
-                      ),
-                      onTap: () => cubit.borderColorChanged(color),
-                    ),
+                ColorSwatchButton(
+                  hitPadding: _hitPadding,
+                  color: color,
+                  isSelected: color.toARGB32() == borderColor.toARGB32(),
+                  borderColor: outline,
+                  semanticLabel: ColorSwatchButton.rgbSemanticLabel(
+                    context,
+                    color,
                   ),
+                  onTap: () => cubit.borderColorChanged(color),
                 ),
             ],
           ),
