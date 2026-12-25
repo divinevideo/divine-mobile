@@ -2668,24 +2668,10 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
 
   func testSetClipsAfterCompletedAndErrorLoadsReadyAndPlays() throws {
     let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
-    _ = try invoke("play")
-    try waitForState("the outgoing clip plays to its end") {
-      $0["status"] as? String == "completed"
-    }
+    try playToEnd(player, "the outgoing clip plays to its end")
 
-    let reportsAfterComplete = registrar.fakeMessenger.sentMessages.count
-    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
-    XCTAssertEqual(
-      latestState()?["status"] as? String, "paused",
-      "reloading directly after completion must clear the outgoing completed status"
-    )
-    XCTAssertEqual(player.rate, 0, "the reloaded clip starts paused")
-
-    _ = try invoke("play")
-    XCTAssertGreaterThan(player.rate, 0)
-    try waitForState("the reloaded clip plays to its end", since: reportsAfterComplete) {
-      $0["status"] as? String == "completed"
-    }
+    try reloadStaysPaused(player, "reloading directly after completion")
+    try playToEnd(player, "the reloaded clip plays to its end")
 
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let errored = expectation(description: "an empty setClips fails with COMPOSITION_ERROR")
@@ -2701,21 +2687,50 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     XCTAssertEqual(latestState()?["status"] as? String, "error")
     XCTAssertNotNil(latestState()?["errorCode"])
 
-    let reportsAfterError = registrar.fakeMessenger.sentMessages.count
-    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
-    XCTAssertEqual(
-      latestState()?["status"] as? String, "paused",
-      "reloading directly after an error must clear the outgoing error status"
-    )
-    XCTAssertNil(latestState()?["errorCode"])
-    XCTAssertNil(latestState()?["errorMessage"])
-    XCTAssertEqual(player.rate, 0, "the clip reloaded after error starts paused")
+    try reloadStaysPaused(player, "reloading directly after an error")
+    try playToEnd(player, "the clip reloaded after error plays to its end")
+  }
 
+  /// Plays the loaded, paused clip to its end.
+  ///
+  /// Only an end reported after this play counts. While a load prepares, the
+  /// player still reports the outgoing clip's `completed`.
+  private func playToEnd(_ player: AVPlayer, _ description: String) throws {
+    let reportsBeforePlay = registrar.fakeMessenger.sentMessages.count
     _ = try invoke("play")
     XCTAssertGreaterThan(player.rate, 0)
-    try waitForState("the clip reloaded after error plays to its end", since: reportsAfterError) {
+    try waitForState(description, since: reportsBeforePlay) {
       $0["status"] as? String == "completed"
     }
+  }
+
+  /// Loads the clip again and checks that it comes up paused, with nothing
+  /// left of the outgoing clip's status.
+  ///
+  /// The load is answered once its start seek is, which AVPlayer does before
+  /// it has prepared the item. Until then the player correctly reports
+  /// `buffering`, for most of a second on a starved CI simulator, so that is
+  /// waited out. Any other status reported from the answer on fails at once.
+  private func reloadStaysPaused(_ player: AVPlayer, _ description: String) throws {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    var answerReport: Int?
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": [["uri": clipURL.path, "startMs": 0]]]
+    ))) { _ in
+      // The load reports its state right before it answers.
+      answerReport = self.registrar.fakeMessenger.sentMessages.count - 1
+    }
+    try pollUntil("\(description) is answered") { answerReport != nil }
+    XCTAssertEqual(player.rate, 0, "\(description) must not start the clip")
+
+    try waitForState("\(description) leaves the clip paused", since: answerReport) { state in
+      let status = state["status"] as? String
+      guard status == "paused" || status == "buffering",
+        state["errorCode"] == nil, state["errorMessage"] == nil
+      else { throw WaitFailure(description: "\(description) reported \(state)") }
+      return status == "paused"
+    }
+    XCTAssertEqual(player.rate, 0, "\(description) must leave the clip paused")
   }
 
   private func prepareEarnedForegroundSeekResume() throws -> AVPlayer {
