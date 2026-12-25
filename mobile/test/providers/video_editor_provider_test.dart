@@ -54,6 +54,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -7034,6 +7035,7 @@ void main() {
       bool seriesEnabled = true,
       Duration clipDuration = const Duration(seconds: 6),
       FlashCheckService? flashChecks,
+      AuthService? auth,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -7054,6 +7056,7 @@ void main() {
           if (publish != null) videoPublishProvider.overrideWith(publish),
           if (flashChecks != null)
             flashCheckServiceProvider.overrideWithValue(flashChecks),
+          if (auth != null) authServiceProvider.overrideWithValue(auth),
         ],
       );
       addTearDown(container.dispose);
@@ -7092,6 +7095,34 @@ void main() {
 
       await expectLater(
         container.read(videoEditorProvider.notifier).createRequestedSeries(),
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+      expect(requests, isEmpty);
+    });
+
+    test('creates no series for a 60s recording of a challenge', () async {
+      final signer = SyntheticSigner();
+      final container = await containerFor(
+        auth: createMockAuthService(currentPublicKeyHex: signer.pubkey),
+        clipDuration: const Duration(seconds: 12),
+      );
+      container
+          .read(clipManagerProvider.notifier)
+          .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..attachChallengeContext(
+          ChallengeRecordingContext(
+            owner: signer.pubkey,
+            generation: 'generation',
+            definition: NostrEvent.fromJson(signer.definition()),
+            recordingId: 'recording',
+            clientTags: const [],
+          ),
+        );
+      creation.complete(created);
+
+      await expectLater(
+        notifier.createRequestedSeries(),
         throwsA(isA<VideoSeriesNotCreatedException>()),
       );
       expect(requests, isEmpty);

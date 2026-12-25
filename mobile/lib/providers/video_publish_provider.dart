@@ -658,11 +658,17 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
       // A 60s recording posts as a series of its parts: the one the creator
       // picked, or a new one named after its first part (#8105). While
-      // series are off there is none to post its parts into, and a reply
-      // belongs to its thread rather than a series.
+      // series are off there is none to post its parts into. A reply belongs
+      // to its thread and a challenge takes one video, so neither is a series.
       if (draft.postsAsSeries) {
-        final isReply = draft.videoReplyContext != null;
-        if (createSeries == null || isReply) {
+        final refusal = draft.videoReplyContext != null
+            ? 'series_reply'
+            : draft.challengeContext != null
+            ? 'series_challenge'
+            : createSeries == null
+            ? 'series_off'
+            : null;
+        if (refusal != null) {
           final message = currentAppL10n(
             sharedPreferences,
           ).videoSeriesNotCreated;
@@ -670,7 +676,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           _showPublishError(message);
           await creationTracker.publishFailed(
             publishAttempt,
-            reason: isReply ? 'series_reply' : 'series_off',
+            reason: refusal,
           );
           return;
         }
