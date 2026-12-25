@@ -12,6 +12,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class SeedDataPreloadService {
+  // TODO(#12505): Remove the cleanup and this asset once old builds have aged
+  // out.
   static const _seedAsset = 'assets/seed_data/seed_events.json';
   static const _cleanupKey = 'retired_archive_seed_removed_v1';
 
