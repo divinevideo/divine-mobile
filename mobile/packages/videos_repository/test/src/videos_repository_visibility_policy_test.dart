@@ -211,6 +211,26 @@ void main() {
         expect(readFromRelay(repository, event)?.id, equals(_videoId));
         expect((await readFromApi(repository, event))?.id, equals(_videoId));
       });
+
+      test('a relay read drops a blocked author before parsing', () {
+        final parsed = <String>[];
+        final repository = build(
+          deletedFilter: (video) {
+            parsed.add(video.pubkey);
+            return false;
+          },
+        );
+
+        expect(
+          readFromRelay(
+            repository,
+            _json(tags: [_urlTag], pubkey: _blockedAuthor),
+          ),
+          isNull,
+        );
+        expect(readFromRelay(repository, _json(tags: [_urlTag])), isNotNull);
+        expect(parsed, equals([_author]));
+      });
     });
 
     group('applyContentPreferences', () {

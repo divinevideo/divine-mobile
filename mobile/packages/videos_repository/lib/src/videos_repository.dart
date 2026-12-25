@@ -5639,12 +5639,17 @@ class VideosRepository {
         ? NIP71VideoKinds.isAcceptableVideoKind(event.kind)
         : NIP71VideoKinds.isVideoKind(event.kind);
     if (!isSupported) return null;
+    // A blocked author's event is dropped before the cost of parsing it.
+    if (!ignoreBlocks && _visibilityPolicy.isAuthorBlocked(event.pubkey)) {
+      return null;
+    }
 
     final parsed = VideoEvent.fromNostrEvent(event, permissive: permissive);
     final video = acceptArchiveClaims ? parsed.withArchiveClaim : parsed;
     final (:visible, :hiddenBy) = _decideForRead(
       video,
-      ignoreBlocks: ignoreBlocks,
+      // The author passed above, and a parsed event names no reposter.
+      ignoreBlocks: true,
       includeReplyOnly: includeReplyOnly,
       includeFeedShape: includeFeedShape,
     );
