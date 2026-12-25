@@ -105,7 +105,8 @@ class NostrEvents extends Table {
 ///
 /// Retention: row-capped, oldest by `last_fetched` evicted first
 /// (`UserProfilesDao.enforceRowCap`, run from
-/// `AppDatabase.runStartupCleanup`). `last_fetched` is a last-*write* stamp,
+/// `AppDatabase.runStartupCleanup` before the first read).
+/// `last_fetched` is a last-*write* stamp,
 /// not last-*read*, but a profile that stays relevant keeps getting
 /// refetched, which keeps it out of the eviction set. `IdentityEvents` and
 /// `IdentityVerifications` are keyed by the same pubkey but are
@@ -144,7 +145,8 @@ class UserProfiles extends Table {
 /// sort/filter operation.
 ///
 /// Retention: orphan-swept against `event` (`VideoMetricsDao.deleteOrphaned`,
-/// run from `AppDatabase.runStartupCleanup`), not the declared
+/// run once per open through `AppDatabase.sweepOrphanedMetricsOnce`, which
+/// the app schedules at foreground idle), not the declared
 /// `customConstraints` cascade below — `PRAGMA foreign_keys` is never
 /// enabled on this connection (see `DraftsDao.deleteDraft`), so that cascade
 /// never fires on its own. Once orphans are swept, this table is bounded by

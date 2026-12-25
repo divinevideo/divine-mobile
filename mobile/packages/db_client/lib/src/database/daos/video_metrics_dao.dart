@@ -105,6 +105,7 @@ class VideoMetricsDao extends DatabaseAccessor<AppDatabase>
   /// never fires: every `event` deletion — TTL expiry, or the
   /// superseded-version delete a replaceable-event upsert performs — strands
   /// its metrics row permanently instead. Called from
+  /// [AppDatabase.sweepOrphanedMetricsOnce] and from a full
   /// [AppDatabase.runStartupCleanup]. Returns the number of rows deleted.
   Future<int> deleteOrphaned() async {
     return customUpdate(

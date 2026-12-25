@@ -40,6 +40,9 @@ class ForegroundIdleWarmupScheduler {
   Timer? _startupTimer;
   Timer? _periodicTimer;
 
+  /// Whether scheduled work may continue after an in-flight task returns.
+  bool get isRunning => _periodicTimer != null;
+
   /// Starts the scheduler once.
   void start() {
     if (_startupTimer != null || _periodicTimer != null) {
@@ -107,6 +110,7 @@ enum ForegroundIdleWarmupTaskId {
   newVideos,
   popular,
   notifications,
+  orphanedVideoMetrics,
   retiredEventCache,
 }
 

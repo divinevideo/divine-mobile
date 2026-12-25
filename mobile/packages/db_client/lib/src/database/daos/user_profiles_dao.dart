@@ -256,10 +256,9 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// It is a reasonable proxy here: a profile that is still relevant keeps
   /// getting refreshed (re-viewed, re-mentioned, re-fetched), which advances
   /// its `last_fetched` and protects it from eviction, including the
-  /// signed-in user's own row. An evicted pubkey still on screen renders as
-  /// a blank author until the next relay/API refetch lands — a cache miss,
-  /// not data loss. Called from [AppDatabase.runStartupCleanup]. Returns
-  /// the number of rows deleted.
+  /// signed-in user's own row. [AppDatabase.runStartupCleanup] runs the
+  /// cap before profile watchers subscribe so evicted profiles trigger
+  /// their initial cache-miss fetch. Returns the number of rows deleted.
   Future<int> enforceRowCap({int maxRows = 5000}) async {
     // SQLite treats a negative LIMIT as unlimited, matching the previous
     // eviction query. Do not turn a disabled cap into an overflow scan.
