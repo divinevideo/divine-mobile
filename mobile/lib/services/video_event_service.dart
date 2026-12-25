@@ -3037,7 +3037,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         : null;
 
     // Cancel all subscriptions
-    await unsubscribeFromVideoFeed();
+    final cancelled = unsubscribeFromVideoFeed();
+    // Not after the feeds below: one that finds no relay throws, and a hashtag
+    // opened meanwhile already asks the new relays.
+    if (_openRequests[SubscriptionType.hashtag]!.unanswered.isNotEmpty) {
+      _retryScheduler.retryAfterReconnect(SubscriptionType.hashtag);
+    }
+    await cancelled;
 
     // IMPORTANT: Do NOT clear existing event lists - existing events are still
     // valid and should be preserved. New events from the updated relay set will
@@ -3080,10 +3086,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           replace: false,
         ),
     ]);
-
-    if (!_isDisposed && _hashtagRequests.unanswered.isNotEmpty) {
-      _retryScheduler.retryAfterReconnect(SubscriptionType.hashtag);
-    }
 
     Log.info(
       'Relay set change: resubscription complete',

@@ -457,6 +457,71 @@ void main() {
       });
     });
 
+    test('is asked for again once a relay is back when the relays changed '
+        'while none was connected', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.profile, authors: [alice]);
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        connectedRelayCount = 0;
+        unawaited(
+          expectLater(
+            service.resetAndResubscribeAll(),
+            throwsA(isA<RelayNotReadyException>()),
+          ),
+        );
+        fake.flushMicrotasks();
+        requests.clear();
+
+        connectedRelayCount = 1;
+        relayStatuses.add({
+          'wss://relay.example': RelayConnectionStatus.connected(
+            'wss://relay.example',
+          ),
+        });
+        fake.flushMicrotasks();
+
+        expect(
+          requests.expand(
+            (request) => request.filters.first['#t'] as List<Object?>? ?? [],
+          ),
+          ['cats'],
+        );
+      });
+    });
+
+    test('is asked for once when its hashtag is opened while the other feeds '
+        'reopen after a relay change', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.profile, authors: [alice]);
+        final cancel = requests.single.cancelled = Completer<void>();
+        unawaited(service.resetAndResubscribeAll());
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        final cats = requests.last;
+        cancel.complete();
+        fake.flushMicrotasks();
+
+        expect(requests, hasLength(3));
+        expect(cats.isCancelled, isFalse);
+      });
+    });
+
+    test('is left alone after a relay change if its hashtag was answered '
+        'before another was opened over it', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        requests.single.answer();
+        open(fake, SubscriptionType.hashtag, hashtags: ['dogs']);
+        requests.last.answer();
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        expect(requests, hasLength(2));
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(requests, hasLength(2));
+      });
+    });
+
     test('is left alone after a relay change if its hashtag was answered', () {
       inFakeTime((fake) {
         open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
