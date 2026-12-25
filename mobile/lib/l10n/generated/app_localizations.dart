@@ -30724,6 +30724,12 @@ abstract class AppLocalizations {
   /// **'Cell {number}, empty'**
   String videoEditorLayoutCellEmptySemanticLabel(String number);
 
+  /// Screen reader label for the button over the selected cell of the split-screen layout that puts another clip into it.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace clip in cell'**
+  String get videoEditorLayoutReplaceClipLabel;
+
   /// Screen reader label for the button that empties the selected cell of the split-screen layout. The clip stays in the library.
   ///
   /// In en, this message translates to:

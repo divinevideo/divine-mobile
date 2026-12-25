@@ -18698,6 +18698,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'Înlocuiește clipul din celulă';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Scoate clipul din celulă';
 
   @override

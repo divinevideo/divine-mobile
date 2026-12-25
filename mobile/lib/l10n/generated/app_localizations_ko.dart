@@ -17519,6 +17519,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => '칸의 클립 교체';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => '칸에서 클립 빼기';
 
   @override

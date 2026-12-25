@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tiga jendela bulat",
   "videoEditorLayoutCellSemanticLabel": "Sel {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Sel {number}, kosong",
+  "videoEditorLayoutReplaceClipLabel": "Ganti klip di sel",
   "videoEditorLayoutRemoveClipLabel": "Hapus klip dari sel",
   "videoEditorLayoutGapLabel": "Jarak",
   "videoEditorLayoutBorderColorLabel": "Warna bingkai",

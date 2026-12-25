@@ -279,6 +279,7 @@ void main() {
         WidgetTester tester, {
         required void Function(Color?) onResult,
         EyedropperSource? source,
+        EyedropperSourceRegistry? registry,
         Locale? locale,
       }) async {
         tester.view.physicalSize = const Size(1080, 2340);
@@ -287,7 +288,8 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(
           EyedropperSources(
-            registry: EyedropperSourceRegistry()..registerIfAny(source),
+            registry: (registry ?? EyedropperSourceRegistry())
+              ..registerIfAny(source),
             child: MaterialApp(
               locale: locale,
               localizationsDelegates: appLocalizationsDelegates,
@@ -330,6 +332,31 @@ void main() {
 
         expect(result, fromVideo);
         expect(find.text(l10n.videoEditorPickColorTitle), findsNothing);
+      });
+
+      testWidgets('picks from what is on screen after the window was resized '
+          'under the sheet', (tester) async {
+        Color? result;
+        final before = _FakeEyedropperSource(null);
+        final registry = EyedropperSourceRegistry();
+        await pumpOpener(
+          tester,
+          source: before,
+          registry: registry,
+          onResult: (color) => result = color,
+        );
+        before.isVisible = false;
+        registry
+          ..unregister(before)
+          ..register(_FakeEyedropperSource(fromVideo));
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorEyedropperSemanticLabel),
+        );
+        await tester.pumpAndSettle();
+
+        expect(result, fromVideo);
       });
 
       testWidgets('stays open when the eyedropper is closed', (tester) async {

@@ -18497,6 +18497,9 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Palitan ang clip sa cell';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Alisin ang clip sa cell';
 
   @override

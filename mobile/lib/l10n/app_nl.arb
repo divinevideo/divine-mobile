@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Drie ronde vensters",
   "videoEditorLayoutCellSemanticLabel": "Vak {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Vak {number}, leeg",
+  "videoEditorLayoutReplaceClipLabel": "Clip in het vak vervangen",
   "videoEditorLayoutRemoveClipLabel": "Clip uit het vak halen",
   "videoEditorLayoutGapLabel": "Tussenruimte",
   "videoEditorLayoutBorderColorLabel": "Randkleur",

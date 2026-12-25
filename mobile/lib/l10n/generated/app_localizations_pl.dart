@@ -18721,6 +18721,9 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Zamień klip w komórce';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Usuń klip z komórki';
 
   @override

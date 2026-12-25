@@ -18497,6 +18497,9 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Замени клипа в клетката';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Махни клипа от клетката';
 
   @override

@@ -18729,6 +18729,10 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'గడిలోని క్లిప్‌ను భర్తీ చేయండి';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel =>
       'గడి నుండి క్లిప్‌ను తీసివేయండి';
 

@@ -18436,6 +18436,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Clip in het vak vervangen';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Clip uit het vak halen';
 
   @override

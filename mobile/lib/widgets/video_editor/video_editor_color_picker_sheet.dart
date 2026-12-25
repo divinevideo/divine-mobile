@@ -306,7 +306,11 @@ class _FullColorPickerSheetState extends State<_FullColorPickerSheet> {
   /// Picks with the eyedropper over this sheet; a picked color is taken like
   /// a confirmed one, while closing the eyedropper comes back here.
   Future<void> _pickFromScreen(EyedropperSource source) async {
-    final color = await source.pick(context);
+    // Resizing the window can have rebuilt what the sheet was opened over.
+    final onScreen = source.isVisible
+        ? source
+        : EyedropperSources.visibleOf(context) ?? source;
+    final color = await onScreen.pick(context);
     if (color == null || !mounted) return;
     widget.onColorSelected(color);
     Navigator.of(context).pop();

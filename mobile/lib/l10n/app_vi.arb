@@ -8158,6 +8158,7 @@
   "videoEditorLayoutPresetThreeCircles": "Ba cửa sổ tròn",
   "videoEditorLayoutCellSemanticLabel": "Ô {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Ô {number}, trống",
+  "videoEditorLayoutReplaceClipLabel": "Thay clip trong ô",
   "videoEditorLayoutRemoveClipLabel": "Gỡ clip khỏi ô",
   "videoEditorLayoutGapLabel": "Khoảng cách",
   "videoEditorLayoutBorderColorLabel": "Màu viền",

@@ -9759,6 +9759,7 @@
   "videoEditorLayoutPresetThreeCircles": "మూడు గుండ్రని విండోలు",
   "videoEditorLayoutCellSemanticLabel": "గడి {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "గడి {number}, ఖాళీ",
+  "videoEditorLayoutReplaceClipLabel": "గడిలోని క్లిప్‌ను భర్తీ చేయండి",
   "videoEditorLayoutRemoveClipLabel": "గడి నుండి క్లిప్‌ను తీసివేయండి",
   "videoEditorLayoutGapLabel": "ఖాళీ స్థలం",
   "videoEditorLayoutBorderColorLabel": "అంచు రంగు",

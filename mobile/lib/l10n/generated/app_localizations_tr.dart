@@ -18250,6 +18250,9 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Hücredeki klibi değiştir';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Klibi hücreden çıkar';
 
   @override

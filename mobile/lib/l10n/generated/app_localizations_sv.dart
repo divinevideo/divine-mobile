@@ -18369,6 +18369,9 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Byt ut klippet i rutan';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Ta bort klippet från rutan';
 
   @override

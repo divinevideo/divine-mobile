@@ -8158,6 +8158,7 @@
   "videoEditorLayoutPresetThreeCircles": "三个圆形窗口",
   "videoEditorLayoutCellSemanticLabel": "格子 {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "格子 {number}，空",
+  "videoEditorLayoutReplaceClipLabel": "替换格子中的片段",
   "videoEditorLayoutRemoveClipLabel": "从格子中移除片段",
   "videoEditorLayoutGapLabel": "间距",
   "videoEditorLayoutBorderColorLabel": "边框颜色",

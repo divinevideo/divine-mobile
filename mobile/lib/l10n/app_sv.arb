@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tre runda fönster",
   "videoEditorLayoutCellSemanticLabel": "Ruta {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Ruta {number}, tom",
+  "videoEditorLayoutReplaceClipLabel": "Byt ut klippet i rutan",
   "videoEditorLayoutRemoveClipLabel": "Ta bort klippet från rutan",
   "videoEditorLayoutGapLabel": "Mellanrum",
   "videoEditorLayoutBorderColorLabel": "Kantfärg",

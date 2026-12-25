@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Trzy okrągłe okna",
   "videoEditorLayoutCellSemanticLabel": "Komórka {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Komórka {number}, pusta",
+  "videoEditorLayoutReplaceClipLabel": "Zamień klip w komórce",
   "videoEditorLayoutRemoveClipLabel": "Usuń klip z komórki",
   "videoEditorLayoutGapLabel": "Odstęp",
   "videoEditorLayoutBorderColorLabel": "Kolor obramowania",
