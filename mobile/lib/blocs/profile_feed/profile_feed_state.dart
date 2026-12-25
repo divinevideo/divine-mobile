@@ -106,8 +106,8 @@ class ProfileFeedState extends Equatable {
   final int? totalVideoCount;
 
   /// The next REST page holds the videos signed before this time, in Unix
-  /// seconds; non-null ⇒ REST is the active pagination source, null ⇒
-  /// Nostr-fallback mode (#3849).
+  /// seconds. `null` ⇒ the list has ended, or is paged from the relays
+  /// (Nostr-fallback mode, #3849).
   final int? nextBefore;
 
   /// Timestamp of the last successful update.

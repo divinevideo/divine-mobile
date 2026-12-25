@@ -14,7 +14,7 @@ VideoEvent _video(String id) => VideoEvent(
 
 void main() {
   group('AuthorFeedResult', () {
-    test('defaults videos to empty and envelope fields to null', () {
+    test('defaults videos to empty and nullable fields to null', () {
       const result = AuthorFeedResult(authorPubkey: 'pub');
 
       expect(result.authorPubkey, equals('pub'));
@@ -101,7 +101,7 @@ void main() {
       expect(updated.isFromCache, isFalse);
     });
 
-    test('copyWith can clear nullable envelope fields', () {
+    test('copyWith can clear nullable fields', () {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
         nextBefore: 50,

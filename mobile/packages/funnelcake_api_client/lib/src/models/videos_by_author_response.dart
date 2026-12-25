@@ -41,7 +41,7 @@ class VideosByAuthorResponse {
   /// The lowest signed `created_at` of the rows the server sent, including
   /// those left out of [videos], or `null` when no row carries one.
   ///
-  /// A page that starts just below it goes on where this one ended, also when
+  /// A page that starts at that second goes on where this one ended, also when
   /// videos were added or removed in between.
   final int? oldestCreatedAt;
 }

@@ -1,6 +1,6 @@
-// ABOUTME: Tests ProfileFeedCubit on an author's list that changes on the server
-// ABOUTME: between two pages or two visits: every listed video has to show.
-// ABOUTME: Runs on the real repository and API client over a fake server.
+// ABOUTME: Tests ProfileFeedCubit on an author's list that changes on the
+// ABOUTME: server between two pages or two visits: every listed video has to
+// ABOUTME: show. Runs on the real repository and API client over a fake server.
 
 import 'dart:convert';
 
@@ -246,8 +246,7 @@ void main() {
     });
 
     /// Opens the profile of an author with [videos] videos and loads [pages]
-    /// of them. A page holds fifty, and repeats the last one of the page
-    /// before.
+    /// pages. A page holds fifty, and repeats the last video of the one before.
     Future<_VideosTab> openWith({required int videos, int pages = 1}) async {
       final tab = _VideosTab(_Server(videos));
       addTearDown(tab.close);

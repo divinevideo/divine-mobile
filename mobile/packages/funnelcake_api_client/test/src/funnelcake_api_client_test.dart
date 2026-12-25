@@ -2046,6 +2046,17 @@ void main() {
         emptyClient.dispose();
       });
 
+      test('throws FunnelcakeException on an answer without a list', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('{"error": "busy"}', 200));
+
+        await expectLater(
+          client.getVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
       test('throws FunnelcakeException when pubkey is empty', () {
         expect(
           () => client.getVideosByAuthor(pubkey: ''),

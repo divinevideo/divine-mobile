@@ -47,8 +47,8 @@ class InMemoryFeedCache {
 
   /// Returns the cached author-feed result for [key], or `null`.
   ///
-  /// Author results are paged by signed time and so are stored separately from
-  /// the cursor-based [HomeFeedResult] entries.
+  /// Author results have a type of their own, so they are stored separately
+  /// from the [HomeFeedResult] entries.
   AuthorFeedResult? getAuthorFeed(String key) => _authorStore[key];
 
   /// Stores an author-feed [result] under [key], replacing any previous entry.

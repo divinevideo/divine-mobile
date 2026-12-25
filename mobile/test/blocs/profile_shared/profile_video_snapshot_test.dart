@@ -1,6 +1,6 @@
 // ABOUTME: Tests for ProfileVideoSnapshot JSON serialization.
-// ABOUTME: Pins the CacheSync payload round-trip for the offset-paginated
-// ABOUTME: Videos tab, plus the head-cap / offset-clamp policy.
+// ABOUTME: Pins the CacheSync payload round-trip for the Videos tab, plus
+// ABOUTME: which videos a cap drops and where the next page then starts.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -41,8 +41,7 @@ void main() {
       expect(restored.hasMoreContent, isTrue);
     });
 
-    test('does not take the place in the list an older version saved for '
-        'a time', () {
+    test('does not read an offset saved by an older version as a time', () {
       final restored = ProfileVideoSnapshot.fromJson(
         '{"videos": [], "nextOffset": 100, "hasMoreContent": true}',
       );
@@ -84,7 +83,6 @@ void main() {
         expect(snapshot.hasMoreContent, isFalse);
       });
 
-      /// Newest first, a minute apart.
       int minutesAgo(int minutes) => 1704067200 - minutes * 60;
 
       /// The ids of [videos] that [snapshot] left out.
@@ -114,7 +112,7 @@ void main() {
         );
 
         expect(snapshot.videos, videos.take(max));
-        // Exclusive, so the newest dropped video is the first one it brings.
+        // Exclusive, so the next page starts with the newest dropped video.
         expect(snapshot.nextBefore, minutesAgo(max) + 1);
         expect(snapshot.totalVideoCount, 500);
         expect(snapshot.hasMoreContent, isTrue);

@@ -1,5 +1,5 @@
 // ABOUTME: Tests for VideosRepository.getAuthorFeed — the composed author/
-// ABOUTME: profile feed (REST envelope, collaborator guard, relay-seed merge,
+// ABOUTME: profile feed (REST paging, collaborator guard, relay-seed merge,
 // ABOUTME: in-memory cache, REST-unavailable + FunnelcakeException fallback).
 
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +98,7 @@ void main() {
       );
     });
 
-    test('surfaces the v2 envelope (totalCount/hasMore)', () async {
+    test('surfaces totalCount and hasMore', () async {
       stubAuthor(
         VideosByAuthorResponse(
           videos: [_stats(id: 'a')],
@@ -391,8 +391,8 @@ void main() {
       late List<VideoStats> listed;
 
       /// Answers as the server does: the newest signed videos below `before`,
-      /// without a total or a word about the next page. Returns the times it
-      /// was asked for.
+      /// without a total or a word about the next page. Returns each `before`
+      /// it was asked for.
       List<int?> serveListed() {
         final asked = <int?>[];
         when(
@@ -431,7 +431,7 @@ void main() {
       );
 
       /// Reads page after page to the end of the list, calling [betweenPages]
-      /// after each one, and returns the ids it brought.
+      /// after each but the last, and returns the ids of all videos read.
       Future<Set<String>> readToTheEnd({
         void Function(int page)? betweenPages,
       }) async {
@@ -456,7 +456,7 @@ void main() {
 
       Iterable<int> upTo(int count) => Iterable.generate(count);
 
-      test('reads a list that does not change once', () async {
+      test('reads an unchanged list in three pages', () async {
         listed = upTo(120).map(row).toList();
         final asked = serveListed();
 
@@ -480,7 +480,7 @@ void main() {
 
       test('reads every video when a page ends between two signed in the '
           'same second', () async {
-        // The first page ends with one of the three, whichever comes last.
+        // The first page ends with whichever of the three is sorted first.
         listed = [
           for (final number in upTo(120))
             row(
@@ -503,7 +503,7 @@ void main() {
         expect(await readToTheEnd(), ids(upTo(80)));
       });
 
-      test('goes on after a page with a video it cannot play', () async {
+      test('goes on after a page with a video that has no URL', () async {
         listed = [
           for (final number in upTo(120))
             row(number, videoUrl: number == 20 ? '' : null),
@@ -513,7 +513,7 @@ void main() {
         expect(await readToTheEnd(), ids(upTo(120))..remove('v20'));
       });
 
-      test('ends after a page with fewer videos than it asked for', () async {
+      test('ends after a page with fewer rows than it asked for', () async {
         listed = upTo(49).map(row).toList();
         serveListed();
 
@@ -523,8 +523,8 @@ void main() {
         expect(result.nextBefore, isNull);
       });
 
-      test('names no next page after one without signed times, and leaves '
-          'open that there is more', () async {
+      test('says that more follows, but not from where, when no row has a '
+          'signed time', () async {
         stubAuthor(
           VideosByAuthorResponse(videos: [_stats(id: 'a')], rowCount: 50),
         );

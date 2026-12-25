@@ -6673,8 +6673,8 @@ class VideosRepository {
   /// Composes a single author's video feed page (profile feed).
   ///
   /// Pages by the time videos were signed: [before] is the
-  /// [AuthorFeedResult.nextBefore] of the page before. A position in the list
-  /// would skip a video for each one deleted between two pages.
+  /// [AuthorFeedResult.nextBefore] of the previous page. An offset would skip a
+  /// video for each one deleted between two pages.
   ///
   /// Strategy (mirrors [getNewVideos]):
   /// 1. On the initial page (`before == null`) returns the in-memory cached
@@ -6840,8 +6840,8 @@ class VideosRepository {
   }
 
   /// Whether more of an author's videos follow [page], which was asked for
-  /// [pageSize] of them. Counts the rows the server sent, not the videos: a
-  /// row without a media URL is left out of those.
+  /// [pageSize] of them. If the server does not say, counts the rows it sent,
+  /// not the videos: a row without a media URL is left out of those.
   bool _isFullAuthorPage(VideosByAuthorResponse page, int pageSize) =>
       page.hasMore ?? (page.rowCount ?? page.videos.length) >= pageSize;
 
@@ -6877,12 +6877,12 @@ class VideosRepository {
   }
 
   /// The exclusive bound the page after [page] starts from, where [page] was
-  /// asked for the videos signed before [before].
+  /// asked for the videos signed before [before]. `null` when no page follows,
+  /// the rows name no time, or a server that ignores [before] sent newer ones.
   ///
   /// The oldest second of [page] is asked for again, because [page] can stop
-  /// partway through it. When [page] is all one second, that would return it
-  /// unchanged, so the next page starts below it. `null` also when the rows
-  /// name no time, or a server that ignores [before] sent newer ones.
+  /// partway through it. If [page] got no further than the second it started
+  /// at, it would come back unchanged, so the rest of that second is skipped.
   int? _nextAuthorFeedBefore(VideosByAuthorResponse page, {int? before}) {
     final oldest = page.oldestCreatedAt;
     if (oldest == null ||

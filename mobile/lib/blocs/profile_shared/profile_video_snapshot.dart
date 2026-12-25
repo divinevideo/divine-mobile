@@ -1,4 +1,4 @@
-// ABOUTME: Shared CacheSync payload for the profile video tabs the API pages.
+// ABOUTME: Shared CacheSync payload for profile video tabs paged by the API.
 // ABOUTME: Captures the resolved scrolled-through window + where the next page
 // ABOUTME: starts, so the Videos and Collabs tabs render instantly on reopen.
 
@@ -8,7 +8,7 @@ import 'dart:math' as math;
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 
-/// A point-in-time snapshot of a profile video tab that the API pages.
+/// A point-in-time snapshot of a profile video tab paged by the API.
 ///
 /// Unlike [ProfileVideoListSnapshot] there is no client-side ID list — the
 /// author feed is paged by the time videos were signed, and [nextBefore] is
@@ -41,11 +41,10 @@ class ProfileVideoSnapshot {
 
   /// Builds a snapshot capped to [ProfileSnapshotWindow.maxItems].
   ///
-  /// Keeps the most recently signed videos, in their order: the API pages by
-  /// signed time, so those are the ones it lists first. [nextBefore] moves up
-  /// to the newest dropped video, so that a load-more after reopen brings the
-  /// dropped ones again. When videos are dropped, [hasMoreContent] is forced
-  /// `true`.
+  /// Keeps the most recently signed videos, in their order: the ones the API
+  /// lists first on the Videos tab. [nextBefore] moves up to the newest dropped
+  /// video, so that a load-more after reopen brings the dropped ones again.
+  /// When videos are dropped, [hasMoreContent] is forced `true`.
   factory ProfileVideoSnapshot.capped({
     required List<VideoEvent> videos,
     required int? nextBefore,
@@ -80,9 +79,9 @@ class ProfileVideoSnapshot {
 
   /// The next page holds the videos signed before this time, in Unix seconds.
   ///
-  /// `null` when the list was paged from the relays or its end is not known to
-  /// be free of gaps, and in lists saved by versions that paged by position:
-  /// the Videos tab then goes on below the first page. The Collabs tab always
+  /// `null` when the list has ended, was paged from the relays or may have a
+  /// gap, and in lists saved by versions that paged by offset. The Videos tab
+  /// then goes on, if at all, below the first page. The Collabs tab always
   /// saves `null` and pages from the first page again.
   final int? nextBefore;
 

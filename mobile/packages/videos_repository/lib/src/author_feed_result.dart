@@ -1,6 +1,6 @@
 // ABOUTME: Result model for a single author's video feed page.
-// ABOUTME: Paged by signed time (distinct from HomeFeedResult's cursor model);
-// ABOUTME: carries the Funnelcake totals and where the next page starts.
+// ABOUTME: Paged by signed time; carries the Funnelcake total and where the
+// ABOUTME: next page starts.
 
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
@@ -12,9 +12,7 @@ const Object _unset = Object();
 ///
 /// Profile feeds are paged by the time a video was **signed** and carry the
 /// [totalCount]/[nextBefore]/[hasMore] that the count UI and infinite scroll
-/// depend on — intentionally separate from `HomeFeedResult`, whose
-/// cursor-based fields (`nextCursor`/`paginationCursor`) do not apply to a
-/// single-author feed.
+/// depend on. `HomeFeedResult`, which has no total, is separate.
 ///
 /// [videos] are returned **unfiltered** (only NIP-40 expired entries are
 /// dropped at the REST ingress). Blocklist / content-preference /
@@ -40,17 +38,17 @@ class AuthorFeedResult extends Equatable {
   final List<VideoEvent> videos;
 
   /// The next page holds the videos signed before this time, in Unix seconds.
-  /// `null` when there is no next page.
+  /// `null` when there is none, or the API did not say where it starts.
   ///
-  /// On a first page it is one second after the oldest video, so the next page
-  /// repeats that second: the page can stop partway through it.
+  /// On a first page it is one second after the oldest row the API sent, so the
+  /// next page repeats that second: this one can stop partway through it.
   final int? nextBefore;
 
-  /// Total number of videos by this author (from the v2 envelope /
-  /// `X-Total-Count`). `null` when the server does not report it.
+  /// Total number of videos by this author (from the `X-Total-Count` header).
+  /// `null` when the server does not report it.
   final int? totalCount;
 
-  /// Whether more pages are available. `null` when the API did not answer, and
+  /// Whether more pages are available. `null` when the API did not answer and
   /// [videos] are the relay seed alone.
   final bool? hasMore;
 

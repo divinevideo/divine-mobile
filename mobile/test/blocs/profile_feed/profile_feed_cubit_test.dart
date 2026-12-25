@@ -682,8 +682,8 @@ void main() {
       );
 
       test('Nostr-fallback loadMore persists the grown window', () async {
-        // No snapshot seeded -> cold load into Nostr-fallback mode (a null
-        // REST offset), then a relay-backed load-more.
+        // No snapshot seeded -> cold load into Nostr-fallback mode (no REST
+        // position), then a relay-backed load-more.
         h.stubAuthorFeed(
           _result(
             [_video('a', createdAt: 3000)],
@@ -751,7 +751,7 @@ void main() {
       });
     });
 
-    test('cold load: REST success -> ready with envelope', () async {
+    test('cold load: REST success -> ready with total and position', () async {
       final cubit = await buildReady(
         _result([_video('a')], totalCount: 42, nextBefore: 1001, hasMore: true),
       );
@@ -939,7 +939,7 @@ void main() {
     });
 
     test(
-      'loadMore REST: appends the next page and takes its position',
+      'loadMore REST: appends the next page and takes its nextBefore',
       () async {
         final cubit = await buildReady(
           _result(
@@ -1049,7 +1049,7 @@ void main() {
         );
         addTearDown(cubit.close);
 
-        // First page throws: degraded banner, videos + position retained.
+        // The next page throws: degraded banner, videos + position retained.
         h.stubAuthorFeedThrows(Exception('transient'));
         cubit.add(const ProfileFeedLoadMoreRequested());
         await pumpEventQueue();
@@ -1136,7 +1136,7 @@ void main() {
 
     test('C5: Nostr-fallback loadMore preserves totalVideoCount / isInitialLoad '
         '/ isFetchingTotalCount', () async {
-      // REST unavailable -> getAuthorFeed returns seed-only (nextBefore null).
+      // No position from the API (nextBefore null): load-more reads the relays.
       final cubit = await buildReady(
         _result([_video('a', createdAt: 3000)], totalCount: 200, hasMore: true),
       );
@@ -1741,8 +1741,8 @@ void main() {
           ]);
         });
 
-        test('are used when the refreshed list goes on at the same '
-            'time', () async {
+        test('are used when the refreshed list has the same '
+            'position', () async {
           final held = holdPages({4952});
           final cubit = h.build();
           addTearDown(cubit.close);
@@ -1839,6 +1839,25 @@ void main() {
           expect(cubit.state.videos, isNot(contains(deleted)));
         });
 
+        test('fill up a list that a refresh got from the relays '
+            'alone', () async {
+          final held = holdPages({null});
+          final cubit = await reopen();
+          addTearDown(cubit.close);
+          // The API is down for the refresh, and the relays hold three videos.
+          h.stubAuthorFeed(_result(everything.take(3).toList()));
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos, everything.take(3));
+
+          held[null]!.complete(page(null));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, everything.take(50));
+          expect(cubit.state.hasMoreContent, isTrue);
+          expect(cubit.state.nextBefore, 4952);
+        });
+
         test('keep a new video that a relay sent meanwhile', () async {
           final held = holdPages({null});
           final cubit = await reopen();
@@ -1853,7 +1872,7 @@ void main() {
           expect(cubit.state.videos.take(51), [fresh, ...everything.take(50)]);
         });
 
-        test('leave the saved list as it was when closed first', () async {
+        test('leave the saved list alone after a close', () async {
           final held = holdPages({null});
           final cubit = await reopen();
 

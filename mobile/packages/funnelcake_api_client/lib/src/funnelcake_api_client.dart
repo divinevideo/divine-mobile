@@ -522,7 +522,7 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeNotFoundException] if the author is not found.
   /// - [FunnelcakeApiException] if the request fails with a non-success status.
   /// - [FunnelcakeTimeoutException] if the request times out.
-  /// - [FunnelcakeException] for other errors.
+  /// - [FunnelcakeException] for other errors, such as an answer with no list.
   Future<VideosByAuthorResponse> getVideosByAuthor({
     required String pubkey,
     int limit = 50,
@@ -555,6 +555,9 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
           jsonDecode(response.body),
+          // An empty page ends the author's list, so a bad answer must not pass
+          // for one.
+          requireValidPage: true,
         );
 
         final rows = items
