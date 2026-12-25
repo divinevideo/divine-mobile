@@ -1145,9 +1145,23 @@ void main() {
           rows = [...blocked, ...collabs('v', 5)];
           await open();
           blockedAuthors = {'d' * 64};
-          answerAlways(const []);
+          final reply = Completer<void>();
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((_) async {
+            await reply.future;
+            return _page(const [], nextOffset: pageSize);
+          });
 
           final bloc = await open();
+          expect(bloc.state.isRefreshing, isTrue);
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+          reply.complete();
+          await pumpEventQueue();
           await loadMore(bloc);
           await pumpEventQueue(times: 500);
 
@@ -1174,6 +1188,30 @@ void main() {
             expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
           },
         );
+
+        test('drops a video that expired since', () async {
+          await CacheSync.write<ProfileVideoOffsetSnapshot>(
+            key: '$targetPubkey:profile_collab_videos',
+            value: ProfileVideoOffsetSnapshot(
+              videos: [
+                createTestVideo(
+                  id: 'expired',
+                  pubkey: authorPubkey,
+                ).copyWith(expirationTimestamp: 1),
+                ...collabs('v', 5),
+              ],
+              nextOffset: null,
+              totalVideoCount: null,
+              hasMoreContent: true,
+            ),
+            toJson: (snapshot) => snapshot.toJson(),
+          );
+          answerAlways(const []);
+
+          final bloc = await open();
+
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+        });
 
         test('goes on after a refresh once the server does', () async {
           rows = [...collabs('hidden', pageSize), ...collabs('v', 5)];

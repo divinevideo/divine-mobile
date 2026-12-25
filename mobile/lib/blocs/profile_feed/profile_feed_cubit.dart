@@ -591,12 +591,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         addError(error, stackTrace);
         // The list this page belonged to is gone, and so is its failure.
-        if (state.nextBefore != before || _refreshes != refreshes) continue;
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          if (state.hasLoadMoreError) return;
+          continue;
+        }
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
       // A refresh or another page has changed the list meanwhile.
-      if (state.nextBefore != before || _refreshes != refreshes) continue;
+      if (state.nextBefore != before || _refreshes != refreshes) {
+        // The page the list goes on with has failed, and waits for a retry.
+        if (state.hasLoadMoreError) return;
+        continue;
+      }
 
       if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, before)) {
@@ -741,9 +748,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       emit(
         state.copyWith(
           isLoadingMore: false,
-          // The failure of a page of a list replaced since says nothing.
+          // The failure of a page of a list replaced since says nothing, also
+          // not that the page after it did not fail.
           hasLoadMoreError:
-              state.nextBefore == before && _refreshes == refreshes,
+              (state.nextBefore == before && _refreshes == refreshes) ||
+              state.hasLoadMoreError,
         ),
       );
     }

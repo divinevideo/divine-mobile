@@ -215,12 +215,12 @@ class ProfileCollabVideosBloc
 
   /// The [videos] that may still be shown.
   ///
-  /// A video held from before can be deleted, or its author blocked, since. A
-  /// new page leaves such a video out, which does not take it off the list when
-  /// the list ends before a page got past it.
+  /// A video held from before can expire or be deleted, or its author blocked,
+  /// since. A new page leaves such a video out, which does not take it off the
+  /// list when the list ends before a page got past it.
   List<VideoEvent> _stillAllowed(Iterable<VideoEvent> videos) =>
       _videosRepository.applyContentPreferences(
-        videos.where((v) => !_deletedVideoFilter(v)).toList(),
+        videos.where((v) => !v.isExpired && !_deletedVideoFilter(v)).toList(),
       );
 
   Future<ProfileVideoSnapshot?> _readCachedSnapshot() async {

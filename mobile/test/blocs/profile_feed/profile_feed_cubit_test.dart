@@ -1911,6 +1911,83 @@ void main() {
         });
       });
 
+      group('while the first page is being filled from the same position', () {
+        late Map<int?, List<Completer<AuthorFeedResult>>> requests;
+
+        Future<ProfileFeedCubit> askTwiceForSecondPage() async {
+          // So few videos show that the first page is filled from later ones.
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => (5000 - v.createdAt) % 10 == 0)
+                .toList(),
+          );
+          requests = {};
+          when(
+            () => h.repo.getAuthorFeed(
+              authorPubkey: any(named: 'authorPubkey'),
+              before: any(named: 'before'),
+              relaySeed: any(named: 'relaySeed'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((i) {
+            final before = i.namedArguments[#before] as int?;
+            final request = Completer<AuthorFeedResult>();
+            requests.putIfAbsent(before, () => []).add(request);
+            if (before == null) request.complete(page(null));
+            return request.future;
+          });
+          final cubit = h.build();
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(requests[4952], hasLength(2));
+          return cubit;
+        }
+
+        test('its failure does not clear that of the page after it', () async {
+          final cubit = await askTwiceForSecondPage();
+          addTearDown(cubit.close);
+          final [filling, loadingMore] = requests[4952]!;
+          filling.complete(page(4952));
+          await pumpEventQueue();
+          requests[4903]!.single.completeError(Exception('offline'));
+          await pumpEventQueue();
+          expect(cubit.state.hasLoadMoreError, isTrue);
+
+          loadingMore.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isTrue);
+        });
+
+        for (final fails in [true, false]) {
+          test('the filling does not repeat a page that failed, once its own '
+              '${fails ? 'fails' : 'arrives'}', () async {
+            final cubit = await askTwiceForSecondPage();
+            addTearDown(cubit.close);
+            final [filling, loadingMore] = requests[4952]!;
+            loadingMore.complete(page(4952));
+            await pumpEventQueue();
+            cubit.add(const ProfileFeedLoadMoreRequested());
+            await pumpEventQueue();
+            requests[4903]!.single.completeError(Exception('offline'));
+            await pumpEventQueue();
+            expect(cubit.state.hasLoadMoreError, isTrue);
+
+            fails
+                ? filling.completeError(Exception('offline'))
+                : filling.complete(page(4952));
+            await pumpEventQueue();
+
+            expect(requests[4903], hasLength(1));
+            expect(cubit.state.hasLoadMoreError, isTrue);
+          });
+        }
+      });
+
       group('for a restored list', () {
         late Duration originalAudit;
 
