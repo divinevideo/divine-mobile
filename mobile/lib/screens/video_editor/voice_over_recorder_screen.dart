@@ -41,7 +41,8 @@ Future<List<AudioEvent>?> openVoiceOverRecorder(
   required ValueListenable<Duration> playTime,
 }) async {
   final wasPlaying = mainBloc.state.isPlaying;
-  final position = mainBloc.state.currentPosition;
+  // Not the bloc's position: a scrub while paused may never reach that.
+  final position = playTime.value;
   // Opening the sub-editor mutes the preview and clears the editor's own
   // chrome from under the recorder; the pause holds it still until the first
   // take starts.

@@ -85,7 +85,8 @@ void main() {
     }) async {
       editor = VideoEditorMainBloc()
         ..add(VideoEditorPlaybackChanged(isPlaying: isPlaying))
-        ..add(const VideoEditorPositionChanged(openedAt));
+        // A paused scrub to [openedAt] can leave the bloc's position behind.
+        ..add(const VideoEditorPositionChanged(Duration(seconds: 1)));
       addTearDown(editor.close);
       final navigatorKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
