@@ -422,8 +422,7 @@ class _LayoutCellState extends State<_LayoutCell> {
                         alignment: cell.alignment,
                         zoom: cell.zoom,
                       ),
-                    if (isMarked &&
-                        constraints.maxHeight >= _DurationBadge.minCellHeight)
+                    if (isMarked && _DurationBadge.fitsIn(constraints.biggest))
                       Positioned(
                         left: badge.left,
                         right: badge.right,
@@ -697,9 +696,12 @@ class _DurationBadge extends StatelessWidget {
   /// About how much room the badge takes, for finding a place it fits.
   static const typicalSize = Size(44, 20);
 
-  /// Height a cell needs to show the badge clear of the buttons over its
-  /// middle.
-  static const double minCellHeight = 130;
+  /// How much height the badge needs under the buttons over a cell's middle.
+  static const double _room = 28;
+
+  /// Whether a cell of [size] shows the badge clear of its buttons.
+  static bool fitsIn(Size size) =>
+      size.height >= SplitScreenCellActions.sizeOver(size).height + 2 * _room;
 
   final Duration duration;
 

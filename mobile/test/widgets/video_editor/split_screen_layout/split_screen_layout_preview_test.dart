@@ -447,6 +447,44 @@ void main() {
       expect(find.text(l10n.libraryClipDuration('1.00')), findsOneWidget);
     });
 
+    testWidgets('never lays the buttons over how long a clip plays', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      final duration = find.text(l10n.libraryClipDuration('2.00'));
+      final cubit = await pump(tester, [
+        for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+      ]);
+
+      var shown = 0;
+      for (var height = 240.0; height <= 560; height += 20) {
+        tester.view.physicalSize = Size(height * 9 / 16, height);
+        for (final preset in SplitScreenLayoutPreset.values) {
+          cubit.presetSelected(preset);
+          for (var index = 0; index < preset.cellCount; index++) {
+            cubit.cellSelected(index);
+            await tester.pumpAndSettle();
+            if (duration.evaluate().isEmpty) continue;
+            shown++;
+            for (final label in [
+              l10n.videoEditorLayoutReplaceClipLabel,
+              l10n.videoEditorLayoutRemoveClipLabel,
+            ]) {
+              expect(
+                tester
+                    .getRect(find.bySemanticsLabel(label))
+                    .overlaps(tester.getRect(duration)),
+                isFalse,
+                reason: '$label in cell $index of $preset, $height high',
+              );
+            }
+          }
+        }
+      }
+      expect(shown, greaterThan(0));
+    });
+
     testWidgets('labels a short stop-motion set with its looped length', (
       tester,
     ) async {

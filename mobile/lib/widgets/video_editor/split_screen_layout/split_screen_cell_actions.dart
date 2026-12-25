@@ -46,15 +46,19 @@ class SplitScreenCellActions extends StatelessWidget {
   /// How far the pill keeps from the frame's edges, and from a window.
   static const double _margin = 8;
 
+  static const double _long = 2 * _buttonSize + 2 * _padding;
+  static const double _short = _buttonSize + 2 * _padding;
+
+  /// The size of the pill over the middle of a cell of size [cell].
+  static Size sizeOver(Size cell) =>
+      cell.width >= _long + 2 * _margin || cell.width >= cell.height
+      ? const Size(_long, _short)
+      : const Size(_short, _long);
+
   @override
   Widget build(BuildContext context) {
-    const long = 2 * _buttonSize + 2 * _padding;
-    const short = _buttonSize + 2 * _padding;
-    final isRow =
-        isWindow ||
-        cell.width >= long + 2 * _margin ||
-        cell.width >= cell.height;
-    final size = isRow ? const Size(long, short) : const Size(short, long);
+    final size = isWindow ? const Size(_long, _short) : sizeOver(cell.size);
+    final isRow = size.width > size.height;
 
     final above = cell.top - _margin - size.height / 2;
     final centreY = switch (isWindow) {
@@ -93,7 +97,7 @@ class SplitScreenCellActions extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: VineTheme.scrim80,
-                        borderRadius: .circular(short / 2),
+                        borderRadius: .circular(_short / 2),
                       ),
                     ),
                   ),
