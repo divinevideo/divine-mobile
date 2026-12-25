@@ -2483,6 +2483,14 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'పోస్ట్ చేసే ముందు ప్రతి ఎపిసోడ్ కనీసం అర సెకను ఉండేలా చూడండి.';
+
+  @override
+  String get videoSeriesScheduled =>
+      '60s సిరీస్ వెంటనే పోస్ట్ అవుతుంది, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. పోస్ట్ సమయాన్ని “ఇప్పుడు”కి మార్చండి.';
+
+  @override
   String get videoMetadataSeriesLabel => 'సిరీస్';
 
   @override
@@ -9160,6 +9168,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get publishErrorGeneric =>
       'ఏదో తప్పు జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'ఈ ఎపిసోడ్ పోస్ట్ అయ్యింది, కానీ ఇంకా మీ సిరీస్‌లో లేదు. దాన్ని జోడించడానికి మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get publishErrorRateLimited =>
@@ -16156,6 +16168,32 @@ class AppLocalizationsTe extends AppLocalizations {
       'కవర్ ఫ్రేమ్‌ని ఎంచుకోవడానికి వీడియో ద్వారా చూడండి';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '$countలో ఎపిసోడ్ $number';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'ఇక్కడ కత్తిరించండి';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'కట్ తీసివేయండి';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'ఎపిసోడ్ $first మరియు ఎపిసోడ్ $second మధ్య కట్';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s సిరీస్';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'ఒక నిమిషం, ఎపిసోడ్‌లుగా';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine వీడియోలు గరిష్టంగా 6.3 సెకన్లు, కాబట్టి మీ నిమిషం ఎపిసోడ్‌లుగా కత్తిరించబడి సిరీస్‌గా వరుసగా పోస్ట్ అవుతుంది. వేరే చోట కత్తిరించాలా? ఎడిటర్‌లో కట్‌లను జరపండి లేదా జోడించండి.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'ట్యాగ్‌లను శోధించండి లేదా జోడించండి';
 
@@ -20035,6 +20073,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'చతురస్ర 6సె లూప్‌ల కోసం ఎక్కడైనా పట్టుకోండి';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'ఒక నిమిషం వరకు చిత్రీకరించండి, సిరీస్‌గా పోస్ట్ అవుతుంది';
 
   @override
   String get videoRecorderModeHintUpload =>

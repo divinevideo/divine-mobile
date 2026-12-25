@@ -39,7 +39,7 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final state = ref.read(videoEditorProvider);
-    final clips = ref.read(clipManagerProvider).clips;
+    final clipManager = ref.read(clipManagerProvider);
     final notifier = ref.read(videoEditorProvider.notifier);
 
     final result = await VineBottomSheet.show<Set<ContentLabel>>(
@@ -51,7 +51,10 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
       showDragHandle: false,
       buildScrollBody: (scrollController) => _ContentWarningMultiSelect(
         selected: state.contentWarnings,
-        requiredByEdit: state.editContentWarnings(clips),
+        requiredByEdit: state.editContentWarnings(
+          clipManager.clips,
+          maxOutputDuration: clipManager.maxOutputDuration,
+        ),
         requiredByMeasurement: state.measuredContentWarnings,
         checkFlashesBeforeRemoving: state.requiresFlashCheckToRemoveWarning
             ? notifier.checkPublishedVideoFlashes
@@ -68,9 +71,15 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final clips = ref.watch(clipManagerProvider.select((state) => state.clips));
+    final maxOutputDuration = ref.watch(
+      clipManagerProvider.select((state) => state.maxOutputDuration),
+    );
     final warnings = ref.watch(
       videoEditorProvider.select(
-        (state) => state.effectiveContentWarningsWith(clips),
+        (state) => state.effectiveContentWarningsWith(
+          clips,
+          maxOutputDuration: maxOutputDuration,
+        ),
       ),
     );
 

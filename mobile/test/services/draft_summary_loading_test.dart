@@ -8,6 +8,8 @@ import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
+import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
@@ -104,6 +106,496 @@ void main() {
         hashtags: {'travel'},
         selectedApproach: 'video',
       );
+
+      test('a minute without a list cannot join an unrelated series', () async {
+        final minute = makeDraft('minute').copyWith(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        await service.saveDraft(minute);
+        expect(
+          (await service.getDraftSummaries()).single.canAddToSeries,
+          isFalse,
+        );
+        expect(DraftSummary.fromDraft(minute).canAddToSeries, isFalse);
+        expect(await service.addToSeries({minute.id}, selection), isFalse);
+        expect(
+          (await service.getDraftById(minute.id))!.seriesSelection,
+          isNull,
+        );
+      });
+
+      test(
+        'only background retry owns a failed minute until it is parked',
+        () async {
+          final minute = makeDraft('minute').copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final upload = minute.copyWith(
+            id: 'publish_1',
+            sourceDraftId: minute.id,
+            publishStatus: PublishStatus.failed,
+            seriesPartsPublished: 1,
+          );
+          await service.saveDraft(minute);
+          await service.saveDraft(upload);
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          final result = await library.stream.firstWhere(
+            (state) =>
+                state is DraftsLibraryLoaded || state is DraftsLibraryError,
+          );
+          expect((result as DraftsLibraryLoaded).drafts, isEmpty);
+          expect(await library.loadDraftForPost(minute.id), isNull);
+          expect(await library.loadDraftForPost(upload.id), isNull);
+          expect(
+            (await service.getDraftById(upload.id))!.seriesPartsPublished,
+            1,
+          );
+          await service.deleteDraft(upload.id);
+          expect((await library.loadDraftForPost(minute.id))?.id, minute.id);
+        },
+      );
+
+      test('lists a parked publish copy in place of its original', () async {
+        final source = makeDraft('original').copyWith(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+        final parked = makeDraft('${VideoEditorConstants.publishPrefixId}_1')
+            .copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              sourceDraftId: source.id,
+              publishStatus: PublishStatus.draft,
+            );
+        await service.saveDraft(source);
+        await service.saveDraft(parked);
+
+        expect((await service.getDraftSummaries()).map((d) => d.id), [
+          parked.id,
+        ]);
+        expect(await service.isPendingSeriesDraft(source.id), isTrue);
+        expect(await service.isPendingSeriesDraft(parked.id), isFalse);
+      });
+
+      test(
+        'a failed series move rolls back and retry keeps exactly one draft',
+        () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          final draft = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          );
+          await service.saveDraft(draft);
+          await db.customStatement('''
+          CREATE TRIGGER fail_move BEFORE DELETE ON drafts
+          WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+        ''');
+          await expectLater(
+            service.moveSeriesAutosaveToDraft(),
+            throwsA(anything),
+          );
+          expect(await service.draftExists(slot), isTrue);
+          expect((await service.getDraftSummaries()).single.id, slot);
+
+          await db.customStatement('DROP TRIGGER fail_move');
+          final keptId = await service.moveSeriesAutosaveToDraft();
+          expect(keptId, isNotNull);
+          expect(await service.moveSeriesAutosaveToDraft(), isNull);
+          expect(await service.draftExists(slot), isFalse);
+          expect((await service.getDraftSummaries()).single.id, keptId);
+          final kept = await service.getDraftById(keptId!);
+          expect(kept!.seriesSelection, selection);
+          expect(kept.seriesPartsPublished, 1);
+          expect(kept.clips.single.id, draft.clips.single.id);
+        },
+      );
+
+      test(
+        'Save for Later keeps one retry address through rollback and restart',
+        () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          const request = NewVideoSeries(
+            name: 'Trip',
+            address: (listId: 'reserved', createdAt: 123),
+          );
+          final draft = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            pendingSeries: request,
+            title: 'Latest edit',
+          );
+          await service.saveDraft(draft);
+          bool matches(DivineVideoDraft source) =>
+              source.pendingSeries == request;
+          await db.customStatement('''
+          CREATE TRIGGER fail_save BEFORE DELETE ON drafts
+          WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+        ''');
+          await expectLater(
+            service.moveSeriesAutosaveToDraft(matches: matches),
+            throwsA(anything),
+          );
+          final restarted = DraftStorageService(
+            draftsDao: db.draftsDao,
+            clipsDao: db.clipsDao,
+            ownerPubkey: owner,
+          );
+          expect((await restarted.getDraftSummaries()).single.id, slot);
+          expect((await restarted.getDraftById(slot))!.pendingSeries, request);
+          await db.customStatement('DROP TRIGGER fail_save');
+          final kept = await restarted.moveSeriesAutosaveToDraft(
+            matches: matches,
+          );
+          expect(kept, isNotNull);
+          expect((await restarted.getDraftSummaries()).single.id, kept);
+          final restored = await restarted.getDraftById(kept!);
+          expect(restored!.title, 'Latest edit');
+          expect(restored.pendingSeries, request);
+          await restarted.saveDraft(
+            draft.copyWith(
+              pendingSeries: const NewVideoSeries(
+                name: 'Another recording',
+                address: (listId: 'other', createdAt: 456),
+              ),
+            ),
+          );
+          expect(
+            await restarted.moveSeriesAutosaveToDraft(matches: matches),
+            isNull,
+          );
+          expect(
+            (await restarted.getDraftById(slot))!.pendingSeries?.name,
+            'Another recording',
+          );
+        },
+      );
+
+      test('a single-video recovery stays in the autosave slot', () async {
+        const slot = VideoEditorConstants.autoSaveId;
+        await service.saveDraft(makeDraft(slot));
+        expect(await service.moveSeriesAutosaveToDraft(), isNull);
+        expect(await service.draftExists(slot), isTrue);
+      });
+
+      for (final mode in [
+        'handoff',
+        'delete failure',
+        'replaced',
+        'another owner',
+      ]) {
+        test('series autosave handoff is atomic ($mode)', () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          final original = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final copy = original.copyWith(
+            id: 'publish_first',
+            sourceDraftId: slot,
+            publishStatus: PublishStatus.publishing,
+          );
+          final replacement = original.copyWith(
+            clips: [original.clips.single.copyWith(id: 'a-different-clip')],
+          );
+          final holder = mode == 'another owner'
+              ? DraftStorageService(
+                  draftsDao: db.draftsDao,
+                  clipsDao: db.clipsDao,
+                  ownerPubkey: other,
+                )
+              : service;
+          await holder.saveDraft(mode == 'replaced' ? replacement : original);
+          if (mode == 'delete failure') {
+            await db.customStatement('''
+              CREATE TRIGGER fail_delete BEFORE DELETE ON drafts
+              WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+            ''');
+            await expectLater(service.saveDraft(copy), throwsA(anything));
+            expect(await service.draftExists(copy.id), isFalse);
+            expect(await service.draftExists(slot), isTrue);
+            return;
+          }
+          await service.saveDraft(copy);
+          expect(await service.draftExists(copy.id), isTrue);
+          expect(await holder.draftExists(slot), mode != 'handoff');
+          expect(File('${directory.path}/clip.mp4').existsSync(), isTrue);
+          if (mode == 'handoff') {
+            await service.saveDraft(replacement);
+            await service.saveDraft(copy.copyWith(seriesPartsPublished: 1));
+            expect(
+              (await service.getDraftById(slot))!.clips.single.id,
+              'a-different-clip',
+            );
+          }
+        });
+      }
+
+      for (final sourceId in ['original', VideoEditorConstants.autoSaveId]) {
+        test('deleting a partly posted series from the Library leaves nothing '
+            'of it to post again (source: $sourceId)', () async {
+          final source = makeDraft(sourceId).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final parked = source.copyWith(
+            id: '${VideoEditorConstants.publishPrefixId}_1',
+            sourceDraftId: source.id,
+            seriesPartsPublished: 1,
+          );
+          final cut = File('${directory.path}/cut.mp4');
+          await cut.writeAsBytes([0]);
+          final episode = makeDraft('${parked.id}_part2').copyWith(
+            sourceDraftId: parked.id,
+            publishStatus: PublishStatus.failed,
+            finalRenderedClip: source.clips.single.copyWith(
+              id: 'cut',
+              video: EditorVideo.file(cut.path),
+            ),
+          );
+          final other = makeDraft('other');
+          final slot = sourceId == VideoEditorConstants.autoSaveId
+              ? source.copyWith(
+                  clips: [source.clips.single.copyWith(id: 'new-clip')],
+                )
+              : source;
+          for (final draft in [slot, parked, episode, other]) {
+            await service.saveDraft(draft);
+          }
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          await library.stream.firstWhere((s) => s is DraftsLibraryLoaded);
+
+          library.add(DraftsLibraryDeleteRequested(parked.id));
+          await library.stream.firstWhere(
+            (s) => s is DraftsLibraryDraftDeleted,
+          );
+
+          // The autosave slot can hold a newer recording by now.
+          expect((await service.getDraftSummaries()).map((d) => d.id).toSet(), {
+            other.id,
+            if (sourceId == VideoEditorConstants.autoSaveId) sourceId,
+          });
+          expect(await service.draftExists(episode.id), isFalse);
+          expect(cut.existsSync(), isFalse);
+          expect(File('${directory.path}/clip.mp4').existsSync(), isTrue);
+        });
+      }
+
+      test(
+        'posts a parked series from its render when the source is missing',
+        () async {
+          final draft = makeDraft(
+            '${VideoEditorConstants.publishPrefixId}_render',
+          );
+          final source = draft.clips.single.copyWith(
+            video: EditorVideo.file('${directory.path}/missing.mp4'),
+          );
+          final render = File('${directory.path}/rendered.mp4');
+          await render.writeAsBytes([0]);
+          final parked = draft.copyWith(
+            clips: [source],
+            finalRenderedClip: draft.clips.single.copyWith(
+              id: 'render',
+              video: EditorVideo.file(render.path),
+            ),
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            sourceDraftId: 'original',
+          );
+          await service.saveDraft(parked);
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+
+          final row = (await db.draftsDao.getDraftSummaries()).single;
+          expect(row.renderedFilePath, 'rendered.mp4');
+          expect(
+            row.finalRenderVersion,
+            DivineVideoDraft.currentFinalRenderVersion,
+          );
+          expect(
+            row.maxOutputDurationMs,
+            VideoEditorConstants.seriesMaxDuration.inMilliseconds,
+          );
+          expect(render.existsSync(), isTrue);
+          expect((await service.getDraftSummaries()).map((draft) => draft.id), [
+            parked.id,
+          ]);
+          expect(await service.getValidatedDraftById(parked.id), isNull);
+          final retry = await library.loadDraftForPost(parked.id);
+          expect(retry?.clips.single.id, source.id);
+          expect(retry?.finalRenderedClip?.id, 'render');
+
+          final nextPart = makeDraft('${parked.id}_part1').copyWith(
+            sourceDraftId: parked.id,
+            publishStatus: PublishStatus.failed,
+          );
+          await service.saveDraft(nextPart);
+          final parkedSummary = (await service.getDraftSummaries()).singleWhere(
+            (draft) => draft.id == parked.id,
+          );
+          expect(parkedSummary.hasUnresolvedSeriesPart, isTrue);
+          await service.saveDraft(parked.copyWith(seriesPartsPublished: 1));
+          final advancedSummary = (await service.getDraftSummaries())
+              .singleWhere((draft) => draft.id == parked.id);
+          expect(advancedSummary.hasUnresolvedSeriesPart, isFalse);
+        },
+      );
+
+      test(
+        'Post refuses a shorter timeline after a membership failure',
+        () async {
+          final draft = makeDraft('publish_partial');
+          final clip = draft.clips.single;
+          final series = draft.copyWith(
+            clips: [
+              clip,
+              clip.copyWith(
+                id: 'second',
+                video: EditorVideo.file('${directory.path}/lost.mp4'),
+              ),
+            ],
+            finalRenderedClip: clip.copyWith(
+              id: 'render',
+              duration: const Duration(seconds: 12),
+              video: EditorVideo.file('${directory.path}/lost-render.mp4'),
+            ),
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+            seriesEpisodeNotAdded: '34236:$owner:first',
+            seriesPublishedUntil: const Duration(seconds: 6),
+            sourceDraftId: 'original',
+          );
+          for (final status in [
+            PublishStatus.publishing,
+            PublishStatus.failed,
+          ]) {
+            await service.saveDraft(series.copyWith(publishStatus: status));
+            final startup = await service.getDraftsByPublishStatuses({status});
+            expect(startup.single.clips, hasLength(2));
+            expect(
+              startup.single.seriesEpisodeNotAdded,
+              series.seriesEpisodeNotAdded,
+            );
+            expect(await service.getDraftForPost(series.id), isNull);
+            await service.updatePublishStatus(
+              draftId: series.id,
+              status: PublishStatus.draft,
+            );
+            final parked = (await service.getDraftSummaries()).single;
+            expect(parked.id, series.id);
+            expect(parked.clipCount, 1);
+          }
+          expect(
+            (await service.getValidatedDraftById(series.id))?.clips,
+            hasLength(1),
+          );
+          expect(await service.getDraftForPost(series.id), isNull);
+          expect((await service.getDraftById(series.id))?.clips, hasLength(2));
+        },
+      );
+
+      for (final stage in ['cut', 'append', 'cleanup', 'first of two']) {
+        test(
+          'series retry survives missing media at $stage',
+          () async {
+            final draft = makeDraft('publish_final');
+            final clip = draft.clips.single;
+            final series = draft.copyWith(
+              clips: [
+                clip.copyWith(
+                  video: EditorVideo.file('${directory.path}/missing.mp4'),
+                ),
+                if (stage == 'first of two') clip.copyWith(id: 'surviving'),
+              ],
+              finalRenderedClip: clip.copyWith(
+                duration: Duration(seconds: stage == 'first of two' ? 12 : 6),
+                id: 'render',
+                video: EditorVideo.file('${directory.path}/lost.mp4'),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesSelection: selection,
+              seriesPartsPublished: stage == 'cleanup' ? 1 : 0,
+              seriesEpisodeNotAdded: stage == 'append'
+                  ? '34236:$owner:last'
+                  : null,
+              seriesPublishedUntil: stage == 'append' || stage == 'cleanup'
+                  ? const Duration(seconds: 6)
+                  : null,
+              sourceDraftId: 'original',
+              publishStatus: PublishStatus.failed,
+            );
+            await service.saveDraft(series);
+            if (stage == 'cut' || stage == 'first of two') {
+              final cut = File(
+                '${directory.path}/publish_final_part1_lost_0-6000.mp4',
+              )..writeAsBytesSync([1]);
+              await service.saveDraft(
+                makeDraft('publish_final_part1').copyWith(
+                  sourceDraftId: series.id,
+                  publishStatus: PublishStatus.failed,
+                  finalRenderedClip: clip.copyWith(
+                    id: 'cut',
+                    video: EditorVideo.file(cut.path),
+                  ),
+                ),
+              );
+            }
+            final startup = await service.getDraftsByPublishStatuses({
+              PublishStatus.failed,
+            });
+            expect(startup.map((d) => d.id), contains(series.id));
+            await service.saveDraft(
+              series.copyWith(publishStatus: PublishStatus.draft),
+            );
+            final library = DraftsLibraryBloc(draftStorageService: service);
+            addTearDown(library.close);
+            final row = (await service.getDraftSummaries()).singleWhere(
+              (d) => d.id == series.id,
+            );
+            expect(row.canPost, isTrue);
+            expect(
+              (await library.loadDraftForPost(series.id))
+                  ?.finalRenderedClip
+                  ?.id,
+              'render',
+            );
+          },
+        );
+      }
+
+      test('failed episode stays available only to its series retry', () async {
+        final parent = makeDraft('publish_1').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: 'original',
+        );
+        final part = makeDraft('publish_1_part2').copyWith(
+          publishStatus: PublishStatus.failed,
+          sourceDraftId: parent.id,
+        );
+        await service.saveDraft(parent);
+        await service.saveDraft(part);
+        for (final share in [false, true]) {
+          final library = DraftsLibraryBloc(
+            draftStorageService: service,
+            onlyShareable: share,
+          );
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          final loaded = await library.stream.firstWhere(
+            (state) =>
+                state is DraftsLibraryLoaded || state is DraftsLibraryError,
+          );
+          expect((loaded as DraftsLibraryLoaded).drafts.map((d) => d.id), [
+            parent.id,
+          ]);
+          expect(await library.loadDraftForPost(part.id), isNull);
+          expect(await library.loadDraftForShare(part.id), isNull);
+          expect((await library.loadDraftForPost(parent.id))?.id, parent.id);
+        }
+        expect((await service.getDraftById(part.id))?.sourceDraftId, parent.id);
+      });
 
       test(
         'preserves clips and editor data while saving multiple local choices',

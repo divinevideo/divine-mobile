@@ -114,7 +114,34 @@ void main() {
     tearDown(() {
       rasterizer.dispose();
       VideoEditorRenderService.renderVideoToClipOverride = null;
+      VideoEditorRenderService.renderVideoOverride = null;
     });
+
+    for (final limit in [null, VideoEditorConstants.seriesMaxDuration]) {
+      test(
+        'passes the persisted output limit $limit through background rendering',
+        () async {
+          Duration? received;
+          VideoEditorRenderService.renderVideoOverride =
+              ({
+                required clips,
+                required usePersistentStorage,
+                aspectRatio,
+                parameters,
+                taskId,
+                maxOutputDuration,
+              }) async {
+                received = maxOutputDuration;
+                return null; // Stop at the native encoder boundary.
+              };
+          await expectLater(
+            service.renderDraft(_draft().copyWith(maxOutputDuration: limit)),
+            throwsA(isA<Exception>()),
+          );
+          expect(received, limit ?? VideoEditorConstants.maxDuration);
+        },
+      );
+    }
 
     for (final freshProof in [null, '{"fresh":"proof"}']) {
       test(
@@ -141,6 +168,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 expect(parameters!.capturedLayers, hasLength(1));
                 expect(
@@ -178,6 +206,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = clips;
             return (_clip(), null);
@@ -206,6 +235,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = true;
             return (_clip(), null);

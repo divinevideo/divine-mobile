@@ -2453,6 +2453,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Zorg dat elke aflevering minstens een halve seconde duurt voordat je publiceert.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Een 60s-serie gaat meteen online, dus die kan geen plaatstijd hebben. Zet de plaatstijd op ‘Nu’.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -8957,6 +8965,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Er ging iets mis. Probeer het opnieuw.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Deze aflevering staat online, maar zit nog niet in je serie. Probeer het opnieuw om hem toe te voegen.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15895,6 +15907,32 @@ class AppLocalizationsNl extends AppLocalizations {
       'Door video scrollen om omslagframe te selecteren';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Aflevering $number van $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Hier knippen';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Knip verwijderen';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Knip tussen aflevering $first en aflevering $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s-serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Een minuut, in afleveringen';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in afleveringen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tags zoeken of toevoegen';
 
   @override
@@ -19740,6 +19778,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Houd overal vast voor vierkante 6s-loops';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Film tot een minuut, gepost als serie';
 
   @override
   String get videoRecorderModeHintUpload =>

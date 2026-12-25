@@ -2379,6 +2379,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'ከመለጠፍዎ በፊት እያንዳንዱ ክፍል ቢያንስ ግማሽ ሰከንድ እንዲቆይ ያድርጉ።';
+
+  @override
+  String get videoSeriesScheduled =>
+      'የ60s ተከታታይ ወዲያውኑ ይለጠፋል፣ ስለዚህ የመለጠፊያ ሰዓት ሊኖረው አይችልም። የመለጠፊያ ሰዓቱን ወደ «አሁን» ይቀይሩት።';
+
+  @override
   String get videoMetadataSeriesLabel => 'ተከታታይ';
 
   @override
@@ -8707,6 +8715,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'ይህ ክፍል ተለጥፏል፣ ነገር ግን ገና በተከታታዩ ውስጥ የለም። ለማከል እንደገና ይሞክሩ።';
 
   @override
   String get publishErrorRateLimited =>
@@ -15454,6 +15466,32 @@ class AppLocalizationsAm extends AppLocalizations {
       'የሽፋን ፍሬም ለመምረጥ በቪዲዮው ውስጥ ፈልግ';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'ክፍል $number ከ$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'እዚህ ቁረጥ';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'ቁርጥን አስወግድ';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'በክፍል $first እና በክፍል $second መካከል ያለ ቁርጥ';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s ተከታታይ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'አንድ ደቂቃ፣ በክፍሎች';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'የDivine ቪዲዮዎች ቢበዛ 6.3 ሰከንድ ናቸው፣ ስለዚህ ደቂቃህ ተቆርጦ በቅደም ተከተል እንደ ተከታታይ በሚለጠፉ ክፍሎች ይከፈላል። ሌላ አቆራረጥ ትፈልጋለህ? በአርታዒው ውስጥ ቁርጦቹን አንቀሳቅስ ወይም ጨምር።';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'መለያዎችን ይፈልጉ ወይም ያክሉ';
 
   @override
@@ -19184,6 +19222,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'ካሬ የ6 ሰከንድ ሉፖችን ለመቅረጽ የትኛውም ቦታ ይያዙ';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'እስከ አንድ ደቂቃ ይቅረጹ፣ እንደ ተከታታይ ይለጠፋል';
 
   @override
   String get videoRecorderModeHintUpload =>

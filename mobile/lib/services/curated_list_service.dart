@@ -12,6 +12,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/curated_list_callbacks.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_relay_gateway.dart';
 import 'package:openvine/services/curated_lists/curated_list_account_authority.dart';
@@ -474,11 +475,23 @@ class CuratedListService extends ChangeNotifier {
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
+  ///
+  /// A caller that repeats a failed try passes the [address] it saved before
+  /// the first one. Only set [freshAddress] on the first send of a newly
+  /// generated address. A saved address may already have episodes on relays.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
     List<String> tags = const [],
-  }) => _queueSeriesCreation(name, description, tags);
+    SeriesCreationAddress? address,
+    bool freshAddress = false,
+  }) => _queueSeriesCreation(
+    name,
+    description,
+    tags,
+    address,
+    freshAddress: freshAddress,
+  );
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]

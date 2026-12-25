@@ -223,13 +223,13 @@ void main() {
         ),
         (
           const SeriesAppendInvalidEpisode(),
-          SeriesEpisodeOutcome.settled,
-          'an invalid episode as settled',
+          SeriesEpisodeOutcome.unavailable,
+          'an invalid episode as unavailable',
         ),
         (
           const SeriesAppendSeriesUnavailable(),
-          SeriesEpisodeOutcome.settled,
-          'a series that is gone as settled',
+          SeriesEpisodeOutcome.unavailable,
+          'a series that is gone as unavailable',
         ),
         (
           const SeriesAppendSeriesUnavailable(mayStillArrive: true),
@@ -348,6 +348,8 @@ void main() {
           any(),
           description: any(named: 'description'),
           tags: any(named: 'tags'),
+          address: any(named: 'address'),
+          freshAddress: any(named: 'freshAddress'),
         ),
       ).thenAnswer((_) async => result);
     }
@@ -400,6 +402,40 @@ void main() {
           description: request.description,
           tags: request.tags,
         ),
+      ).called(1);
+    });
+
+    test('only the first send skips reading the saved address', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+      final create = container.read(createSeriesForPublishProvider)!;
+      const request = NewVideoSeries(name: 'Kitchen diaries');
+      final first = request.addressedAfter(null);
+
+      await create(first);
+      await create(request.addressedAfter(first));
+
+      verifyInOrder([
+        () => service.createSeries(
+          request.name,
+          address: first.address,
+          freshAddress: true,
+        ),
+        () => service.createSeries(request.name, address: first.address),
+      ]);
+    });
+
+    test('creates the series at the address the post saved', () async {
+      const address = (listId: 'series-d-tag', createdAt: 1798156800);
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)!(
+        const NewVideoSeries(name: 'Kitchen diaries', address: address),
+      );
+
+      verify(
+        () => service.createSeries('Kitchen diaries', address: address),
       ).called(1);
     });
 

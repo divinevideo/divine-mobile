@@ -376,6 +376,45 @@ void main() {
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
     });
 
+    testWidgets('Post and Save for Later cannot overlap', (tester) async {
+      for (final posting in [true, false]) {
+        final mockNotifier = _MockVideoEditorNotifier(
+          VideoEditorProviderState(
+            title: 'Test',
+            isSavingDraft: !posting,
+            isPosting: posting,
+            finalRenderedClip: DivineVideoClip(
+              id: 'ready',
+              video: EditorVideo.file('/docs/ready.mp4'),
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey(posting),
+            overrides: [
+              videoEditorProvider.overrideWith(() => mockNotifier),
+              gallerySaveServiceProvider.overrideWith(
+                (ref) => mockGallerySaveService,
+              ),
+            ],
+            child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+          ),
+        );
+        final button = tester.widget<DivineButton>(
+          find.ancestor(
+            of: find.text(posting ? 'Save for Later' : 'Post'),
+            matching: find.byType(DivineButton),
+          ),
+        );
+        expect(button.onPressed, isNull);
+      }
+    });
+
     testWidgets('Save draft is disabled while a save is already in flight', (
       tester,
     ) async {
@@ -638,6 +677,60 @@ void main() {
 
       expect(steps, ['series', 'series', 'gallery', 'post']);
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
+    });
+
+    testWidgets('explains why a 60s recording cannot have a post time', (
+      tester,
+    ) async {
+      final steps = <String>[];
+      when(() => mockGallerySaveService.saveVideoToGallery(any())).thenAnswer((
+        _,
+      ) async {
+        steps.add('gallery');
+        return const GallerySaveSuccess();
+      });
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => steps.add('post'),
+        onCreateRequestedSeries: () => steps.add('series'),
+        seriesScheduled: true,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.videoMetadataPostButton));
+      await tester.pumpAndSettle();
+
+      // Nothing is copied or posted, and a retry would be refused again.
+      expect(steps, ['series']);
+      expect(find.text(l10n.videoSeriesScheduled), findsOneWidget);
+      expect(find.text(l10n.commonRetry), findsNothing);
+
+      await tester.tap(find.text(l10n.videoMetadataPostButton));
+      await tester.pumpAndSettle();
+
+      expect(steps, ['series', 'series']);
     });
 
     testWidgets('Retry does nothing once the bar is gone', (tester) async {
@@ -996,6 +1089,41 @@ void main() {
         expect(snackbar.onActionPressed, isNotNull);
       });
 
+      for (final switchDraft in [false, true]) {
+        testWidgets(
+          'Save for Later preserves the camera slot through delayed cleanup (switch=$switchDraft)',
+          (tester) async {
+            when(() => mockGallerySaveService.saveVideoToGallery(any()))
+                .thenAnswer((_) async => const GallerySaveSuccess());
+            final resets = <bool>[];
+            final editor = _MockVideoEditorNotifier(
+              validState0(),
+              onReset: resets.add,
+            );
+            await tester.pumpWidget(
+              ProviderScope(
+                overrides: [
+                  videoEditorProvider.overrideWith(() => editor),
+                  gallerySaveServiceProvider.overrideWith(
+                    (ref) => mockGallerySaveService,
+                  ),
+                ],
+                child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+              ),
+            );
+            editor.setDraftId('named_series');
+            await tester.pump();
+            await tester.tap(find.text('Save for Later'));
+            await tester.pump();
+            expect(resets, isEmpty);
+            if (switchDraft) editor.setDraftId('next_recording');
+            await tester.pump(const Duration(milliseconds: 650));
+            await tester.pumpAndSettle();
+            expect(resets, switchDraft ? isEmpty : equals([true]));
+          },
+        );
+      }
+
       testWidgets('save for later navigates to feed on success', (
         tester,
       ) async {
@@ -1163,25 +1291,40 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     this.onPostVideo,
     this.onSaveAsDraft,
     this.onCancelRenderVideo,
+    this.onReset,
     this.saveAsDraftResult = DraftSaveOutcome.saved,
     this.onCreateRequestedSeries,
     this.seriesFailures = 0,
+    this.seriesScheduled = false,
   });
 
   final VideoEditorProviderState _state;
   final VoidCallback? onPostVideo;
   final VoidCallback? onSaveAsDraft;
   final VoidCallback? onCancelRenderVideo;
+  final void Function(bool)? onReset;
+
+  @override
+  Future<void> reset({bool keepAutosavedDraft = false}) async {
+    if (onReset == null) {
+      return super.reset(keepAutosavedDraft: keepAutosavedDraft);
+    }
+    onReset!(keepAutosavedDraft);
+  }
+
   final DraftSaveOutcome saveAsDraftResult;
 
   /// How many more times creating the requested series fails.
   int seriesFailures;
 
+  /// Whether the post is a 60s recording with a post time.
+  final bool seriesScheduled;
   final VoidCallback? onCreateRequestedSeries;
 
   @override
   Future<void> createRequestedSeries() async {
     onCreateRequestedSeries?.call();
+    if (seriesScheduled) throw const VideoSeriesScheduledException();
     if (seriesFailures > 0) {
       seriesFailures--;
       throw const VideoSeriesNotCreatedException();

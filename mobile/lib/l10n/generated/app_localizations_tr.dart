@@ -2376,6 +2376,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Paylaşmadan önce her bölümün en az yarım saniye sürdüğünden emin ol.';
+
+  @override
+  String get videoSeriesScheduled =>
+      '60s Seri hemen yayınlanır, bu yüzden paylaşım saati olamaz. Paylaşım saatini “Şimdi” yap.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Seri';
 
   @override
@@ -8841,6 +8849,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get publishErrorGeneric =>
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15734,6 +15746,32 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kapak karesi seçmek için videoda gezin';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Bölüm $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Buradan kes';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Kesimi kaldır';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '$first. ve $second. bölüm arasındaki kesim';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Seri';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Bir dakika, bölümler halinde';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine videoları en fazla 6,3 saniye sürer, bu yüzden dakikan sırayla bir seri olarak paylaşılan bölümlere kesilir. Farklı kesimler mi istiyorsun? Düzenleyicide kesimleri taşı veya yenilerini ekle.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Etiket ara veya ekle';
 
   @override
@@ -19540,6 +19578,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Kare 6 sn döngüler için herhangi bir yere basılı tut';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Bir dakikaya kadar çek, seri olarak paylaşılır';
 
   @override
   String get videoRecorderModeHintUpload =>

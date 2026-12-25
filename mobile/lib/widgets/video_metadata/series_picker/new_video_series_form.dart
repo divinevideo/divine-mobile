@@ -16,10 +16,21 @@ import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
 class NewVideoSeriesForm extends StatefulWidget {
-  /// Creates the form.
-  const NewVideoSeriesForm({this.scrollController, this.footer, super.key});
+  /// Fills the space above the keyboard in Explore and Library.
+  const NewVideoSeriesForm({this.scrollController, this.footer, super.key})
+    : _fitFields = false;
 
-  /// Scrolls the form; a sheet passes its own so dragging the form resizes it.
+  /// Fits the posting picker to the fields and lifts them above the keyboard.
+  const NewVideoSeriesForm.forPicker({
+    this.scrollController,
+    this.footer,
+    super.key,
+  }) : _fitFields = true;
+
+  final bool _fitFields;
+
+  /// Scrolls the fields when the sheet is shorter than they are, and tells
+  /// a sheet that fits itself to them how tall they are.
   final ScrollController? scrollController;
 
   /// Optional actions and visibility information for standalone creation.
@@ -51,27 +62,44 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
   @override
   Widget build(BuildContext context) {
     final form = context.read<NewVideoSeriesFormCubit>();
-    return ListView(
-      controller: widget.scrollController,
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListNameField(
-          controller: _name,
-          labelText: context.l10n.videoSeriesNameLabel,
-          autofocus: true,
-          onChanged: form.nameChanged,
-        ),
-        const SizedBox(height: 16),
-        ListDescriptionField(
-          controller: _description,
-          onChanged: form.descriptionChanged,
-        ),
-        const _EpisodeTagsField(),
-        if (widget.footer case final footer?) ...[
-          const SizedBox(height: 16),
-          footer,
+    final fields = <Widget>[
+      Column(
+        spacing: 16,
+        children: [
+          ListNameField(
+            controller: _name,
+            labelText: context.l10n.videoSeriesNameLabel,
+            autofocus: true,
+            onChanged: form.nameChanged,
+          ),
+          ListDescriptionField(
+            controller: _description,
+            onChanged: form.descriptionChanged,
+          ),
         ],
+      ),
+      const _EpisodeTagsField(),
+      if (widget.footer case final footer?) ...[
+        const SizedBox(height: 16),
+        footer,
       ],
+    ];
+    // Explore gives the form the sheet's controller. The entire viewport,
+    // including the space below the fields, must take part in the drag.
+    if (!widget._fitFields) {
+      return ListView(
+        controller: widget.scrollController,
+        padding: const EdgeInsets.all(16),
+        children: fields,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        controller: widget.scrollController,
+        padding: const EdgeInsets.all(16),
+        child: Column(children: fields),
+      ),
     );
   }
 }

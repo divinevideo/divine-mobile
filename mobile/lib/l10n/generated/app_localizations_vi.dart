@@ -2401,6 +2401,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Trước khi đăng, hãy đảm bảo mỗi tập dài ít nhất nửa giây.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Loạt 60s được đăng ngay, nên không thể đặt giờ đăng. Hãy chọn “Bây giờ” cho giờ đăng.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Loạt video';
 
   @override
@@ -8865,6 +8873,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Có gì đó không ổn. Vui lòng thử lại.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Tập này đã được đăng nhưng chưa có trong loạt video của bạn. Hãy thử lại để thêm vào.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15760,6 +15772,32 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tua video để chọn khung hình làm ảnh bìa';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Tập $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Cắt ở đây';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Bỏ điểm cắt';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Điểm cắt giữa tập $first và tập $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Loạt 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Một phút, chia thành các tập';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine dài tối đa 6,3 giây, nên một phút của bạn được cắt thành các tập và đăng theo thứ tự thành một loạt. Muốn cắt khác? Hãy di chuyển hoặc thêm điểm cắt trong trình chỉnh sửa.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';
 
   @override
@@ -19550,6 +19588,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Giữ bất kỳ đâu để quay vòng lặp vuông 6 giây';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Quay tối đa một phút, đăng thành loạt';
 
   @override
   String get videoRecorderModeHintUpload =>

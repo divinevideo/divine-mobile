@@ -189,6 +189,12 @@ enum FeatureFlag {
         'series while posting. Needs Series Player on too (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  sixtySecondSeries(
+    '60s Series',
+    'Record up to a minute in the recorder and post it as a series of '
+        'episodes. Needs Video Series on too (#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
   manageSeriesEpisodes(
     'Manage Series Episodes',
     "Manage opens a list of your series' episodes to drag into order, take "

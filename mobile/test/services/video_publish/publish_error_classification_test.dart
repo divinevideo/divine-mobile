@@ -1,12 +1,12 @@
-// ABOUTME: Tests VideoPublishService.classifyPublishErrorMessage + the drift
-// ABOUTME: guard that every upload error category maps to a stable kind.
+// ABOUTME: Tests classifyPublishErrorMessage + the drift guard that every
+// ABOUTME: upload error category maps to a stable kind.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
+import 'package:openvine/services/video_publish/publish_error_classification.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
-import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
     show RsvpRestrictedException;
 import 'package:upload_repository/upload_repository.dart'
@@ -16,7 +16,7 @@ void main() {
   group('classifyPublishErrorObject', () {
     test('maps an authoritative account restriction to its own kind', () {
       expect(
-        VideoPublishService.classifyPublishErrorObject(
+        classifyPublishErrorObject(
           const AccountRestrictedPublishException(
             reason: 'blocked: pubkey is suspended',
             source: AccountRestrictionSource.rest,
@@ -28,7 +28,7 @@ void main() {
 
     test('maps a withheld-sound refusal to its own kind', () {
       expect(
-        VideoPublishService.classifyPublishErrorObject(
+        classifyPublishErrorObject(
           AudioReuseNotPermittedException('b' * 64),
         ),
         PublishErrorKind.audioReuseNotPermitted,
@@ -38,7 +38,7 @@ void main() {
     test('maps a calendar event refused for a protected minor to the RSVP '
         'sticker kind', () {
       expect(
-        VideoPublishService.classifyPublishErrorObject(
+        classifyPublishErrorObject(
           const RsvpRestrictedException('may not plan an event'),
         ),
         PublishErrorKind.rsvpStickerRestricted,
@@ -47,7 +47,7 @@ void main() {
 
     test('maps overlays that cannot be rebuilt to their own kind', () {
       expect(
-        VideoPublishService.classifyPublishErrorObject(
+        classifyPublishErrorObject(
           const DraftOverlayRestoreException('history unreadable'),
         ),
         PublishErrorKind.overlaysUnavailable,
@@ -56,7 +56,7 @@ void main() {
 
     test('returns null for an untyped error', () {
       expect(
-        VideoPublishService.classifyPublishErrorObject(
+        classifyPublishErrorObject(
           Exception('Failed to publish Nostr event'),
         ),
         isNull,
@@ -83,12 +83,12 @@ void main() {
       for (final MapEntry(key: digits, value: kind) in collisions.entries) {
         final refusal = AudioReuseNotPermittedException('$digits${'b' * 61}');
         expect(
-          VideoPublishService.classifyPublishErrorMessage(refusal.toString()),
+          classifyPublishErrorMessage(refusal.toString()),
           kind,
           reason: 'an audio id containing $digits must be caught by type first',
         );
         expect(
-          VideoPublishService.classifyPublishErrorObject(refusal),
+          classifyPublishErrorObject(refusal),
           PublishErrorKind.audioReuseNotPermitted,
         );
       }
@@ -119,7 +119,7 @@ void main() {
       };
       cases.forEach((input, expected) {
         expect(
-          VideoPublishService.classifyPublishErrorMessage(input),
+          classifyPublishErrorMessage(input),
           expected,
           reason: '"$input" should classify as $expected',
         );
@@ -128,7 +128,7 @@ void main() {
 
     test('returns null for genuinely unknown user-friendly text', () {
       expect(
-        VideoPublishService.classifyPublishErrorMessage(
+        classifyPublishErrorMessage(
           'A brand new upstream message we do not recognize yet.',
         ),
         isNull,
@@ -137,7 +137,7 @@ void main() {
 
     test('returns null for an opaque stack/class dump', () {
       expect(
-        VideoPublishService.classifyPublishErrorMessage(
+        classifyPublishErrorMessage(
           '#0      _SomeClass.method (package:foo/foo.dart:12:3)',
         ),
         isNull,
@@ -148,7 +148,7 @@ void main() {
       // A 403 from the server is server-forbidden, even if the body text
       // mentions "permission denied" — the status branch runs first.
       expect(
-        VideoPublishService.classifyPublishErrorMessage(
+        classifyPublishErrorMessage(
           '403 forbidden: permission denied',
         ),
         PublishErrorKind.forbidden,
@@ -189,7 +189,7 @@ void main() {
           UploadConnectivity.wifi,
         );
         expect(
-          VideoPublishService.classifyPublishErrorMessage(message),
+          classifyPublishErrorMessage(message),
           expected,
           reason: 'category $category -> "$message"',
         );
@@ -202,7 +202,7 @@ void main() {
         UploadConnectivity.wifi,
       );
       expect(
-        VideoPublishService.classifyPublishErrorMessage(message),
+        classifyPublishErrorMessage(message),
         PublishErrorKind.generic,
       );
     });
@@ -218,7 +218,7 @@ void main() {
           connectivity,
         );
         expect(
-          VideoPublishService.classifyPublishErrorMessage(message),
+          classifyPublishErrorMessage(message),
           PublishErrorKind.serverUnreachable,
           reason: 'NETWORK_ERROR on $connectivity -> "$message"',
         );

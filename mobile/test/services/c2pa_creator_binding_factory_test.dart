@@ -165,6 +165,36 @@ void main() {
     });
 
     group('create', () {
+      test(
+        'a switch during hashing cannot use the incoming signer or claim',
+        () async {
+          final incoming = _MockBindingService();
+          var switched = false;
+          when(stubCreate()).thenAnswer((_) async => binding);
+          final factory = C2paCreatorBindingFactory(
+            bindingService: () => switched ? incoming : bindingService,
+            nip05: () => switched ? 'next@example.com' : 'first@example.com',
+            sha256OfFile: (_) async {
+              switched = true;
+              return 'hash';
+            },
+          );
+
+          expect(await factory.create('part.mp4'), same(binding));
+          verifyZeroInteractions(incoming);
+          final claims =
+              verify(
+                    () => bindingService.createAssertion(
+                      claims: captureAny(named: 'claims'),
+                      hardBinding: any(named: 'hardBinding'),
+                      referencedAssertions: any(named: 'referencedAssertions'),
+                    ),
+                  ).captured.single
+                  as CreatorBindingClaims;
+          expect(claims.nip05, 'first@example.com');
+        },
+      );
+
       test('binds the hash of the file about to be signed', () async {
         final directory = await Directory.systemTemp.createTemp(
           'creator-binding-factory-test-',

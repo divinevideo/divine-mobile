@@ -22,11 +22,16 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   const VideoMetadataCaptionField({
     required this.controller,
     required this.focusNode,
+    this.onSeriesPartChanged,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
+
+  /// Later episodes have their own caption. Only the post's description
+  /// stores mention ranges, so this callback bypasses its mention picker.
+  final ValueChanged<String>? onSeriesPartChanged;
 
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
@@ -54,6 +59,10 @@ class _VideoMetadataCaptionFieldState
   @override
   void didUpdateWidget(covariant VideoMetadataCaptionField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.onSeriesPartChanged == null &&
+        widget.onSeriesPartChanged != null) {
+      _cubit.clear();
+    }
     if (oldWidget.focusNode == widget.focusNode) return;
     oldWidget.focusNode.removeListener(_handleFocusChange);
     widget.focusNode.addListener(_handleFocusChange);
@@ -77,6 +86,7 @@ class _VideoMetadataCaptionFieldState
       child: _CaptionFieldView(
         controller: widget.controller,
         focusNode: widget.focusNode,
+        onSeriesPartChanged: widget.onSeriesPartChanged,
       ),
     );
   }
@@ -86,10 +96,12 @@ class _CaptionFieldView extends ConsumerWidget {
   const _CaptionFieldView({
     required this.controller,
     required this.focusNode,
+    required this.onSeriesPartChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final ValueChanged<String>? onSeriesPartChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
     ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
@@ -157,15 +169,17 @@ class _CaptionFieldView extends ConsumerWidget {
           primaryWhenFilled: true,
           minLines: 3,
           maxLines: 10,
-          onChanged: (value) => _onChanged(context, ref, value),
+          onChanged:
+              onSeriesPartChanged ?? (value) => _onChanged(context, ref, value),
         ),
-        _CaptionMentionSuggestions(
-          controller: controller,
-          canSelect: (displayName) =>
-              _allowedInsertion(ref, displayName) != null,
-          onSelect: (pubkey, displayName) =>
-              _onSuggestionSelected(context, ref, pubkey, displayName),
-        ),
+        if (onSeriesPartChanged == null)
+          _CaptionMentionSuggestions(
+            controller: controller,
+            canSelect: (displayName) =>
+                _allowedInsertion(ref, displayName) != null,
+            onSelect: (pubkey, displayName) =>
+                _onSuggestionSelected(context, ref, pubkey, displayName),
+          ),
       ],
     );
   }

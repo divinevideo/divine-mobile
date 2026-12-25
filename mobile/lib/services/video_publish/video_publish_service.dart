@@ -7,12 +7,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
-import 'package:meta/meta.dart';
-import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
-import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/content_label.dart';
@@ -30,21 +27,22 @@ import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/subtitle_service.dart';
 import 'package:openvine/services/upload_manager.dart';
-import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
-    show DraftOverlayRestoreException;
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
+import 'package:openvine/services/video_publish/draft_mention_resolution_text.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
+import 'package:openvine/services/video_publish/draft_sticker_regions.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
+import 'package:openvine/services/video_publish/legacy_draft_render_recovery.dart';
+import 'package:openvine/services/video_publish/publish_error_classification.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
-import 'package:rsvp_repository/rsvp_repository.dart'
-    show RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/video_publish/publish_result.dart';
@@ -75,6 +73,7 @@ class VideoPublishService {
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
     AppendSeriesEpisode? appendToSeries,
+    CutSeriesPart? cutSeriesPart,
     PerformanceTraceMonitor? performanceMonitor,
     DraftUploadMaterializer draftMaterializer = const DraftUploadMaterializer(),
     Duration subtitlePublishTimeout = _defaultSubtitlePublishTimeout,
@@ -84,6 +83,12 @@ class VideoPublishService {
          send: onCollabVideoPublished,
        ),
        _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesParts = SeriesPartsPublish(
+         drafts: draftService,
+         onProgress: onProgressChanged,
+         cut: cutSeriesPart,
+         addEpisode: PublishedSeriesEpisode(append: appendToSeries).addAgain,
+       ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor(),
@@ -114,6 +119,9 @@ class VideoPublishService {
 
   final PublishedRoomNotification _roomNotification;
   final PublishedSeriesEpisode _seriesEpisode;
+
+  /// Publishes a 60s draft as its series, one part after the other.
+  final SeriesPartsPublish _seriesParts;
 
   /// Callback when upload progress changes.
   final OnProgressChanged onProgressChanged;
@@ -175,7 +183,7 @@ class VideoPublishService {
 
   /// Maps an upload's own 0..1 progress onto the share of the bar it owns.
   void _reportUploadProgress(String draftId, double uploadProgress) {
-    onProgressChanged(
+    _seriesParts.report(
       draftId: draftId,
       progress: uploadProgress.clamp(0.0, 1.0) * _uploadProgressShare,
     );
@@ -197,9 +205,99 @@ class VideoPublishService {
   /// — the video is already live at that point, so making the caller wait on
   /// garbage collection only delays the UI (#6548). The bloc also deletes the
   /// source draft this publish copy came from, which this service never saw.
-  Future<PublishResult> publishVideo({required DivineVideoDraft draft}) async {
+  Future<PublishResult> publishVideo({
+    required DivineVideoDraft draft,
+    SeriesPublishControl? seriesControl,
+  }) async {
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
+    }
+    if (draft.postsAsSeries) {
+      final rejection = SeriesPartsPublish.validateTarget(
+        draft,
+        isEpisode: _seriesEpisode.includes(draft),
+      );
+      if (rejection != null) return rejection;
+      if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+        return const PublishError(PublishErrorKind.accountChanged);
+      }
+      try {
+        _backgroundUploadId = null;
+        final owner = authService.currentPublicKeyHex;
+        Future<PublishResult> publishPart(DivineVideoDraft part) async {
+          _backgroundUploadId = null; // Each part uploads a file of its own.
+          // A cut can outlive the account that started it.
+          if (authService.currentPublicKeyHex != owner) {
+            return const PublishError(PublishErrorKind.accountChanged);
+          }
+          return publishVideo(draft: part);
+        }
+
+        var toRender = draft;
+        if (draft.finalRenderedClip?.hasResolvableVideoFile != true ||
+            draft.hasStaleFinalRender) {
+          final saved = await draftService.getDraftById(draft.id);
+          if (saved != null && saved.postsAsSeries) {
+            final savedRejection = SeriesPartsPublish.validateTarget(
+              saved,
+              isEpisode: _seriesEpisode.includes(saved),
+            );
+            if (savedRejection != null) return savedRejection;
+            final hasRender =
+                saved.finalRenderedClip?.hasResolvableVideoFile ?? false;
+            toRender = hasRender
+                ? saved
+                : saved.copyWith(clearFinalRenderedClip: true);
+            if (!hasRender || saved.hasStaleFinalRender) {
+              final resumed = await _seriesParts.resumeBeforeRender(
+                saved,
+                publishPart,
+                sameOwner: () => authService.currentPublicKeyHex == owner,
+                control: seriesControl,
+              );
+              if (resumed.result != null) return resumed.result!;
+              if (resumed.advanced != null) {
+                toRender = resumed.advanced!.copyWith(
+                  clearFinalRenderedClip: true,
+                );
+              }
+            }
+          }
+        }
+        if (authService.currentPublicKeyHex != owner ||
+            (seriesControl?.isSeriesParked(draft.id) ?? false)) {
+          return const PublishError(.accountChanged);
+        }
+        // A surviving cut or final append can complete without sources.
+        // Only an explicit edit may shorten a timeline before rendering.
+        if ((toRender.finalRenderedClip == null ||
+                toRender.hasStaleFinalRender) &&
+            toRender.clips.any((clip) => !clip.hasResolvableVideoFile)) {
+          return const PublishError(.interrupted);
+        }
+        final rendered = await recoverLegacyDraftRender(
+          toRender,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null ||
+            (seriesControl?.isSeriesParked(draft.id) ?? false)) {
+          return const PublishError(.accountChanged);
+        }
+        if (!identical(rendered, toRender)) {
+          // A retry must use the same render as an episode whose reply was lost.
+          await (seriesControl?.saveSeriesProgress(rendered) ??
+              draftService.saveDraft(rendered));
+        }
+        return await _seriesParts.publish(
+          rendered,
+          publishPart,
+          control: seriesControl,
+        );
+      } catch (error) {
+        // Keep the durable part/membership checkpoint intact on render failure.
+        return _publishErrorFor(error);
+      }
     }
     final timeline = PublishTimeline(
       draft.id,
@@ -264,31 +362,15 @@ class VideoPublishService {
       if (draft.finalRenderVersion !=
           DivineVideoDraft.currentFinalRenderVersion) {
         _backgroundUploadId = null;
-        final render = rerenderDraft;
-        if (render == null) {
-          throw StateError(
-            'A legacy draft requires a fresh render before upload',
-          );
+        final rendered = await recoverLegacyDraftRender(
+          draft,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null) {
+          return const PublishError(.accountChanged);
         }
-        // Rendering can outlive an account switch. Neither a successful
-        // render nor its error handler may save/upload under the new account.
-        final renderPubkey = authService.currentPublicKeyHex;
-        try {
-          draft = await render(draft);
-        } catch (_) {
-          if (authService.currentPublicKeyHex != renderPubkey) {
-            return const PublishError(PublishErrorKind.accountChanged);
-          }
-          rethrow;
-        }
-        if (authService.currentPublicKeyHex != renderPubkey) {
-          return const PublishError(PublishErrorKind.accountChanged);
-        }
-        if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
-          throw StateError(
-            'Draft re-render did not produce a current final render',
-          );
-        }
+        draft = rendered;
       }
 
       // The editor offers a protected minor neither a question nor an RSVP
@@ -419,7 +501,7 @@ class VideoPublishService {
             )
           : const <String>[];
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterMetadata);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
 
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
         // No outbox to hold the signed event: the session cannot schedule
@@ -456,7 +538,7 @@ class VideoPublishService {
           collaboratorPubkeys: collaboratorPubkeys.toList(),
           mentionedPubkeys: mentionedPubkeys,
           linkUrls: stickerCredits.links.toList(),
-          stickerRegions: _publishedStickerRegions(draft),
+          stickerRegions: publishedDraftStickerRegions(draft),
           // Published ahead of the video, whose poll sticker then points to it.
           poll: stickerCredits.poll,
           // Likewise for the calendar event an RSVP sticker points to.
@@ -482,7 +564,7 @@ class VideoPublishService {
           textTrackLang: captionTrack != null
               ? _languageCode(captionTrack.languageTag)
               : 'en',
-          onEventSigned: () => onProgressChanged(
+          onEventSigned: () => _seriesParts.report(
             draftId: draft.id,
             progress: _progressAfterSigning,
           ),
@@ -504,7 +586,7 @@ class VideoPublishService {
         );
       }
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterNostr);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterNostr);
 
       if (scheduledAt != null) {
         // The publisher hands a scheduled event over before it returns true.
@@ -525,7 +607,7 @@ class VideoPublishService {
             audioReuseDegraded: audioReuseDegraded,
           ),
         );
-        onProgressChanged(draftId: draft.id, progress: 1);
+        _seriesParts.report(draftId: draft.id, progress: 1);
         return result;
       }
 
@@ -547,14 +629,19 @@ class VideoPublishService {
         ),
       );
 
-      onProgressChanged(draftId: draft.id, progress: 1);
+      _seriesParts.report(draftId: draft.id, progress: 1);
 
       Log.info('📝 Published successfully', category: .video);
       // Empty is as unusable as absent: it would route to `/video/` and share
       // `divine.video/video/`. Same guard _sendCollaboratorInvites applies to
       // this field.
       final videoId = pendingUpload.videoId;
-      await _seriesEpisode.append(draft, publishedEvent, pubkey, videoId);
+      final seriesEpisodeNotAdded = await _seriesEpisode.append(
+        draft,
+        publishedEvent,
+        pubkey,
+        videoId,
+      );
       final notified = await _roomNotification.notify(
         draft,
         pubkey: publishedEvent?.pubkey ?? pubkey,
@@ -576,6 +663,7 @@ class VideoPublishService {
         // Only a kept copy can retry the room's update; an unkept one is
         // still saved as publishing and must go with the source draft.
         collabRoomNotificationPending: recorded && !notified,
+        seriesEpisodeNotAdded: seriesEpisodeNotAdded,
       );
     } catch (e, stackTrace) {
       return _handleUploadError(e, stackTrace, draft);
@@ -743,30 +831,6 @@ class VideoPublishService {
     );
   }
 
-  /// The stickers of [draft]'s final render a viewer can tap, without a
-  /// sound sticker that names no sound of its own and credits a sound other
-  /// than the one the video points to: a tap on it opens the video's sound.
-  /// A reply sticker is kept only on a video published as a reply to what it
-  /// shows, which a viewer's tap opens through the video's reply tags.
-  List<VideoStickerRegion> _publishedStickerRegions(DivineVideoDraft draft) {
-    final sound = draft.selectedSound;
-    final repliesTo = draft.videoReplyContext?.replyToEventId.toLowerCase();
-    return [
-      for (final region
-          in draft.finalRenderedClip?.stickerRegions ??
-              const <VideoStickerRegion>[])
-        if (switch (region.kind) {
-          VideoStickerKind.sound =>
-            region.target.isNotEmpty ||
-                (sound != null &&
-                    SocialStickerData.regionCreditsSound(region, sound)),
-          VideoStickerKind.reply => region.target == repliesTo,
-          _ => true,
-        })
-          region,
-    ];
-  }
-
   Future<List<String>> _resolveMentionedPubkeys(
     DivineVideoDraft draft, {
     required String currentUserPubkey,
@@ -775,7 +839,7 @@ class VideoPublishService {
     final resolver = mentionResolutionService;
     if (resolver == null) return const [];
 
-    final rawText = _videoPublishMentionResolutionText(draft);
+    final rawText = videoPublishMentionResolutionText(draft);
     final selectedMentions = draft.captionMentions
         .map(
           (mention) => MentionBinding(
@@ -1233,238 +1297,6 @@ class VideoPublishService {
     }
     return null;
   }
-
-  /// Maps a typed publish refusal to its [PublishErrorKind], or null when [e]
-  /// is not one.
-  ///
-  /// These are deliberate refusals rather than transport failures, so they are
-  /// matched on type and must be consulted *before*
-  /// [classifyPublishErrorMessage].
-  ///
-  /// The precedence is load-bearing: a refusal's message interpolates a
-  /// 64-character hex Nostr id, and hex digits include every digit the
-  /// matcher reads as an HTTP status — `404` becomes `serverNotFound`, `500`
-  /// `serverInternalError`, `502` and `503` `serverDown`, `401`
-  /// `notSignedIn`, `403` `forbidden`, `413` `fileTooLarge`, `429`
-  /// `rateLimited`. Roughly one id in nine hits one of them, and
-  /// `serverNotFound` even names the Blossom host in the copy.
-  @visibleForTesting
-  static PublishErrorKind? classifyPublishErrorObject(Object? e) {
-    if (e is AccountRestrictedPublishException) {
-      return PublishErrorKind.accountRestricted;
-    }
-    if (e is AudioReuseNotPermittedException) {
-      return PublishErrorKind.audioReuseNotPermitted;
-    }
-    if (e is RsvpRestrictedException) {
-      return PublishErrorKind.rsvpStickerRestricted;
-    }
-    if (e is DraftOverlayRestoreException) {
-      // The draft has to be opened in the editor; a plain retry reads the
-      // same history again.
-      return PublishErrorKind.overlaysUnavailable;
-    }
-    if (e is ScheduledSignatureTimestampException) {
-      // The media is up and the event is signed for the wrong moment: not a
-      // transport failure, and not something a plain retry fixes. The user
-      // picks another time or posts now (#3538).
-      return PublishErrorKind.scheduleRejected;
-    }
-    return null;
-  }
-
-  /// Maps a technical error string to a stable [PublishErrorKind], or null
-  /// when no known category matches.
-  ///
-  /// Handles both raw exception text and the upload manager's already-rendered
-  /// user-friendly sentences (e.g. "No internet connection. …"), so a failure
-  /// surfaced through [UploadManager] re-localizes instead of being passed
-  /// through as English `rawFallback`.
-  ///
-  /// The upload-manager sentence substrings must stay in sync with
-  /// [UploadProgressReporter.userFriendlyErrorMessage]; the drift guard in
-  /// `publish_error_classification_test.dart` fails loudly if that copy
-  /// changes.
-  @visibleForTesting
-  static PublishErrorKind? classifyPublishErrorMessage(String error) {
-    final errorString = error.toLowerCase();
-
-    // Network / connectivity
-    if (errorString.contains('socketexception') ||
-        errorString.contains('network is unreachable') ||
-        errorString.contains('no address associated') ||
-        errorString.contains('failed host lookup') ||
-        errorString.contains('no internet connection')) {
-      return PublishErrorKind.noInternet;
-    }
-    if (errorString.contains('connection refused') ||
-        errorString.contains('connection reset') ||
-        errorString.contains('connection closed') ||
-        errorString.contains('network error') ||
-        errorString.contains('could not reach')) {
-      return PublishErrorKind.serverUnreachable;
-    }
-    if (errorString.contains('session expired') ||
-        errorString.contains('session is no longer available')) {
-      return PublishErrorKind.uploadSessionExpired;
-    }
-    if (errorString.contains('timeout') || errorString.contains('timed out')) {
-      return PublishErrorKind.timeout;
-    }
-
-    // TLS / certificate
-    if (errorString.contains('certificate') ||
-        errorString.contains('handshake') ||
-        errorString.contains('ssl') ||
-        errorString.contains('tls')) {
-      return PublishErrorKind.tls;
-    }
-
-    // Server errors
-    if (errorString.contains('404') || errorString.contains('not_found')) {
-      return PublishErrorKind.serverNotFound;
-    }
-    if (errorString.contains('413') ||
-        errorString.contains('payload too large') ||
-        errorString.contains('too large')) {
-      return PublishErrorKind.fileTooLarge;
-    }
-    if (errorString.contains('429') ||
-        errorString.contains('too many uploads') ||
-        errorString.contains('rate limit')) {
-      return PublishErrorKind.rateLimited;
-    }
-    if (errorString.contains('500') ||
-        errorString.contains('internal server error') ||
-        errorString.contains('server encountered an error')) {
-      return PublishErrorKind.serverInternalError;
-    }
-    if (errorString.contains('502') ||
-        errorString.contains('503') ||
-        errorString.contains('bad gateway') ||
-        errorString.contains('service unavailable') ||
-        errorString.contains('temporarily unavailable')) {
-      return PublishErrorKind.serverDown;
-    }
-
-    // Auth / permissions
-    if (errorString.contains('not authenticated') ||
-        errorString.contains('unauthorized') ||
-        errorString.contains('authentication failed') ||
-        errorString.contains('401')) {
-      return PublishErrorKind.notSignedIn;
-    }
-    if (errorString.contains('403') || errorString.contains('forbidden')) {
-      return PublishErrorKind.forbidden;
-    }
-    if (errorString.contains('permission denied') ||
-        errorString.contains('permission_denied')) {
-      return PublishErrorKind.permissionDenied;
-    }
-
-    // Local file / device resources
-    if (errorString.contains('no such file') ||
-        errorString.contains('file not found') ||
-        errorString.contains('pathnotfoundexception')) {
-      return PublishErrorKind.fileNotFound;
-    }
-    if (errorString.contains('storage') ||
-        errorString.contains('no space') ||
-        errorString.contains('disk full')) {
-      return PublishErrorKind.lowStorage;
-    }
-    if (errorString.contains('not enough memory') ||
-        errorString.contains('out of memory') ||
-        errorString.contains('outofmemory')) {
-      return PublishErrorKind.outOfMemory;
-    }
-
-    if (errorString.contains('thumbnail upload failed')) {
-      return PublishErrorKind.thumbnailFailed;
-    }
-
-    // Nostr event publish
-    if (errorString.contains('failed to publish nostr event') ||
-        errorString.contains('relay')) {
-      return PublishErrorKind.nostrPublishFailed;
-    }
-
-    // Upload-manager generic fallbacks (CLIENT_ERROR / default UNKNOWN) —
-    // localize as generic rather than passing the English sentence through.
-    if (errorString.contains('upload request failed') ||
-        errorString.contains('upload failed. please check')) {
-      return PublishErrorKind.generic;
-    }
-
-    return null;
-  }
-}
-
-String _videoPublishMentionResolutionText(DivineVideoDraft draft) {
-  return [
-    draft.description,
-    ..._extractVideoPublishTextOverlayStrings(draft.editorStateHistory),
-  ].where((text) => text.trim().isNotEmpty).join('\n');
-}
-
-List<String> _extractVideoPublishTextOverlayStrings(
-  Map<String, dynamic> editorStateHistory,
-) {
-  final overlays = <String>{};
-  if (editorStateHistory.isEmpty) return const [];
-
-  final references = _mapReferences(editorStateHistory['references']);
-  final history = editorStateHistory['history'];
-  if (history is! Iterable) return const [];
-
-  final historyItems = history.toList();
-  final position = editorStateHistory['position'];
-  if (position == -1) return const [];
-
-  final currentIndex =
-      position is int && position >= 0 && position < historyItems.length
-      ? position
-      : historyItems.length - 1;
-  if (currentIndex < 0) return const [];
-
-  final currentHistoryItem = historyItems[currentIndex];
-  if (currentHistoryItem is! Map) return const [];
-
-  final layers = currentHistoryItem['layers'];
-  if (layers is! Iterable) return const [];
-
-  for (final rawLayer in layers) {
-    if (rawLayer is! Map) continue;
-    final layer = Map<String, dynamic>.from(rawLayer);
-    final id = layer['id'];
-    final mergedLayer = id is String
-        ? <String, dynamic>{...?references[id], ...layer}
-        : layer;
-
-    final type = mergedLayer['type'];
-    final text = mergedLayer['text'];
-    if ((type == null || type == 'text') &&
-        text is String &&
-        text.trim().isNotEmpty) {
-      overlays.add(text);
-    }
-  }
-
-  return overlays.toList();
-}
-
-Map<String, Map<String, dynamic>> _mapReferences(Object? rawReferences) {
-  if (rawReferences is! Map) return const {};
-
-  final references = <String, Map<String, dynamic>>{};
-  for (final entry in rawReferences.entries) {
-    final key = entry.key;
-    final value = entry.value;
-    if (key is String && value is Map) {
-      references[key] = Map<String, dynamic>.from(value);
-    }
-  }
-  return references;
 }
 
 List<String> _excludeCollaboratorPubkeys(

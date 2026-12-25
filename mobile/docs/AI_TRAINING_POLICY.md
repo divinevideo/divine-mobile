@@ -72,10 +72,10 @@ The assertion is built unconditionally by
 during signing by `C2paSigningService.signVideoInPlace`
 (`mobile/lib/services/c2pa_signing_service.dart`).
 
-It also appears in the `referenced_assertions` list of the Nostr
-creator-binding assertion built in
-`VideoPublishNotifier._createCreatorBindingAssertion`
-(`mobile/lib/providers/video_publish_provider.dart`), so the
+It also appears in the `referenced_assertions` list of every Nostr
+creator-binding assertion
+(`C2paCreatorBindingFactory.referencedAssertions` in
+`mobile/lib/services/c2pa_creator_binding_factory.dart`), so the
 creator-binding signature explicitly covers the training-mining
 declaration.
 

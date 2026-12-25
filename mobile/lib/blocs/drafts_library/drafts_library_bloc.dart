@@ -75,6 +75,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   /// [includeAutosaveDraft] is off, and drafts that cannot be sent when
   /// [onlyShareable] is on.
   bool _isListable(DraftSummary draft) {
+    if (draft.isSeriesPart) return false;
     if (draft.id == VideoEditorConstants.autoSaveId &&
         (!includeAutosaveDraft || draft.clipCount == 0)) {
       return false;
@@ -113,7 +114,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
 
   /// Fetch current content only when Post is selected; never retain it in state.
   Future<DivineVideoDraft?> loadDraftForPost(String id) =>
-      _loadListableDraft(() => _draftStorageService.getValidatedDraftById(id));
+      _loadListableDraft(() => _draftStorageService.getDraftForPost(id));
 
   /// Load the full composition for sharing, including any missing sources
   /// so the exporter can refuse an incomplete project.
@@ -125,11 +126,16 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   ) async {
     try {
       final draft = await load();
-      return draft != null &&
-              draft.canPost &&
-              _isListable(DraftSummary.fromDraft(draft))
-          ? draft
-          : null;
+      if (draft == null ||
+          !draft.canPost ||
+          !_isListable(DraftSummary.fromDraft(draft))) {
+        return null;
+      }
+      if (draft.postsAsSeries &&
+          await _draftStorageService.isPendingSeriesDraft(draft.id)) {
+        return null;
+      }
+      return draft;
     } on Object catch (error, stack) {
       addError(error, stack);
       return null;
@@ -249,7 +255,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
         category: LogCategory.video,
       );
 
-      await _draftStorageService.deleteDraft(event.draftId);
+      await _draftStorageService.deleteListedDraft(event.draftId);
 
       // Update the list by removing the deleted draft
       final updatedDrafts = currentDrafts

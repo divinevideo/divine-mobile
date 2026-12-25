@@ -13,10 +13,12 @@ typedef NewVideoSeriesFormState = ({
 
 /// The New series form: the name, description and episode tags so far.
 class NewVideoSeriesFormCubit extends Cubit<NewVideoSeriesFormState> {
-  /// Creates the form with nothing typed and the episode tags starting at
-  /// [tags], the tags of the post the series is named for.
-  NewVideoSeriesFormCubit({List<String> tags = const []})
-    : super((name: '', description: '', tags: tags));
+  /// Prefills a recording's series or starts a new form with the post's tags.
+  NewVideoSeriesFormCubit({
+    String name = '',
+    String description = '',
+    List<String> tags = const [],
+  }) : super((name: name, description: description, tags: tags));
 
   void nameChanged(String name) =>
       emit((name: name, description: state.description, tags: state.tags));

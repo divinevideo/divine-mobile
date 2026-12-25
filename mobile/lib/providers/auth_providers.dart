@@ -40,6 +40,7 @@ import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/secure_storage_options.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/web_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -462,6 +463,9 @@ final cawgVerifierBaseUriProvider = Provider<Uri>((ref) {
 });
 
 /// Provider for the optional CAWG identity verifier client.
+///
+/// Nothing asks it yet, because the verifier has no route for it.
+// TODO(#9966): Ask it for the NIP-05 of a posted video, or remove it.
 final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   final baseUri = ref.watch(cawgVerifierBaseUriProvider);
   // The client's own dispose() only closes a client it created, so the
@@ -472,6 +476,50 @@ final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   ref.onDispose(httpClient.close);
   return client;
 });
+
+/// Adds the identity of the account posting a video to the video's proof.
+///
+/// The binding and the NIP-05 it names are read for each video rather than
+/// when this provider is built, so neither is watched here.
+final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
+  (ref) => CreatorIdentityProof(
+    createBinding: (filePath) async {
+      final owner = ref.read(authServiceProvider).currentPublicKeyHex;
+      if (owner == null) return null;
+      bool current() =>
+          ref.mounted &&
+          ref.read(authServiceProvider).currentPublicKeyHex == owner;
+
+      // The sign-in profile is minimal. Only use the local public profile
+      // belonging to this signer. A cache miss still permits a file binding.
+      String? nip05;
+      try {
+        final profile = await ref
+            .read(profileRepositoryProvider)
+            ?.getCachedProfile(pubkey: owner);
+        if (profile != null && profile.pubkey == owner) {
+          final claim = profile.nip05?.trim();
+          if (claim != null && claim.isNotEmpty) nip05 = claim;
+        }
+      } on Exception {
+        Log.warning(
+          'Creator profile cache unavailable',
+          name: 'CreatorIdentityProof',
+          category: LogCategory.video,
+        );
+      }
+      if (!current()) return null;
+      final binding = await ref
+          .read(c2paCreatorBindingFactoryProvider)
+          .create(
+            filePath,
+            claims: CreatorBindingClaims(nip05: nip05),
+          );
+      if (!current() || binding == null || binding.pubkey != owner) return null;
+      return binding;
+    },
+  ),
+);
 
 /// Provider that sets Zendesk user identity when auth state changes.
 ///

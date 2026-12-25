@@ -691,7 +691,7 @@ class ScheduledPostCoordinator {
     // them. Losing them to a crash after the claim is what an immediate
     // publish already does.
     switch (series) {
-      case SeriesEpisodeOutcome.settled:
+      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
         await _repository.delete(post.eventId);
       case SeriesEpisodeOutcome.retryLater:
         await _repository.markAwaitingSeries(post.eventId);
@@ -749,7 +749,7 @@ class ScheduledPostCoordinator {
     final series = await _addToSeries(post, event);
     if (_actionAbandoned) return;
     switch (series) {
-      case SeriesEpisodeOutcome.settled:
+      case SeriesEpisodeOutcome.settled || SeriesEpisodeOutcome.unavailable:
         _awaitingSeries.remove(post.eventId);
         await _repository.delete(post.eventId);
       case SeriesEpisodeOutcome.retryLater:

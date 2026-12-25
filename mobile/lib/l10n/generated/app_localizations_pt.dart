@@ -2463,6 +2463,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível criar sua série. Verifique sua conexão e tente novamente.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Antes de publicar, faça cada episódio durar pelo menos meio segundo.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Uma série 60s sai na hora, então não pode ter horário de publicação. Mude o horário para “Agora”.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Série';
 
   @override
@@ -9005,6 +9013,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Algo deu errado. Tente novamente.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Este episódio foi publicado, mas ainda não está na sua série. Tente novamente para adicioná-lo.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15967,6 +15979,32 @@ class AppLocalizationsPt extends AppLocalizations {
       'Percorra o vídeo para selecionar o quadro de capa';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episódio $number de $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Cortar aqui';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Remover corte';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Corte entre o episódio $first e o episódio $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Série 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Um minuto, em episódios';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Os vídeos do Divine duram até 6,3 segundos, então o seu minuto é cortado em episódios publicados em ordem como uma série. Quer outros cortes? Mova ou adicione cortes no editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Pesquisar ou adicionar tags';
 
   @override
@@ -19849,6 +19887,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Segure em qualquer lugar para loops quadrados de 6s';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Grave até um minuto e publique como série';
 
   @override
   String get videoRecorderModeHintUpload =>

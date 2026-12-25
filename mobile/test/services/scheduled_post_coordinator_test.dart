@@ -974,6 +974,29 @@ void main() {
           }
         });
 
+        test('is retired at once when its series cannot take it', () async {
+          seriesOutcome = SeriesEpisodeOutcome.unavailable;
+
+          await coordinator.sweep(force: true);
+
+          expect(seriesAppends, hasLength(1));
+          expect(await repository.list(), isEmpty);
+          verifyInvitedOnce();
+        });
+
+        test('is retired by the retry that finds its series gone', () async {
+          await coordinator.sweep(force: true);
+          expect(await repository.list(), hasLength(1));
+
+          seriesOutcome = SeriesEpisodeOutcome.unavailable;
+          await coordinator.sweep();
+
+          expect(seriesAppends, hasLength(2));
+          expect(await repository.list(), isEmpty);
+          expect(coordinator.hasTimer, isFalse);
+          verifyInvitedOnce();
+        });
+
         test('joins on a later sweep, which repeats nothing else', () async {
           await coordinator.sweep(force: true);
 

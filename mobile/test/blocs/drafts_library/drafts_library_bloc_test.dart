@@ -530,7 +530,7 @@ void main() {
               'history': ['saved undo state'],
             },
           );
-          when(() => mockDraftStorageService.getValidatedDraftById('draft1'))
+          when(() => mockDraftStorageService.getDraftForPost('draft1'))
               .thenAnswer((_) async => full);
           final bloc = createBloc();
           addTearDown(bloc.close);
@@ -543,7 +543,7 @@ void main() {
         () async {
           final bloc = createBloc();
           addTearDown(bloc.close);
-          when(() => mockDraftStorageService.getValidatedDraftById('gone'))
+          when(() => mockDraftStorageService.getDraftForPost('gone'))
               .thenAnswer((_) async => null);
           for (final status in [
             PublishStatus.published,
@@ -551,7 +551,7 @@ void main() {
             PublishStatus.scheduled,
           ]) {
             when(
-              () => mockDraftStorageService.getValidatedDraftById(status.name),
+              () => mockDraftStorageService.getDraftForPost(status.name),
             ).thenAnswer((_) async => createFullDraft(publishStatus: status));
           }
           expect(await bloc.loadDraftForPost('gone'), isNull);
@@ -579,7 +579,7 @@ void main() {
         'deletes draft and updates list with success result',
         setUp: () {
           when(
-            () => mockDraftStorageService.deleteDraft('draft1'),
+            () => mockDraftStorageService.deleteListedDraft('draft1'),
           ).thenAnswer((_) async {});
         },
         seed: () => DraftsLibraryLoaded(
@@ -599,7 +599,9 @@ void main() {
               .having((s) => s.drafts.first.id, 'remaining draft', 'draft2'),
         ],
         verify: (_) {
-          verify(() => mockDraftStorageService.deleteDraft('draft1')).called(1);
+          verify(
+            () => mockDraftStorageService.deleteListedDraft('draft1'),
+          ).called(1);
         },
       );
 
@@ -607,7 +609,7 @@ void main() {
         'emits failure result when deletion fails',
         setUp: () {
           when(
-            () => mockDraftStorageService.deleteDraft(any()),
+            () => mockDraftStorageService.deleteListedDraft(any()),
           ).thenThrow(Exception('Delete failed'));
         },
         seed: () => DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]),

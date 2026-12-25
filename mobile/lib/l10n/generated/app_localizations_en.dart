@@ -2437,6 +2437,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t create your series. Check your connection and try again.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Make each episode at least half a second long before posting.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'A 60s series goes out right away, so it can\'t have a post time. Set the post time to Now.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Series';
 
   @override
@@ -9000,6 +9008,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Something went wrong. Please try again.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'This episode is up, but it\'s not in your series yet. Try again to add it.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15896,6 +15908,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Seek through video to select cover frame';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number of $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Cut here';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Remove cut';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Cut between episode $first and episode $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Series';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'A minute, in episodes';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine posts run up to 6.3 seconds, so your minute is cut into episodes that post in order as a series. Want different cuts? Move or add them in the editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Search or add tags';
 
   @override
@@ -19749,6 +19787,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Hold anywhere to shoot square 6s loops';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Film up to a minute, posted as a series';
 
   @override
   String get videoRecorderModeHintUpload =>

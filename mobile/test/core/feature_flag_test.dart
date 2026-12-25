@@ -131,6 +131,25 @@ void main() {
       );
     });
 
+    test('sixtySecondSeries is internal and off by default', () {
+      // Turned on once a 60s series has been posted end to end and its run of
+      // posts checked in followers' feeds.
+      expect(
+        FeatureFlag.sixtySecondSeries.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.sixtySecondSeries),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.sixtySecondSeries,
+        ),
+        'FF_SIXTY_SECOND_SERIES',
+      );
+    });
+
     test('desktopLayout is internal and off by default', () {
       // The desktop layout covers a few screens only, so nobody gets it
       // until every screen has one.

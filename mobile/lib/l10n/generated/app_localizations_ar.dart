@@ -2439,6 +2439,14 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'اجعل مدة كل حلقة نصف ثانية على الأقل قبل النشر.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'تُنشر سلسلة 60 ث فورًا، لذا لا يمكن تحديد وقت نشر لها. يجب ضبط وقت النشر على «الآن».';
+
+  @override
   String get videoMetadataSeriesLabel => 'السلسلة';
 
   @override
@@ -8935,6 +8943,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'حدث خطأ ما. يرجى المحاولة مرّة أخرى.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'نُشرت هذه الحلقة، لكنها ليست في سلسلتك بعد. أعد المحاولة لإضافتها.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15835,6 +15847,32 @@ class AppLocalizationsAr extends AppLocalizations {
       'التنقل عبر الفيديو لاختيار إطار الغلاف';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'الحلقة $number من $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'قص هنا';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'إزالة القص';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'القص بين الحلقة $first والحلقة $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'سلسلة 60 ث';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'دقيقة واحدة على حلقات';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى حلقات تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'ابحث أو أضف وسوماً';
 
   @override
@@ -19723,6 +19761,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'اضغط مطولاً في أي مكان لمقاطع مربعة 6ث';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'صوّر حتى دقيقة، تُنشر كسلسلة';
 
   @override
   String get videoRecorderModeHintUpload =>

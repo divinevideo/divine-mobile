@@ -11,8 +11,9 @@ appId: co.openvine.app.staging
 # and falls back to Capture when the key is absent, so a first run after a
 # `clearState` never opens here on its own.
 #
-# Classic sits three places from Capture, past Stop Motion and Together,
-# which is further than any other mode a flow has to travel. Passing over
+# Classic sits three places from Capture, past Stop Motion and Together (60s
+# is off at the flag defaults the flows run with), which is further than any
+# other mode a flow has to travel. Passing over
 # Together pauses the camera for a moment; Classic resumes it. The wheel is a lazy ListView that only builds entries
 # near the armed one, so the hop below steps one entry at a time rather than
 # betting on how many the viewport happens to have built — openCaptureMode documents the same trap from the other end

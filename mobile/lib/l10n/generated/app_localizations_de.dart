@@ -2471,6 +2471,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Jede Folge muss vor dem Posten mindestens eine halbe Sekunde lang sein.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Eine 60s Serie geht sofort raus, deshalb kann sie keine Post-Zeit haben. Stell die Post-Zeit auf „Jetzt“.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -9029,6 +9037,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get publishErrorGeneric =>
       'Etwas ist schiefgelaufen. Bitte versuch es erneut.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Diese Folge ist online, aber noch nicht in deiner Serie. Versuch es noch mal, um sie hinzuzufügen.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15992,6 +16004,32 @@ class AppLocalizationsDe extends AppLocalizations {
       'Durch Video scrollen, um Cover-Frame auszuwählen';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Folge $number von $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Hier schneiden';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Schnitt entfernen';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Schnitt zwischen Folge $first und Folge $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Eine Minute, in Folgen';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-Videos dauern höchstens 6,3 Sekunden. Deine Minute wird darum in Folgen geschnitten, die der Reihe nach als Serie erscheinen. Lieber anders schneiden? Verschieb oder ergänze die Schnitte im Editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tags suchen oder hinzufügen';
 
   @override
@@ -19855,6 +19893,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Irgendwo halten für quadratische 6s-Loops';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Bis zu einer Minute filmen, als Serie posten';
 
   @override
   String get videoRecorderModeHintUpload =>

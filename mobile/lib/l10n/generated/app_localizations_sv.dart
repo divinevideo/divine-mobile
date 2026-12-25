@@ -2431,6 +2431,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Se till att varje avsnitt är minst en halv sekund långt innan du publicerar.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'En 60s-serie publiceras direkt, så den kan inte ha en publiceringstid. Ställ in publiceringstiden på ”Nu”.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -8912,6 +8920,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Något gick fel. Försök igen.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Det här avsnittet är uppe men finns inte i din serie än. Försök igen för att lägga till det.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15834,6 +15846,32 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sök igenom videon för att välja omslagsbild';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Avsnitt $number av $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Klipp här';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Ta bort klipp';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Klipp mellan avsnitt $first och avsnitt $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s-serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'En minut, i avsnitt';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-videor är högst 6,3 sekunder, så din minut klipps i avsnitt som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Sök eller lägg till taggar';
 
   @override
@@ -19669,6 +19707,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Håll var som helst för kvadratiska 6s-loopar';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Filma upp till en minut, publiceras som serie';
 
   @override
   String get videoRecorderModeHintUpload =>

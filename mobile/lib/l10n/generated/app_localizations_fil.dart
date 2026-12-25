@@ -2436,6 +2436,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Bago mag-post, gawing hindi bababa sa kalahating segundo ang bawat episode.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Agad na lumalabas ang 60s Series, kaya hindi ito puwedeng may oras ng post. Gawing “Ngayon” ang oras ng post.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Series';
 
   @override
@@ -8973,6 +8981,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get publishErrorGeneric =>
       'May nangyaring problema. Pakisubukan ulit.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Na-post na ang episode na ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15946,6 +15958,33 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-seek sa video para pumili ng cover frame';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number ng $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Putulin dito';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Alisin ang putol';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Putol sa pagitan ng episode $first at episode $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Series';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Isang minuto, hinati sa mga episode';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Hanggang 6.3 segundo lang ang mga video sa Divine, kaya hinahati ang minuto mo sa mga episode na ipo-post nang sunod-sunod bilang isang serye. Gusto mo ng ibang putol? Ilipat o magdagdag ng putol sa editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Maghanap o magdagdag ng tag';
 
   @override
@@ -19800,6 +19839,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Pindutin kahit saan para sa parisukat na 6s loop';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Mag-film nang hanggang isang minuto, ipo-post bilang series';
 
   @override
   String get videoRecorderModeHintUpload =>

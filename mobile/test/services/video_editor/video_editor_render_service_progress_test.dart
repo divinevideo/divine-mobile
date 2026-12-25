@@ -319,6 +319,47 @@ void main() {
       ]);
     });
 
+    test('signs a 60s export against all of its clips', () async {
+      List<C2paEditSource>? signedFrom;
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/rendered-cut.mp4';
+      NativeProofModeService.proofFileOverride =
+          (
+            videoFile, {
+            required enableAdvancedCawgEmbedding,
+            creatorBindingAssertion,
+            cawgIdentityAssertion,
+            verifiedIdentityBundle,
+            clips,
+            editorStateHistory,
+            derivedFrom,
+          }) async {
+            signedFrom = derivedFrom;
+            return const model.NativeProofData(videoHash: 'rendered');
+          };
+
+      await VideoEditorRenderService.renderVideoToClip(
+        clips: [
+          for (var i = 0; i < 3; i++)
+            _createClip(i).copyWith(duration: const Duration(seconds: 4)),
+        ],
+        editorStateHistory: const {},
+        taskId: 'series-export',
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+      );
+
+      expect(signedFrom, [
+        for (var i = 0; i < 3; i++)
+          C2paEditSource(path: '${Directory.systemTemp.path}/clip-$i.mp4'),
+      ]);
+    });
+
     test(
       'scales render progress, counts proof steps, and stays monotonic',
       () async {

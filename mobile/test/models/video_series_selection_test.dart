@@ -1,6 +1,7 @@
 // ABOUTME: Tests the series choice a video draft carries into its publish.
 // ABOUTME: Proves both kinds survive JSON and that damaged JSON reads as none.
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_series_selection.dart';
 
@@ -64,6 +65,30 @@ void main() {
 
         expect(json, isNot(contains('newDescription')));
         expect(restored, equals(selection));
+      });
+
+      test('reads back the address a $NewVideoSeries was sent to', () {
+        const selection = NewVideoSeries(
+          name: 'Shower thoughts',
+          address: (listId: 'shower-d-tag', createdAt: 1798156800),
+        );
+
+        final restored = VideoSeriesSelection.fromJson(selection.toJson());
+
+        expect(restored, equals(selection));
+        expect(
+          (restored! as NewVideoSeries).address,
+          equals((listId: 'shower-d-tag', createdAt: 1798156800)),
+        );
+      });
+
+      test('drops an address it cannot read in full', () {
+        final restored = VideoSeriesSelection.fromJson(const {
+          'newName': 'Shower thoughts',
+          'newListId': 'shower-d-tag',
+        });
+
+        expect(restored, equals(const NewVideoSeries(name: 'Shower thoughts')));
       });
 
       test('drops a blank description', () {
@@ -185,6 +210,72 @@ void main() {
           isNot(
             equals(const NewVideoSeries(name: 'Other', description: 'About')),
           ),
+        );
+      });
+    });
+
+    group('NewVideoSeries.addressedAfter', () {
+      const request = NewVideoSeries(name: 'Road trip', tags: ['travel']);
+      final firstTry = DateTime.utc(2026, 12, 24, 9, 30);
+      int seconds(DateTime time) => time.millisecondsSinceEpoch ~/ 1000;
+      NewVideoSeries at(DateTime time, NewVideoSeries? previous) =>
+          withClock(Clock.fixed(time), () => request.addressedAfter(previous));
+
+      test('gives each new request an address of its own', () {
+        final first = at(firstTry, null);
+        final other = at(firstTry, null);
+
+        expect(first.name, equals('Road trip'));
+        expect(first.tags, equals(['travel']));
+        expect(first.address?.createdAt, equals(seconds(firstTry)));
+        expect(first.address?.listId, isNotEmpty);
+        expect(other.address?.listId, isNot(first.address?.listId));
+      });
+
+      test('repeats the same request unchanged', () {
+        final first = at(firstTry, null);
+
+        final retry = at(firstTry.add(const Duration(days: 2)), first);
+
+        expect(first.address, isNotNull);
+        expect(retry, equals(first));
+      });
+
+      test('sends a renamed request to the same series, as a newer one', () {
+        final later = firstTry.add(const Duration(minutes: 1));
+        final first = const NewVideoSeries(
+          name: 'New series',
+        ).addressedAfter(at(firstTry, null));
+
+        final retry = at(later, first);
+
+        expect(retry.name, equals('Road trip'));
+        expect(retry.address?.listId, equals(first.address?.listId));
+        expect(retry.address?.createdAt, equals(seconds(later)));
+      });
+
+      test('takes the time again when the device clock was ahead', () {
+        final first = at(firstTry.add(const Duration(days: 1)), null);
+
+        final retry = at(firstTry, first);
+
+        expect(retry.address?.listId, equals(first.address?.listId));
+        expect(retry.address?.createdAt, equals(seconds(firstTry)));
+      });
+    });
+
+    group('NewVideoSeries.forRecording', () {
+      test("is named after the first part's trimmed title", () {
+        expect(
+          NewVideoSeries.forRecording('  Road trip ', untitled: 'New series'),
+          const NewVideoSeries(name: 'Road trip'),
+        );
+      });
+
+      test('falls back to the untitled name for a blank title', () {
+        expect(
+          NewVideoSeries.forRecording('   ', untitled: 'New series'),
+          const NewVideoSeries(name: 'New series'),
         );
       });
     });

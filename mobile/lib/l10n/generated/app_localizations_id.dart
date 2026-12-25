@@ -2374,6 +2374,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Sebelum memposting, pastikan setiap episode berdurasi minimal setengah detik.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Seri 60s langsung tayang, jadi tidak bisa punya waktu posting. Ubah waktu posting ke “Sekarang”.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Seri';
 
   @override
@@ -8827,6 +8835,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Terjadi kesalahan. Silakan coba lagi.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Episode ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.';
 
   @override
   String get publishErrorRateLimited =>
@@ -15716,6 +15728,33 @@ class AppLocalizationsId extends AppLocalizations {
       'Gulir video untuk memilih bingkai sampul';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Episode $number dari $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Potong di sini';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Hapus potongan';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Potongan antara episode $first dan episode $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Seri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Satu menit, dalam beberapa episode';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine berdurasi maksimal 6,3 detik, jadi menitmu dipotong menjadi beberapa episode yang diposting berurutan sebagai seri. Mau potongan lain? Geser atau tambahkan potongan di editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';
 
   @override
@@ -19504,6 +19543,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoRecorderModeHintClassic =>
       'Tahan di mana saja untuk loop persegi 6 dtk';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Rekam hingga satu menit, diposting sebagai seri';
 
   @override
   String get videoRecorderModeHintUpload =>

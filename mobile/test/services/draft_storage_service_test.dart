@@ -16,11 +16,13 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/loop_repair_input.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -1804,6 +1806,95 @@ void main() {
           });
 
           expect(results.map((draft) => draft.id), ['valid_failed']);
+        },
+      );
+
+      const six = Duration(seconds: 6);
+      DivineVideoDraft seriesMissingFirstClip() {
+        final draft = renderedDraft(
+          finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+        );
+        final second = draft.clips.single;
+        return draft.copyWith(
+          clips: [
+            second.copyWith(
+              id: 'first',
+              video: EditorVideo.file('/path/to/gone.mp4'),
+            ),
+            second,
+          ],
+          finalRenderedClip: draft.finalRenderedClip!.copyWith(
+            duration: six * 2,
+          ),
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          publishStatus: PublishStatus.failed,
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: six,
+        );
+      }
+
+      test(
+        'pending cleanup can find a cut after the source files disappear',
+        () async {
+          final original = seriesMissingFirstClip();
+          final part = original.copyWith(
+            id: 'publish_source_part1',
+            sourceDraftId: 'publish_source',
+            clips: [original.clips.first],
+            clearMaxOutputDuration: true,
+          );
+          await service.saveDraft(part);
+          final pending = await service.getDraftsByPublishStatuses({
+            PublishStatus.failed,
+          });
+          expect(pending.single.id, part.id);
+          expect(isSeriesPartDraft(pending.single), isTrue);
+          expect(pending.single.finalRenderedClip, isNotNull);
+        },
+      );
+
+      test(
+        'a missing posted source never replays the first six seconds on retry',
+        () async {
+          await service.saveDraft(seriesMissingFirstClip());
+          final retry = (await service.getDraftsByPublishStatuses({
+            PublishStatus.failed,
+          })).single;
+          final cuts = <(Duration, Duration)>[];
+          final publisher = SeriesPartsPublish(
+            drafts: service,
+            onProgress: ({required draftId, required progress}) {},
+            cut: (draft, window, id) async {
+              cuts.add((window.start, window.end));
+              return (
+                clip: draft.clips.last.copyWith(
+                  id: id,
+                  video: EditorVideo.file(p.join(documentsPath, '$id.mp4')),
+                ),
+                proofManifestJson: null,
+              );
+            },
+          );
+          final result = await publisher.publish(
+            retry,
+            (_) async => const PublishSuccess(),
+          );
+          expect(result, isA<PublishSuccess>());
+          expect(cuts, [(six, six * 2)]);
+        },
+      );
+
+      test(
+        'a missing posted source invalidates the render for Library edits',
+        () async {
+          final draft = seriesMissingFirstClip().copyWith(
+            publishStatus: PublishStatus.draft,
+          );
+          await service.saveDraft(draft);
+          final library = await service.getValidatedDraftById(draft.id);
+          expect(library!.clips.single.id, 'clip_1');
+          expect(library.finalRenderedClip, isNull);
+          expect(library.seriesPublishedUntil, Duration.zero);
         },
       );
 

@@ -32,7 +32,10 @@ class VideoEditorDrawFrameBar extends StatelessWidget {
       (VideoEditorDrawBloc b) => (b.state.frameMode, b.state.frameIndex),
     );
     final timeline = context.select(
-      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(b.state.clips),
+      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(
+        b.state.clips,
+        maxOutputDuration: b.state.maxOutputDuration,
+      ),
     );
     if (!frameMode) return const SizedBox.shrink();
 

@@ -2263,6 +2263,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get videoSeriesPartTooShort => '投稿する前に、各エピソードの長さを0.5秒以上にしてください。';
+
+  @override
+  String get videoSeriesScheduled =>
+      '60秒シリーズはすぐに公開されるため、投稿時間は設定できません。投稿時間を「今すぐ」にしてください。';
+
+  @override
   String get videoMetadataSeriesLabel => 'シリーズ';
 
   @override
@@ -8472,6 +8479,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => '問題が発生したよ。もう一回試してみて。';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'このエピソードは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。';
 
   @override
   String get publishErrorRateLimited => '今はアップロードが多すぎるよ。少し待ってからもう一回試してみて。';
@@ -15102,6 +15113,32 @@ class AppLocalizationsJa extends AppLocalizations {
       'カバーフレームを選択するために動画をシーク';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '全$count話中 第$number話';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'ここでカット';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'カットを削除';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '第$first話と第$second話の間のカット';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60秒シリーズ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1分を数話に分けて';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divineの動画は最長6.3秒なので、1分の動画は数話に分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'タグを検索または追加';
 
   @override
@@ -18745,6 +18782,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderModeHintClassic => '画面のどこでも長押しで正方形の6秒ループ';
+
+  @override
+  String get videoRecorderModeHintSixtySeconds => '最大1分撮影してシリーズとして投稿';
 
   @override
   String get videoRecorderModeHintUpload => 'Divineの動画がアプリ内撮影のみの理由';

@@ -66,8 +66,9 @@ binding signs.
 ### Version 1: file binding
 
 `hard_binding.value` is the SHA-256 of a whole file, in hex. The publish flow
-signs one over the posted file and sends it to the verifier in
-`creatorBindingPayloadJson`. The app no longer embeds it in a manifest. Clips
+signs one over the posted file and keeps it in the proof as
+`creatorBindingPayloadJson`. Posting does not send it to the verifier, which has
+no route for it yet (#9966). The app no longer embeds it in a manifest. Clips
 signed before #9981 still carry one, which credits nobody.
 
 ### Version 2: manifest binding
@@ -225,7 +226,8 @@ This protocol defines the mobile-side shapes now.
 ### Shipped In This Repo
 
 - user-signed creator-binding payload transport in `NativeProofData`
-- optional verifier claim fetch through `verifier.divine.video`
+- `CawgVerifierClient` for the optional verifier claim fetch, which posting does
+  not use until the verifier has a route for it (#9966)
 - Nostr discovery tags:
   - `["identity_binding", "nostr_creator"]`
   - `["identity_verifier", "<issuer>"]`

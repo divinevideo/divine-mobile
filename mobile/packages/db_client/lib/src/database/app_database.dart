@@ -191,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 46;
+  int get schemaVersion => 47;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -512,9 +512,11 @@ class AppDatabase extends _$AppDatabase {
         // the whole job; see the `from < 13` step.
         await m.createTable(profileVisits);
       }
-      if (from < 46 && to >= 46) {
+      if (from < 47 && to >= 46) {
         // Reads every draft once, which is what each opening of the drafts
-        // list did before.
+        // list did before 46. That version's index lacks what a draft that
+        // posts as a series shows, so 47 builds it again.
+        await customStatement(dropDraftLibraryIndexSql);
         await customStatement(createDraftLibraryIndexSql);
       }
     },

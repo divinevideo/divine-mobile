@@ -17,13 +17,27 @@ const draftSeriesNameSql =
 /// The draft a publishing copy was made from, if any.
 const draftSourceIdSql = r"json_extract(data, '$.sourceDraftId')";
 
+/// The longest video a draft may become, or null for the usual length.
+const draftMaxOutputDurationSql =
+    r"CAST(json_extract(data, '$.maxOutputDurationMs') AS INTEGER)";
+
+/// How many episodes of a draft that posts as a series are already out.
+const draftSeriesPartsPublishedSql =
+    r"CAST(coalesce(json_extract(data, '$.seriesPartsPublished'), 0) "
+    'AS INTEGER)';
+
 /// Whether nothing in a draft's payload rules out adding it to a series.
 const draftPayloadAllowsSeriesSql =
-    r"(json_extract(data, '$.series') IS NULL "
+    '($draftMaxOutputDurationSql IS NULL '
+    r"AND json_extract(data, '$.series') IS NULL "
     r"AND json_extract(data, '$.videoReplyContext') IS NULL "
     r"AND json_extract(data, '$.collabRoomId') IS NULL "
     'AND $draftSourceIdSql IS NULL '
     r"AND json_extract(data, '$.publishedVideoEvent') IS NULL)";
+
+/// Makes room for [createDraftLibraryIndexSql], which keeps an index that is
+/// already there, even one with other columns.
+const dropDraftLibraryIndexSql = 'DROP INDEX IF EXISTS idx_draft_library';
 
 /// Holds everything the drafts list shows.
 ///
@@ -37,5 +51,6 @@ const createDraftLibraryIndexSql =
     'ON drafts (last_modified DESC, owner_pubkey, id, title, publish_status, '
     'custom_thumbnail_path, rendered_file_path, rendered_thumbnail_path, '
     '$draftRenderVersionSql, $draftHasPostTimeSql, $draftSeriesNameSql, '
-    '$draftSourceIdSql, $draftPayloadAllowsSeriesSql) '
+    '$draftSourceIdSql, $draftMaxOutputDurationSql, '
+    '$draftSeriesPartsPublishedSql, $draftPayloadAllowsSeriesSql) '
     'WHERE json_valid(data)';
