@@ -216,6 +216,72 @@ void main() {
 
         expect(bloc.state.isCameraSettingsOpen, isFalse);
       });
+
+      test('ends the focus highlight', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureCapabilities: _capabilities,
+            isCameraSettingsOpen: true,
+            isFocusPeaking: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isFocusPeakingVisible, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsClosed());
+        await pumpEventQueue();
+
+        expect(bloc.state.isFocusPeaking, isFalse);
+      });
+    });
+
+    group(VideoRecorderFocusPeakingChanged, () {
+      test(
+        'highlights the sharp edges while the focus slider is held',
+        () async {
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(
+              pictureCapabilities: _capabilities,
+              isCameraSettingsOpen: true,
+            ),
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderFocusPeakingChanged(isVisible: true));
+          await pumpEventQueue();
+
+          expect(bloc.state.isFocusPeakingVisible, isTrue);
+
+          bloc.add(const VideoRecorderFocusPeakingChanged(isVisible: false));
+          await pumpEventQueue();
+
+          expect(bloc.state.isFocusPeakingVisible, isFalse);
+        },
+      );
+
+      test('a take that closes the page mid-drag hides the highlight, and '
+          'opening the page again ends it', () async {
+        when(() => camera.refreshPictureSettings()).thenAnswer((_) async {});
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        // A take closed the page without the slider's release.
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureCapabilities: _capabilities,
+            isFocusPeaking: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isFocusPeakingVisible, isFalse);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+        expect(bloc.state.isFocusPeakingVisible, isFalse);
+      });
     });
 
     group(VideoRecorderPictureSettingsChanged, () {
@@ -293,6 +359,183 @@ void main() {
       });
     });
 
+    group('filter settings during a take', () {
+      const look = CaptureLook(filter: 'Clarendon', contrast: 0.1);
+      const initial = VideoRecorderBlocState(
+        showFilters: true,
+        captureLook: look,
+      );
+
+      test(
+        'reset sends the low-light change before a take can start',
+        () async {
+          final saved = Completer<bool>();
+          final lowLightCamera = _MockLowLightCameraService();
+          when(lowLightCamera.dispose).thenAnswer((_) async {});
+          when(() => lowLightCamera.pictureCapabilities)
+              .thenReturn(_capabilities);
+          when(
+            () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, false),
+          ).thenAnswer((_) => saved.future);
+          final bloc = buildBloc(
+            initial.copyWith(isLowLightBoostEnabled: true),
+            cameraService: lowLightCamera,
+          );
+          addTearDown(bloc.close);
+          final recordingWhenApplied = <bool>[];
+          when(() => lowLightCamera.setLowLightBoostEnabled(enabled: false))
+              .thenAnswer((_) async {
+                recordingWhenApplied.add(bloc.state.isRecording);
+                return true;
+              });
+
+          bloc.add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          expect(bloc.state.isLowLightBoostEnabled, isFalse);
+          bloc.emit(
+            bloc.state.copyWith(recordingState: VideoRecorderState.recording),
+          );
+          saved.complete(true);
+          await pumpEventQueue();
+
+          expect(recordingWhenApplied, [false]);
+          expect(bloc.state.activeCaptureLook, look);
+        },
+      );
+
+      for (final event in const [
+        VideoRecorderShowFiltersChanged(enabled: false),
+        VideoRecorderCameraSettingsReset(),
+      ]) {
+        for (final state in [
+          initial.copyWith(recordingState: VideoRecorderState.recording),
+          initial.copyWith(isStoppingRecording: true),
+        ]) {
+          test(
+            'ignores ${event.runtimeType} while ${state.isRecording ? "recording" : "stopping"}',
+            () async {
+              final bloc = buildBloc(state);
+              addTearDown(bloc.close);
+
+              bloc.add(event);
+              await pumpEventQueue();
+
+              expect(bloc.state.activeCaptureLook, look);
+              expect(bloc.state.showFilters, isTrue);
+              verifyNever(
+                () => prefs.setBool(
+                  VideoRecorderBloc.filtersEnabledPrefsKey,
+                  any(),
+                ),
+              );
+            },
+          );
+        }
+      }
+
+      test(
+        'a take starting while reset saves filters keeps its picture settings',
+        () async {
+          final saved = Completer<bool>();
+          when(
+            () =>
+                prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+          ).thenAnswer((_) => saved.future);
+          when(() => camera.setPictureSettings(any()))
+              .thenAnswer((_) async => true);
+          when(() => camera.pictureSettings)
+              .thenReturn(const CameraPictureSettings());
+          final bloc = buildBloc(initial.copyWith(pictureSettings: _locked));
+          addTearDown(bloc.close);
+          bloc.add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          expect(bloc.state.showFilters, isFalse);
+          expect(bloc.state.pictureSettings, _locked);
+          bloc.emit(
+            bloc.state.copyWith(recordingState: VideoRecorderState.recording),
+          );
+          saved.complete(true);
+          await pumpEventQueue();
+          expect(bloc.state.pictureSettings, _locked);
+          verifyNever(() => camera.setPictureSettings(any()));
+        },
+      );
+
+      test(
+        'a take starting while reset saves the level keeps its look',
+        () async {
+          final saved = Completer<bool>();
+          when(
+            () => prefs.setBool(VideoRecorderBloc.levelEnabledPrefsKey, false),
+          ).thenAnswer((_) => saved.future);
+          final bloc = buildBloc(initial.copyWith(showLevel: true));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          expect(bloc.state.showLevel, isFalse);
+          bloc.emit(
+            bloc.state.copyWith(recordingState: VideoRecorderState.recording),
+          );
+          expect(bloc.state.activeCaptureLook, look);
+
+          saved.complete(true);
+          await pumpEventQueue();
+          expect(bloc.state.activeCaptureLook, look);
+          expect(bloc.state.showFilters, isTrue);
+          verifyNever(
+            () =>
+                prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, any()),
+          );
+        },
+      );
+    });
+
+    group(VideoRecorderShowFiltersChanged, () {
+      test('turns the filters on and remembers it', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState());
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderShowFiltersChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.offersFilters, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, true),
+        ).called(1);
+      });
+
+      test('turning them off takes the filter off the look', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: CaptureLook(filter: 'Clarendon', contrast: 0.1),
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderShowFiltersChanged(enabled: false));
+        await pumpEventQueue();
+
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook, const CaptureLook(contrast: 0.1));
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+        ).called(1);
+      });
+
+      test('offers no filters in a mode no editor follows', () {
+        const state = VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.classic,
+          showFilters: true,
+        );
+
+        expect(state.offersFilters, isFalse);
+        expect(state.isCameraSettingsCustomized, isFalse);
+      });
+    });
+
     group(VideoRecorderCameraSettingsReset, () {
       test('turns the level off and the picture back to auto', () async {
         when(
@@ -331,6 +574,34 @@ void main() {
         ).called(1);
       });
 
+      test('turns the filters off with the look', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            showFilters: true,
+            pictureCapabilities: _capabilities,
+            captureLook: CaptureLook(filter: 'Clarendon'),
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook, const CaptureLook());
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.filtersEnabledPrefsKey, false),
+        ).called(1);
+      });
+
       test('keeps the look in a mode that does not show it', () async {
         when(
           () => camera.setPictureSettings(const CameraPictureSettings()),
@@ -362,6 +633,47 @@ void main() {
     group(VideoRecorderCaptureLookChanged, () {
       const look = CaptureLook(contrast: 0.1, saturation: -0.2);
 
+      for (final state in const [
+        VideoRecorderBlocState(recordingState: VideoRecorderState.recording),
+        VideoRecorderBlocState(isStoppingRecording: true),
+      ]) {
+        test(
+          'ignores a queued filter change while ${state.isStoppingRecording ? "stopping" : "recording"}',
+          () async {
+            final bloc = buildBloc(
+              state.copyWith(showFilters: true, captureLook: look),
+            );
+            addTearDown(bloc.close);
+
+            bloc.add(
+              VideoRecorderCaptureLookChanged(look.withFilter('Clarendon')),
+            );
+            await pumpEventQueue();
+
+            expect(bloc.state.captureLook, look);
+          },
+        );
+      }
+
+      test('a stale adjustment cannot restore a disabled filter', () async {
+        final bloc = buildBloc(
+          VideoRecorderBlocState(
+            showFilters: true,
+            captureLook: look.withFilter('Clarendon'),
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.captureLook.filter, 'Clarendon');
+        const adjusted = CaptureLook(filter: 'Clarendon', contrast: 0.2);
+        bloc
+          ..add(const VideoRecorderShowFiltersChanged(enabled: false))
+          ..add(const VideoRecorderCaptureLookChanged(adjusted));
+        await pumpEventQueue();
+        expect(bloc.state.showFilters, isFalse);
+        expect(bloc.state.captureLook.filter, isNull);
+        expect(bloc.state.activeCaptureLook, adjusted.withFilter(null));
+      });
+
       test('sets the look the next takes carry', () async {
         final bloc = buildBloc(const VideoRecorderBlocState());
         addTearDown(bloc.close);
@@ -391,6 +703,72 @@ void main() {
           isFalse,
           reason: 'the page does not show the look here',
         );
+      });
+    });
+
+    group(VideoRecorderCaptureFilterStepped, () {
+      const look = CaptureLook(filter: 'Clarendon', contrast: 0.1);
+
+      test('steps to the next and back to the previous filter', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(showFilters: true, captureLook: look),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look.withFilterStep(1));
+        expect(bloc.state.captureLook.filter, isNot('Clarendon'));
+        expect(bloc.state.captureLook.contrast, 0.1);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(-1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing in a mode no editor follows', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            showFilters: true,
+            captureLook: look,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing while the filters are off', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState(captureLook: look));
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('does nothing while a take is recording', () async {
+        // The take gets the look it ends with, so it cannot change mid-take.
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recordingState: VideoRecorderState.recording,
+            showFilters: true,
+            captureLook: look,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureFilterStepped(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
       });
     });
 
@@ -621,6 +999,35 @@ void main() {
           ]);
         },
       );
+
+      test('a queued reset keeps the microphone once a take starts', () async {
+        final usbReply = Completer<bool>();
+        when(
+          () => micCamera.setAudioInput('usb'),
+        ).thenAnswer((_) => usbReply.future);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+          cameraService: micCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc
+          ..add(const VideoRecorderAudioInputSelected('usb'))
+          ..add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+        expect(bloc.state.selectedAudioInputId, 'usb');
+        verify(() => micCamera.setAudioInput('usb')).called(1);
+        verifyNever(() => micCamera.setAudioInput(null));
+
+        bloc.emit(
+          bloc.state.copyWith(recordingState: VideoRecorderState.recording),
+        );
+        usbReply.complete(true);
+        await pumpEventQueue();
+
+        expect(bloc.state.selectedAudioInputId, 'usb');
+        verifyNever(() => micCamera.setAudioInput(null));
+      });
 
       test('reset lets the camera pick the microphone again', () async {
         when(

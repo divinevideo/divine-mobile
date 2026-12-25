@@ -54,43 +54,132 @@ class SubscriptionTerms extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
+    return const Padding(
+      padding: EdgeInsets.only(top: 16),
       child: Column(
         children: [
-          Text(
-            // App Review rejects in-app text naming another store (2.3.10).
-            _sellsThroughAppStore
-                ? l10n.supporterAutoRenewNoticeAppStore
-                : l10n.supporterAutoRenewNoticeGooglePlay,
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+          SubscriptionRenewalNotice(),
           Wrap(
             alignment: WrapAlignment.center,
             children: [
-              DivineButton(
-                type: DivineButtonType.link,
-                label: l10n.supporterTermsOfUse,
-                onPressed: () => _openLegalPage(
-                  context,
-                  SubscriptionLegalLinks.termsOfUse,
-                  l10n.supporterTermsOfUse,
-                ),
-              ),
-              DivineButton(
-                type: DivineButtonType.link,
-                label: l10n.legalPrivacyPolicy,
-                onPressed: () => _openLegalPage(
-                  context,
-                  SubscriptionLegalLinks.privacyPolicy,
-                  l10n.legalPrivacyPolicy,
-                ),
-              ),
+              SubscriptionTermsOfUseLink(),
+              SubscriptionPrivacyPolicyLink(),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Says that a plan renews, and in which store to cancel it.
+class SubscriptionRenewalNotice extends StatelessWidget {
+  /// Creates a [SubscriptionRenewalNotice].
+  const SubscriptionRenewalNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Text(
+      // App Review rejects in-app text naming another store (2.3.10).
+      _sellsThroughAppStore
+          ? l10n.supporterAutoRenewNoticeAppStore
+          : l10n.supporterAutoRenewNoticeGooglePlay,
+      style: VineTheme.bodySmallFont(color: context.vineColors.mutedText),
+      textAlign: TextAlign.center,
+    );
+  }
+}
+
+/// Opens the Terms of Use that govern a purchase on this platform.
+class SubscriptionTermsOfUseLink extends StatelessWidget {
+  /// Creates a [SubscriptionTermsOfUseLink].
+  const SubscriptionTermsOfUseLink({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.supporterTermsOfUse;
+    return SubscriptionLink(
+      label: label,
+      onPressed: () =>
+          _openLegalPage(context, SubscriptionLegalLinks.termsOfUse, label),
+    );
+  }
+}
+
+/// Opens Divine's Privacy Policy.
+class SubscriptionPrivacyPolicyLink extends StatelessWidget {
+  /// Creates a [SubscriptionPrivacyPolicyLink].
+  const SubscriptionPrivacyPolicyLink({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.legalPrivacyPolicy;
+    return SubscriptionLink(
+      label: label,
+      onPressed: () =>
+          _openLegalPage(context, SubscriptionLegalLinks.privacyPolicy, label),
+    );
+  }
+}
+
+/// A text link beside a subscription offer.
+class SubscriptionLink extends StatelessWidget {
+  /// Creates a [SubscriptionLink].
+  const SubscriptionLink({
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+    super.key,
+  });
+
+  /// The link's text.
+  final String label;
+
+  /// What a tap does. Null holds the link, such as during a purchase.
+  final VoidCallback? onPressed;
+
+  /// Whether to show a spinner beside the label.
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.vineColors.accentPositive;
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: Opacity(
+          opacity: onPressed == null ? 0.5 : 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (isLoading)
+                    SizedBox.square(
+                      dimension: 14,
+                      child: DivineCircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                      ),
+                    ),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: VineTheme.labelMediumFont(color: color),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -2,12 +2,16 @@
 // ABOUTME: Tracks editing state with export stages and computed properties for UI state
 
 import 'package:flutter/widgets.dart';
-import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
+import 'package:models/models.dart'
+    show AudioEvent, InspiredByInfo, StickerData;
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -29,6 +33,8 @@ class VideoEditorProviderState {
     this.isProcessing = false,
     this.renderFailed = false,
     this.renderFailureReason,
+    this.unavailableStickers = const [],
+    this.stillStickers = const {},
     this.c2paSigningFailed = false,
     this.isSavingDraft = false,
     this.isPosting = false,
@@ -41,7 +47,12 @@ class VideoEditorProviderState {
     this.description = '',
     this.tags = const {},
     this.publishedTags = const {},
+    this.publishedVideoId,
+    this.publishedVideoUrl,
+    this.publishedHadFlashingLightsWarning = false,
+    this.publishedFlashCheck,
     this.captionTags = const {},
+    this.seriesTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.seriesSelection,
@@ -85,6 +96,17 @@ class VideoEditorProviderState {
   /// preview asks them to free up space instead (#7125). Follows
   /// [renderFailed]'s lifecycle.
   final VideoRenderFailureReason? renderFailureReason;
+
+  /// The animated stickers that did not download, when that is why the last
+  /// render failed. Follows [renderFailed]'s lifecycle.
+  final List<StickerData> unavailableStickers;
+
+  /// The asset paths of the animated stickers the user chose to render as
+  /// their still image, because they did not download.
+  ///
+  /// Holds until the user is done in the editor again, and is never stored with
+  /// the draft, which keeps them animated.
+  final Set<String> stillStickers;
 
   /// Whether the render produced a clip but no usable content credential /
   /// provenance manifest was attached.
@@ -132,10 +154,40 @@ class VideoEditorProviderState {
   /// new post. Only these may stay on a video above the hashtag limit.
   final Set<String> publishedTags;
 
+  /// Event ID of the published video being edited, or null for a new post.
+  final String? publishedVideoId;
+
+  /// Playable URL of the published video being edited, or null for a new post.
+  final String? publishedVideoUrl;
+
+  /// Whether the published video carried a flashing-lights warning when this
+  /// edit began.
+  final bool publishedHadFlashingLightsWarning;
+
+  /// Result of re-measuring the published video for rapid flashing during this
+  /// edit session, or null when no check has completed yet.
+  final ClipFlashCheck? publishedFlashCheck;
+
+  /// Whether turning off [ContentLabel.flashingLights] while editing this
+  /// published post requires running a flash check on the video first.
+  bool get requiresFlashCheckToRemoveWarning =>
+      publishedHadFlashingLightsWarning &&
+      !(publishedFlashCheck?.isCurrent ?? false);
+
   /// The part of [tags] the caption added, which goes again when the caption
   /// loses its hashtag. Every other tag was there on its own, so typing
   /// through its hashtag leaves it alone.
   final Set<String> captionTags;
+
+  /// The part of [tags] the picked series filled in, which goes again when
+  /// another series is picked. A tag the creator removes or had already is
+  /// not part of it. Not saved with a draft.
+  final Set<String> seriesTags;
+
+  /// Defaults the creator has not claimed in the title or description.
+  Set<String> get inheritedOnlyTags => seriesTags.difference(
+    captionHashtags(title: title, description: description),
+  );
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -261,20 +313,66 @@ class VideoEditorProviderState {
 
   /// NIP-32 content warning labels the creator picked for self-labeling.
   ///
-  /// Holds only their own picks; see [effectiveContentWarnings] for what is
-  /// published.
+  /// Holds only their own picks; see [effectiveContentWarningsWith] for what
+  /// is published.
   final Set<ContentLabel> contentWarnings;
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
-  /// off: flashing lights while the video has a flashing effect.
-  Set<ContentLabel> get requiredContentWarnings =>
-      editorEditingParameters?.requiredContentWarnings ?? const {};
+  /// off: flashing lights when the final render's flash check found it
+  /// flashing beyond WCAG 2.3.1, or, until the render holds a check that
+  /// decides (see [flashCheckDecides]), while the video has a flashing
+  /// effect on the timeline, or [finalRenderedClip] has one baked in or
+  /// shows a flash transition.
+  Set<ContentLabel> get requiredContentWarnings => {
+    ...effectContentWarnings,
+    ...measuredContentWarnings,
+  };
 
-  /// The content warnings the video is published with: [contentWarnings]
-  /// plus [requiredContentWarnings].
-  Set<ContentLabel> get effectiveContentWarnings => {
+  /// Content warnings the video's effects make mandatory: flashing lights
+  /// while it has a flashing effect, or [finalRenderedClip] has one baked in
+  /// from a clip or a video layer or shows a flash transition (see
+  /// [bakedEffectContentWarningsFor]), and holds no flash check that decides
+  /// alone. Once it does, the measurement decides instead; see
+  /// [flashCheckDecides].
+  Set<ContentLabel> get effectContentWarnings =>
+      flashCheckDecides(finalRenderedClip)
+      ? const {}
+      : {
+          ...?editorEditingParameters?.requiredContentWarnings,
+          ...bakedEffectContentWarningsFor([finalRenderedClip]),
+        };
+
+  /// Content warnings the edit makes mandatory until [finalRenderedClip]
+  /// holds a flash check that decides alone (see [flashCheckDecides]):
+  /// [effectContentWarnings], plus flashing lights while the export of
+  /// [clips] shows a flash transition (see [transitionContentWarningsFor]).
+  /// The clips live in the clip manager, not in this state.
+  ///
+  /// Empty while editing an already-published post so clips from an unrelated
+  /// capture session cannot bleed into its warnings.
+  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
+      publishedVideoId != null || flashCheckDecides(finalRenderedClip)
+      ? const {}
+      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+
+  /// The content warnings a video made of [clips] is published with: the
+  /// creator's [contentWarnings], [requiredContentWarnings] and
+  /// [editContentWarnings].
+  Set<ContentLabel> effectiveContentWarningsWith(
+    List<DivineVideoClip> clips,
+  ) => {
     ...contentWarnings,
     ...requiredContentWarnings,
+    ...editContentWarnings(clips),
+  };
+
+  /// Content warnings the measurement of [finalRenderedClip] or the published
+  /// video ([publishedFlashCheck]) makes mandatory: flashing lights when the
+  /// flash check found the video flashing beyond WCAG 2.3.1, whether from an
+  /// effect or from what was filmed.
+  Set<ContentLabel> get measuredContentWarnings => {
+    ...measuredContentWarningsFor(finalRenderedClip),
+    if (publishedFlashCheck?.flashes ?? false) ContentLabel.flashingLights,
   };
 
   /// ProofMode attestation manifest JSON for the final rendered clip.
@@ -382,6 +480,8 @@ class VideoEditorProviderState {
     bool? isProcessing,
     bool? renderFailed,
     VideoRenderFailureReason? renderFailureReason,
+    List<StickerData>? unavailableStickers,
+    Set<String>? stillStickers,
     bool? c2paSigningFailed,
     bool? isSavingDraft,
     bool? isPosting,
@@ -396,6 +496,7 @@ class VideoEditorProviderState {
     String? description,
     Set<String>? tags,
     Set<String>? captionTags,
+    Set<String>? seriesTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
@@ -420,6 +521,7 @@ class VideoEditorProviderState {
     bool clearSelectedSound = false,
     bool? seedSelectedSoundAsAudioTrack,
     Set<ContentLabel>? contentWarnings,
+    ClipFlashCheck? publishedFlashCheck,
     Duration? thumbnailTimestamp,
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
@@ -459,6 +561,10 @@ class VideoEditorProviderState {
       renderFailureReason: nextRenderFailed
           ? renderFailureReason ?? this.renderFailureReason
           : null,
+      unavailableStickers: nextRenderFailed
+          ? unavailableStickers ?? this.unavailableStickers
+          : const [],
+      stillStickers: stillStickers ?? this.stillStickers,
       // Invalidating the rendered clip also drops any pending C2PA prompt.
       c2paSigningFailed:
           !clearFinalRenderedClip &&
@@ -477,7 +583,12 @@ class VideoEditorProviderState {
       description: nextDescription,
       tags: nextTags,
       publishedTags: publishedTags,
+      publishedVideoId: publishedVideoId,
+      publishedVideoUrl: publishedVideoUrl,
+      publishedHadFlashingLightsWarning: publishedHadFlashingLightsWarning,
+      publishedFlashCheck: publishedFlashCheck ?? this.publishedFlashCheck,
       captionTags: captionTags ?? this.captionTags,
+      seriesTags: seriesTags ?? this.seriesTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       seriesSelection: clearSeriesSelection

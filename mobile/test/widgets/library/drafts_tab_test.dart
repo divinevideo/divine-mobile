@@ -8,9 +8,11 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show UserProfile;
+import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -24,9 +26,11 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:openvine/widgets/library/drafts_tab.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -34,6 +38,10 @@ import '../../helpers/test_provider_overrides.dart';
 class _MockDraftsLibraryBloc
     extends MockBloc<DraftsLibraryEvent, DraftsLibraryState>
     implements DraftsLibraryBloc {}
+
+class _MockClipsLibraryBloc
+    extends MockBloc<ClipsLibraryEvent, ClipsLibraryState>
+    implements ClipsLibraryBloc {}
 
 class _MockDraftClipConversionCubit extends MockCubit<DraftClipConversionStatus>
     implements DraftClipConversionCubit {}
@@ -53,6 +61,15 @@ const _recipientPubkey =
 
 class _RecordingPublisher extends VideoPublishNotifier {
   final published = <DivineVideoDraft>[];
+  final clearRequests = <bool>[];
+  Completer<void>? pendingClear;
+
+  @override
+  Future<void> clearAll({bool keepAutosavedDraft = false}) async {
+    clearRequests.add(keepAutosavedDraft);
+    await pendingClear?.future;
+  }
+
   @override
   VideoPublishProviderState build() => const VideoPublishProviderState();
   @override
@@ -256,6 +273,150 @@ void main() {
       });
     });
 
+    group('opening a draft', () {
+      late _MockClipsLibraryBloc clipsBloc;
+
+      setUp(() => clipsBloc = _MockClipsLibraryBloc());
+
+      Future<GoRouter> openEditor(
+        WidgetTester tester,
+        _RecordingPublisher publisher,
+        ValueNotifier<bool> showLibrary,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]),
+        );
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => Scaffold(
+                body: ValueListenableBuilder<bool>(
+                  valueListenable: showLibrary,
+                  builder: (context, visible, child) => visible
+                      ? MultiBlocProvider(
+                          providers: [
+                            BlocProvider<DraftsLibraryBloc>.value(
+                              value: mockBloc,
+                            ),
+                            BlocProvider<ClipsLibraryBloc>.value(
+                              value: clipsBloc,
+                            ),
+                          ],
+                          child: const DraftsTab(showRecordButton: false),
+                        )
+                      : const Text('Library closed'),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: VideoEditorScreen.draftPathWithId,
+              builder: (context, state) {
+                final draftId = state.pathParameters['draftId'];
+                final origin = state
+                    .uri
+                    .queryParameters[VideoEditorScreen.originQueryParameter];
+                return Scaffold(body: Text('Editor $draftId $origin'));
+              },
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [videoPublishProvider.overrideWith(() => publisher)],
+            child: MaterialApp.router(
+              routerConfig: router,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              theme: VineTheme.theme,
+            ),
+          ),
+        );
+        await tester.tap(find.byType(DraftListTile));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Editor draft1 ${VideoEditorScreen.libraryOrigin}'),
+          findsOneWidget,
+        );
+        expect(publisher.clearRequests, [true]);
+        return router;
+      }
+
+      testWidgets(
+        'cleans up when the library closes before the editor returns',
+        (
+          tester,
+        ) async {
+          final publisher = _RecordingPublisher();
+          final showLibrary = ValueNotifier(true);
+          addTearDown(showLibrary.dispose);
+          final router = await openEditor(tester, publisher, showLibrary);
+
+          showLibrary.value = false;
+          await tester.pumpAndSettle();
+          expect(find.byType(DraftsTab, skipOffstage: false), findsNothing);
+          expect(
+            find.text('Editor draft1 ${VideoEditorScreen.libraryOrigin}'),
+            findsOneWidget,
+          );
+          router.pop();
+          await tester.pumpAndSettle();
+
+          expect(find.text('Library closed'), findsOneWidget);
+          expect(publisher.clearRequests, [true, true]);
+          verifyNever(() => mockBloc.add(const DraftsLibraryLoadRequested()));
+          verifyNever(() => clipsBloc.add(const ClipsLibraryClipsChanged()));
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets('cleans up and reloads on a normal editor return', (
+        tester,
+      ) async {
+        final publisher = _RecordingPublisher();
+        final showLibrary = ValueNotifier(true);
+        addTearDown(showLibrary.dispose);
+        final router = await openEditor(tester, publisher, showLibrary);
+
+        router.pop();
+        await tester.pumpAndSettle();
+
+        expect(publisher.clearRequests, [true, true]);
+        expect(find.byType(DraftListTile), findsOneWidget);
+        verify(() => mockBloc.add(const DraftsLibraryLoadRequested()))
+            .called(1);
+        // A clip the editor saved to the library shows without reopening it.
+        verify(() => clipsBloc.add(const ClipsLibraryClipsChanged())).called(1);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('does not reload a library removed during return cleanup', (
+        tester,
+      ) async {
+        final publisher = _RecordingPublisher();
+        final showLibrary = ValueNotifier(true);
+        addTearDown(showLibrary.dispose);
+        final router = await openEditor(tester, publisher, showLibrary);
+        final pendingClear = Completer<void>();
+        publisher.pendingClear = pendingClear;
+
+        router.pop();
+        await tester.pumpAndSettle();
+        expect(publisher.clearRequests, [true, true]);
+        verifyNever(() => mockBloc.add(const DraftsLibraryLoadRequested()));
+        showLibrary.value = false;
+        await tester.pumpAndSettle();
+        pendingClear.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Library closed'), findsOneWidget);
+        verifyNever(() => mockBloc.add(const DraftsLibraryLoadRequested()));
+        verifyNever(() => clipsBloc.add(const ClipsLibraryClipsChanged()));
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     group('post action', () {
       // #5203 hid this action for drafts with no cached render, because
       // publishing one shipped the raw recording without its editor layers.
@@ -269,7 +430,7 @@ void main() {
         ).thenReturn(DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]));
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionPost), findsOneWidget);
@@ -290,7 +451,7 @@ void main() {
         );
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionPost), findsOneWidget);
@@ -317,7 +478,7 @@ void main() {
         when(() => mockBloc.loadDraftForPost('draft1'))
             .thenAnswer((_) async => full);
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         verifyNever(() => mockBloc.loadDraftForPost(any()));
         await tester.tap(find.text(en.libraryDraftActionPost));
@@ -336,7 +497,7 @@ void main() {
         when(() => mockBloc.loadDraftForPost('draft1'))
             .thenAnswer((_) async => null);
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionPost));
         await tester.pumpAndSettle();
@@ -391,7 +552,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byType(IconButton));
+      await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
       await tester.pumpAndSettle();
       await tester.tap(find.text(en.libraryDraftActionShare));
       await tester.pumpAndSettle();
@@ -418,7 +579,7 @@ void main() {
         ).thenReturn(DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]));
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
 
         expect(find.text(en.libraryDraftActionDuplicate), findsOneWidget);
@@ -434,7 +595,7 @@ void main() {
           );
 
           await tester.pumpWidget(buildWidget());
-          await tester.tap(find.byType(IconButton));
+          await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
           await tester.pumpAndSettle();
           await tester.tap(find.text(en.libraryDraftActionDuplicate));
           await tester.pumpAndSettle();
@@ -464,7 +625,9 @@ void main() {
 
         await tester.pumpWidget(buildWidget());
         // First tile is the existing copy; open its options menu.
-        await tester.tap(find.byType(IconButton).first);
+        await tester.tap(
+          find.bySemanticsLabel(en.videoActionMoreOptions).first,
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionDuplicate));
         await tester.pumpAndSettle();
@@ -489,7 +652,7 @@ void main() {
         );
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionDuplicate));
         await tester.pumpAndSettle();
@@ -508,7 +671,7 @@ void main() {
         when(() => conversionCubit.convert(any())).thenAnswer((_) async {});
 
         await tester.pumpWidget(buildWidget());
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         await tester.tap(find.text(en.libraryDraftActionConvertToClip));
         await tester.pumpAndSettle();
@@ -517,9 +680,9 @@ void main() {
       });
     });
 
-    // Any write to the drafts table reloads the list, and the reload's
-    // spinner replaces the list the options sheet was opened from. The
-    // actions must still run once the sheet closes (Crashlytics
+    // Any write to the drafts table reloads the list, and a reload that fails
+    // replaces the list the options sheet was opened from. The actions must
+    // still run once the sheet closes (Crashlytics
     // a8c821212ea690bd4ecf96e4a9d696c9).
     group('when the list reloads behind the options sheet', () {
       Future<StreamController<DraftsLibraryState>> pumpWithOptionsOpen(
@@ -535,7 +698,7 @@ void main() {
           initialState: DraftsLibraryLoaded(drafts: [draft]),
         );
         await tester.pumpWidget(buildWidget(publisher: publisher));
-        await tester.tap(find.byType(IconButton));
+        await tester.tap(find.bySemanticsLabel(en.videoActionMoreOptions));
         await tester.pumpAndSettle();
         return states;
       }
@@ -546,7 +709,7 @@ void main() {
         DraftSummary draft,
       ) async {
         // One pump delivers each state, the next builds it.
-        states.add(const DraftsLibraryLoading());
+        states.add(const DraftsLibraryError());
         await tester.pump();
         await tester.pump();
         expect(find.byType(CustomScrollView), findsNothing);
@@ -749,6 +912,15 @@ void main() {
       expect(find.text(en.draftUntitled), findsOneWidget);
     });
 
+    testWidgets('fills the leading tile with the video placeholder when the '
+        'draft has no thumbnail', (tester) async {
+      await tester.pumpWidget(buildWidget(draft: createDraft()));
+
+      final placeholder = find.byType(VideoClipThumbnailPlaceholder);
+      expect(placeholder, findsOneWidget);
+      expect(tester.getSize(placeholder), const Size.square(40));
+    });
+
     testWidgets('shows in-progress badge for autosaved draft', (tester) async {
       await tester.pumpWidget(
         buildWidget(draft: createDraft(id: VideoEditorConstants.autoSaveId)),
@@ -774,8 +946,7 @@ void main() {
         buildWidget(draft: createDraft(), onOpenMore: () {}),
       );
 
-      // Finds the trailing IconButton (more options button)
-      expect(find.byType(IconButton), findsOneWidget);
+      expect(find.bySemanticsLabel(en.videoActionMoreOptions), findsOneWidget);
     });
   });
 }

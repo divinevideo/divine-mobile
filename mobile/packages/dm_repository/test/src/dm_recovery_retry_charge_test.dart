@@ -54,6 +54,31 @@ enum _Recipient {
   unreached,
 }
 
+/// A relay's `OK true` for the sender's own copy.
+PublishOutcome _selfCopyAccepted(Event event) => PublishOutcome(
+  eventId: event.id,
+  acceptedBy: const [_poolRelay],
+  rejectedBy: const {},
+  noResponseFrom: const [],
+);
+
+/// A relay's `OK false` for the sender's own copy.
+PublishOutcome _selfCopyRefused(Event event) => PublishOutcome(
+  eventId: event.id,
+  acceptedBy: const [],
+  rejectedBy: const {_poolRelay: 'blocked: test'},
+  noResponseFrom: const [],
+);
+
+/// No relay took the own copy's frame: nobody accepted, refused or went
+/// silent.
+PublishOutcome _selfCopyUnreached(Event event) => PublishOutcome(
+  eventId: event.id,
+  acceptedBy: const [],
+  rejectedBy: const {},
+  noResponseFrom: const [],
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_FakeEvent());
@@ -70,18 +95,24 @@ void main() {
     late _MockNostrClient nostrClient;
     late DmRepository repository;
     late _Recipient recipient;
-    late PublishResult Function(Event) selfCopy;
+    late PublishOutcome Function(Event) selfCopy;
     late int recipientPublishes;
     late int selfCopyPublishes;
     late int connectedRelays;
     late bool ownInboxAdvertised;
+
+    bool isOwnCopy(Event event) =>
+        event.kind == EventKind.giftWrap &&
+        event.tags.any(
+          (tag) => tag.length >= 2 && tag[0] == 'p' && tag[1] == owner,
+        );
 
     setUp(() {
       db = AppDatabase.test(NativeDatabase.memory());
       dao = _ChargeCountingDao(db);
       nostrClient = _MockNostrClient();
       recipient = _Recipient.confirms;
-      selfCopy = (event) => PublishSuccess(event: event);
+      selfCopy = _selfCopyAccepted;
       recipientPublishes = 0;
       selfCopyPublishes = 0;
       connectedRelays = 1;
@@ -142,6 +173,10 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
+        if (isOwnCopy(event)) {
+          selfCopyPublishes++;
+          return selfCopy(event);
+        }
         recipientPublishes++;
         return PublishOutcome(
           eventId: event.id,
@@ -153,16 +188,6 @@ void main() {
             if (recipient == _Recipient.neverAnswers) _poolRelay,
           ],
         );
-      });
-      when(
-        () => nostrClient.publishEvent(
-          any(),
-          targetRelays: any(named: 'targetRelays'),
-          canPublish: any(named: 'canPublish'),
-        ),
-      ).thenAnswer((invocation) async {
-        selfCopyPublishes++;
-        return selfCopy(invocation.positionalArguments.first as Event);
       });
 
       final signer = LocalNostrSigner(_ownerKey);
@@ -188,7 +213,7 @@ void main() {
     /// A send the recipient received whose self-copy failed: the row the
     /// sentPartial Retry and the sweep's self-wrap arm replay.
     Future<String> deliveredWithoutSelfCopy() async {
-      selfCopy = (_) => const PublishFailed();
+      selfCopy = _selfCopyRefused;
       final sent = await repository.sendMessage(
         recipientPubkey: peer,
         content: 'delivered, not copied',
@@ -348,7 +373,7 @@ void main() {
         'does not charge a self-copy replay that reached no relay',
         () async {
           final id = await deliveredWithoutSelfCopy();
-          selfCopy = (_) => const PublishNoRelays();
+          selfCopy = _selfCopyUnreached;
 
           final result = await repository.recoverSelfWrap(rumorId: id);
 
@@ -400,6 +425,7 @@ void main() {
         ownInboxAdvertised = true;
         final id = await deliveredWithoutSelfCopy();
         connectedRelays = 0;
+        selfCopy = _selfCopyUnreached;
 
         final result = await repository.recoverSelfWrap(rumorId: id);
 
@@ -412,7 +438,7 @@ void main() {
       test('does not wake the sweep for a self-copy replay that reached no '
           'relay', () async {
         final id = await deliveredWithoutSelfCopy();
-        selfCopy = (_) => const PublishNoRelays();
+        selfCopy = _selfCopyUnreached;
         final nudges = <void>[];
         final subscription = repository.retryableOutgoingWork.listen(
           nudges.add,
@@ -443,7 +469,7 @@ void main() {
 
       test('deletes the row of a delivered replay without charging', () async {
         final id = await deliveredWithoutSelfCopy();
-        selfCopy = (event) => PublishSuccess(event: event);
+        selfCopy = _selfCopyAccepted;
 
         final result = await repository.recoverSelfWrap(rumorId: id);
 

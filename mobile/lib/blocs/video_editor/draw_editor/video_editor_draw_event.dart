@@ -45,8 +45,8 @@ class VideoEditorDrawColorSelected extends VideoEditorDrawEvent {
   List<Object?> get props => [color];
 }
 
-/// Triggered when the creator sets how strongly the selected censor tool
-/// hides an area, from 0 to 1.
+/// Triggered when the creator sets how strongly the censor tools hide an
+/// area, from 0 to 1.
 class VideoEditorDrawCensorIntensityChanged extends VideoEditorDrawEvent {
   const VideoEditorDrawCensorIntensityChanged(this.intensity);
 

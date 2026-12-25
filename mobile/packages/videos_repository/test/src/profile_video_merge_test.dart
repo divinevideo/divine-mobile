@@ -31,10 +31,15 @@ VideoEvent _video({
   int? originalComments,
   int? originalReposts,
   int? originalLoops,
+  int? liveLoops,
   int? nostrLikeCount,
   int? nostrCommentCount,
   int? nostrRepostCount,
   String? seriesCoordinate,
+  ProofVerificationSummary? proofSummary,
+  bool isVerifiedArchive = false,
+  bool isArchiveVerificationUnknown = false,
+  bool archiveAudioReuseEnabled = false,
 }) {
   return VideoEvent(
     id: id,
@@ -62,10 +67,15 @@ VideoEvent _video({
     originalComments: originalComments,
     originalReposts: originalReposts,
     originalLoops: originalLoops,
+    liveLoops: liveLoops,
     nostrLikeCount: nostrLikeCount,
     nostrCommentCount: nostrCommentCount,
     nostrRepostCount: nostrRepostCount,
     seriesCoordinate: seriesCoordinate,
+    proofSummary: proofSummary,
+    isVerifiedArchive: isVerifiedArchive,
+    isArchiveVerificationUnknown: isArchiveVerificationUnknown,
+    archiveAudioReuseEnabled: archiveAudioReuseEnabled,
   );
 }
 
@@ -103,6 +113,7 @@ void main() {
           originalComments: 9,
           originalReposts: 1,
           originalLoops: 100,
+          liveLoops: 40,
           nostrLikeCount: 2,
           nostrCommentCount: 3,
           nostrRepostCount: 6,
@@ -114,6 +125,7 @@ void main() {
           originalComments: 3,
           originalReposts: 4,
           originalLoops: 50,
+          liveLoops: 30,
           nostrLikeCount: 0,
           nostrCommentCount: 5,
           nostrRepostCount: 1,
@@ -124,6 +136,7 @@ void main() {
       expect(merged.originalComments, equals(9));
       expect(merged.originalReposts, equals(4));
       expect(merged.originalLoops, equals(100));
+      expect(merged.liveLoops, equals(40));
       expect(merged.nostrLikeCount, equals(2));
       expect(merged.nostrCommentCount, equals(5));
       expect(merged.nostrRepostCount, equals(6));
@@ -193,6 +206,116 @@ void main() {
 
       expect(mergeProfileFeedVideos(original, edited).content, 'new caption');
       expect(mergeProfileFeedVideos(edited, original).content, 'new caption');
+    });
+
+    test("keeps the backend's answer about the proof next to a relay copy", () {
+      const rejected = ProofVerificationSummary(status: 'invalid', version: 1);
+      final fromRelay = _video(id: 'same', vineId: 'd');
+      final fromApi = _video(id: 'same', vineId: 'd', proofSummary: rejected);
+
+      expect(
+        mergeProfileFeedVideos(fromRelay, fromApi).proofSummary,
+        equals(rejected),
+      );
+      expect(
+        mergeProfileFeedVideos(fromApi, fromRelay).proofSummary,
+        equals(rejected),
+      );
+    });
+
+    test('takes the later answer about the same proof', () {
+      final stored = _video(
+        id: 'same',
+        vineId: 'd',
+        proofSummary: ProofVerificationSummary(
+          status: 'present',
+          version: 1,
+          checkedAt: DateTime.utc(2026, 12, 20),
+        ),
+      );
+      final fetched = _video(
+        id: 'same',
+        vineId: 'd',
+        proofSummary: ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+          checkedAt: DateTime.utc(2026, 12, 21),
+        ),
+      );
+
+      expect(
+        mergeProfileFeedVideos(stored, fetched).proofSummary?.status,
+        equals('invalid'),
+      );
+    });
+
+    test("an edit keeps its own answer over the older revision's", () {
+      const videoUrl = 'https://media.example/same.mp4';
+      final original = _video(
+        id: 'original',
+        createdAt: 1,
+        vineId: 'd',
+        videoUrl: videoUrl,
+        proofSummary: const ProofVerificationSummary(
+          status: 'present',
+          version: 1,
+        ),
+      );
+      final edited = _video(
+        id: 'edited',
+        createdAt: 2,
+        vineId: 'd',
+        videoUrl: videoUrl,
+        proofSummary: const ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+        ),
+      );
+
+      expect(
+        mergeProfileFeedVideos(original, edited).proofSummary?.status,
+        equals('invalid'),
+      );
+    });
+
+    group('archive answer', () {
+      final fromRelay = _video(id: 'same', vineId: 'd');
+      final verified = _video(
+        id: 'same',
+        vineId: 'd',
+        isVerifiedArchive: true,
+        archiveAudioReuseEnabled: true,
+      );
+      final unknown = _video(
+        id: 'same',
+        vineId: 'd',
+        isArchiveVerificationUnknown: true,
+      );
+
+      test('survives next to a relay copy of the same event', () {
+        for (final (held, incoming) in [
+          (fromRelay, verified),
+          (verified, fromRelay),
+        ]) {
+          final merged = mergeProfileFeedVideos(held, incoming);
+
+          expect(merged.isVerifiedArchive, isTrue);
+          expect(merged.archiveAudioReuseEnabled, isTrue);
+        }
+      });
+
+      test('does not move to a newer revision', () {
+        final edited = _video(id: 'edited', createdAt: 1, vineId: 'd');
+
+        for (final original in [verified, unknown]) {
+          final merged = mergeProfileFeedVideos(original, edited);
+
+          expect(merged.id, equals('edited'));
+          expect(merged.isVerifiedArchive, isFalse);
+          expect(merged.isArchiveVerificationUnknown, isFalse);
+          expect(merged.archiveAudioReuseEnabled, isFalse);
+        }
+      });
     });
 
     test('fills addressable d tag from the secondary copy', () {

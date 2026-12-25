@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
@@ -110,6 +111,78 @@ void main() {
         expect(result.capturedLayers, hasLength(1));
         expect(result.capturedLayers.single.layer.startTime, equals(_s1));
         expect(result.capturedLayers.single.layer.endTime, equals(_s2));
+      });
+
+      test('keeps the frames of a text effect, playing from the clip', () {
+        final frames = [
+          Uint8List.fromList([4]),
+          Uint8List.fromList([5]),
+        ];
+        final result = EditorOverlaySnapshot(
+          capturedLayers: [
+            ExportedLayer(
+              layer: TextLayer(
+                text: 'Glitch',
+                startTime: _s4,
+                endTime: _s5,
+                effect: const TextLayerEffect(type: TextLayerEffectType.glitch),
+              ),
+              bytes: Uint8List.fromList([1, 2, 3]),
+              logicalSize: const Size(10, 10),
+              effectFrames: frames,
+            ),
+          ],
+        ).windowedTo(start: _s3, end: _s6);
+
+        final windowed = result.capturedLayers.single;
+        expect(windowed.effectFrames, frames);
+        expect(windowed.effectFrameDuration, isNot(Duration.zero));
+        expect(windowed.layer.startTime, _s1);
+      });
+
+      test('keeps the glass of a text with its reveal, rebased', () {
+        final text = TextLayer(
+          text: 'one two',
+          startTime: _s4,
+          endTime: _s6,
+          animations: const [
+            LayerAnimation(
+              type: LayerAnimationType.wordByWord,
+              phase: AnimationPhase.animateIn,
+              duration: Duration(seconds: 1),
+            ),
+          ],
+        );
+        const glass = TextLayerGlass(refraction: -4, bevel: 2);
+        final result = EditorOverlaySnapshot(
+          capturedLayers: [
+            ExportedLayer(
+              layer: text,
+              bytes: Uint8List.fromList([1]),
+              logicalSize: const Size(10, 10),
+              glass: ExportedLayerGlass(
+                glass: glass,
+                map: ExportedLayer(
+                  layer: text,
+                  bytes: Uint8List.fromList([2]),
+                  logicalSize: const Size(10, 10),
+                  revealBytes: {
+                    const ExportedTextState(revealedLength: 3):
+                        Uint8List.fromList([3]),
+                  },
+                ),
+              ),
+            ),
+          ],
+        ).windowedTo(start: _s3, end: _s6);
+
+        final windowed = result.capturedLayers.single.glass!;
+        expect(windowed.glass, glass);
+        expect(windowed.map.layer.startTime, _s1);
+        expect(
+          windowed.map.frames.map((frame) => frame.bytes.single),
+          containsAllInOrder([3, 2]),
+        );
       });
 
       test('drops a layer that ends before the window', () {
@@ -653,22 +726,66 @@ void main() {
           _s1,
         );
       });
+
+      test('keep a centre on the object it followed on the timeline', () {
+        // Its path reaches the right at 5 s on the timeline, 3 s after the
+        // swirl starts.
+        final swirl =
+            EditorVideoEffect.of(
+              id: 'swirl',
+              type: EditorEffectType.swirl,
+              intensity: 0.5,
+              startTime: _s2,
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.2)),
+                (time: Duration(seconds: 3), center: Offset(0.8, 0.6)),
+              ]),
+            );
+
+        final result = EditorOverlaySnapshot(
+          customEffects: [swirl.custom!],
+        ).windowedTo(start: _s3, end: _s6);
+
+        // The swirl now starts with the clip, and 5 s on the timeline is 2 s
+        // into it.
+        final windowed = EditorVideoEffect.custom(
+          id: 'swirl',
+          custom: result.customEffects.single,
+        );
+        expect(windowed.startTime, Duration.zero);
+        expect(windowed.centerPath?.points.last.time, _s2);
+        expect(windowed.centerAt(_s2), const Offset(0.8, 0.6));
+      });
     });
 
-    group('withoutFlashingEffects', () {
-      test('leaves out the strobe and lightning, and keeps the rest', () {
-        final result = const EditorOverlaySnapshot(
-          effects: [VideoEffect.strobe(), VideoEffect.vhs()],
-          customEffects: [
-            CustomVideoEffect(id: lightningVideoEffectId),
-            CustomVideoEffect(id: discoVideoEffectId),
-          ],
-        ).withoutFlashingEffects();
+    group('hasFlashingEffects', () {
+      test('is true for a flashing built-in effect', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs(), VideoEffect.strobe()],
+        );
 
-        expect(result.effects, const [VideoEffect.vhs()]);
-        expect(result.customEffects, const [
-          CustomVideoEffect(id: discoVideoEffectId),
-        ]);
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is true for a blast such as plasma', () {
+        const snapshot = EditorOverlaySnapshot(
+          customEffects: [
+            CustomVideoEffect(id: discoVideoEffectId),
+            CustomVideoEffect(id: plasmaVideoEffectId),
+          ],
+        );
+
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is false when no effect flashes', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs()],
+          customEffects: [CustomVideoEffect(id: discoVideoEffectId)],
+        );
+
+        expect(snapshot.hasFlashingEffects, isFalse);
       });
     });
 

@@ -12,24 +12,25 @@
 #
 # Guards:
 #   • gradle-wrapper.jar matches the pinned sha256 exactly.
-#   • The pinned sha256 is Gradle's own published wrapper checksum for the
-#     version in gradle-wrapper.properties, so the two cannot drift apart.
+#   • The distribution URL and ZIP checksum match the same Gradle release.
 #   • gradlew keeps its executable bit in the index (a non-executable gradlew
 #     is a broken launcher in every fresh checkout).
 #   • The launchers keep their platform-specific line-ending attributes.
 #
-# Deliberately a pinned single checksum rather than
+# Pin one release and its checksums instead of using
 # gradle/actions/wrapper-validation: validating against every Gradle release
 # would silently accept any version swap, and we want a wrapper change to be a
 # reviewed diff. On an intentional Gradle upgrade, regenerate with
-#   cd mobile/android && ./gradlew wrapper --gradle-version <v> --distribution-type all
-# then update EXPECTED_VERSION and EXPECTED_SHA256 below from
-# https://gradle.org/release-checksums/ ("Wrapper JAR Checksum" for <v>).
+#   cd mobile/android && ./gradlew wrapper --gradle-version <v> --distribution-type all \
+#     --gradle-distribution-sha256-sum <all-zip-sha256>
+# then update the version and both expected checksums below from
+# https://gradle.org/release-checksums/ (Wrapper JAR and Complete ZIP).
 set -euo pipefail
 
-# Gradle 8.14 wrapper JAR, per https://gradle.org/release-checksums/
-EXPECTED_VERSION="8.14"
-EXPECTED_SHA256="7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+# Gradle 9.5.0 wrapper JAR, per https://gradle.org/release-checksums/
+EXPECTED_VERSION="9.5.0"
+EXPECTED_SHA256="497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7"
+EXPECTED_DISTRIBUTION_SHA256="a3c4ba4aca8f0075688b9c5b18939fd28e8cb4357c227da5c1d9f38343791439"
 
 jar="android/gradle/wrapper/gradle-wrapper.jar"
 props="android/gradle/wrapper/gradle-wrapper.properties"
@@ -57,17 +58,25 @@ if [ "$actual" != "$EXPECTED_SHA256" ]; then
   echo "❌ $jar does not match the pinned Gradle $EXPECTED_VERSION wrapper JAR."
   echo "   expected: $EXPECTED_SHA256"
   echo "   actual:   $actual"
-  echo "   If this is an intentional Gradle upgrade, update EXPECTED_VERSION and"
-  echo "   EXPECTED_SHA256 in $0 from https://gradle.org/release-checksums/."
+  echo "   For an intentional Gradle upgrade, update the version and checksums"
+  echo "   in $0 from https://gradle.org/release-checksums/."
   fail=1
 fi
 
 # --- 2. The pin and the distribution cannot drift apart ----------------------
-if ! grep -Fq "gradle-${EXPECTED_VERSION}-all.zip" "$props"; then
+# Compare every matching line so a later duplicate cannot override the pin.
+url="$(awk '/^[[:space:]]*distributionUrl[[:space:]:=]/' "$props")"
+checksum="$(awk '/^[[:space:]]*distributionSha256Sum[[:space:]:=]/' "$props")"
+if [ "$url" != "distributionUrl=https\\://services.gradle.org/distributions/gradle-${EXPECTED_VERSION}-all.zip" ]; then
   echo "❌ $props does not request gradle-${EXPECTED_VERSION}-all.zip, but the"
   echo "   pinned wrapper JAR checksum is Gradle ${EXPECTED_VERSION}'s."
   echo "   distributionUrl is:"
-  grep '^distributionUrl' "$props" | sed 's/^/     /'
+  echo "     $url"
+  fail=1
+fi
+
+if [ "$checksum" != "distributionSha256Sum=$EXPECTED_DISTRIBUTION_SHA256" ]; then
+  echo "❌ $props must pin Gradle $EXPECTED_VERSION's complete ZIP checksum."
   fail=1
 fi
 

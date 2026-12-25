@@ -32,11 +32,11 @@ final profileFeedRetryTriggersProvider = Provider<Stream<void>>((ref) {
 });
 
 /// Provides a [ProfileFeedCubit] for [userIdHex], keyed so it is recreated when
-/// any identity-flippable dependency changes (content/divine-host filter
-/// version → fresh repo cache; repo/service/blocklist instance swaps on account
-/// switch). Blocklist-version changes do NOT recreate the cubit (that would
-/// drop optimistic state); instead they are forwarded as a
-/// [ProfileFeedFiltersChanged] event so the feed re-filters in place (#4782).
+/// any identity-flippable dependency changes (content, Divine-host or
+/// camera-verified filter version → fresh repo cache; repo/service/blocklist
+/// instance swaps on account switch). Blocklist-version changes do NOT recreate
+/// the cubit (that would drop optimistic state); instead they are forwarded as
+/// a [ProfileFeedFiltersChanged] event so the feed re-filters in place (#4782).
 ///
 /// Reused at every profile-feed entry point — including off-shell pushed routes
 /// — so each subtree provides its own cubit and continuity comes from the

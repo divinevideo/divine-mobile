@@ -20,8 +20,15 @@ abstract final class EffectSettingKeys {
   /// How far a hit spreads: at 1 a ring passes the farthest corner, and a
   /// subwoofer's cone is half the shorter side wide. For the speed lines, how
   /// far in from the edge the longest of them reach, as a share of the way to
-  /// their centre.
+  /// their centre. For the aurora, how far down its front curtain hangs, as a
+  /// share of the height from the top. For the firelight, how far up its glow
+  /// rises, as a share of the height. For the pixel stretch, how much of the
+  /// frame its streaks cover, as a share of the frame along them.
   static const reach = 'reach';
+
+  /// How strongly and how far the black light's glow spreads around what
+  /// fluoresces, as a share of the default: 0 leaves no glow.
+  static const glow = 'glow';
 
   /// How hard a hit rattles the picture, how far it punches in and how far
   /// the shockwave splits the colours: 1 is the effect's own, 0 leaves it
@@ -39,8 +46,14 @@ abstract final class EffectSettingKeys {
   /// How fast an effect moves, as a share of its default pace.
   static const speed = 'speed';
 
-  /// Which way an effect turns or zooms: 1 its default way, -1 the other.
+  /// Which way an effect turns or zooms: 1 its default way, -1 the other. For
+  /// the pixel sort and the pixel stretch, which way their streaks run: 0
+  /// down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
+
+  /// How many whole turns the tiny planet spins through over its window: 0
+  /// holds it still.
+  static const spin = 'spin';
 
   /// Where tilt-shift's sharp band lies, as a share of the frame.
   static const focus = 'focus';
@@ -81,6 +94,10 @@ abstract final class EffectSettingKeys {
   /// How dark or wide an effect's outlines are, as a share of the default.
   static const outline = 'outline';
 
+  /// How deep the emboss presses the picture into its plate, as a share of
+  /// the default: 0 leaves the plate flat.
+  static const depth = 'depth';
+
   /// How many shades or bands an effect uses.
   static const levels = 'levels';
 
@@ -99,6 +116,10 @@ abstract final class EffectSettingKeys {
   /// How much grain an effect adds, as a share of the default.
   static const grain = 'grain';
 
+  /// How far the frosted glass scatters the picture, as a share of the
+  /// default.
+  static const frost = 'frost';
+
   /// How many copies the pop art lines up along each side.
   static const grid = 'grid';
 
@@ -115,15 +136,24 @@ abstract final class EffectSettingKeys {
   /// Whether the camcorder shows its blinking REC.
   static const rec = 'rec';
 
-  /// Whether the camcorder shows its date stamp.
+  /// Whether the camcorder shows its date stamp, or the security cam its
+  /// timestamp.
   static const stamp = 'stamp';
 
-  /// The day the camcorder's date stamp shows, as `yyyymmdd`.
+  /// The day the camcorder's date stamp or the security cam's timestamp
+  /// shows, as `yyyymmdd`.
   static const date = 'date';
 
-  /// How the camcorder's date stamp writes its day, as the index of a
-  /// [DateStampLayout].
+  /// How the camcorder's date stamp or the security cam's timestamp writes
+  /// its day, as the index of a [DateStampLayout].
   static const dateFormat = 'dateFormat';
+
+  /// The time of day the security cam's clock starts at, in whole seconds
+  /// since midnight.
+  static const time = 'time';
+
+  /// How green the security cam's picture turns, 0 (grey) to 1.
+  static const tint = 'tint';
 
   /// How strongly the gaps between the handheld screen's pixels show, as a
   /// share of the default.
@@ -143,6 +173,10 @@ abstract final class EffectSettingKeys {
 
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
+
+  /// How long the instant photo takes to develop, or the frost to grow, in
+  /// microseconds.
+  static const develop = 'developUs';
 
   /// How far the handheld sway rolls the picture, as a share of the default.
   static const roll = 'roll';
@@ -171,9 +205,11 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       swirlVideoEffectId => _swirlSettings,
       rippleVideoEffectId => _rippleSettings,
       flutedGlassVideoEffectId => _flutedGlassSettings,
+      frostedGlassVideoEffectId => _frostedGlassSettings,
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
+      tinyPlanetVideoEffectId => _tinyPlanetSettings,
       zoomBlurVideoEffectId || spinBlurVideoEffectId => _centerSettings,
       handheldSwayVideoEffectId => _handheldSwaySettings,
       speedLinesVideoEffectId => _speedLinesSettings,
@@ -188,6 +224,29 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       lightningVideoEffectId => _lightningSettings,
       lensFlareVideoEffectId => _lensFlareSettings,
       policeLightsVideoEffectId => _policeLightsSettings,
+      auroraVideoEffectId => _auroraSettings,
+      firelightVideoEffectId => _firelightSettings,
+      blackLightVideoEffectId => _blackLightSettings,
+      instantPhotoVideoEffectId => _instantPhotoSettings,
+      frostVideoEffectId => _instantPhotoSettings,
+      webcamVideoEffectId => _webcamSettings,
+      brokenScreenVideoEffectId => _brokenScreenSettings,
+      digitalRainVideoEffectId => _digitalRainSettings,
+      chalkboardVideoEffectId => _chalkboardSettings,
+      underwaterVideoEffectId => _underwaterSettings,
+      blackHoleVideoEffectId => _blackHoleSettings,
+      insectEyeVideoEffectId => _insectEyeSettings,
+      starGlintVideoEffectId => _starGlintSettings,
+      tilt3dVideoEffectId => _tilt3dSettings,
+      frozenWindowVideoEffectId => _frozenWindowSettings,
+      pixelDustVideoEffectId => _pixelDustSettings,
+      robotVisionVideoEffectId => _robotVisionSettings,
+      knittedVideoEffectId => _knittedSettings,
+      lineReliefVideoEffectId => _lineReliefSettings,
+      funhouseMirrorVideoEffectId => _funhouseMirrorSettings,
+      mirrorLakeVideoEffectId => _mirrorLakeSettings,
+      neonFrameVideoEffectId => _neonFrameSettings,
+      passingCarVideoEffectId => _passingCarSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -205,15 +264,27 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       balloonsVideoEffectId ||
       fireworksVideoEffectId ||
       fogVideoEffectId ||
-      butterfliesVideoEffectId => _particleSettings,
+      butterfliesVideoEffectId ||
+      flamesVideoEffectId ||
+      shootingStarsVideoEffectId ||
+      paperPlanesVideoEffectId ||
+      streamersVideoEffectId ||
+      dandelionsVideoEffectId ||
+      batsVideoEffectId ||
+      starFlightVideoEffectId ||
+      colorPowderVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
       camcorderVideoEffectId => _camcorderSettings,
       handheldVideoEffectId => _handheldSettings,
+      filmBurnVideoEffectId => _filmBurnSettings,
+      ledWallVideoEffectId => _ledWallSettings,
+      cctvVideoEffectId => _cctvSettings,
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       colorSplashVideoEffectId => _colorSplashSettings,
+      rainbowCycleVideoEffectId => _rainbowCycleSettings,
       introCircleVideoEffectId || outroCircleVideoEffectId => _irisSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
       pencilSketchVideoEffectId => _pencilSketchSettings,
@@ -223,19 +294,26 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       thermalVideoEffectId => _thermalSettings,
       nightVisionVideoEffectId => _nightVisionSettings,
       xRayVideoEffectId => _xRaySettings,
+      hologramVideoEffectId => _hologramSettings,
+      embossVideoEffectId => _embossSettings,
+      blueprintVideoEffectId => _blueprintSettings,
       popArtVideoEffectId => _popArtSettings,
       paperCutVideoEffectId => _paperCutSettings,
       crossStitchVideoEffectId => _crossStitchSettings,
       bricksVideoEffectId => _bricksSettings,
       echoVideoEffectId => _echoSettings,
-      timeSplitVideoEffectId => _timeSplitSettings,
+      timeSplitVideoEffectId || timeMirrorVideoEffectId => _timeSplitSettings,
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
       cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
+      deepFriedVideoEffectId => _deepFriedSettings,
+      pixelStretchVideoEffectId => _pixelStretchSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
+      heartbeatVideoEffectId => _heartbeatSettings,
+      slowZoomVideoEffectId => _slowZoomSettings,
       plasmaVideoEffectId => _plasmaSettings,
       energyWaveVideoEffectId => _energyWaveSettings,
       smokeBurstVideoEffectId => _smokeBurstSettings,
@@ -273,10 +351,11 @@ EffectSettingValues effectSettingValuesOf(
 }
 
 /// What each setting of a new effect of [type] starts at: its default,
-/// except that a date and how it is written start at [dateStamp]'s day and
-/// layout, the day the video was recorded in the creator's locale, when the
-/// editor knows them, and an emoji takes its picture from [emojiImages], the
-/// pictures the editor drew by emoji, once it has drawn it.
+/// except that a date, how it is written and a time of day start at
+/// [dateStamp]'s day, layout and time, when the video was recorded in the
+/// creator's locale, when the editor knows them, and an emoji takes its
+/// picture from [emojiImages], the pictures the editor drew by emoji, once it
+/// has drawn it.
 EffectSettingValues effectSettingStartsOf(
   EditorEffectType type, {
   DateStampDefaults? dateStamp,
@@ -289,6 +368,9 @@ EffectSettingValues effectSettingStartsOf(
       ),
       EffectDateFormatSetting() when dateStamp != null =>
         dateStamp.layout.index,
+      EffectTimeSetting() when dateStamp?.secondOfDay != null => setting.read(
+        dateStamp!.secondOfDay,
+      ),
       EffectEmojiSetting() => EffectEmojiSetting.valueOf(
         EffectEmojiSetting.defaultEmoji,
         image: emojiImages[EffectEmojiSetting.defaultEmoji],
@@ -498,6 +580,59 @@ const _subwooferSettings = <EffectSetting>[
   _centerY,
   _subwooferSize,
   _hitShake,
+];
+
+/// How long a heartbeat lasts and how long after one the next comes: 0.7 s,
+/// about 86 beats a minute, as its [EditorEffectType.hitTiming] says.
+const _heartbeatDuration = EffectSliderSetting(
+  key: HitTimingSettings.hitParam,
+  label: EffectSettingLabel.duration,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.2,
+  max: 3,
+  divisions: 28,
+  unit: EffectSliderUnit.seconds,
+);
+
+const _heartbeatInterval = EffectSliderSetting(
+  key: HitTimingSettings.intervalParam,
+  label: EffectSettingLabel.interval,
+  group: EffectSettingGroup.timing,
+  defaultValue: 0.7,
+  min: 0.4,
+  max: 4,
+  divisions: 36,
+  unit: EffectSliderUnit.seconds,
+  shownWhen: _whenRepeating,
+);
+
+/// How far the heartbeat pumps the picture in; the corner vignette has no
+/// separate setting.
+const _heartbeatSettings = <EffectSetting>[
+  _heartbeatDuration,
+  _hitRepeat,
+  _heartbeatInterval,
+  _hitPunch,
+];
+
+/// Whether the slow zoom zooms in or out over its window, and the point it
+/// zooms towards, the middle by default. Zoomed out it starts close in on
+/// that point and opens out to the whole frame. How far it zooms is its
+/// intensity.
+const _slowZoomSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.zoomIn),
+      (value: -1, label: EffectSettingLabel.zoomOut),
+    ],
+    defaultValue: 1,
+  ),
+  _centerX,
+  _centerY,
 ];
 
 /// The colour of a blast's glow, liquid or smoke: electric blue for the
@@ -754,6 +889,19 @@ const _flutedGlassSettings = <EffectSetting>[
   ),
 ];
 
+/// How far the frosted glass scatters the picture, from a light frost to a
+/// pane three times as rough as the default.
+const _frostedGlassSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.frost,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 3,
+  ),
+];
+
 /// On the beat each beat zooms one step, so the speed only applies off it.
 const _tunnelSettings = <EffectSetting>[
   EffectSliderSetting(
@@ -811,6 +959,53 @@ const _shatteredGlassSettings = <EffectSetting>[
     max: 2,
   ),
 ];
+
+/// The tiny planet's size and turn, and how many whole turns it spins
+/// through over its window, so one over the whole video loops without a
+/// jump; which way it spins only matters once it does.
+const _tinyPlanetSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    min: -180,
+    max: 180,
+    divisions: 72,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.spin,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 0,
+    max: 3,
+    divisions: 3,
+    unit: EffectSliderUnit.count,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.clockwise),
+      (value: -1, label: EffectSettingLabel.anticlockwise),
+    ],
+    defaultValue: 1,
+    shownWhen: _whenTinyPlanetSpins,
+  ),
+];
+
+bool _whenTinyPlanetSpins(EffectSettingValues values, {required bool onBeat}) =>
+    ((values[EffectSettingKeys.spin] as num?) ?? 0) > 0;
 
 /// How fast a light moves, from still to three times its pace.
 const _lightSpeed = EffectSliderSetting(
@@ -1000,6 +1195,336 @@ const _policeLightsSettings = <EffectSetting>[
     defaultColor: 0xFF1F4FFF,
   ),
   _lightSize,
+];
+
+/// How far the aurora's colours turn from green and violet, how far down its
+/// front curtain hangs (the curtains behind it hang higher), and how fast the
+/// curtains ripple and drift.
+const _auroraSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.hue,
+    label: EffectSettingLabel.hue,
+    group: EffectSettingGroup.look,
+    defaultValue: 0,
+    max: 360,
+    divisions: 72,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.45,
+    min: 0.2,
+    max: 0.8,
+  ),
+  _lightSpeed,
+];
+
+/// The fire's colour, amber by default; where it sits along the bottom edge
+/// and how far up its glow rises; and how strongly and how fast it flickers.
+/// However strongly and fast it flickers, it does not flash; see the native
+/// `FirelightVideoEffect`.
+const _firelightSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF8A2E,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.centerX,
+    label: EffectSettingLabel.horizontal,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.35,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.55,
+    min: 0.25,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+/// How strongly and how far the glow around what fluoresces spreads, from
+/// none to twice the default; see the native `BlackLightVideoEffect`.
+const _blackLightSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.glow,
+    label: EffectSettingLabel.glow,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How long the instant photo takes to develop, or the frost's ice to grow, up
+/// to five seconds; at none it shows finished from the start.
+const _instantPhotoSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.develop,
+    label: EffectSettingLabel.duration,
+    group: EffectSettingGroup.timing,
+    defaultValue: 2,
+    max: 5,
+    divisions: 50,
+    unit: EffectSliderUnit.seconds,
+  ),
+];
+
+/// How large the webcam's pixels are and how strong its noise is, as shares of
+/// the default.
+const _webcamSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.pixelSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// Where the screen was hit, how far the damage reaches and how many of its
+/// columns are stuck, the last two as shares of the default.
+const _brokenScreenSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.density,
+    label: EffectSettingLabel.density,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// The digital rain's colour, how large its characters are and how fast its
+/// drops fall, the last two as shares of the default.
+const _digitalRainSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1AFF59,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2.5,
+  ),
+  _lightSpeed,
+];
+
+/// The board's colour and how strong the chalk outlines are, as a share of the
+/// default.
+const _chalkboardSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1A3D2B,
+  ),
+  _outline,
+];
+
+/// How much colour the water swallows and how fast the light and the water
+/// move, as shares of the default.
+const _underwaterSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.depth,
+    label: EffectSettingLabel.depth,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+/// Where the black hole sits, its size, the colour of its gas and how fast the
+/// gas turns, its size and speed as shares of the default.
+const _blackHoleSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF8C26,
+  ),
+  _lightSpeed,
+];
+
+/// How large the insect eye's lenses are, as a share of the default.
+const _insectEyeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+];
+
+/// How long the stars' rays are, as a share of the default, how dim a light
+/// may be and still make one, and how far the rays are turned.
+const _starGlintSettings = <EffectSetting>[
+  _lightLength,
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 20,
+    min: -45,
+    max: 45,
+    divisions: 18,
+    unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// How far the card tilts, in degrees, and how fast, as a share of the
+/// default; at no speed it leans to one side and holds still.
+const _tilt3dSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 16,
+    min: 5,
+    max: 30,
+    divisions: 25,
+    unit: EffectSliderUnit.degrees,
+  ),
+  _lightSpeed,
+];
+
+const _frozenWindowSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.length,
+    label: EffectSettingLabel.length,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+const _pixelDustSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _robotVisionSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  _lightSize,
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF1F14,
+  ),
+];
+
+const _knittedSettings = <EffectSetting>[
+  _lightSize,
+];
+
+const _lineReliefSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.spacing,
+    label: EffectSettingLabel.spacing,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFFFFF,
+  ),
+];
+
+const _funhouseMirrorSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _mirrorLakeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.position,
+    label: EffectSettingLabel.position,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.42,
+    min: 0.15,
+    max: 0.8,
+  ),
+  _lightSpeed,
+];
+
+const _neonFrameSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1AD9FF,
+  ),
+  _lightSize,
+];
+
+const _passingCarSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFE0A8,
+  ),
+  _lightSpeed,
 ];
 
 /// Every kind of particle: how large, how fast they fall or rise, and how
@@ -1201,6 +1726,71 @@ const _handheldSettings = <EffectSetting>[
   ),
 ];
 
+/// Where the film burn's holes open: a new arrangement of its spots for each
+/// shuffle.
+const _filmBurnSettings = <EffectSetting>[
+  EffectShuffleSetting(
+    key: DropsEffectSettings.seedParam,
+    label: EffectSettingLabel.shuffle,
+    group: EffectSettingGroup.look,
+  ),
+];
+
+/// How large the LED wall's lights are, as a share of the default.
+const _ledWallSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.dotSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2.5,
+  ),
+];
+
+/// The security cam's timestamp, how green its picture turns and how much
+/// noise its sensor adds. A new one's timestamp shows the day and time the
+/// video was recorded, in the creator's locale (see [effectSettingStartsOf]).
+const _cctvSettings = <EffectSetting>[
+  EffectToggleSetting(
+    key: EffectSettingKeys.stamp,
+    label: EffectSettingLabel.dateStamp,
+    group: EffectSettingGroup.look,
+    defaultValue: true,
+  ),
+  EffectDateSetting(
+    key: EffectSettingKeys.date,
+    label: EffectSettingLabel.date,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectTimeSetting(
+    key: EffectSettingKeys.time,
+    label: EffectSettingLabel.time,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectDateFormatSetting(
+    key: EffectSettingKeys.dateFormat,
+    label: EffectSettingLabel.dateFormat,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.tint,
+    label: EffectSettingLabel.tint,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.35,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
+  ),
+];
+
 /// How far an effect's copies part, from not at all to three times as far.
 const _offset = EffectSliderSetting(
   key: EffectSettingKeys.offset,
@@ -1257,6 +1847,26 @@ const _colorSplashSettings = <EffectSetting>[
     max: 45,
     divisions: 9,
     unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// How fast the rainbow cycle turns the hues: from a quarter of its pace up
+/// to three times it. At its pace one turn takes five seconds, and even at
+/// three times it a red rises and falls once every 1.7 seconds, far below
+/// the more than three flashes a second that count as hazardous; see the
+/// native `RainbowCycleVideoEffect` and
+/// `test/shaders/rainbow_cycle_test.dart`. The hues only turn in whole turns
+/// over the effect's window, at least one, so a slow pace over a short window
+/// turns faster than it asks; only a window too short for one turn at the top
+/// pace, shorter than a second and two thirds, holds the hues still.
+const _rainbowCycleSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    min: 0.25,
+    max: 3,
   ),
 ];
 
@@ -1394,6 +2004,73 @@ const _xRaySettings = <EffectSetting>[
   ),
 ];
 
+/// The hologram's beam colour, cyan-blue by default; how dark the gaps
+/// between its scanlines are and how far its colours part; and how strongly
+/// its band rolls through and it flickers. Each goes from none to twice the
+/// default, and even at twice the default it does not flash; see the native
+/// `HologramVideoEffect`.
+const _hologramSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF40D0FF,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.scanlines,
+    label: EffectSettingLabel.scanlines,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.fringe,
+    label: EffectSettingLabel.fringes,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: VideoEffectParams.flicker,
+    label: EffectSettingLabel.flicker,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How deep the emboss presses the picture into its plate, from flat to
+/// twice the default; see the native `EmbossVideoEffect`.
+const _embossSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.depth,
+    label: EffectSettingLabel.depth,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// How faint an outline the blueprint still draws, and how close together
+/// its grid lines lie, from half to twice the default; see the native
+/// `BlueprintVideoEffect`.
+const _blueprintSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.density,
+    label: EffectSettingLabel.density,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+];
+
 const _popArtSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.grid,
@@ -1463,8 +2140,9 @@ const _echoSettings = <EffectSetting>[
   ),
 ];
 
-/// How far back green and blue lag, from a frame and two to three times the
-/// default three and six frames.
+/// How far back the time split's green and blue lag, from a frame and two to
+/// three times the default three and six frames, or the time mirror's mirrored
+/// half, from four frames to three times the default twelve.
 const _timeSplitSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.delay,
@@ -1574,6 +2252,72 @@ const _pixelSortSettings = <EffectSetting>[
   ),
 ];
 
+/// The colour the deep fried look pushes the picture towards, red-orange by
+/// default; how large its compression blocks are, from half to three times
+/// the default of 45 across the shorter side; and how much grain it adds, up
+/// to three times the default. A block never gets smaller than 8 of the
+/// video's own pixels, as no re-save of the video could have finer blocks, so
+/// on a 480p classic Vine the sizes below 0.75 draw the same blocks. See the
+/// native `DeepFriedVideoEffect`.
+const _deepFriedSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF5914,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 3,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
+  ),
+];
+
+/// How much of the frame the pixel stretch's streaks cover before its cut line
+/// drifts, from a fifth to four fifths; which way they run from the cut line,
+/// down, up, right or left; and how fast the cut line drifts, from holding
+/// still to twice the default pace. The cut line drifts up to 5% of the frame
+/// either way. See the native `PixelStretchVideoEffect`.
+const _pixelStretchSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+    min: 0.2,
+    max: 0.8,
+  ),
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.down),
+      (value: 1, label: EffectSettingLabel.up),
+      (value: 2, label: EffectSettingLabel.right),
+      (value: 3, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 0,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
 /// The settings of a built-in effect: what its `VideoEffect.params` shape.
 /// Controls for the timing of a recurring hit only show off the beat.
 List<EffectSetting> _builtInSettingsOf(VideoEffectType type) => switch (type) {
@@ -1652,14 +2396,14 @@ const _pulseTempo = EffectSliderSetting(
   shownWhen: _whenNotOnBeat,
 );
 
-/// How often the strobe flashes, up to twice a second on its own. The output
-/// planner accounts for other flashes around it.
+/// How often the strobe flashes: twice a second at 1, up to eight at 4.
 const _strobeTempo = EffectSliderSetting(
   key: VideoEffectParams.tempo,
   label: EffectSettingLabel.tempo,
   group: EffectSettingGroup.motion,
   defaultValue: 1,
   min: 0.5,
+  max: 4,
   shownWhen: _whenNotOnBeat,
 );
 

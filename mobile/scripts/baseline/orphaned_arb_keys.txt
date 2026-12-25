@@ -15,20 +15,25 @@
 # A key in none of those categories — delete it from app_en.arb and every
 # app_*.arb locale. Issue: #3630.
 #
-# The minorAccountReview* block is one decision, not eleven: sections of the
+# The minorAccountReview* block is one decision, not nine: sections of the
 # under-16 flow (#3531) that were authored alongside the screens and never
-# placed. 90 of that flow's 101 keys render across lib/screens/
+# placed. The flow's other keys render across lib/screens/
 # minor_account_review*.dart. This is reviewed, legally-sensitive copy already
 # translated into 21 locales, so it is staged rather than deleted — build the
 # sections or have product retire them; do not drop them silently.
 #
 # Three alternatives from that flow WERE deleted, each superseded by a live
 # sibling that already renders in a built section: minorAccountReviewWelcomeCta
-# (-> authUnder16Prefix + authUnder16ChoicesCta),
+# (-> authUnder16Prefix + authUnder16FamilyCta),
 # minorAccountReviewFamilyResourcesTitle (-> minorAccountReviewLearnMoreTitle)
 # and minorAccountReviewUnder13LegalTitle (-> minorAccountReviewUnder13WhyTitle).
 # They are distinct authored, translated wordings: recoverable from history if
 # product ever prefers one, but no longer live keys.
+#
+# Retiring Divine Greenlight deleted two more staged keys,
+# minorAccountReviewParentConsentLegalBody and
+# minorAccountReviewParentConsentPauseNote: consent copy for a flow Divine no
+# longer offers.
 appTitle # wire: main.dart:2791 and :2814 pass MaterialApp title: 'Divine' literally
 authNip07ExtensionNotFound # wire: auth_service.dart:2142 throws the English text; screens/auth/login_options_screen.dart:254 renders result.errorMessage, whose l10n fallback is authNip07ConnectionFailed (a different key), so this key never renders
 contentFiltersViolenceGore # test-only: content_filters_screen_test.dart:64 asserts findsNothing while its 3 siblings assert findsOneWidget
@@ -37,8 +42,6 @@ minorAccountReviewApproachBody # staged: #3531, "How Divine thinks about it" sec
 minorAccountReviewApproachTitle # staged: #3531, "How Divine thinks about it" section, unplaced pair
 minorAccountReviewFamilyResourcesBody # staged: #3531, family-resources body; heading renders as LearnMoreTitle, CTA is live
 minorAccountReviewFooter # staged: #3531, welcome-screen footer, unplaced
-minorAccountReviewParentConsentLegalBody # staged: #3531, parent-consent legal body, unplaced
-minorAccountReviewParentConsentPauseNote # staged: #3531, parent-consent pause note, unplaced
 minorAccountReviewRulesBody # staged: #3531, "The rules are not the same everywhere" section, unplaced pair
 minorAccountReviewRulesTitle # staged: #3531, "The rules are not the same everywhere" section, unplaced pair
 minorAccountReviewUnder13HonestyBody # staged: #3531, under-13 honesty section, unplaced pair

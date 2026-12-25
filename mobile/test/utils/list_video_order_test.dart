@@ -36,6 +36,21 @@ List<String> _ids(List<VideoEvent> videos) => [
 
 void main() {
   group(ListVideoOrder, () {
+    group('videosByEpisode', () {
+      test('prefers an exact episode over a fallback in either order', () {
+        final legacy = _video(id: 'legacy', eventKind: 34235, dTag: 'day:1');
+        final exact = _video(id: 'exact', eventKind: 34236, dTag: 'day:1');
+        final episode = '34236:$_author:day:1';
+
+        for (final videos in [
+          [legacy, exact],
+          [exact, legacy],
+        ]) {
+          expect(ListVideoOrder.videosByEpisode(videos)[episode], same(exact));
+        }
+      });
+    });
+
     group('sort', () {
       test('puts videos in the order the list names them', () {
         final order = ListVideoOrder([

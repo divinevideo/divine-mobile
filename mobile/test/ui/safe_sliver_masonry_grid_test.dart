@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -343,7 +342,6 @@ void main() {
                         size: MediaQuery.sizeOf(context),
                       ),
                       compactColumns: 2,
-                      largeColumnsWithoutFlag: 3,
                     ),
                     mainAxisSpacing: 4,
                     crossAxisSpacing: 4,
@@ -369,7 +367,7 @@ void main() {
                 .crossAxisIndex =
             3;
 
-        // Shrink viewport from expanded (4 columns) to compact (2 columns).
+        // Shrink viewport from extra wide (5 columns) to compact (2 columns).
         await tester.binding.setSurfaceSize(const Size(390, 600));
         await tester.pump();
         expect(tester.takeException(), isNull);

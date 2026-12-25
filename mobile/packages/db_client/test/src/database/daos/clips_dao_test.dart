@@ -150,7 +150,7 @@ void main() {
 
     group('referencedFilenames', () {
       test(
-        'scans large unresolved filename sets without SQL expression blowup',
+        'checks indexed and JSON paths beyond SQLite’s SQL variable limit',
         () async {
           await dao.upsertClip(
             id: 'clip_frames',
@@ -158,16 +158,19 @@ void main() {
             orderIndex: 0,
             durationMs: 3000,
             recordedAt: DateTime(2023, 11, 14, 10),
-            filePath: null,
+            filePath: 'indexed.mp4',
             thumbnailPath: null,
             data: '{"stopMotionFrames":[{"path":"frame_1001.jpg"}]}',
           );
 
-          final filenames = {for (var i = 0; i < 1200; i++) 'frame_$i.jpg'};
+          final filenames = {
+            'indexed.mp4',
+            for (var i = 0; i < 20000; i++) 'frame_$i.jpg',
+          };
 
           final referenced = await dao.referencedFilenames(filenames);
 
-          expect(referenced, {'frame_1001.jpg'});
+          expect(referenced, {'indexed.mp4', 'frame_1001.jpg'});
         },
       );
 
@@ -294,6 +297,265 @@ void main() {
         });
 
         expect(referenced, {'clip_dual_composite.jpg'});
+      });
+
+      test('protects files listed in an array under a file key', () async {
+        await dao.upsertClip(
+          id: 'clip_retained',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_retained.mp4',
+          thumbnailPath: null,
+          data:
+              '{"transform":{"retainedSourcePaths":'
+              '["/docs/old_take.mp4",["nested_take.mp4"]]}}',
+        );
+
+        final referenced = await dao.referencedFilenames({
+          'old_take.mp4',
+          'nested_take.mp4',
+          'unrelated.mp4',
+        });
+
+        expect(referenced, {'old_take.mp4', 'nested_take.mp4'});
+      });
+
+      test('ignores file names stored under other keys', () async {
+        await dao.upsertClip(
+          id: 'clip_titled',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_titled.mp4',
+          thumbnailPath: null,
+          data:
+              '{"title":"titled.mp4","tags":["tagged.mp4"],'
+              '"_filePath":"underscored.mp4"}',
+        );
+        await dao.upsertClip(
+          id: 'clip_array',
+          draftId: testDraftId,
+          orderIndex: 1,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: 'clip_array.mp4',
+          thumbnailPath: null,
+          data: '["top_level.mp4"]',
+        );
+
+        final referenced = await dao.referencedFilenames({
+          'titled.mp4',
+          'tagged.mp4',
+          'underscored.mp4',
+          'top_level.mp4',
+        });
+
+        expect(referenced, isEmpty);
+      });
+
+      test("still reads other clips' data next to a corrupt row", () async {
+        await dao.upsertClip(
+          id: 'clip_corrupt',
+          draftId: testDraftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: null,
+          thumbnailPath: null,
+          data: '{"ghostFramePath":"kept_ghost.jpg"',
+        );
+        await dao.upsertClip(
+          id: 'clip_valid',
+          draftId: testDraftId,
+          orderIndex: 1,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: null,
+          thumbnailPath: null,
+          data: '{"ghostFramePath":"kept_ghost.jpg"}',
+        );
+
+        expect(await dao.referencedFilenames({'kept_ghost.jpg'}), {
+          'kept_ghost.jpg',
+        });
+      });
+
+      test('leaves out what only the trash holds when asked to', () async {
+        Future<void> insertClip(String id, {required String still}) =>
+            dao.upsertClip(
+              id: id,
+              orderIndex: 0,
+              durationMs: 3000,
+              recordedAt: DateTime(2023, 11, 14, 10),
+              filePath: '$id.mp4',
+              thumbnailPath: 'shared.jpg',
+              data: '{"stopMotionFrames":[{"path":"$still"}]}',
+            );
+        await insertClip('trashed', still: 'trashed_still.jpg');
+        await insertClip('kept', still: 'kept_still.jpg');
+        await dao.softDeleteClip(id: 'trashed', deletedAt: DateTime(2026));
+        const filenames = {
+          'trashed.mp4',
+          'trashed_still.jpg',
+          'kept.mp4',
+          'kept_still.jpg',
+          'shared.jpg',
+        };
+
+        expect(await dao.referencedFilenames(filenames), equals(filenames));
+        expect(
+          await dao.referencedFilenames(filenames, includeTrashed: false),
+          equals({'kept.mp4', 'kept_still.jpg', 'shared.jpg'}),
+        );
+      });
+
+      group('exceptOwnerPubkey', () {
+        const departing =
+            'aaaa1111aaaa1111aaaa1111aaaa1111'
+            'aaaa1111aaaa1111aaaa1111aaaa1111';
+        const staying =
+            'bbbb2222bbbb2222bbbb2222bbbb2222'
+            'bbbb2222bbbb2222bbbb2222bbbb2222';
+
+        Future<void> insertClip(
+          String name, {
+          String? ownerPubkey,
+          String? draftId,
+        }) => dao.upsertClip(
+          id: 'clip_$name',
+          draftId: draftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: '$name.mp4',
+          thumbnailPath: '$name.jpg',
+          data: '{"ghostFramePath":"${name}_ghost.jpg"}',
+          ownerPubkey: ownerPubkey,
+        );
+
+        const everyFile = {
+          'departing.mp4',
+          'departing.jpg',
+          'departing_ghost.jpg',
+          'staying.mp4',
+          'staying.jpg',
+          'staying_ghost.jpg',
+          'ownerless.mp4',
+          'ownerless.jpg',
+          'ownerless_ghost.jpg',
+        };
+
+        setUp(() async {
+          await insertClip('departing', ownerPubkey: departing);
+          await insertClip('staying', ownerPubkey: staying);
+          await insertClip('ownerless');
+        });
+
+        test("ignores that account's rows and no one else's", () async {
+          expect(
+            await dao.referencedFilenames(
+              everyFile,
+              exceptOwnerPubkey: departing,
+            ),
+            {
+              'staying.mp4',
+              'staying.jpg',
+              'staying_ghost.jpg',
+              'ownerless.mp4',
+              'ownerless.jpg',
+              'ownerless_ghost.jpg',
+            },
+          );
+        });
+
+        test('counts every row when no account is left out', () async {
+          expect(await dao.referencedFilenames(everyFile), everyFile);
+        });
+
+        test('keeps a file that another account also uses', () async {
+          await dao.upsertClip(
+            id: 'clip_shared_departing',
+            orderIndex: 0,
+            durationMs: 3000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: 'shared.mp4',
+            thumbnailPath: null,
+            data: '{"ghostFramePath":"shared_ghost.jpg"}',
+            ownerPubkey: departing,
+          );
+          await dao.upsertClip(
+            id: 'clip_shared_staying',
+            orderIndex: 0,
+            durationMs: 3000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: 'shared.mp4',
+            thumbnailPath: null,
+            data: '{"ghostFramePath":"shared_ghost.jpg"}',
+            ownerPubkey: staying,
+          );
+
+          expect(
+            await dao.referencedFilenames({
+              'shared.mp4',
+              'shared_ghost.jpg',
+              'departing.mp4',
+            }, exceptOwnerPubkey: departing),
+            {'shared.mp4', 'shared_ghost.jpg'},
+          );
+        });
+
+        test("keeps that account's clips in a draft it does not own", () async {
+          // Sign-in gives ownerless drafts and clips to the account in two
+          // steps, so a draft and its clips can end up with different owners.
+          for (final (name, draftOwner) in [
+            ('own', departing),
+            ('other', staying),
+            ('nobody', null),
+          ]) {
+            await draftsDao.upsertDraft(
+              id: 'draft_$name',
+              title: '',
+              description: '',
+              publishStatus: 'draft',
+              createdAt: DateTime(2023, 11, 14),
+              lastModified: DateTime(2023, 11, 14),
+              renderedFilePath: null,
+              renderedThumbnailPath: null,
+              data: '{}',
+              ownerPubkey: draftOwner,
+            );
+            await insertClip(
+              name,
+              ownerPubkey: departing,
+              draftId: 'draft_$name',
+            );
+          }
+
+          expect(
+            await dao.referencedFilenames({
+              'own.mp4',
+              'own.jpg',
+              'own_ghost.jpg',
+              'other.mp4',
+              'other.jpg',
+              'other_ghost.jpg',
+              'nobody.mp4',
+              'nobody.jpg',
+              'nobody_ghost.jpg',
+            }, exceptOwnerPubkey: departing),
+            {
+              'other.mp4',
+              'other.jpg',
+              'other_ghost.jpg',
+              'nobody.mp4',
+              'nobody.jpg',
+              'nobody_ghost.jpg',
+            },
+          );
+        });
       });
     });
 
@@ -1028,6 +1290,45 @@ void main() {
         expect(
           await dao.deleteOrphanedDraftClips(keepDraftIds: const {}),
           isEmpty,
+        );
+      });
+    });
+
+    group('deleteAllTrashedClips', () {
+      Future<void> insertClip(
+        String id, {
+        String? draftId,
+        String? ownerPubkey,
+      }) => dao.upsertClip(
+        id: id,
+        draftId: draftId,
+        orderIndex: 0,
+        durationMs: 3000,
+        recordedAt: DateTime(2023, 11, 14, 10),
+        filePath: '$id.mp4',
+        thumbnailPath: null,
+        data: '{}',
+        ownerPubkey: ownerPubkey,
+      );
+
+      test('deletes and returns the trashed rows of every owner', () async {
+        await insertClip('trashed_a', ownerPubkey: 'a' * 64);
+        await insertClip('trashed_d', ownerPubkey: 'd' * 64);
+        await insertClip('trashed_draft', draftId: testDraftId);
+        await insertClip('kept', ownerPubkey: 'a' * 64);
+        for (final id in ['trashed_a', 'trashed_d', 'trashed_draft']) {
+          await dao.softDeleteClip(id: id, deletedAt: DateTime(2026));
+        }
+
+        final deleted = await dao.deleteAllTrashedClips();
+
+        expect(
+          deleted.map((row) => row.id),
+          unorderedEquals(['trashed_a', 'trashed_d', 'trashed_draft']),
+        );
+        expect(
+          (await dao.getAllClips(includeTrashed: true)).map((row) => row.id),
+          equals(['kept']),
         );
       });
     });
@@ -1968,6 +2269,64 @@ void main() {
         final deleted = await dao.deleteAllForUser(pubkeyA);
 
         expect(deleted, equals(0));
+      });
+
+      // Sign-in gives ownerless drafts and clips to the account in two steps,
+      // so a draft and its clips can end up with different owners.
+      test('gives a clip in a draft to the owner of the draft', () async {
+        for (final (draftId, draftOwner) in [
+          ('own', pubkeyA),
+          ('other', pubkeyB),
+          ('nobody', null),
+        ]) {
+          await draftsDao.upsertDraft(
+            id: draftId,
+            title: '',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2023, 11, 14),
+            lastModified: DateTime(2023, 11, 14),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: '{}',
+            ownerPubkey: draftOwner,
+          );
+        }
+        for (final (id, draftId, clipOwner) in [
+          ('in the library', null, pubkeyA),
+          ('in their own draft', 'own', pubkeyA),
+          ('in a draft that is gone', 'gone', pubkeyA),
+          ('in the draft of another account', 'other', pubkeyA),
+          ('in a draft without an owner', 'nobody', pubkeyA),
+          ('of another account', 'own', pubkeyB),
+        ]) {
+          await dao.upsertClip(
+            id: id,
+            draftId: draftId,
+            orderIndex: 0,
+            durationMs: 1000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: 'video.mp4',
+            thumbnailPath: null,
+            data: '{}',
+            ownerPubkey: clipOwner,
+          );
+        }
+
+        final deleted = await dao.deleteAllForUser(pubkeyA);
+
+        expect(deleted, equals(3));
+        expect(
+          {
+            for (final clip in await dao.getAllClips())
+              clip.id: clip.ownerPubkey,
+          },
+          {
+            'in the draft of another account': pubkeyB,
+            'in a draft without an owner': null,
+            'of another account': pubkeyB,
+          },
+        );
       });
     });
 

@@ -9,8 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_collab_videos/profile_collab_videos_bloc.dart';
+import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_page_size.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_cursor_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -59,6 +60,11 @@ class _InMemoryCacheDao implements CacheDao {
   @override
   Future<void> evictOldest(int bytesToFree) async {}
 }
+
+({List<VideoEvent> videos, int? nextOffset}) _page(
+  List<VideoEvent> videos, {
+  int? nextOffset,
+}) => (videos: videos, nextOffset: nextOffset);
 
 void main() {
   group(ProfileCollabVideosBloc, () {
@@ -115,7 +121,7 @@ void main() {
       expect(bloc.state.status, isNot(ProfileCollabVideosStatus.failure));
       expect(bloc.state.isLoadingMore, isFalse);
       expect(bloc.state.hasMoreContent, isTrue);
-      expect(bloc.state.paginationCursor, isNull);
+      expect(bloc.state.nextOffset, isNull);
       await bloc.close();
     });
 
@@ -152,13 +158,13 @@ void main() {
             ),
           ],
           hasMoreContent: false,
-          paginationCursor: 1700000000,
+          nextOffset: 36,
         );
 
         expect(updated.status, ProfileCollabVideosStatus.success);
         expect(updated.videos, hasLength(1));
         expect(updated.hasMoreContent, isFalse);
-        expect(updated.paginationCursor, equals(1700000000));
+        expect(updated.nextOffset, equals(36));
       });
 
       test('copyWith status resets from failure', () {
@@ -190,13 +196,13 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(
                 id: 'v1',
                 pubkey: authorPubkey,
                 collaboratorPubkeys: [targetPubkey],
               ),
-            ],
+            ]),
           );
           return createBloc();
         },
@@ -230,7 +236,7 @@ void main() {
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => _page([]));
           return createBloc();
         },
         act: (bloc) => bloc.add(const ProfileCollabVideosFetchRequested()),
@@ -257,7 +263,7 @@ void main() {
             taggedPubkey: targetPubkey,
             limit: any(named: 'limit'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer((_) async => _page([]));
         final bloc = createBloc();
         addTearDown(bloc.close);
 
@@ -295,7 +301,7 @@ void main() {
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => _page([]));
           final bloc = createBloc();
           addTearDown(bloc.close);
 
@@ -344,7 +350,7 @@ void main() {
         ).thenAnswer((_) async {
           calls++;
           if (calls > 1) throw Exception('Network error');
-          return <VideoEvent>[];
+          return _page([]);
         });
         final bloc = createBloc();
         addTearDown(bloc.close);
@@ -378,14 +384,14 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(id: 'v1', pubkey: targetPubkey),
               createTestVideo(
                 id: 'v2',
                 pubkey: authorPubkey,
                 collaboratorPubkeys: ['someoneelse'],
               ),
-            ],
+            ]),
           );
           return createBloc();
         },
@@ -449,10 +455,10 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(id: 'cached-1', pubkey: authorPubkey),
               createTestVideo(id: 'cached-2', pubkey: authorPubkey),
-            ],
+            ]),
           );
           return createBloc();
         },
@@ -460,12 +466,13 @@ void main() {
           const key = '$targetPubkey:profile_collab_videos';
           await cacheDao.write(
             key: key,
-            payload: ProfileVideoCursorSnapshot(
+            payload: ProfileVideoOffsetSnapshot(
               videos: [
                 createTestVideo(id: 'cached-1', pubkey: authorPubkey),
                 createTestVideo(id: 'cached-2', pubkey: authorPubkey),
               ],
-              paginationCursor: 100,
+              nextOffset: null,
+              totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
           );
@@ -508,22 +515,23 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(id: 'new', pubkey: authorPubkey),
               createTestVideo(id: 'cached-1', pubkey: authorPubkey),
-            ],
+            ]),
           );
           return createBloc();
         },
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoCursorSnapshot(
+            payload: ProfileVideoOffsetSnapshot(
               videos: [
                 createTestVideo(id: 'cached-1', pubkey: authorPubkey),
                 createTestVideo(id: 'cached-2', pubkey: authorPubkey),
               ],
-              paginationCursor: 100,
+              nextOffset: null,
+              totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
           );
@@ -550,7 +558,7 @@ void main() {
       );
 
       blocTest<ProfileCollabVideosBloc, ProfileCollabVideosState>(
-        'filters tombstoned videos from cached cursor snapshot restore',
+        'filters tombstoned videos from a restored snapshot',
         build: () {
           when(
             () => mockVideosRepository.getCollabVideos(
@@ -558,9 +566,9 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(id: 'cached-1', pubkey: authorPubkey),
-            ],
+            ]),
           );
           return createBloc(
             deletedVideoFilter: (video) => video.id == 'deleted',
@@ -569,7 +577,7 @@ void main() {
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoCursorSnapshot(
+            payload: ProfileVideoOffsetSnapshot(
               videos: [
                 createTestVideo(
                   id: 'cached-1',
@@ -582,7 +590,8 @@ void main() {
                   createdAt: 100,
                 ),
               ],
-              paginationCursor: 100,
+              nextOffset: null,
+              totalVideoCount: null,
               hasMoreContent: false,
             ).toJson(),
           );
@@ -604,7 +613,7 @@ void main() {
       );
 
       blocTest<ProfileCollabVideosBloc, ProfileCollabVideosState>(
-        'removal event drops video and persists cursor snapshot without it',
+        'removal event drops video and persists the list without it',
         build: () =>
             createBloc(deletedVideoFilter: (video) => video.id == 'deleted'),
         seed: () => ProfileCollabVideosState(
@@ -621,8 +630,8 @@ void main() {
               createdAt: 100,
             ),
           ],
-          paginationCursor: 100,
-          hasMoreContent: false,
+          listedCount: 2,
+          nextOffset: 36,
         ),
         act: (bloc) =>
             bloc.add(const ProfileCollabVideosVideoRemoved('deleted')),
@@ -632,16 +641,16 @@ void main() {
               .having((s) => s.videos.map((v) => v.id).toList(), 'videos', [
                 'cached-1',
               ])
-              .having((s) => s.paginationCursor, 'paginationCursor', 200),
+              .having((s) => s.listedCount, 'listedCount', 1)
+              .having((s) => s.nextOffset, 'nextOffset', 35),
         ],
         verify: (_) async {
-          final cached = await CacheSync.read<ProfileVideoCursorSnapshot>(
+          final cached = await CacheSync.read<ProfileVideoOffsetSnapshot>(
             key: '$targetPubkey:profile_collab_videos',
-            fromJson: ProfileVideoCursorSnapshot.fromJson,
+            fromJson: ProfileVideoOffsetSnapshot.fromJson,
           );
           expect(cached, isNotNull);
           expect(cached!.videos.map((v) => v.id), ['cached-1']);
-          expect(cached.paginationCursor, 200);
         },
       );
 
@@ -654,24 +663,25 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               for (var i = 1; i < ProfileTabPagination.pageSize; i++)
                 createTestVideo(id: 'cached-$i', pubkey: authorPubkey),
               createTestVideo(id: 'new-confirmed', pubkey: authorPubkey),
-            ],
+            ], nextOffset: ProfileTabPagination.pageSize),
           );
           return createBloc();
         },
         setUp: () async {
           await cacheDao.write(
             key: '$targetPubkey:profile_collab_videos',
-            payload: ProfileVideoCursorSnapshot(
+            payload: ProfileVideoOffsetSnapshot(
               videos: [
                 for (var i = 1; i < ProfileTabPagination.pageSize; i++)
                   createTestVideo(id: 'cached-$i', pubkey: authorPubkey),
                 createTestVideo(id: 'tail-1', pubkey: authorPubkey),
               ],
-              paginationCursor: 100,
+              nextOffset: 36,
+              totalVideoCount: null,
               hasMoreContent: true,
             ).toJson(),
           );
@@ -702,7 +712,7 @@ void main() {
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
             ),
-          ).thenAnswer((_) async => []);
+          ).thenAnswer((_) async => _page([]));
           return createBloc();
         },
         act: (bloc) {
@@ -732,17 +742,17 @@ void main() {
             () => mockVideosRepository.getCollabVideos(
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
-              until: any(named: 'until'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               createTestVideo(
                 id: 'v3',
                 pubkey: authorPubkey,
                 collaboratorPubkeys: [targetPubkey],
                 createdAt: 1699999000,
               ),
-            ],
+            ]),
           );
           return createBloc();
         },
@@ -755,7 +765,8 @@ void main() {
               collaboratorPubkeys: [targetPubkey],
             ),
           ],
-          paginationCursor: 1700000000,
+          listedCount: 1,
+          nextOffset: 36,
         ),
         act: (bloc) => bloc.add(const ProfileCollabVideosLoadMoreRequested()),
         expect: () => [
@@ -809,10 +820,10 @@ void main() {
             () => mockVideosRepository.getCollabVideos(
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
-              until: any(named: 'until'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
+            (_) async => _page([
               // Duplicate of existing video
               createTestVideo(
                 id: 'v1',
@@ -825,7 +836,7 @@ void main() {
                 pubkey: authorPubkey,
                 collaboratorPubkeys: [targetPubkey],
               ),
-            ],
+            ]),
           );
           return createBloc();
         },
@@ -838,7 +849,7 @@ void main() {
               collaboratorPubkeys: [targetPubkey],
             ),
           ],
-          paginationCursor: 1700000000,
+          nextOffset: 36,
         ),
         act: (bloc) => bloc.add(const ProfileCollabVideosLoadMoreRequested()),
         expect: () => [
@@ -860,7 +871,7 @@ void main() {
             () => mockVideosRepository.getCollabVideos(
               taggedPubkey: targetPubkey,
               limit: any(named: 'limit'),
-              until: any(named: 'until'),
+              offset: any(named: 'offset'),
             ),
           ).thenThrow(Exception('Network error'));
           return createBloc();
@@ -874,7 +885,7 @@ void main() {
               collaboratorPubkeys: [targetPubkey],
             ),
           ],
-          paginationCursor: 1700000000,
+          nextOffset: 36,
         ),
         act: (bloc) => bloc.add(const ProfileCollabVideosLoadMoreRequested()),
         expect: () => [
@@ -889,6 +900,452 @@ void main() {
               .having((s) => s.videos, 'videos', hasLength(1)),
         ],
       );
+    });
+
+    group('paging', () {
+      const pageSize = ProfileTabPagination.pageSize;
+      late List<VideoEvent> rows;
+      late Set<String> shownAgain;
+
+      List<VideoEvent> collabs(String prefix, int count) => [
+        for (var i = 0; i < count; i++)
+          createTestVideo(id: '$prefix-$i', pubkey: authorPubkey),
+      ];
+
+      List<String> ids(Iterable<VideoEvent> videos) => [
+        for (final video in videos) video.id,
+      ];
+
+      // Counts rows as the server does, and leaves out hidden videos as the
+      // repository does.
+      ({List<VideoEvent> videos, int? nextOffset}) answer(Invocation call) {
+        final limit = call.namedArguments[#limit] as int;
+        final offset = call.namedArguments[#offset] as int? ?? 0;
+        final page = rows.skip(offset).take(limit).toList();
+        return _page([
+          for (final video in page)
+            if (!video.id.startsWith('hidden') || shownAgain.contains(video.id))
+              video,
+        ], nextOffset: page.length < limit ? null : offset + page.length);
+      }
+
+      setUp(() {
+        shownAgain = {};
+        when(
+          () => mockVideosRepository.getCollabVideos(
+            taggedPubkey: targetPubkey,
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((call) async => answer(call));
+      });
+
+      Future<ProfileCollabVideosBloc> open({
+        Stream<String>? removedVideoIds,
+        String? deletedId,
+      }) async {
+        final bloc = createBloc(
+          removedVideoIds: removedVideoIds,
+          deletedVideoFilter: (video) => video.id == deletedId,
+        );
+        addTearDown(bloc.close);
+        bloc.add(const ProfileCollabVideosFetchRequested());
+        await pumpEventQueue();
+        return bloc;
+      }
+
+      Future<void> loadMore(ProfileCollabVideosBloc bloc) async {
+        bloc.add(const ProfileCollabVideosLoadMoreRequested());
+        await pumpEventQueue();
+      }
+
+      Future<void> loadToEnd(ProfileCollabVideosBloc bloc) async {
+        for (var i = 0; i < 20 && bloc.state.hasMoreContent; i++) {
+          await loadMore(bloc);
+        }
+        expect(bloc.state.hasMoreContent, isFalse);
+      }
+
+      test('goes on to the last video', () async {
+        rows = collabs('v', pageSize * 2 + 5);
+
+        final bloc = await open();
+        await loadToEnd(bloc);
+
+        expect(ids(bloc.state.videos), equals(ids(rows)));
+      });
+
+      test('goes past pages whose videos are all hidden', () async {
+        rows = [
+          ...collabs('hidden-a', pageSize),
+          ...collabs('v', pageSize),
+          ...collabs('hidden-b', pageSize),
+          ...collabs('w', 1),
+        ];
+
+        final bloc = await open();
+        await loadToEnd(bloc);
+
+        expect(
+          ids(bloc.state.videos),
+          equals([...ids(collabs('v', pageSize)), 'w-0']),
+        );
+      });
+
+      test('skips nothing after a video was removed', () async {
+        rows = collabs('v', pageSize + 5);
+        final removed = StreamController<String>();
+        addTearDown(removed.close);
+        final bloc = await open(removedVideoIds: removed.stream);
+
+        removed.add(rows.removeAt(3).id);
+        await pumpEventQueue();
+        await loadToEnd(bloc);
+
+        expect(ids(bloc.state.videos), equals(ids(rows)));
+      });
+
+      test('asks again when a video is removed while a page loads', () async {
+        rows = collabs('v', pageSize + 5);
+        final removed = StreamController<String>();
+        addTearDown(removed.close);
+        final bloc = await open(removedVideoIds: removed.stream);
+        rows.removeAt(3);
+        final gate = Completer<void>();
+        when(
+          () => mockVideosRepository.getCollabVideos(
+            taggedPubkey: targetPubkey,
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((call) async {
+          final page = answer(call);
+          await gate.future;
+          return page;
+        });
+
+        bloc.add(const ProfileCollabVideosLoadMoreRequested());
+        await pumpEventQueue();
+        removed.add('v-3');
+        await pumpEventQueue();
+        gate.complete();
+        await pumpEventQueue();
+
+        expect(ids(bloc.state.videos), equals(ids(rows)));
+        expect(bloc.state.isLoadingMore, isFalse);
+      });
+
+      test('loads pages until the list grows at its end', () async {
+        rows = [
+          ...collabs('v', pageSize),
+          ...collabs('hidden', pageSize * 2),
+          ...collabs('w', 1),
+        ];
+        final bloc = await open();
+
+        await loadMore(bloc);
+
+        expect(bloc.state.videos.last.id, equals('w-0'));
+      });
+
+      test('counts only the pages without a video in a row', () async {
+        const run = ProfileTabPagination.maxEmptyPages - 1;
+        rows = [
+          ...collabs('v', pageSize),
+          ...collabs('hidden-a', pageSize * run),
+          ...collabs('w', pageSize),
+          ...collabs('hidden-b', pageSize * run),
+          ...collabs('x', 1),
+        ];
+        final bloc = await open();
+
+        await loadToEnd(bloc);
+
+        expect(bloc.state.videos.last.id, equals('x-0'));
+      });
+
+      group('of a server that gets no further', () {
+        late int requests;
+
+        /// Answers every offset with [videos] and says that more follow.
+        ///
+        /// It ends the list after 100 requests, so a loop fails its test
+        /// instead of hanging it.
+        void answerAlways(List<VideoEvent> videos) {
+          requests = 0;
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((call) async {
+            final offset = call.namedArguments[#offset] as int? ?? 0;
+            return _page(
+              videos,
+              nextOffset: ++requests < 100 ? offset + pageSize : null,
+            );
+          });
+        }
+
+        test('stops asking when the same page comes again', () async {
+          rows = collabs('v', pageSize);
+          answerAlways(rows);
+          final bloc = await open();
+
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(requests, equals(1 + ProfileTabPagination.maxEmptyPages));
+          expect(bloc.state.hasMoreContent, isFalse);
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('stops asking when no page has a video', () async {
+          answerAlways(const []);
+          final bloc = await open();
+
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(requests, equals(ProfileTabPagination.maxEmptyPages));
+          expect(bloc.state.hasMoreContent, isFalse);
+        });
+
+        test('keeps the videos from before the refresh', () async {
+          rows = collabs('v', pageSize * 2 + 5);
+          final bloc = await open();
+          await loadToEnd(bloc);
+          answerAlways(rows.take(pageSize).toList());
+
+          bloc.add(const ProfileCollabVideosFetchRequested());
+          await pumpEventQueue();
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(bloc.state.hasMoreContent, isFalse);
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('goes on after a refresh once the server does', () async {
+          rows = [...collabs('hidden', pageSize), ...collabs('v', 5)];
+          answerAlways(const []);
+          final bloc = await open();
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+          expect(bloc.state.hasMoreContent, isFalse);
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((call) async => answer(call));
+
+          bloc.add(const ProfileCollabVideosFetchRequested());
+          await pumpEventQueue();
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+        });
+      });
+
+      test('asks again when a refresh moves the list meanwhile', () async {
+        rows = collabs('v', pageSize * 2 + 5);
+        final bloc = await open();
+        final gate = Completer<void>();
+        var calls = 0;
+        when(
+          () => mockVideosRepository.getCollabVideos(
+            taggedPubkey: targetPubkey,
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((call) async {
+          final page = answer(call);
+          if (calls++ == 0) await gate.future;
+          return page;
+        });
+
+        bloc.add(const ProfileCollabVideosLoadMoreRequested());
+        await pumpEventQueue();
+        rows.insertAll(0, collabs('new', 1));
+        bloc.add(const ProfileCollabVideosFetchRequested());
+        await pumpEventQueue();
+        gate.complete();
+        await pumpEventQueue();
+        await loadToEnd(bloc);
+
+        expect(ids(bloc.state.videos), equals(ids(rows)));
+      });
+
+      test('finds a video the offset had passed after a refresh', () async {
+        rows = collabs('v', pageSize * 3);
+        final bloc = await open();
+        rows.removeAt(3);
+        await loadMore(bloc);
+        expect(ids(bloc.state.videos), isNot(contains('v-$pageSize')));
+
+        bloc.add(const ProfileCollabVideosFetchRequested());
+        await pumpEventQueue();
+        await loadToEnd(bloc);
+
+        expect(ids(bloc.state.videos), equals(ids(rows)));
+      });
+
+      group('of a list opened again', () {
+        test('skips nothing after a later collab was withdrawn', () async {
+          rows = collabs('v', pageSize * 3);
+          await loadMore(await open());
+          rows.removeAt(pageSize + 10);
+
+          final bloc = await open();
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('skips nothing if a page arrives before the refresh', () async {
+          rows = collabs('v', pageSize * 3);
+          await loadMore(await open());
+          rows.removeAt(5);
+          final gate = Completer<void>();
+          var calls = 0;
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((call) async {
+            if (calls++ == 0) await gate.future;
+            return answer(call);
+          });
+
+          final bloc = await open();
+          await loadMore(bloc);
+          final beforeRefresh = bloc.state;
+          gate.complete();
+          await pumpEventQueue();
+          await loadToEnd(bloc);
+
+          expect(beforeRefresh.isRefreshing, isTrue);
+          expect(
+            ids(beforeRefresh.videos),
+            contains('v-${pageSize * 2}'),
+          );
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('shows an edited collab once, at its new place', () async {
+          rows = collabs('v', pageSize * 2);
+          await loadToEnd(await open());
+          rows.insert(0, rows.removeAt(50).copyWith(id: 'edited'));
+
+          final bloc = await open();
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('goes on behind the part that was saved', () async {
+          rows = collabs('v', ProfileSnapshotWindow.maxItems + 60);
+          await loadToEnd(await open());
+
+          final bloc = await open();
+          expect(
+            bloc.state.videos,
+            hasLength(ProfileSnapshotWindow.maxItems),
+          );
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('skips nothing after collabs were withdrawn', () async {
+          rows = collabs('v', pageSize * 3);
+          await loadMore(await open());
+          rows.removeRange(3, 6);
+
+          final bloc = await open();
+          expect(bloc.state.videos, hasLength(pageSize * 2 - 3));
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('skips nothing after a video was deleted', () async {
+          rows = collabs('v', pageSize * 3);
+          await loadMore(await open());
+          final deleted = rows.removeAt(3);
+
+          final bloc = await open(deletedId: deleted.id);
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('skips nothing after hidden collabs show again', () async {
+          rows = [...collabs('hidden', 2), ...collabs('v', pageSize * 2)];
+          await open();
+          shownAgain = {'hidden-0', 'hidden-1'};
+
+          final bloc = await open();
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('shows new collabs once', () async {
+          rows = collabs('v', pageSize * 3);
+          await loadMore(await open());
+          rows = [...collabs('new', 3), ...rows];
+
+          final bloc = await open();
+          expect(bloc.state.videos, hasLength(pageSize * 2 + 3));
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('leaves no gap behind more than a page of new ones', () async {
+          rows = collabs('v', pageSize - 1);
+          await open();
+          rows = [...collabs('new', pageSize + 5), ...rows];
+
+          final bloc = await open();
+          expect(ids(bloc.state.videos), equals(ids(rows.take(pageSize))));
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('keeps what it held while the first page is hidden', () async {
+          rows = [...collabs('hidden', pageSize), ...collabs('v', 5)];
+          await loadToEnd(await open());
+
+          final bloc = await open();
+
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+        });
+
+        test('goes on if it was saved as finished', () async {
+          rows = collabs('v', pageSize * 2);
+          await cacheDao.write(
+            key: '$targetPubkey:profile_collab_videos',
+            payload: ProfileVideoOffsetSnapshot(
+              videos: rows.take(pageSize - 1).toList(),
+              nextOffset: null,
+              totalVideoCount: null,
+              hasMoreContent: false,
+            ).toJson(),
+          );
+
+          final bloc = await open();
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+      });
     });
   });
 }

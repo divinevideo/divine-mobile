@@ -10,6 +10,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/apps/apps_directory_screen.dart';
@@ -35,6 +36,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/share_sheet.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class _SettingsCategoryScaffold extends StatelessWidget {
@@ -53,12 +55,14 @@ class _SettingsCategoryScaffold extends StatelessWidget {
       showBackButton: true,
       onBackPressed: () => context.safePop(fallback: RoutePaths.settings),
     ),
-    backgroundColor: context.vineColors.background,
-    body: Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: SettingsSearchList(children: children),
+    backgroundColor: context.vineColors.nav,
+    body: RoundedContentPanel(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: SettingsSearchList(children: children),
+        ),
       ),
     ),
   );
@@ -149,6 +153,7 @@ class CreatingSettingsScreen extends ConsumerWidget {
             onTap: () => context.push(BlueskySettingsScreen.path),
           ),
         DivineSectionHeader(context.l10n.settingsCreatorToolsSection),
+        const YearInReviewEntryTile(),
         DivineListTile(
           icon: DivineIconName.trendUp,
           title: SettingsSearchItem.settingsCreatorAnalytics.title(

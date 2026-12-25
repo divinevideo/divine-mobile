@@ -755,11 +755,11 @@ void main() {
 
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
         expect(scaffold.backgroundColor, VineTheme.darkColors.nav);
-        final surface = tester.widget<ColoredBox>(
+        final surface = tester.widget<Material>(
           find
               .ancestor(
                 of: find.byType(ListView),
-                matching: find.byType(ColoredBox),
+                matching: find.byType(Material),
               )
               .first,
         );

@@ -74,7 +74,9 @@ class OthersFollowingBloc
   ///
   /// Delegates to [FollowRepository.watchOthersFollowingCached] for
   /// stale-while-revalidate: cached pubkeys are served immediately
-  /// ([isRefreshing] = true) while the live fetch runs.
+  /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
+  /// within its TTL ends the stream without a fetch, so [isRefreshing] is
+  /// cleared once the stream is done.
   Future<void> _onLoadRequested(
     OthersFollowingListLoadRequested event,
     Emitter<OthersFollowingState> emit,
@@ -121,6 +123,9 @@ class OthersFollowingBloc
           );
         },
       );
+      if (!emit.isDone && state.isRefreshing) {
+        emit(state.copyWith(isRefreshing: false));
+      }
     } catch (e, stackTrace) {
       Log.error(
         'Unexpected error loading following list for ${pubkeyForLogs(event.targetPubkey)}: $e',

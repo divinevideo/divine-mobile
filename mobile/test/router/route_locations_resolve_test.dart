@@ -50,12 +50,15 @@ final _locations = <String, List<String>>{
   'contentPreferences': [RoutePaths.contentPreferences],
   'createPeopleList': [RoutePaths.createPeopleList],
   'creatorAnalytics': [RoutePaths.creatorAnalytics],
+  'yearInReview': [RoutePaths.yearInReview],
+  'watchHistory': [RoutePaths.watchHistory],
   'crosspostingSettings': [RoutePaths.crosspostingSettings],
   'developerOptions': [RoutePaths.developerOptions],
   'discoverLists': [RoutePaths.discoverLists],
   'dmInboxTabsPrototype': [RoutePaths.dmInboxTabsPrototype],
   'emailVerification': [RoutePaths.emailVerification],
   'explore': [RoutePaths.explore],
+  'explorePopular': [RoutePaths.explorePopular],
   'findPeople': [RoutePaths.findPeople],
   'followedHashtags': [RoutePaths.followedHashtags],
   'followingNew': [RoutePaths.followingNew],
@@ -69,12 +72,11 @@ final _locations = <String, List<String>>{
   'libraryClips': [RoutePaths.libraryClips],
   'libraryClipsOnly': [RoutePaths.libraryClipsOnly],
   'libraryDrafts': [RoutePaths.libraryDrafts],
+  'librarySeriesGuide': [RoutePaths.librarySeriesGuide],
+  'libraryNewSeries': [RoutePaths.libraryNewSeries],
   'librarySounds': [RoutePaths.librarySounds],
   'messageRequests': [RoutePaths.messageRequests],
   'minorAccountReview': [RoutePaths.minorAccountReview],
-  'minorAccountReviewConsentRecord': [
-    RoutePaths.minorAccountReviewConsentRecord,
-  ],
   'minorAccountReviewWelcome': [RoutePaths.minorAccountReviewWelcome],
   'monetizationLinksSettings': [RoutePaths.monetizationLinksSettings],
   'nip05Settings': [RoutePaths.nip05Settings],
@@ -118,6 +120,12 @@ final _locations = <String, List<String>>{
   'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
   'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
+  'seriesAddEpisodesFor': [
+    RoutePaths.seriesAddEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
+  'seriesManageEpisodesFor': [
+    RoutePaths.seriesManageEpisodesFor(pubkey: _pubkeyHex, listId: _listId),
+  ],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -136,6 +144,8 @@ final _locations = <String, List<String>>{
   ],
   'followersForPubkey': [RoutePaths.followersForPubkey(_pubkeyHex)],
   'followingForPubkey': [RoutePaths.followingForPubkey(_pubkeyHex)],
+  'groupMembersForId': [RoutePaths.groupMembersForId(_conversationId)],
+  'renameGroupForId': [RoutePaths.renameGroupForId(_conversationId)],
   'hashtagForTag': [RoutePaths.hashtagForTag('music')],
   // Without an index this returns `notifications`, excluded below.
   'notificationsForIndex': [RoutePaths.notificationsForIndex(1)],
@@ -155,9 +165,11 @@ final _locations = <String, List<String>>{
   ],
   'profileForIndex': [RoutePaths.profileForIndex(_npub, 4)],
   'profileForNpub': [RoutePaths.profileForNpub(_npub)],
+  'profileVideoSearchFor': [RoutePaths.profileVideoSearchFor(_pubkeyHex)],
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
   ],
+  'profileUsernameFor': [RoutePaths.profileUsernameFor('alice')],
   'shortLinkForCode': [RoutePaths.shortLinkForCode('Abc12345')],
   'soundDetailForId': [RoutePaths.soundDetailForId(_eventId)],
   'subtitleEditorFor': [RoutePaths.subtitleEditorFor(_eventId)],
@@ -194,6 +206,8 @@ const _notLocations = {
   'collabRoom',
   'collabRoomPart',
   'creatorSeries',
+  'seriesAddEpisodes',
+  'seriesManageEpisodes',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.
@@ -205,8 +219,10 @@ const _notLocations = {
   'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
-  // A route pattern with an :npub placeholder; its builder is checked instead.
+  // Route patterns with placeholders; their builders are checked instead.
   'profileUnavailablePins',
+  'profileVideoSearch',
+  'profileUsername',
   // Alias route pattern; the complete shortLinkForCode location is checked above.
   'shortLink',
   // Web and Share addresses. No route is registered at them: the deep-link
@@ -220,6 +236,10 @@ const _notLocations = {
   // to welcome or the home feed, `notifications` to /notifications/0.
   'notifications',
   'root',
+  // Compile-time gated behind kZapWalletCompiled (ENABLE_ZAP_WALLET=true).
+  // Absent from the default route table so App Store / Play builds tree-shake
+  // the wallet feature out.
+  'wallet',
 };
 
 void main() {

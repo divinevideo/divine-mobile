@@ -31,6 +31,9 @@ class _StoreRelay extends Relay {
   /// When true, every `EOSE` carries the NIP-67 `finish` hint.
   bool sendsFinish = false;
 
+  /// When true, the first page warns that authorization withheld other rows.
+  bool firstPageAuthRestricted = false;
+
   /// When set, this relay serves events the way a local cache relay does,
   /// each one naming these relays as the ones it first came from.
   List<String>? cachedFrom;
@@ -130,7 +133,11 @@ class _StoreRelay extends Relay {
       await _deliver([
         'EOSE',
         subId,
-        if (sendsFinish) ['finish'],
+        if (sendsFinish || (firstPageAuthRestricted && requests.length == 1))
+          [
+            if (sendsFinish) 'finish',
+            if (firstPageAuthRestricted && requests.length == 1) 'auth',
+          ],
       ]);
     }
   }
@@ -246,6 +253,23 @@ void main() {
           ))!,
       ];
     }
+
+    test(
+      'nonempty auth history cannot be certified by a later finish',
+      () async {
+        final [withheldNewer, visibleOlder] = await eventsAt([150, 100]);
+        final relay = await addStore('wss://relay.example', [visibleOlder])
+          ..sendsFinish = true
+          ..firstPageAuthRestricted = true;
+
+        final result = await nostr.readAllEvents(_textNotes(), pageSize: 5);
+
+        expect(result.isComplete, isFalse);
+        expect(_idsOf(result.events), {visibleOlder.id});
+        expect(_idsOf(result.events), isNot(contains(withheldNewer.id)));
+        expect(_untilsOf(relay), [null]);
+      },
+    );
 
     group('with a relay that stops short of the page size without saying '
         'so', () {

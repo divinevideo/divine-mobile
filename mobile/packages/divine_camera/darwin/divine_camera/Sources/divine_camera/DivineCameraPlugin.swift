@@ -100,6 +100,14 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
     /// the main thread at plugin registration. Idempotent — safe to call
     /// once per process.
     private static func preWarmFrameworks() {
+        #if targetEnvironment(simulator)
+        // The iOS Simulator has no hardware camera, capture microphone, or
+        // hardware H.264 encoder to pre-warm. Running a throwaway 1080p
+        // AVAssetWriter + AVAudioSession.setCategory at utility QoS on a busy
+        // simulator can stall mediaserverd/VideoToolbox for over a minute,
+        // starving concurrent AVPlayer item preparation.
+        return
+        #else
         DispatchQueue.global(qos: .utility).async {
             #if os(iOS)
             // 1. AudioToolbox + AVAudioSession + mediaserverd XPC roundtrip.
@@ -158,6 +166,7 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
                 DivineCameraLog.shared.warning("VideoToolbox pre-warm failed: \(error.localizedDescription)", name: "DivineCamera.Prewarm")
             }
         }
+        #endif
     }
     
     @objc private func handleAutoStop(_ notification: Notification) {
@@ -176,8 +185,8 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         "initializeCamera", "disposeCamera", "switchCamera",
         "startRecording", "stopRecording", "pausePreview", "resumePreview",
         "setFlashMode", "setRemoteRecordControlEnabled",
-        "setVideoStabilizationMode", "setDualCameraEnabled", "setLowLightBoostEnabled",
-        "setAudioInput",
+        "setVideoStabilizationMode", "setDualCameraEnabled", "setSlowMotionFrameRate",
+        "setLowLightBoostEnabled", "setAudioInput",
     ]
 
     private static func logLifecycleCall(_ call: FlutterMethodCall) {
@@ -317,6 +326,10 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             let enabled = args["enabled"] as? Bool ?? false
             setDualCameraEnabled(enabled: enabled, result: result)
 
+        case "setSlowMotionFrameRate":
+            let frameRate = (call.arguments as? [String: Any])?["frameRate"] as? Int
+            setSlowMotionFrameRate(frameRate: frameRate, result: result)
+
         case "startRecording":
             let args = call.arguments as? [String: Any] ?? [:]
             let maxDurationMs = args["maxDurationMs"] as? Int
@@ -395,6 +408,16 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         cameraController?.onScreenFlashChanged = { [weak self] isActive in
             self?.methodChannel?.invokeMethod("onScreenFlashChanged", arguments: isActive)
         }
+
+        #if os(macOS)
+        guard !MacCameras.allowed().isEmpty else {
+            result(Self.cameraError(
+                "NO_ALLOWED_CAMERA",
+                "No built-in camera and no iPhone to record with"
+            ))
+            return
+        }
+        #endif
 
         cameraController?.initialize(lens: lens, videoQuality: videoQuality, enableScreenFlash: enableScreenFlash, mirrorFrontCameraOutput: mirrorFrontCameraOutput, enableAutoLensSwitch: enableAutoLensSwitch, preferUnprocessedAudio: preferUnprocessedAudio, videoStabilizationMode: videoStabilizationMode) { [weak self] state, error in
             DispatchQueue.main.async {
@@ -538,11 +561,37 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             exposureLocked: args["isExposureLocked"] as? Bool ?? false,
             focusLocked: args["isFocusLocked"] as? Bool ?? false,
             whiteBalanceLocked: args["isWhiteBalanceLocked"] as? Bool ?? false,
-            whiteBalanceMode: args["whiteBalanceMode"] as? String ?? CameraController.whiteBalanceAuto
+            whiteBalanceMode: args["whiteBalanceMode"] as? String ?? CameraController.whiteBalanceAuto,
+            manualExposure: args["manualExposure"] as? [String: Any],
+            manualFocus: args["manualFocus"] as? [String: Any],
+            manualWhiteBalance: args["manualWhiteBalance"] as? [String: Any]
         ))
     }
 
-    private func setDualCameraEnabled(enabled: Bool, result: @escaping FlutterResult) {
+    private func setSlowMotionFrameRate(frameRate: Int?, result: @escaping FlutterResult) {
+        guard let controller = cameraController else {
+            result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+            return
+        }
+
+        #if os(iOS)
+        // A format change reconfigures the session like a lens switch; see
+        // switchCamera.
+        volumeKeyHandler?.suppressTemporarily(forSeconds: 3.0)
+        #endif
+
+        controller.setSlowMotionFrameRate(frameRate) { state, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    result(Self.cameraError("SLOW_MOTION_ERROR", error))
+                } else {
+                    result(state)
+                }
+            }
+        }
+    }
+
+        private func setDualCameraEnabled(enabled: Bool, result: @escaping FlutterResult) {
         guard let controller = cameraController else {
             result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
             return

@@ -11,9 +11,11 @@ import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -91,14 +93,20 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
-  /// of effects on the beat come from, and the day its first clip was
-  /// recorded on, which a new date stamp shows.
+  /// of effects on the beat come from, and the day and time its first clip
+  /// was recorded at, which a new date stamp shows.
+  ///
+  /// The beats run through every clip, as the preview plays them, also past
+  /// where the export stops, and fall where the export's do before it (see
+  /// [VideoEditorBeatInput]). An outro is placed against where the export
+  /// stops and closes there.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final videoEnd = timelineMap.loopPoint;
+    final previewEnd = timelineMap.outputDuration;
+    final exportEnd = timelineMap.loopPoint;
     final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
@@ -107,16 +115,23 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
             : DateStampDefaults(
                 day: dateStampDayOf(recordedAt.toLocal()),
                 layout: _dateStampLayout,
+                secondOfDay: dateStampSecondOf(recordedAt.toLocal()),
               ),
         beatInput: VideoEditorBeatInput(
           parts: beatSourceFor(
             sounds: sounds,
             clips: clips,
-            videoEnd: videoEnd,
+            videoEnd: previewEnd,
           ),
-          videoEnd: videoEnd,
+          videoEnd: previewEnd,
+          exportParts: beatSourceFor(
+            sounds: sounds,
+            clips: clips,
+            videoEnd: exportEnd,
+          ),
+          exportEnd: exportEnd,
         ),
-        timelineEnd: timelineMap.outputToEditor(videoEnd),
+        timelineEnd: timelineMap.outputToEditor(exportEnd),
       ),
     );
     unawaited(_refreshBeats());
@@ -146,6 +161,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         onBeat: current?.onBeat ?? false,
         soundBand: current?.soundBand,
         clearSoundBand: current?.soundBand == null,
+        stopsFollowing: false,
         isSettingsOpen: false,
         isPickingFromPicture: false,
         startedPlayback: startedPlayback,
@@ -172,14 +188,17 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// settings as they share their structure (the circle's shape, say). The
   /// part of the sound the effect follows stays, as it says what the video
   /// does rather than how one effect looks; one that cannot follow the sound
-  /// ignores it.
+  /// ignores it. So does the object an edited effect's centre follows (see
+  /// [VideoEditorEffectsState.selectionCenterPath]), and with it where the
+  /// object was marked, which is where the centre stays should it stop
+  /// following (see [stopFollowing]).
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
     final sameLook = look != null && previous?.introOutroLook == look;
     final another = previous != null && previous != type && !sameLook;
     final EffectSettingValues settingValues = another
-        ? const {}
+        ? _markedCenterFor(type)
         : state.settingValues;
     final onBeat = !another && state.onBeat;
     if (previous != null && previous.introOutroLook == look) {
@@ -208,6 +227,25 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     unawaited(_refreshBeats());
   }
 
+  /// The `centerX` and `centerY` settings that put the centre where the
+  /// object the edited effect follows was marked, for [type] to start with;
+  /// empty when it follows nothing or [type] cannot follow it.
+  EffectSettingValues _markedCenterFor(EditorEffectType type) {
+    if (!type.canFollowObject || state.stopsFollowing) return const {};
+    final edited = state.applied
+        .where((e) => e.id == state.editingId)
+        .firstOrNull;
+    if (edited == null || edited.centerPath == null) return const {};
+    final stored = _storedSettingsOf(edited);
+    return Map.unmodifiable({
+      for (final key in const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+      ])
+        key: ?stored[key],
+    });
+  }
+
   /// Makes the picked effect fire on the beat, or play all through its window.
   ///
   /// It only applies to an effect that [EditorEffectType.supportsOnBeat], and
@@ -223,6 +261,14 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// It only applies to an effect that [EditorEffectType.canFollowSound].
   void setSoundBand(EffectSoundBand? band) {
     emit(state.copyWith(soundBand: band, clearSoundBand: band == null));
+  }
+
+  /// Stops the centre of the edited effect following the object it was
+  /// pinned to: it stays where its `centerX` and `centerY` settings put it,
+  /// the object's place on the frame it was marked on. See
+  /// [VideoEditorEffectsState.selectionCenterPath].
+  void stopFollowing() {
+    emit(state.copyWith(stopsFollowing: true));
   }
 
   /// Sets the intensity of the picked effect, clamped to 0..1.
@@ -294,13 +340,20 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Puts the settings of the picked effect in [group] back to their
-  /// defaults.
+  /// defaults. While its centre follows an object, where the centre sits
+  /// stays: it is where the object was marked, and where the centre stays
+  /// should it stop following (see [stopFollowing]).
   void resetSettings(EffectSettingGroup group) {
     final type = state.selectedType;
     if (type == null) return;
+    final follows = state.selectionCenterPath != null;
     final keys = {
       for (final setting in effectSettingsOf(type))
-        if (setting.group == group) setting.key,
+        if (setting.group == group &&
+            !(follows &&
+                (setting.key == EffectSettingKeys.centerX ||
+                    setting.key == EffectSettingKeys.centerY)))
+          setting.key,
     };
     emit(
       state.copyWith(
@@ -366,10 +419,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// an intro, an outro or one over the whole video is placed as a new one of
   /// that kind would be. A new effect with nothing picked adds nothing, and an
   /// edited one dialed down to no intensity is removed, except an intro or
-  /// outro, whose intensity shapes its look. A flashing effect replaces other
-  /// flashing effects in its window, and an effect that reads earlier frames
-  /// other such effects (see [withoutExclusiveOverlaps]); `replaced` names the
-  /// group whose effects it replaced, for the UI to explain.
+  /// outro, whose intensity shapes its look. An effect that reads earlier
+  /// frames replaces other such effects in its window (see
+  /// [withoutExclusiveOverlaps]); `replaced` names the group whose effects it
+  /// replaced, for the UI to explain.
   ///
   /// `used` is the effect this put on the video: a new effect's type, or the
   /// type an edited effect was switched to. It is `null` when nothing was
@@ -402,6 +455,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
           entry.soundBand == picked.soundBand &&
+          entry.centerPath == state.selectionCenterPath &&
           const DeepCollectionEquality().equals(
             settings,
             effectSettingValuesOf(entry.type, _paramsOf(entry)),
@@ -423,9 +477,13 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
               settings: settings,
             )
             .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
-            // A new window takes the mask as the selection previewed it,
-            // its motion still on the frames it was set on.
-            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask),
+            // A new window takes the mask and the centre's path as the
+            // selection previewed them, their motion still on the frames
+            // they were set on.
+            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask)
+            .withCenterPath(
+              keepsWindow ? state.selectionCenterPath : picked.centerPath,
+            ),
       );
     }
     if (committedId == null && picked != null) {
@@ -459,6 +517,32 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     );
   }
 
+  /// Closes the editor and returns the effects of [style], placed on this
+  /// video (see [EffectStyle.placedOn]), to commit to the history in place of
+  /// every committed effect.
+  ///
+  /// The picked effect, new or edited, is dropped, as [cancel] drops it.
+  List<EditorVideoEffect> applyStyle(EffectStyle style) {
+    final effects = List<EditorVideoEffect>.unmodifiable(
+      style.placedOn(
+        videoEnd: state.timelineEnd,
+        createId: _createId,
+        dateStamp: state.dateStamp,
+      ),
+    );
+    emit(
+      state.copyWith(
+        isEditing: false,
+        clearEditingId: true,
+        isSettingsOpen: false,
+        isPickingFromPicture: false,
+        applied: effects,
+      ),
+    );
+    unawaited(_refreshBeats());
+    return effects;
+  }
+
   /// The settings [effect] stores, as its type reads them: a custom effect's
   /// in its params, a built-in one's in its [VideoEffect.params].
   static EffectSettingValues _storedSettingsOf(EditorVideoEffect effect) {
@@ -490,10 +574,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       );
       return;
     }
-    if (!_beatResolver.hasRead(input.parts)) {
+    if (!_beatResolver.hasRead(input.partsToRead)) {
       emit(state.copyWith(beatStatus: VideoEditorBeatStatus.loading));
       try {
-        await _beatResolver.read(input.parts);
+        await _beatResolver.read(input.partsToRead);
       } on Exception catch (error, stackTrace) {
         Log.error(
           'Could not read the beats of the music',
@@ -514,13 +598,22 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       }
     }
     final current = state.beatInput;
-    if (current == null || !_beatResolver.hasRead(current.parts)) return;
+    if (current == null || !_beatResolver.hasRead(current.partsToRead)) {
+      return;
+    }
     emitIfOpen(
       state.copyWith(
-        beats: _beatResolver.beatsOnOutput(
-          current.parts,
-          videoEnd: current.videoEnd,
-        ),
+        beats: [
+          ..._beatResolver.beatsOnOutput(
+            current.exportParts,
+            videoEnd: current.exportEnd,
+          ),
+          for (final beat in _beatResolver.beatsOnOutput(
+            current.parts,
+            videoEnd: current.videoEnd,
+          ))
+            if (beat >= current.exportEnd) beat,
+        ],
         beatStatus: VideoEditorBeatStatus.ready,
       ),
     );

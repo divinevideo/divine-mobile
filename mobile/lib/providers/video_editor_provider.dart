@@ -30,6 +30,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
@@ -56,12 +58,15 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Debug-only escape hatch to exercise the "regenerate or post without
@@ -160,6 +165,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _challengeContext = context;
   }
 
+  /// The challenge the video is recorded for, or `null` when it is recorded
+  /// for none.
+  ChallengeRecordingContext? get challengeContext => _challengeContext;
+
   String? _draftId;
   String get draftId => _draftId ?? VideoEditorConstants.autoSaveId;
   set draftId(String? id) {
@@ -245,7 +254,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   bool get isAutosavedDraft => state.isAutosavedDraft;
 
   int _renderGeneration = 0;
+  int _seriesPickGeneration = 0;
   Future<void>? _activeRenderFuture;
+
+  /// The flash check of [_flashCheckVideo] while it runs; see
+  /// [_startFlashCheck].
+  Future<void>? _flashCheck;
+  EditorVideo? _flashCheckVideo;
 
   /// Whether Post details is waiting on the final render: set when a render
   /// is started for it, cleared when the user leaves it ([cancelRenderVideo])
@@ -445,6 +460,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final audioSharingEnabled = ref
         .read(audioSharingPreferenceServiceProvider)
         .isAudioSharingEnabled;
+    final stillStickerRender = state.stillStickers.isEmpty
+        ? null
+        : state.finalRenderedClip;
     state = VideoEditorProviderState(allowAudioReuse: audioSharingEnabled);
     _finalRenderAwaited = false;
     // A render still running belongs to the session this ends; its result
@@ -461,6 +479,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _challengeContext = null;
     if (!keepAutosavedDraft) {
       await removeAutosavedDraft();
+    }
+    // The editor keeps this render only for the current export. The usual
+    // reference check also protects it if an upload has taken ownership.
+    if (stillStickerRender != null) {
+      _deleteRenderedClipFiles(stillStickerRender);
     }
     // Started last, not first: the cleanup reference-checks each path against
     // the drafts table, so it has to run against the state this reset leaves
@@ -641,6 +664,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       description: resolved.description,
       tags: resolved.tags,
       captionTags: resolved.captionTags,
+      seriesTags: state.seriesTags.intersection(resolved.tags),
       metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
@@ -686,10 +710,91 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
+  /// Posts into [selection], as picked on the Series field, and fills in the
+  /// tags its creator set on the series for every new episode. The creator
+  /// can still add or remove any of them.
+  ///
+  /// The tags the previous pick filled in go first, so switching series does
+  /// not leave the other series' tags behind. The creator's own tags stay,
+  /// including one they typed as a hashtag after the series filled it in.
+  ///
+  /// Which tags a series filled in is not saved with a draft, so a restored
+  /// draft's tags all count as the creator's own: switching series after
+  /// reopening one keeps the first series' tags, as it does for a draft the
+  /// Library added to a series.
+  Future<void> pickSeries(VideoSeriesSelection? selection) async {
+    if (state.seriesSelection == selection) return;
+    final pick = ++_seriesPickGeneration;
+    final filled = state.inheritedOnlyTags;
+    setSeriesSelection(selection);
+    // Tags kept from the caption now belong to the creator, even if the
+    // next pick has no defaults or its lookup is still pending.
+    if (state.seriesTags.isNotEmpty) {
+      state = state.copyWith(seriesTags: const {});
+    }
+    if (filled.isNotEmpty) {
+      updateMetadata(tags: state.tags.difference(filled));
+    }
+
+    final readTags = ref.read(seriesTagsForPostProvider);
+    final seriesTags = switch (selection) {
+      null => const <String>[],
+      NewVideoSeries(:final tags) => tags,
+      final ExistingVideoSeries series =>
+        await readTags?.call(series) ?? const <String>[],
+    };
+    // Another pick, even of the same series, or a closed editor wins over a
+    // slow read.
+    if (!ref.mounted ||
+        pick != _seriesPickGeneration ||
+        state.seriesSelection != selection ||
+        seriesTags.isEmpty) {
+      return;
+    }
+    final before = state.tags;
+    updateMetadata(tags: {...before, ...seriesTags});
+    state = state.copyWith(seriesTags: state.tags.difference(before));
+  }
+
   /// Set NIP-32 content warning labels for the current video.
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set<ContentLabel>.of(labels));
     triggerAutosave();
+  }
+
+  /// Measures the published video being edited for rapid flashing beyond
+  /// WCAG 2.3.1 before allowing its flashing-lights warning to be removed.
+  ///
+  /// Stores the completed measurement in [VideoEditorProviderState.publishedFlashCheck]
+  /// so subsequent toggles and the save step reuse it. Returns `null` when
+  /// [isCancelled] turns true or the notifier is disposed while it runs.
+  /// Throws when the video has no playable URL or the check cannot run.
+  Future<ClipFlashCheck?> checkPublishedVideoFlashes({
+    bool Function()? isCancelled,
+  }) async {
+    final existing = state.publishedFlashCheck;
+    if (existing != null && existing.isCurrent) return existing;
+
+    final videoId = state.publishedVideoId;
+    final videoUrl = state.publishedVideoUrl;
+    if (videoUrl == null || videoUrl.isEmpty) {
+      throw StateError('Published video has no URL for flash check');
+    }
+
+    final service = ref.read(flashCheckServiceProvider);
+    bool cancelled() =>
+        !ref.mounted ||
+        state.publishedVideoId != videoId ||
+        state.publishedVideoUrl != videoUrl ||
+        (isCancelled?.call() ?? false);
+    final result = await service.checkPublishedVideo(
+      videoUrl: videoUrl,
+      cacheKey: videoId,
+      isCancelled: cancelled,
+    );
+    if (result == null || cancelled()) return null;
+    state = state.copyWith(publishedFlashCheck: result);
+    return result;
   }
 
   /// Set whether this post publishes its original audio as a reusable sound.
@@ -868,7 +973,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// [DivineVideoDraft.inspiredByVideo] from the sound's
   /// [AudioEvent.sourceVideoReference] if not already set, falling back to a
   /// single imported clip source when every provenance-bearing clip agrees.
-  DivineVideoDraft getActiveDraft({bool isAutosave = false, String? draftId}) {
+  ///
+  /// [forPublish] carries the render approved for the current post, including
+  /// any still sticker fallback. A draft saved for later renders its
+  /// animations again.
+  DivineVideoDraft getActiveDraft({
+    bool isAutosave = false,
+    bool forPublish = false,
+    String? draftId,
+  }) {
     // Read selected sound from local state. The recorder flow sets
     // [selectedSound]; the editor's "add music" flow instead appends reused
     // sounds as timeline tracks, so fall back to the first attributable track
@@ -890,6 +1003,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       );
     }
     inspiredByVideo ??= _attributionSourceFromClips();
+    final keepRender = forPublish || state.stillStickers.isEmpty;
 
     return DivineVideoDraft.create(
       id:
@@ -921,8 +1035,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clipSourceCredits: clipSourceCredits,
       selectedSound: selectedSound,
       contentWarning: ContentLabel.toCsv(state.contentWarnings),
-      finalRenderedClip: state.finalRenderedClip,
-      proofManifestJson: state.proofManifestJson,
+      finalRenderedClip: keepRender ? state.finalRenderedClip : null,
+      proofManifestJson: keepRender ? state.proofManifestJson : null,
       // Prefer the persisted cover so the selection survives a re-render that
       // resets finalRenderedClip's thumbnail to its default frame. When no
       // cover was picked, fall back to the rendered clip's own cover so the
@@ -964,6 +1078,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// This stores the serialized editing parameters from ProImageEditor,
   /// enabling restoration of all applied effects when reopening a draft.
   void updateEditorEditingParameters(CompleteParameters editingParameters) {
+    // The editor shows these stickers moving, so a visit to it takes back the
+    // choice to render them still.
+    if (state.stillStickers.isNotEmpty) {
+      state = state.copyWith(stillStickers: const {});
+      invalidateFinalRenderedClip();
+    }
     final old = state.editorEditingParameters;
     if (old != null) {
       final diffs = old.diff(editingParameters);
@@ -1559,6 +1679,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
+      // Nor which tags its series filled in; they stay as the creator's own.
+      seriesTags: const {},
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,
@@ -1834,6 +1956,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _finalRenderAwaited = true;
     if (state.finalRenderedClip != null) {
       setProcessing(false);
+      // A render restored from a draft may predate the flash check.
+      _startFlashCheck();
       return Future<void>.value();
     }
 
@@ -1861,6 +1985,18 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return renderFuture;
   }
 
+  /// Renders the video again with the still image of the animated stickers
+  /// that did not download, as the user chose.
+  Future<void> renderWithStillStickers() {
+    state = state.copyWith(
+      stillStickers: {
+        ...state.stillStickers,
+        for (final sticker in state.unavailableStickers) ?sticker.assetPath,
+      },
+    );
+    return startRenderVideo();
+  }
+
   Future<void> _runRenderVideo(int generation) async {
     // Capture the monitor and render inputs up front: a final render can settle
     // well after the user backs out (dispose cancels via cancelRenderVideo, but
@@ -1879,6 +2015,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       aspectRatio: clips.isEmpty ? null : clips.first.targetAspectRatio.name,
     );
     final editRevision = _editRevision;
+    final stillStickers = state.stillStickers;
+    final editorStateHistory = state.editorStateHistory;
+    final renderDraftId = draftId;
+    // Take the cover at the same moment as the other export inputs.
+    final coverTimestamp = state.customThumbnailPath == null
+        ? state.thumbnailTimestamp
+        : null;
 
     try {
       final renderParameters = _buildRenderParameters();
@@ -1889,27 +2032,31 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         ),
       );
 
+      // Only wait for preparation when there is a pending key or a still
+      // fallback to paint. Other renders are dispatched synchronously.
+      final renderClips = clips.any((clip) => clip.hasPendingCaptureChromaKey)
+          ? await trace.time(
+              .chromaBake,
+              () => bakePendingCapturedChromaKeys(
+                clips,
+                clipManager.bakeCapturedChromaKey,
+              ),
+            )
+          : clips;
+      final parameters = stillStickers.isEmpty
+          ? renderParameters
+          : await withStillStickerParameters(renderParameters, stillStickers);
+      // Back during preparation can cancel before there is a native task.
+      if (generation != _renderGeneration || !ref.mounted) {
+        trace.tagOutcome(.incomplete);
+        return;
+      }
       final result = await VideoEditorRenderService.renderVideoToClip(
-        // A take whose recorded key failed to bake is keyed now, never
-        // exported raw. Awaited only then: without one, the render must still
-        // be dispatched synchronously.
-        clips: clips.any((clip) => clip.hasPendingCaptureChromaKey)
-            ? await trace.time(
-                .chromaBake,
-                () => bakePendingCapturedChromaKeys(
-                  clips,
-                  clipManager.bakeCapturedChromaKey,
-                ),
-              )
-            : clips,
-        parameters: renderParameters,
-        editorStateHistory: state.editorStateHistory,
-        taskId: draftId,
-        // A picked cover whose image was dropped, as a switch between square
-        // and 9:16 does, is taken again at the same moment.
-        coverTimestamp: state.customThumbnailPath == null
-            ? state.thumbnailTimestamp
-            : null,
+        clips: renderClips,
+        parameters: parameters,
+        editorStateHistory: editorStateHistory,
+        taskId: renderDraftId,
+        coverTimestamp: coverTimestamp,
         recorder: trace,
       );
 
@@ -1976,6 +2123,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         finalRenderedClip: finalRenderedClip,
         proofManifestJson: proofManifestJson,
       );
+      _startFlashCheck();
       await autosaveChanges();
     } on VideoRenderFailedException catch (error) {
       // A newer render owns the processing flag now — leave it alone.
@@ -2002,6 +2150,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         isProcessing: false,
         renderFailed: true,
         renderFailureReason: error.reason,
+        unavailableStickers: error is StickersUnavailableException
+            ? error.stickers
+            : const [],
       );
     } catch (error, stackTrace) {
       // A newer render owns the processing flag now — leave it alone.
@@ -2081,9 +2232,16 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// the video — the render succeeded, only the content credential failed
   /// (#6058). Falls back to a full render if there is no rendered clip.
   Future<void> retryC2paSigning() {
+    // The failure that raised the prompt is usually a trust-anchor fetch that
+    // timed out against a cold server. Clear its failed memo before either the
+    // full-render fallback (e.g. a replacement render without a clip yet) or
+    // the in-place re-proof path.
+    C2paSigningService.forgetFailedSourceChecks();
+
     final clip = state.finalRenderedClip;
     // No rendered clip to re-sign (defensive: the prompt that calls this only
-    // appears once a clip exists) — fall back to a full render.
+    // appears once a clip exists, or a late clip proof cleared the render) —
+    // fall back to a full render.
     if (clip == null) return startRenderVideo();
 
     state = state.copyWith(isProcessing: true, c2paSigningFailed: false);
@@ -2134,6 +2292,60 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       );
       // The re-sign itself errored — offer the prompt again.
       state = state.copyWith(isProcessing: false, c2paSigningFailed: true);
+    }
+  }
+
+  /// Measures whether the final render flashes beyond WCAG 2.3.1 and keeps
+  /// the result on it, so the creator sees the flashing lights warning it
+  /// requires before posting.
+  ///
+  /// Runs in the background while the creator fills in the details, unless
+  /// the render already carries a current check or is being measured. A
+  /// newer render, an edit, a reset or disposal stops it. A failure is only
+  /// logged: publishing measures a render that has no check.
+  void _startFlashCheck() {
+    if (!ref.mounted) return;
+    final render = state.finalRenderedClip;
+    final video = render?.video;
+    if (render == null || video == null) return;
+    if (render.flashCheck?.isCurrent ?? false) return;
+    if (identical(_flashCheckVideo, video)) return;
+
+    final service = ref.read(flashCheckServiceProvider);
+    bool isStale() =>
+        !ref.mounted || !identical(state.finalRenderedClip?.video, video);
+    late final Future<void> future;
+    future = _runFlashCheck(service, video, isStale).whenComplete(() {
+      if (identical(_flashCheck, future)) {
+        _flashCheck = null;
+        _flashCheckVideo = null;
+      }
+    });
+    _flashCheck = future;
+    _flashCheckVideo = video;
+  }
+
+  Future<void> _runFlashCheck(
+    FlashCheckService service,
+    EditorVideo video,
+    bool Function() isStale,
+  ) async {
+    try {
+      final check = await service.check(video, isCancelled: isStale);
+      if (check == null || isStale()) return;
+      final render = state.finalRenderedClip!;
+      state = state.copyWith(
+        finalRenderedClip: render.copyWith(flashCheck: check),
+      );
+    } catch (error, stackTrace) {
+      Log.warning(
+        '⚡ Flash check of the final render failed; publishing measures '
+        'it again',
+        name: 'VideoEditorNotifier',
+        category: .video,
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -2213,8 +2425,6 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// * [StateError] if no rendered clip exists or the state is not
   ///   [VideoEditorProviderState.isValidToPost].
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time. Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2251,6 +2461,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
 
     await createRequestedSeries();
+    // A flash check still running is waited for rather than run again by
+    // publishing, which measures a render that has no check yet.
+    if (_flashCheck case final flashCheck?) await flashCheck;
     if (!context.mounted) return;
 
     Log.info(
@@ -2261,7 +2474,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
     await ref
         .read(videoPublishProvider.notifier)
-        .publishVideo(context, getActiveDraft());
+        .publishVideo(context, getActiveDraft(forPublish: true));
   }
 
   /// Creates the new series the post asks for, if any, then points the post
@@ -2271,20 +2484,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Throws:
   ///
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time, before anything is created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
-    // Null while series are off: a kept series is then not published, so it
-    // does not stand in the way of a post time.
-    if (createSeries == null || requested == null) return;
-    if (state.scheduledAt != null) {
-      throw const VideoSeriesScheduledException();
-    }
-    if (requested is! NewVideoSeries) return;
+    // Null while series are off: a kept series is then not published.
+    if (createSeries == null || requested is! NewVideoSeries) return;
     final created = await (_seriesCreation ??= createSeries(
       requested,
     ).whenComplete(() => _seriesCreation = null));

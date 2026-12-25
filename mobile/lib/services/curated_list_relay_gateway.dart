@@ -626,14 +626,17 @@ class CuratedListRelayGateway {
     required String ownerPubkey,
     required int Function() createdAt,
   }) async {
-    if (list.pubkey != ownerPubkey ||
+    // An empty relay read cannot tell a legacy placeholder from a signed
+    // description. Leave the edit queued until we know what to publish.
+    if (list.unresolvedDescription != null ||
+        list.pubkey != ownerPubkey ||
         currentAuthenticatedPubkey() != ownerPubkey) {
       return null;
     }
     final String content;
     final List<List<String>> tags;
     if (list.isPublic) {
-      content = list.description ?? 'Curated video list: ${list.name}';
+      content = list.description ?? '';
       tags = CuratedListConverter.toEventTags(list);
     } else {
       final sealed = await sealItemTags(list);

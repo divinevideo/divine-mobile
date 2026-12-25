@@ -38,6 +38,7 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
     this.sourceDetail,
     this.fromMessage = false,
     this.loopCounts,
+    this.clipIndex,
     @visibleForTesting DateTime Function()? clock,
     super.key,
   }) : _clock = clock ?? DateTime.now;
@@ -72,6 +73,16 @@ class DivineVideoMetricsTracker extends ConsumerStatefulWidget {
 
   /// Shared with the overlay; omitted by hosts without a public loop count.
   final VideoLoopsCubit? loopCounts;
+
+  /// The clip [video] is in a [controller] that plays several videos one
+  /// after another, or null when the controller plays [video] alone.
+  ///
+  /// Given one, only that clip's playback counts, measured from the clip's
+  /// own start and length: the player moving on to the next clip ends the
+  /// session's playing as a pause would, and never as a loop. Its playing
+  /// again from the start after it had played to its end is the loop, as when
+  /// a series of clips starts over.
+  final int? clipIndex;
   final DateTime Function() _clock;
 
   @override
@@ -143,6 +154,10 @@ class _DivineVideoMetricsTrackerState
 
   Duration? _lastPosition;
 
+  /// Whether [DivineVideoMetricsTracker.clipIndex]'s clip played to its end
+  /// since its last counted loop, so its coming back from the start is one.
+  bool _clipPlayedToEnd = false;
+
   /// Playback time of the session when the last wrap was counted.
   Duration _playedAtLastWrap = Duration.zero;
 
@@ -187,6 +202,10 @@ class _DivineVideoMetricsTrackerState
     final becameInactive = wasTracking && !_isTracking;
     final leftCurrentVideo = oldWidget.isActive && !widget.isActive;
     final becameActive = !wasTracking && _isTracking;
+
+    if (!videoChanged && !identical(oldWidget.video, widget.video)) {
+      widget.loopCounts?.syncVideo(widget.video);
+    }
 
     if (videoChanged) {
       _flushSegment(
@@ -263,12 +282,28 @@ class _DivineVideoMetricsTrackerState
     );
   }
 
-  void _handleState(DivineVideoPlayerState state) {
+  void _handleState(DivineVideoPlayerState playerState) {
     if (!_isTracking) return;
 
+    final clipIndex = widget.clipIndex;
+    final isOtherClip =
+        clipIndex != null && playerState.currentClipIndex != clipIndex;
+    // Another clip playing is this video paused.
+    final state = isOtherClip && playerState.isPlaying
+        ? playerState.copyWith(status: PlaybackStatus.paused)
+        : playerState;
     final now = widget._clock();
-    final position = state.position;
-    final duration = state.duration;
+    // Another clip's position and length are not this video's.
+    final position = clipIndex == null
+        ? state.position
+        : isOtherClip
+        ? Duration.zero
+        : state.clipPosition ?? state.position;
+    final duration = clipIndex == null
+        ? state.duration
+        : isOtherClip
+        ? Duration.zero
+        : state.clipDuration ?? Duration.zero;
     if (duration > Duration.zero) _lastKnownDuration = duration;
 
     if (state.isPlaying && !_isPlaying) {
@@ -310,21 +345,38 @@ class _DivineVideoMetricsTrackerState
     // one. Stop at the cap: the session credits no more, and a refreshed
     // server total may already include loops that reports credited from
     // watch time.
+    final lastPosition = _lastPosition;
+    final wrappedInPlace =
+        lastPosition != null &&
+        position < lastPosition &&
+        lastPosition.inMilliseconds > duration.inMilliseconds - 1000;
+    // A clip among others comes back only after they played, so it never
+    // wraps in place: it starts again with no position kept from before.
+    final cameBackToClip =
+        clipIndex != null &&
+        !isOtherClip &&
+        lastPosition == null &&
+        _clipPlayedToEnd;
     if (state.isPlaying &&
         _hasStartedPlayback &&
         _loopsFlushed < _maxCreditedLoops &&
         _wrapsTotal < _maxCreditedLoops &&
-        _lastPosition != null &&
-        position < _lastPosition! &&
+        (wrappedInPlace || cameBackToClip) &&
         position < const Duration(seconds: 1) &&
         duration > Duration.zero &&
-        _lastPosition!.inMilliseconds > duration.inMilliseconds - 1000 &&
         _isCountableWrap(now, duration)) {
       _wrapsTotal += 1;
       _playedAtLastWrap = _playedTime(now);
+      _clipPlayedToEnd = false;
       widget.loopCounts?.loopCompleted();
     }
-    if (state.isPlaying) _lastPosition = position;
+    if (state.isPlaying) {
+      _lastPosition = position;
+      if (duration > Duration.zero &&
+          position.inMilliseconds > duration.inMilliseconds - 1000) {
+        _clipPlayedToEnd = true;
+      }
+    }
   }
 
   /// Whether a wrap of a clip [duration] long counts as a loop. Every wrap of
@@ -420,7 +472,13 @@ class _DivineVideoMetricsTrackerState
     Duration? totalDuration = _lastKnownDuration;
     if (totalDuration == null) {
       try {
-        totalDuration = widget.controller?.state.duration;
+        final state = widget.controller?.state;
+        final clipIndex = widget.clipIndex;
+        totalDuration = clipIndex == null
+            ? state?.duration
+            : state?.currentClipIndex == clipIndex
+            ? state?.clipDuration
+            : null;
       } catch (_) {
         totalDuration = null;
       }
@@ -670,6 +728,7 @@ class _DivineVideoMetricsTrackerState
     _seenLoopsRecorded = 0;
     _seenWatchRecorded = Duration.zero;
     _lastPosition = null;
+    _clipPlayedToEnd = false;
     _playedAtLastWrap = Duration.zero;
     _lastKnownDuration = null;
   }

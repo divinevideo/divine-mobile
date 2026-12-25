@@ -1,8 +1,12 @@
 // ABOUTME: Regression tests for Relay pending-message replay on reconnect.
 // ABOUTME: Ensures failed replays are re-queued without corrupting iteration.
 
+import 'dart:convert';
+import 'dart:isolate';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:nostr_sdk/relay/relay_isolate.dart';
 
 class _RequeueingRelay extends Relay {
   _RequeueingRelay(
@@ -14,6 +18,7 @@ class _RequeueingRelay extends Relay {
   final List<dynamic> failedMessage;
   final List<List<dynamic>> sentMessages = [];
   final List<bool> skipReconnectValues = [];
+  Future<bool> Function(List<dynamic> message)? onSend;
 
   @override
   final bool connectionIsFresh;
@@ -33,6 +38,10 @@ class _RequeueingRelay extends Relay {
   }) async {
     sentMessages.add(List<dynamic>.from(message));
     skipReconnectValues.add(skipReconnect);
+
+    if (onSend != null) {
+      return onSend!(message);
+    }
 
     if (_messagesEqual(message, failedMessage)) {
       if (queueIfFailed) {
@@ -88,6 +97,29 @@ void main() {
         expect(relay.skipReconnectValues, everyElement(isTrue));
       },
     );
+
+    test('drops a revoked ScopedReadRequest from pendingMessages instead of '
+        'sending or re-queuing it', () async {
+      final scope = ReadScope();
+      final revoked = Subscription(
+        [
+          {
+            'kinds': [0],
+          },
+        ],
+        (_) {},
+        id: 'revoked-req',
+        readScope: scope,
+      );
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..pendingMessages.add(revoked.toJson());
+
+      scope.end();
+      await relay.onConnected(source: 'stateStream-reconnect');
+
+      expect(relay.sentMessages, isEmpty);
+      expect(relay.pendingMessages, isEmpty);
+    });
   });
 
   group('Relay saved-REQ re-issue on reconnect', () {
@@ -99,6 +131,90 @@ void main() {
       ],
       (_) {},
       id: id,
+    );
+
+    test('skips queries cancelled after reconnect captured them', () async {
+      final live = subscriptionWith('live');
+      final cancelled = subscriptionWith('cancelled');
+      final scope = ReadScope();
+      final revoked = Subscription(live.filters, (_) {}, readScope: scope);
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..saveQuery(live)
+        ..saveQuery(cancelled)
+        ..saveQuery(revoked);
+
+      final reconnect = relay.onConnected(source: 'stateStream-reconnect');
+      relay.discardQuery(cancelled.id);
+      scope.end();
+      await reconnect;
+
+      expect(relay.sentMessages, [live.toJson()]);
+      expect(relay.checkQuery(revoked.id), isFalse);
+    });
+
+    test(
+      'discards policy-revoked saved queries before and during reconnect replay',
+      () async {
+        var allowedBefore = true;
+        final beforeScope = ReadScope(canRead: () => allowedBefore);
+        final revokedBefore = Subscription(
+          subscriptionWith('before').filters,
+          (_) {},
+          id: 'before',
+          readScope: beforeScope,
+        );
+        var allowedMidSend = true;
+        final midSendScope = ReadScope(canRead: () => allowedMidSend);
+        final revokedMidSend = Subscription(
+          subscriptionWith('mid-send').filters,
+          (_) {},
+          id: 'mid-send',
+          readScope: midSendScope,
+        );
+        final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+          ..saveQuery(revokedBefore)
+          ..saveQuery(revokedMidSend)
+          ..onSend = (message) async {
+            if (message.first == 'REQ' && message[1] == revokedMidSend.id) {
+              allowedMidSend = false;
+              return true;
+            }
+            return true;
+          };
+
+        allowedBefore = false;
+        await relay.onConnected(source: 'stateStream-reconnect');
+
+        expect(relay.checkQuery(revokedBefore.id), isFalse);
+        expect(relay.checkQuery(revokedMidSend.id), isFalse);
+        expect(relay.sentMessages, [
+          revokedMidSend.toJson(),
+          ['CLOSE', revokedMidSend.id],
+        ]);
+      },
+    );
+
+    test(
+      'isolate dispatch accepts an active scoped query and skips a revoked query',
+      () async {
+        const url = 'wss://relay.example';
+        final messages = ReceivePort();
+        addTearDown(messages.close);
+        final relay = RelayIsolate(url, RelayStatus(url))
+          ..mainToSubSendPort = messages.sendPort;
+        final scope = ReadScope();
+        final query = Subscription(
+          subscriptionWith('profile').filters,
+          (_) {},
+          readScope: scope,
+        );
+
+        final firstMessage = messages.first;
+        expect(await relay.send(query.toJson()), isTrue);
+        expect(jsonDecode(await firstMessage as String), query.toJson());
+        scope.end();
+        expect(await relay.send(query.toJson()), isFalse);
+      },
     );
 
     test('re-issues saved subscriptions so a dropped socket does not leave the '
@@ -230,6 +346,20 @@ void main() {
       expect(relay.discardQuery(discarded.id), isTrue);
 
       expect(relay.pendingMessages, isEmpty);
+    });
+
+    test('checkAndCompleteQuery purges its queued REQ', () async {
+      final completed = subscriptionWith('author-page');
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..saveQuery(completed)
+        ..pendingMessages.add(completed.toJson());
+
+      expect(await relay.checkAndCompleteQuery(completed.id), isTrue);
+
+      expect(relay.pendingMessages, isEmpty);
+      expect(relay.sentMessages, [
+        ['CLOSE', completed.id],
+      ]);
     });
 
     test('an unsaved queued REQ remains eligible for replay', () async {

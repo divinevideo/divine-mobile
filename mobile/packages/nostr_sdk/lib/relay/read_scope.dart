@@ -2,6 +2,15 @@
 // ABOUTME: before their deadlines, when it stops (#9472).
 
 import 'dart:async';
+import 'dart:collection';
+
+/// A REQ whose owner must still allow the write when the socket is ready.
+/// Its list elements are the wire format, including on replay after reconnect.
+class ScopedReadRequest extends UnmodifiableListView<dynamic> {
+  ScopedReadRequest(super.source, this.scope);
+
+  final ReadScope scope;
+}
 
 /// The reads started inside [run], which their owner can end together, before
 /// their deadlines, with [end].
@@ -14,8 +23,11 @@ import 'dart:async';
 /// with a `CLOSE` to every relay it asked, and makes each read started in it
 /// later end before asking any relay.
 final class ReadScope {
+  ReadScope({bool Function()? canRead}) : _canRead = canRead;
+
   static final Object _zoneKey = Object();
 
+  final bool Function()? _canRead;
   final Set<void Function()> _onEnd = {};
   bool _ended = false;
 
@@ -24,6 +36,16 @@ final class ReadScope {
 
   /// Whether [end] has been called.
   bool get isEnded => _ended;
+
+  /// Whether the owner still permits a new socket write for this read.
+  bool get canRead {
+    if (_ended) return false;
+    try {
+      return _canRead?.call() ?? true;
+    } on Object {
+      return false;
+    }
+  }
 
   /// Runs [body] so the reads it starts belong to this scope.
   R run<R>(R Function() body) => runZoned(body, zoneValues: {_zoneKey: this});

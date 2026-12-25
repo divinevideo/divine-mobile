@@ -24,7 +24,9 @@ import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/screens/video_editor/video_clip_chroma_key_screen.dart';
 import 'package:openvine/screens/video_editor/video_clip_transform_screen.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_split_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/image_orientation.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/widgets/video_editor/clip_motion/video_editor_clip_motion_editor.dart';
@@ -498,6 +500,14 @@ class _TimelineClipControlsState extends State<TimelineClipControls> {
         'clip_placeholder_${DateTime.now().microsecondsSinceEpoch}.png',
       );
       await File(target).writeAsBytes(bytes, flush: true);
+      // Proven as a photo the camera took, so it can be signed as a capture
+      // before it is sent.
+      runDetached(
+        NativeProofModeService.recordCapturedPhoto(target),
+        'record the proof of a placeholder photo',
+        logName: 'TimelineClipControls',
+        category: LogCategory.video,
+      );
       return ClipPlaceholderImageFill(target);
     } catch (error, stackTrace) {
       Log.error(

@@ -8,8 +8,10 @@ import 'package:profile_repository/profile_repository.dart';
 ///
 /// `conclusive` is false when the read could not rule out a profile it never
 /// saw: a relay stayed silent or refused the REQ, none was connected, the
-/// read threw, or the pubkey is blocked. A null `profile` with `conclusive`
-/// true means the account has confirmably published no Kind 0.
+/// read threw, the pubkey is blocked, or a raw read found the account
+/// recorded as erased. A null `profile` with `conclusive` true means the
+/// account has confirmably published no Kind 0, or, outside a raw read, that
+/// it is recorded as erased.
 typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 
 /// The subset of [ProfileRepository] that reads profile data without ever
@@ -36,7 +38,8 @@ typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 ///
 /// **Do not widen this interface without re-checking that invariant.** The
 /// write-intent members (`cacheProfile`, `deleteCachedProfile`,
-/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`)
+/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`,
+/// `retryFailedPendingSave`)
 /// are deliberately absent too — they do not sign, but a caller reaching for
 /// them through the read handle is a design smell worth catching in review.
 /// `mobile/scripts/check_profile_read_write_split.sh` guards the indirect
@@ -103,6 +106,9 @@ abstract interface class ProfileReader {
   /// Use it where a missing profile and an unreadable one must be treated
   /// differently — for example a settings screen that loads a confirmed miss
   /// as the default but treats an unreadable profile as a failure.
+  ///
+  /// A raw read of an account recorded as erased is indeterminate: the relays
+  /// are not asked, so its miss proves nothing about the relay copy.
   Future<FreshProfileRead> readFreshProfile({
     required String pubkey,
     bool requireRawKind0,
@@ -137,6 +143,9 @@ abstract interface class ProfileReader {
   /// Empty or failed relay queries are not authoritative absence. This is
   /// true only for sources that explicitly report a missing Kind 0 profile.
   bool isConfirmedMissing(String pubkey);
+
+  /// Whether the account behind [pubkey] has requested NIP-62 deletion.
+  bool isVanished(String pubkey);
 
   /// Resolves many profiles at once, preferring the Drift cache.
   ///

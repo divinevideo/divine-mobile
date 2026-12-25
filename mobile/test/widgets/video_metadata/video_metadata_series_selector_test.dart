@@ -10,11 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
@@ -43,20 +46,31 @@ class _ListsState extends CuratedListsState {
   }
 }
 
-/// Keeps the editor's series as the field sets it.
+/// Keeps the editor's series and tags as the field sets them, and saves no
+/// draft.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial);
+  _EditorNotifier(this._initial, {this.tags = const {}, this.scheduledAt});
 
   final VideoSeriesSelection? _initial;
+  final Set<String> tags;
+  final DateTime? scheduledAt;
 
   @override
-  VideoEditorProviderState build() =>
-      VideoEditorProviderState(seriesSelection: _initial);
+  VideoEditorProviderState build() => VideoEditorProviderState(
+    seriesSelection: _initial,
+    tags: tags,
+    scheduledAt: scheduledAt,
+  );
 
   @override
   void setSeriesSelection(VideoSeriesSelection? selection) => state = state
       .copyWith(seriesSelection: selection, clearSeriesSelection: true)
       .copyWith(seriesSelection: selection);
+
+  @override
+  void triggerAutosave() {
+    // Intentional no-op: these tests read the editor's state, not its drafts.
+  }
 }
 
 void main() {
@@ -100,12 +114,18 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    Map<String, List<String>> seriesTags = const {},
+    Set<String> postTags = const {},
+    bool episodeTagsEnabled = false,
+    DateTime? scheduledAt,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       testMaterialApp(
         additionalOverrides: [
+          isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+              .overrideWithValue(episodeTagsEnabled),
           authServiceProvider.overrideWithValue(
             createMockAuthService(currentPublicKeyHex: owner),
           ),
@@ -115,7 +135,16 @@ void main() {
           myListsWithThumbnailsProvider.overrideWith(
             (ref) async => const <CuratedList>[],
           ),
-          videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          videoEditorProvider.overrideWith(
+            () => _EditorNotifier(
+              current,
+              tags: postTags,
+              scheduledAt: scheduledAt,
+            ),
+          ),
+          seriesTagsForPostProvider.overrideWithValue(
+            (series) async => seriesTags[series.coordinate] ?? const [],
+          ),
         ],
         home: const Scaffold(body: VideoMetadataSeriesSelector()),
       ),
@@ -182,6 +211,57 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
+        );
+      });
+    });
+
+    group('for a post with a post time', () {
+      final scheduledAt = DateTime.utc(2030, 1, 1, 9);
+
+      testWidgets('names the series without an episode number', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+
+        expect(find.text('Meet the neighbors'), findsOneWidget);
+      });
+
+      testWidgets('lists the series without the episode the post would '
+          'be', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(12)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(31)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('lists a new series without an episode number', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: const NewVideoSeries(name: 'Road trip'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        // The row's line and the button below the list.
+        expect(find.text(l10n.videoSeriesNewSeries), findsNWidgets(2));
+        expect(
+          find.textContaining(l10n.videoSeriesPickerBecomesEpisode('1')),
+          findsNothing,
         );
       });
     });
@@ -254,6 +334,29 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Shower thoughts', '32')),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('fills in the tags the series gives its episodes', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          episodeTagsEnabled: true,
+          seriesTags: {
+            '30005:$owner:thoughts': ['showerthoughts', 'comedy'],
+          },
+        );
+        await openSheet(tester);
+
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          container.read(videoEditorProvider).tags,
+          {'showerthoughts', 'comedy'},
         );
       });
 
@@ -372,6 +475,54 @@ void main() {
         expect(find.bySemanticsLabel(l10n.commonClose), findsNothing);
       });
 
+      /// Raises a keyboard over the lower half of [screen], the surface
+      /// pumpField laid the app out on, and returns where its top edge sits.
+      /// The surface is not tester.view's size, so the keyboard is measured
+      /// on the surface rather than on the view.
+      Future<double> raiseKeyboard(WidgetTester tester, Size screen) async {
+        final keyboard = screen.height / 2;
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboard * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        return screen.height - keyboard;
+      }
+
+      testWidgets('keeps the name field above the keyboard', (tester) async {
+        const screen = Size(400, 870);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        await openForm(tester);
+
+        final keyboardTop = await raiseKeyboard(tester, screen);
+
+        expect(
+          tester.getBottomLeft(field(l10n.videoSeriesNameLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
+      testWidgets('scrolls the field being typed in above the keyboard', (
+        tester,
+      ) async {
+        // On a small phone the description field sits partly under the
+        // keyboard even with the sheet at its largest size.
+        const screen = Size(360, 640);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        await openForm(tester);
+        final keyboardTop = await raiseKeyboard(tester, screen);
+
+        await tester.tap(field(l10n.listDescriptionLabel));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getBottomLeft(field(l10n.listDescriptionLabel)).dy,
+          lessThanOrEqualTo(keyboardTop),
+        );
+      });
+
       testWidgets('goes back to the series with the pick unchanged', (
         tester,
       ) async {
@@ -475,6 +626,69 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('prefills only the inherited tag also in the caption', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          episodeTagsEnabled: true,
+          seriesTags: {
+            '30005:$owner:thoughts': ['travel', 'comedy'],
+          },
+        );
+        final notifier = container.read(videoEditorProvider.notifier);
+        await notifier.pickSeries(
+          ExistingVideoSeries('30005:$owner:thoughts', name: 'Shower thoughts'),
+        );
+        notifier.updateMetadata(description: 'Day one #travel');
+        await tester.pumpAndSettle();
+        expect(container.read(videoEditorProvider).tags, {'travel', 'comedy'});
+
+        await openSheet(tester);
+        await openForm(tester);
+        expect(find.text('travel'), findsOneWidget);
+        expect(find.text('comedy'), findsNothing);
+      });
+
+      testWidgets('does not prefill episode tags by default', (tester) async {
+        final container = await pumpField(tester, postTags: {'travel'});
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(field(l10n.videoSeriesEpisodeTagsLabel), findsNothing);
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(seriesOf(container), const NewVideoSeries(name: 'Road trip'));
+      });
+
+      testWidgets("starts a new series' episode tags with the post's own", (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          postTags: {'travel'},
+          episodeTagsEnabled: true,
+        );
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(field(l10n.videoSeriesEpisodeTagsLabel), findsOneWidget);
+        expect(find.text('travel'), findsOneWidget);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Road trip', tags: ['travel']),
         );
       });
 

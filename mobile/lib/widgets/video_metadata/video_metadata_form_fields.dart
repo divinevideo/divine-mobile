@@ -6,6 +6,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_audio_sharing_section.dart';
@@ -35,7 +36,6 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
     this.enableInspiredBy = true,
     this.enableAudioReuse = true,
     this.enableVideoReply = true,
-    this.enableCaptionMentionAutocomplete = true,
   });
 
   final bool enableIdeas;
@@ -43,20 +43,18 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; replies and Together posts hide it too, and so does a series
-  /// (#8105).
+  /// video; replies and Together posts hide it too.
   final bool enableSchedule;
 
-  /// Whether the "Series" tile is offered, behind [FeatureFlag.videoSeries].
+  /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
   /// Off when editing a published video; replies and Together posts hide it
-  /// too, and so does a post time (#8105).
+  /// too (#8105).
   final bool enableSeries;
   final bool enableContentWarning;
   final bool enableCollaborators;
   final bool enableInspiredBy;
   final bool enableAudioReuse;
   final bool enableVideoReply;
-  final bool enableCaptionMentionAutocomplete;
 
   @override
   ConsumerState<VideoMetadataFormFields> createState() =>
@@ -173,32 +171,11 @@ class _VideoMetadataFormFieldsState
     // They are not episodes of a series either.
     final isStandalonePost =
         !isReply && ref.watch(collabRoomPostProvider) == null;
-    // A series and a post time are not offered together: an episode is
-    // added to its series when it goes out, and a scheduled post is signed
-    // long before that (#8105). While series are off, a series the draft
-    // kept is not published, so it does not take the post time away. A draft
-    // that holds both, set while series were off, shows both, so either can
-    // be cleared: publishing refuses the pair.
-    final seriesEnabled = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.videoSeries),
-    );
-    final hasSeries =
-        seriesEnabled &&
-        ref.watch(
-          videoEditorProvider.select((state) => state.seriesSelection != null),
-        );
-    final hasPostTime = ref.watch(
-      videoEditorProvider.select((state) => state.scheduledAt != null),
-    );
-    final showSchedule =
-        widget.enableSchedule &&
-        isStandalonePost &&
-        (hasPostTime || !hasSeries);
+    final showSchedule = widget.enableSchedule && isStandalonePost;
     final showSeries =
         widget.enableSeries &&
         isStandalonePost &&
-        seriesEnabled &&
-        (hasSeries || !hasPostTime);
+        ref.watch(canPostIntoSeriesProvider);
 
     return Padding(
       padding: const .symmetric(horizontal: 16),
@@ -233,8 +210,6 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
-              enableMentionAutocomplete:
-                  widget.enableCaptionMentionAutocomplete,
             ),
           ),
 

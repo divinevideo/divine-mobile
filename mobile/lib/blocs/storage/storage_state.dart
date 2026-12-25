@@ -64,6 +64,22 @@ enum StorageRecordingsStatus {
   failure,
 }
 
+/// Lifecycle of emptying the trash of every account on this device.
+enum StorageTrashStatus {
+  /// Nothing in flight.
+  idle,
+
+  /// Deleting the trashed clips and re-measuring.
+  emptying,
+
+  /// Finished; see [StorageState.freedBytes]. Distinct from [idle] so the UI
+  /// can confirm the result once.
+  emptied,
+
+  /// Emptying failed. The usage was still re-measured.
+  failure,
+}
+
 /// Lifecycle of the clip-library audit section.
 enum StorageLibraryStatus {
   /// Not scanned yet.
@@ -138,6 +154,8 @@ class StorageState extends Equatable {
     this.freeUpStatus = StorageFreeUpStatus.idle,
     this.freedBytes = 0,
     this.recordingsStatus = StorageRecordingsStatus.idle,
+    this.trashStatus = StorageTrashStatus.idle,
+    this.trashUsage = ClipTrashUsage.empty,
     this.libraryStatus = StorageLibraryStatus.idle,
     this.brokenClips = const [],
     this.recoveryStatus = StorageRecoveryStatus.idle,
@@ -183,8 +201,14 @@ class StorageState extends Equatable {
   /// Lifecycle of "Free up space".
   final StorageFreeUpStatus freeUpStatus;
 
-  /// Bytes the last "Free up space" released.
+  /// Bytes the last "Free up space" or emptied trash released.
   final int freedBytes;
+
+  /// Whether "Free up space" or emptying the trash is running. Only one of
+  /// them runs at a time, so each reports what it freed itself.
+  bool get isFreeingSpace =>
+      freeUpStatus == StorageFreeUpStatus.freeing ||
+      trashStatus == StorageTrashStatus.emptying;
 
   /// Whether both the caches and the documents directory have been measured,
   /// successfully or not.
@@ -209,6 +233,13 @@ class StorageState extends Equatable {
 
   /// Lifecycle of removing the unclaimed camera recordings.
   final StorageRecordingsStatus recordingsStatus;
+
+  /// Lifecycle of emptying the trash.
+  final StorageTrashStatus trashStatus;
+
+  /// What the trash of every account on this device holds. Its bytes are part
+  /// of [keptBytes].
+  final ClipTrashUsage trashUsage;
 
   /// Lifecycle of the clip-library audit section.
   final StorageLibraryStatus libraryStatus;
@@ -241,6 +272,8 @@ class StorageState extends Equatable {
     StorageFreeUpStatus? freeUpStatus,
     int? freedBytes,
     StorageRecordingsStatus? recordingsStatus,
+    StorageTrashStatus? trashStatus,
+    ClipTrashUsage? trashUsage,
     StorageLibraryStatus? libraryStatus,
     List<DivineVideoClip>? brokenClips,
     StorageRecoveryStatus? recoveryStatus,
@@ -261,6 +294,8 @@ class StorageState extends Equatable {
       freeUpStatus: freeUpStatus ?? this.freeUpStatus,
       freedBytes: freedBytes ?? this.freedBytes,
       recordingsStatus: recordingsStatus ?? this.recordingsStatus,
+      trashStatus: trashStatus ?? this.trashStatus,
+      trashUsage: trashUsage ?? this.trashUsage,
       libraryStatus: libraryStatus ?? this.libraryStatus,
       brokenClips: brokenClips ?? this.brokenClips,
       recoveryStatus: recoveryStatus ?? this.recoveryStatus,
@@ -284,6 +319,8 @@ class StorageState extends Equatable {
     freeUpStatus,
     freedBytes,
     recordingsStatus,
+    trashStatus,
+    trashUsage,
     libraryStatus,
     brokenClips,
     recoveryStatus,

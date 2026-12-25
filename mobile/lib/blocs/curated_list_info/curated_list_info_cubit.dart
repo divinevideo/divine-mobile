@@ -39,6 +39,9 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
        _openingOwnerPubkey = currentOwnerPubkey(),
        _listOwnerPubkey = existingList?.pubkey,
        _listId = existingList?.authorScopedId,
+       _writesDescription =
+           existingList?.localEditDraft?.desired.description !=
+           existingList?.localEditDraft?.baseline.description,
        _video = videoEventId == null
            ? null
            : CuratedListVideo(eventId: videoEventId, address: videoAddress),
@@ -46,6 +49,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
          CuratedListInfoState(
            name: _initialName(existingList),
            description: _initialDescription(existingList),
+           episodeTags: _initialEpisodeTags(existingList),
+           episodeTagsBaseline: existingList?.tags ?? const [],
            isPublic:
                (existingList?.localEditDraft?.desired ??
                        existingList?.publicationTarget)
@@ -65,8 +70,25 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            permissionDraftPending:
                existingList?.hasPendingPermissionDraft ?? false,
            recoveryReadOnly: resolveService()?.recoveryNeedsRepair ?? false,
+           episodes: _episodesOf(existingList),
+           savedCoverEpisode: _coverOf(existingList),
+           hasSavedChosenCover: _hasChosenCover(existingList),
+           isSeries: existingList?.isSeries ?? false,
          ),
        );
+
+  static List<String> _episodesOf(CuratedList? list) =>
+      list == null || !list.isSeries
+      ? const []
+      : List.unmodifiable({...list.seriesEpisodes});
+
+  static String? _coverOf(CuratedList? list) =>
+      list == null || !list.isSeries ? null : list.coverEpisode;
+
+  static bool _hasChosenCover(CuratedList? list) =>
+      list != null &&
+      list.hasChosenCover &&
+      list.coverEpisode == list.thumbnailEventId;
 
   static String _initialName(CuratedList? list) {
     final draft = list?.localEditDraft;
@@ -83,6 +105,17 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         : list?.description ?? '';
   }
 
+  static List<String> _initialEpisodeTags(CuratedList? list) {
+    final draft = list?.localEditDraft;
+    return draft != null &&
+            !const ListEquality<String>().equals(
+              draft.desired.tags,
+              draft.baseline.tags,
+            )
+        ? draft.desired.tags
+        : list?.tags ?? const [];
+  }
+
   final CuratedListService? Function() _resolveService;
   final String? Function() _currentOwnerPubkey;
   final String? _openingOwnerPubkey;
@@ -90,12 +123,19 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
   // The local coordinate is author-qualified; the model retains its raw d-tag.
   final String? _listId;
 
+  /// The author-scoped id of the list being edited, or null for a new one.
+  String? get listId => _listId;
+
   bool get isSessionCurrent =>
       _openingOwnerPubkey != null &&
       _openingOwnerPubkey.isNotEmpty &&
       _currentOwnerPubkey() == _openingOwnerPubkey;
 
   final CuratedListVideo? _video;
+
+  // The signed revision can arrive after this sheet opens. A blank field
+  // from an older cache must not clear a description the user never edited.
+  bool _writesDescription;
 
   /// Refreshes saved delivery and permissions without replacing unsaved edits.
   ///
@@ -147,7 +187,14 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       );
     }
     final target = list.localEditDraft?.desired ?? list.publicationTarget;
+    final episodes = _episodesOf(list);
     return state.copyWith(
+      // The same episodes keep the list their videos were read for.
+      episodes: const ListEquality<String>().equals(episodes, state.episodes)
+          ? null
+          : episodes,
+      savedCoverEpisode: _coverOf(list),
+      hasSavedChosenCover: _hasChosenCover(list),
       // Later background delivery settles a failed retry, but cannot settle an
       // unrelated failed Save or claim that its unsaved values were stored.
       status:
@@ -168,6 +215,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       permissionRecoveryPending: list.hasPendingPermissionRecovery,
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
+      isSeries: list.isSeries,
     );
   }
 
@@ -184,11 +232,21 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
   void descriptionChanged(String description) {
     _refreshRecoveryHold();
     if (!state.canEdit) return;
+    _writesDescription = true;
     emitIfOpen(
       state.copyWith(
         description: description,
         status: CuratedListInfoStatus.editing,
       ),
+    );
+  }
+
+  /// Records the tags a series' new episodes start with.
+  void episodeTagsChanged(List<String> tags) {
+    _refreshRecoveryHold();
+    if (!state.canEdit || !state.isSeries) return;
+    emitIfOpen(
+      state.copyWith(episodeTags: tags, status: CuratedListInfoStatus.editing),
     );
   }
 
@@ -200,6 +258,18 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       state.copyWith(
         isPublic: isPublic,
         visibilityEdited: true,
+        status: CuratedListInfoStatus.editing,
+      ),
+    );
+  }
+
+  /// Records the episode at [episode] as the series' cover.
+  void coverPicked({required String episode}) {
+    _refreshRecoveryHold();
+    if (!state.canEdit || !state.episodes.contains(episode)) return;
+    emitIfOpen(
+      state.copyWith(
+        pickedCover: episode,
         status: CuratedListInfoStatus.editing,
       ),
     );
@@ -218,6 +288,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     required Set<String> picked,
     String? viewerPubkey,
   }) {
+    // TODO(#8198): No screen calls this while video lists hide collaborators
+    // (#10501). Kept so the collaboration work can let owners choose them.
     _refreshRecoveryHold();
     if (!state.canEdit || isClosed || !isSessionCurrent) return;
     final baseline = state.collaboratorsEdited
@@ -291,6 +363,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       emitIfOpen(state.copyWith(status: CuratedListInfoStatus.failure));
       return;
     }
+    _writesDescription = false;
     emitIfOpen(
       _withSavedState(
         list,
@@ -299,11 +372,14 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       ).copyWith(
         name: list.name,
         description: list.description ?? '',
+        episodeTags: list.tags,
+        episodeTagsBaseline: list.tags,
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
         visibilityEdited: false,
         collaboratorsEdited: false,
         confirmDiscardDraft: false,
+        clearPickedCover: true,
       ),
     );
   }
@@ -377,9 +453,11 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
     final name = state.name.trim();
     final description = state.description.trim();
+    final episodeTags = state.episodeTags;
     final isPublic = state.isPublic;
     final collaborators = state.savedCollaboratorPubkeys;
     final visibilityWillChange = state.visibilityWillChange;
+    final cover = state.coverToSave;
     final service = _resolveService();
     final listId = _listId;
 
@@ -469,7 +547,20 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       final update = service.updateListWithResult(
         listId: listId,
         name: name,
-        description: description,
+        description: _writesDescription ? description : null,
+        // A chosen cover publishes no image: clients that read only a list's
+        // image would show the episode's thumbnail without its warnings. An
+        // empty one clears any image the series published before.
+        imageUrl: cover == null ? null : '',
+        thumbnailEventId: cover,
+        tags:
+            state.isSeries &&
+                !const ListEquality<String>().equals(
+                  episodeTags,
+                  state.episodeTagsBaseline,
+                )
+            ? episodeTags
+            : null,
         isPublic: visibilityWillChange ? isPublic : null,
         isCollaborative: writesCollaborators ? collaborators.isNotEmpty : null,
         allowedCollaborators: writesCollaborators ? collaborators : null,

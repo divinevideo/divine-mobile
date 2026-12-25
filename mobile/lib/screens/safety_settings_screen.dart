@@ -19,7 +19,9 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// Page: bridges the moderation services and repositories into
@@ -87,8 +89,27 @@ class SafetySettingsScreen extends ConsumerWidget {
         );
         return cubit;
       },
-      child: const SafetySettingsView(),
+      child: const _AgeVerificationRefresher(child: SafetySettingsView()),
     );
+  }
+}
+
+/// Keeps the age-verification toggle current while the screen is open.
+///
+/// Sits above the list, so the toggle stays current while scrolled away.
+class _AgeVerificationRefresher extends ConsumerWidget {
+  const _AgeVerificationRefresher({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    void refresh(Object? _, Object? _) =>
+        context.read<SafetySettingsCubit>().refreshAgeVerification();
+    ref
+      ..listen(protectedMinorClearanceProvider, refresh)
+      ..listen(adultContentVerificationVersionProvider, refresh);
+    return child;
   }
 }
 
@@ -105,40 +126,42 @@ class SafetySettingsView extends StatelessWidget {
         showBackButton: true,
         onBackPressed: context.pop,
       ),
-      backgroundColor: context.vineColors.background,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
-            builder: (context, state) {
-              if (state.status == SafetySettingsStatus.loading) {
-                return const Center(child: BrandedLoadingIndicator(size: 60));
-              }
-              return SettingsSearchList(
-                children: [
-                  DivineSectionHeader(
-                    context.l10n.safetySettingsAgeVerification,
-                  ),
-                  const _AgeVerificationTile(),
-                  const SizedBox(height: 8),
-                  const _DivineHostedOnlyTile(),
-                  const _VerifiedOnlyTile(),
-                  DivineSectionHeader(context.l10n.safetySettingsModeration),
-                  const _DivineProviderTile(),
-                  const _PeopleIFollowProviderTile(),
-                  const _CustomLabelersSection(),
-                  const _BlurDmVideoPreviewsTile(),
-                  SettingsSearchTarget(
-                    id: SettingsSearchItem.safetySettingsBlockedUsers.name,
-                    child: DivineSectionHeader(
-                      context.l10n.safetySettingsBlockedUsers,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: BlocBuilder<SafetySettingsCubit, SafetySettingsState>(
+              builder: (context, state) {
+                if (state.status == SafetySettingsStatus.loading) {
+                  return const Center(child: BrandedLoadingIndicator(size: 60));
+                }
+                return SettingsSearchList(
+                  children: [
+                    DivineSectionHeader(
+                      context.l10n.safetySettingsAgeVerification,
                     ),
-                  ),
-                  const _BlockedUsersSection(),
-                ],
-              );
-            },
+                    const _AgeVerificationTile(),
+                    const SizedBox(height: 8),
+                    const _DivineHostedOnlyTile(),
+                    const _VerifiedOnlyTile(),
+                    DivineSectionHeader(context.l10n.safetySettingsModeration),
+                    const _DivineProviderTile(),
+                    const _PeopleIFollowProviderTile(),
+                    const _CustomLabelersSection(),
+                    const _BlurDmVideoPreviewsTile(),
+                    SettingsSearchTarget(
+                      id: SettingsSearchItem.safetySettingsBlockedUsers.name,
+                      child: DivineSectionHeader(
+                        context.l10n.safetySettingsBlockedUsers,
+                      ),
+                    ),
+                    const _BlockedUsersSection(),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -157,20 +180,94 @@ class _AgeVerificationTile extends StatelessWidget {
     final isLocked = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAdultContentLocked,
     );
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
-      child: DivineCheckboxTile(
-        title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
-          context.l10n,
+    final isAwaitingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAwaitingAccountStatus,
+    );
+    final isManagedOnWeb = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isAgeVerificationManagedOnWeb,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSearchTarget(
+          id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
+          // One node, announced when the account's status arrives, since Try
+          // again, which had focus, goes away then. Merged here because the
+          // tile's own merge sits below the live-region flag.
+          child: MergeSemantics(
+            child: Semantics(
+              liveRegion: true,
+              child: DivineCheckboxTile(
+                title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
+                  context.l10n,
+                ),
+                // While the status is unknown the box reads unticked even for
+                // someone who ticked it, so say why rather than "required".
+                subtitle: isLocked
+                    ? context.l10n.safetySettingsAgeLockedForMinor
+                    : isAwaitingAccountStatus
+                    ? context.l10n.safetySettingsAgeAccountNotConfirmed
+                    : usesWebOnlyNsfwControls
+                    ? context.l10n.safetySettingsAgeRequiredWebNsfw
+                    : context.l10n.safetySettingsAgeRequired,
+                value: !isLocked && isAgeVerified,
+                onChanged: isLocked || isAwaitingAccountStatus || isManagedOnWeb
+                    ? null
+                    : (value) => context
+                          .read<SafetySettingsCubit>()
+                          .setAgeVerified(value),
+              ),
+            ),
+          ),
         ),
-        subtitle: isLocked
-            ? context.l10n.safetySettingsAgeLockedForMinor
-            : context.l10n.safetySettingsAgeRequired,
-        value: !isLocked && isAgeVerified,
-        onChanged: isLocked
-            ? null
-            : (value) =>
-                  context.read<SafetySettingsCubit>().setAgeVerified(value),
+        // Never shown to a protected minor: the service reports a known
+        // minor as not awaiting.
+        if (isAwaitingAccountStatus) const _AccountStatusTryAgain(),
+      ],
+    );
+  }
+}
+
+/// Asks Keycast again for the account's status, under the 18+ row while that
+/// status is unknown. The scheduled checks stop after a few minutes, until the
+/// app next comes back to the foreground.
+class _AccountStatusTryAgain extends StatelessWidget {
+  const _AccountStatusTryAgain();
+
+  Future<void> _tryAgain(BuildContext context) async {
+    final cubit = context.read<SafetySettingsCubit>();
+    final messenger = ScaffoldMessenger.of(context);
+    final noAnswer = context.l10n.safetySettingsAgeCheckFailed;
+    final stillUnknown = await cubit.checkAccountStatus();
+    if (!stillUnknown || !messenger.mounted) return;
+    messenger.showSnackBar(DivineSnackbarContainer.snackBar(noAnswer));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isCheckingAccountStatus = context.select(
+      (SafetySettingsCubit cubit) => cubit.state.isCheckingAccountStatus,
+    );
+    // The label changes while it runs, so a screen reader hears what is
+    // happening rather than only that the button is dimmed.
+    final label = isCheckingAccountStatus
+        ? context.l10n.safetySettingsAgeCheckInProgress
+        : context.l10n.safetySettingsAgeCheckTryAgain;
+    return Padding(
+      // Lines the button text up with the row text: the link button pads its
+      // label by its own 4 px halo plus 16 px.
+      padding: const EdgeInsetsDirectional.only(start: 40),
+      child: DivineButton(
+        label: label,
+        // Repeats the visible label because a DivineButton, at any size, only
+        // reports a button role and an enabled state when it is given one.
+        // Here, without it, the label and tap also merge into the list item
+        // around the 18+ row.
+        semanticLabel: label,
+        type: DivineButtonType.link,
+        size: DivineButtonSize.small,
+        isLoading: isCheckingAccountStatus,
+        onPressed: () => _tryAgain(context),
       ),
     );
   }
@@ -301,24 +398,15 @@ class _CustomLabelersSection extends StatelessWidget {
         ...customLabelers.map((pubkey) => _CustomLabelerTile(pubkey: pubkey)),
         SettingsSearchTarget(
           id: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.name,
-          child: ListTile(
+          child: DivineListItem(
+            title: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle
+                .title(
+                  context.l10n,
+                ),
+            subtitle: context.l10n.safetySettingsAddCustomLabelerListSubtitle,
             leading: DivineIcon(
               icon: DivineIconName.plus,
               color: context.vineColors.disabled,
-            ),
-            title: Text(
-              SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.title(
-                context.l10n,
-              ),
-              style: VineTheme.bodyLargeFont(
-                color: context.vineColors.primaryText,
-              ),
-            ),
-            subtitle: Text(
-              context.l10n.safetySettingsAddCustomLabelerListSubtitle,
-              style: VineTheme.bodyMediumFont(
-                color: context.vineColors.secondaryText,
-              ),
             ),
             onTap: () => _showAddLabelerDialog(context),
           ),

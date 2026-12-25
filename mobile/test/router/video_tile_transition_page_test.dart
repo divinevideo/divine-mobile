@@ -14,8 +14,9 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_transition_tar
 const _screenSize = Size(400, 800);
 const _tileRect = Rect.fromLTWH(20, 100, 120, 180);
 
-/// Where the player letterboxes the square test video.
-const _landing = Rect.fromLTWH(0, 200, 400, 400);
+/// Where the player letterboxes the square test video: a quarter of the way
+/// up from center, at `feedLetterboxAlignment`.
+const _landing = Rect.fromLTWH(0, 150, 400, 400);
 
 /// A point on the strip along the leading edge, where the platform's own
 /// back swipe would start.

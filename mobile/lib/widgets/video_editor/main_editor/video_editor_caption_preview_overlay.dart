@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/widgets/fitted_caption_pill.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 
@@ -18,6 +19,9 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dar
 /// it doesn't sit over the layer the user is transforming (matching the rest
 /// of the editor UI). The active cue tracks the fine-grained play time that
 /// drives the burned layers, so it stays in step with playback.
+///
+/// While the captions editor is open it shows the captions being edited, from
+/// [VideoEditorScope.liveCaptionTrackNotifier], instead of the committed ones.
 class VideoEditorCaptionPreviewOverlay extends StatelessWidget {
   /// Creates the preview overlay.
   const VideoEditorCaptionPreviewOverlay({super.key});
@@ -27,26 +31,102 @@ class VideoEditorCaptionPreviewOverlay extends StatelessWidget {
     final hiddenForInteraction = context.select(
       (VideoEditorMainBloc b) => b.state.isLayerInteractionActive,
     );
+    if (hiddenForInteraction) return const SizedBox.shrink();
 
-    final scope = VideoEditorScope.of(context);
+    final liveTrack = VideoEditorScope.of(context).liveCaptionTrackNotifier;
+    if (liveTrack == null) return const _CommittedCuePill();
+    return ValueListenableBuilder<CaptionTrack?>(
+      valueListenable: liveTrack,
+      builder: (context, track, _) => switch (track) {
+        null => const _CommittedCuePill(),
+        CaptionTrack(burnIn: true) => const SizedBox.shrink(),
+        CaptionTrack(:final cues) => _PositionedCuePill(
+          cues: [
+            for (final cue in cues)
+              (start: cue.start, end: cue.end, text: cue.text),
+          ],
+        ),
+      },
+    );
+  }
+}
+
+/// When a cue shows and what it says.
+typedef _PillCue = ({Duration start, Duration end, String text});
+
+/// The pill for the captions in the editor's history.
+class _CommittedCuePill extends StatelessWidget {
+  const _CommittedCuePill();
+
+  @override
+  Widget build(BuildContext context) {
     // Read from the overlay bloc (not the editor's state manager directly) so
     // the pill hides reactively the instant burn-in is toggled, rather than
     // waiting for the next scroll-driven rebuild.
     final burnIn = context.select(
       (TimelineOverlayBloc b) => b.state.captionsBurnIn,
     );
-
-    if (hiddenForInteraction || burnIn) return const SizedBox.shrink();
+    if (burnIn) return const SizedBox.shrink();
 
     final items = context.select((TimelineOverlayBloc b) => b.state.items);
+    return _PositionedCuePill(
+      cues: [
+        // Without a layer: a caption item with one is burned in.
+        for (final item in items)
+          if (item.type == TimelineOverlayType.captions && item.layer == null)
+            (start: item.startTime, end: item.endTime, text: item.label),
+      ],
+    );
+  }
+}
 
+/// The pill inside the video, which the canvas centers below the status bar.
+class _PositionedCuePill extends StatelessWidget {
+  const _PositionedCuePill({required this.cues});
+
+  final List<_PillCue> cues;
+
+  /// The width of a phone's feed, where the pill has its natural size.
+  static const double _feedWidth = 390;
+
+  /// The smallest the pill gets beside that, so it stays readable on the
+  /// narrow video above the editor's panels.
+  static const _minScale = 0.7;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = VideoEditorScope.of(context);
     return Positioned.fill(
       child: IgnorePointer(
-        child: Padding(
-          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 48),
-          child: _ActiveCuePill(
-            items: items,
-            playTime: scope.playTimeNotifier,
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: AspectRatio(
+              aspectRatio:
+                  scope.targetClipAspectRatio ?? scope.originalClipAspectRatio,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final video = constraints.biggest;
+                  if (video.isEmpty) return const SizedBox.shrink();
+                  final scale = (video.width / _feedWidth).clamp(
+                    _minScale,
+                    1.0,
+                  );
+                  return FittedBox(
+                    child: SizedBox.fromSize(
+                      size: video / scale,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+                        child: _ActiveCuePill(
+                          cues: cues,
+                          playTime: scope.playTimeNotifier,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
@@ -60,9 +140,9 @@ class VideoEditorCaptionPreviewOverlay extends StatelessWidget {
 /// for seconds, so this listens to it directly and rebuilds only when the
 /// active cue text actually changes — not once per frame.
 class _ActiveCuePill extends StatefulWidget {
-  const _ActiveCuePill({required this.items, required this.playTime});
+  const _ActiveCuePill({required this.cues, required this.playTime});
 
-  final List<TimelineOverlayItem> items;
+  final List<_PillCue> cues;
   final ValueListenable<Duration> playTime;
 
   @override
@@ -109,7 +189,7 @@ class _ActiveCuePillState extends State<_ActiveCuePill> {
     final position = finePosition == Duration.zero
         ? context.read<VideoEditorMainBloc>().state.currentPosition
         : finePosition;
-    return _activeCueText(widget.items, position);
+    return _activeCueText(widget.cues, position);
   }
 
   @override
@@ -125,16 +205,10 @@ class _ActiveCuePillState extends State<_ActiveCuePill> {
     );
   }
 
-  /// The text of the CC-overlay cue (layer-less caption item) active at
-  /// [position], or `null` when none is.
-  String? _activeCueText(List<TimelineOverlayItem> items, Duration position) {
-    for (final item in items) {
-      if (item.type == TimelineOverlayType.captions &&
-          item.layer == null &&
-          position >= item.startTime &&
-          position <= item.endTime) {
-        return item.label;
-      }
+  /// The text of the cue active at [position], or `null` when none is.
+  String? _activeCueText(List<_PillCue> cues, Duration position) {
+    for (final cue in cues) {
+      if (position >= cue.start && position <= cue.end) return cue.text;
     }
     return null;
   }

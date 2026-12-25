@@ -16,6 +16,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/utils/blossom_blob_hash.dart';
+import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -139,7 +140,9 @@ Future<void> retryAgeRestrictedPooledVideo({
           if (context.mounted) _showVideoUnavailable(context);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
         // A remote signer timed out — distinct from a verify failure, since the
         // remedy is checking the connection rather than re-verifying.
@@ -150,21 +153,31 @@ Future<void> retryAgeRestrictedPooledVideo({
         );
         _showSignerUnreachable(context);
       case ViewerAuthBlockedByPreference():
+        if (usesWebOnlyNsfwControls) return;
         // The viewer is verified but adult content is switched off in their
         // Content Filters (the default). Offer the jump to that screen instead
         // of implying verification failed. Unawaited so the "Verify age"
         // spinner clears as the sheet opens rather than when it closes.
         unawaited(_promptAdultContentHidden(context));
+      case ViewerAuthAccountStatusUnknown():
+        Log.warning(
+          'Age-gated playback still waiting on the account status for event '
+          '${video.id}',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        _showVerifyAgeFailed(context);
       case ViewerAuthUnavailable():
-        // Unavailable covers both a deliberate decline (stay silent) and an
-        // accept-then-no-header case (surface feedback). Distinguish the two by
-        // the persisted verification flag so an auth failure isn't silent.
-        final accepted = ref
-            .read(ageVerificationServiceProvider)
-            .isAdultContentVerified;
-        if (accepted) {
+        // Unavailable covers a deliberate decline and a protected minor (both
+        // stay silent) and an accept-then-no-header case. It can also arrive
+        // while the account's status is unknown, if checking it failed or the
+        // account changed meanwhile. Surface feedback for all but the decline
+        // and the minor, so none of the others is a silent no-op.
+        final ageVerification = ref.read(ageVerificationServiceProvider);
+        if (ageVerification.isAdultContentVerified ||
+            ageVerification.isAwaitingAccountStatus) {
           Log.warning(
-            'Age-gated playback auth unavailable after verification for '
+            'Age-gated playback auth unavailable for '
             'event ${video.id}',
             name: _logName,
             category: LogCategory.video,
@@ -231,9 +244,12 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
           playbackStatusCubit.report(video.id, PlaybackStatus.unavailable);
           return;
         }
-        playbackStatusCubit.report(video.id, PlaybackStatus.ready);
+        playbackStatusCubit
+          ..markViewerAuthAuthorized(video.id)
+          ..report(video.id, PlaybackStatus.ready);
       case ViewerAuthSignerUnreachable():
       case ViewerAuthBlockedByPreference():
+      case ViewerAuthAccountStatusUnknown():
       case ViewerAuthUnavailable():
         break;
     }

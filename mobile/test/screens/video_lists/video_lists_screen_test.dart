@@ -19,6 +19,7 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/screens/video_lists/video_lists_screen.dart';
 import 'package:openvine/screens/video_lists/video_lists_view.dart';
+import 'package:openvine/widgets/curated_list_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_lists_cubit.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -59,13 +60,14 @@ void main() {
         (_) async => ListsHoldingVideo(lists: [_list('a')], isComplete: true),
       );
       when(
-        () => repository.resolveListThumbnails(
+        () => repository.resolveListCovers(
           any(),
-          maxThumbnails: any(named: 'maxThumbnails'),
         ),
       ).thenAnswer(
-        (invocation) async =>
-            invocation.positionalArguments.single as List<CuratedList>,
+        (invocation) async => (
+          lists: invocation.positionalArguments.single as List<CuratedList>,
+          covers: const <String, VideoEvent>{},
+        ),
       );
     });
 
@@ -215,6 +217,49 @@ void main() {
           expect(find.text('List $id'), findsOneWidget);
         }
         expect(find.text(l10n.videoListsIncomplete), findsNothing);
+      });
+
+      testWidgets('each row with the cover video read for it', (tester) async {
+        final list = _list('a');
+        final cover = VideoEvent(
+          id: _eventId,
+          pubkey: _creator,
+          createdAt: 1778000000,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          eventKind: 34236,
+          addressableDTag: 'clip',
+          thumbnailUrl: 'https://example.com/clip.jpg',
+        );
+        when(() => cubit.state).thenReturn(
+          VideoListsState(
+            lists: [list],
+            covers: {curatedListCoverKey(list)!: cover},
+            isLoading: false,
+          ),
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              curatedListThumbnailFilterProvider.overrideWith(
+                (_) =>
+                    (_) => false,
+              ),
+            ],
+            home: BlocProvider<VideoListsCubit>.value(
+              value: cubit,
+              child: const VideoListsView(videoRouteId: _eventId),
+            ),
+          ),
+        );
+
+        expect(
+          tester
+              .widget<CuratedListRow>(find.byType(CuratedListRow))
+              .coverEpisode,
+          same(cover),
+        );
       });
 
       testWidgets('a note under the lists when there may be more', (

@@ -135,7 +135,7 @@ void main() {
         addTearDown(flags.dispose);
         await flags.setFlag(FeatureFlag.clientSeenFiltering, true);
         final seen = _MockSeenVideosService();
-        when(seen.initializeForFeed).thenAnswer((_) async {});
+        when(() => seen.initializeForFeed(any())).thenAnswer((_) async {});
         final watchedId = '1' * 64;
         final freshId = '2' * 64;
         when(

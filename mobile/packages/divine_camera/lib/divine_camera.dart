@@ -20,8 +20,12 @@ import 'package:flutter/widgets.dart';
 
 // Export models for external use
 export 'src/models/camera_audio_input.dart';
+export 'src/models/camera_error_code.dart';
 export 'src/models/camera_lens.dart';
 export 'src/models/camera_lens_metadata.dart';
+export 'src/models/camera_manual_exposure.dart';
+export 'src/models/camera_manual_focus.dart';
+export 'src/models/camera_manual_white_balance.dart';
 export 'src/models/camera_picture_capabilities.dart';
 export 'src/models/camera_picture_settings.dart';
 export 'src/models/camera_state.dart';
@@ -216,7 +220,8 @@ class DivineCamera {
   /// Returns true if successful.
   ///
   /// A tap on the preview overrides a held focus and exposure, so a
-  /// successful call releases the focus and exposure locks.
+  /// successful call releases the focus and exposure locks and puts manual
+  /// focus and exposure back on auto.
   Future<bool> setFocusPoint(Offset offset) async {
     if (!_state.isFocusPointSupported) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
@@ -233,7 +238,8 @@ class DivineCamera {
   /// way as [setFocusPoint].
   /// Returns true if successful.
   ///
-  /// A successful call releases the exposure lock, like [setFocusPoint].
+  /// A successful call releases the exposure lock and puts manual exposure
+  /// back on auto, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
     final success = await _platform.setExposurePoint(
@@ -245,12 +251,15 @@ class DivineCamera {
     return success;
   }
 
-  /// Mirrors the locks the platform dropped when a metering point was set.
+  /// Mirrors the locks and manual values the platform dropped when a
+  /// metering point was set.
   void _releaseLocks({required bool focus, required bool exposure}) {
     final settings = _state.pictureSettings;
     final released = settings.copyWith(
       isFocusLocked: focus ? false : null,
       isExposureLocked: exposure ? false : null,
+      clearManualFocus: focus,
+      clearManualExposure: exposure,
     );
     if (released == settings) return;
     _state = _state.copyWith(pictureSettings: released);
@@ -281,7 +290,8 @@ class DivineCamera {
   /// For example, when recording ends or camera switches.
   /// Returns true if successful.
   ///
-  /// A successful call also releases the focus and exposure locks.
+  /// A successful call also releases the focus and exposure locks and puts
+  /// manual focus and exposure back on auto.
   Future<bool> cancelFocusAndMetering() async {
     final success = await _platform.cancelFocusAndMetering();
     if (success) {
@@ -370,10 +380,12 @@ class DivineCamera {
   }
 
   /// Applies exposure compensation, the exposure, focus and white balance
-  /// locks, and the white balance mode.
+  /// locks, the white balance mode, and the manual exposure, focus and white
+  /// balance.
   ///
   /// The platform clamps what the active camera cannot do
-  /// ([CameraState.pictureCapabilities]), so read the applied values from
+  /// ([CameraState.pictureCapabilities]), and fills in a manual value left
+  /// unset with what the camera metered, so read the applied values from
   /// [CameraState.pictureSettings] afterwards. They are
   /// re-applied after every bind and reset when the camera flips between
   /// front and back. A camera that has just opened or changed lens meters its
@@ -496,6 +508,43 @@ class DivineCamera {
     try {
       _state = await _platform.setDualCameraEnabled(enabled: enabled);
       return _state.isDualCameraEnabled == enabled;
+    } finally {
+      _state = _state.copyWith(isSwitchingCamera: false);
+      _notifyStateChanged();
+    }
+  }
+
+  /// Turns slow motion on at [frameRate], or off when it is null.
+  ///
+  /// While on, every take records at [frameRate] without sound and is saved
+  /// slowed to 30 fps, so 60 plays at half speed and 120 at a quarter.
+  /// [VideoRecordingResult.duration] is the slowed length, and so is the
+  /// `maxDuration` of [startRecording].
+  ///
+  /// The session is rebuilt, so the preview holds its last frame meanwhile,
+  /// like during a lens switch.
+  ///
+  /// Returns true when the requested state is in effect. Returns false for a
+  /// rate missing from [slowMotionFrameRates], while dual-camera capture is
+  /// on, while recording, and while a lens switch is in flight.
+  Future<bool> setSlowMotionFrameRate(int? frameRate) async {
+    if (frameRate == _state.slowMotionFrameRate) return true;
+    if (_state.isRecording ||
+        _state.isSwitchingCamera ||
+        (frameRate != null &&
+            (_state.isDualCameraEnabled ||
+                !_state.slowMotionFrameRates.contains(frameRate)))) {
+      return false;
+    }
+
+    _state = _state.copyWith(isSwitchingCamera: true);
+    _notifyStateChanged();
+
+    // Reset the flag in `finally` for the same reason as [switchCamera]: a
+    // thrown rebuild must not strand `isSwitchingCamera` true.
+    try {
+      _state = await _platform.setSlowMotionFrameRate(frameRate);
+      return _state.slowMotionFrameRate == frameRate;
     } finally {
       _state = _state.copyWith(isSwitchingCamera: false);
       _notifyStateChanged();
@@ -708,6 +757,13 @@ class DivineCamera {
 
   /// The second camera while dual-camera capture is on, null otherwise.
   SecondaryCameraState? get secondaryCamera => _state.secondaryCamera;
+
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  List<int> get slowMotionFrameRates => _state.slowMotionFrameRates;
+
+  /// The frame rate slow motion records at, or null when it is off.
+  int? get slowMotionFrameRate => _state.slowMotionFrameRate;
 
   /// The currently active camera lens (front or back).
   DivineCameraLens get lens => _state.lens;

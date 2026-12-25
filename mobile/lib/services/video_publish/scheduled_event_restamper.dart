@@ -3,6 +3,7 @@
 // ABOUTME: upload or the tag builders (#3538).
 
 import 'package:nostr_sdk/event.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 
 /// The unsigned body of a scheduled event moved to a new publish time.
 typedef RestampedScheduledEvent = ({String content, List<List<String>> tags});
@@ -12,7 +13,8 @@ typedef RestampedScheduledEvent = ({String content, List<List<String>> tags});
 /// from [expireAfterSecs] (dropped when null). Both are rewritten where they
 /// stand, because tag order is part of the event id: a restamp to the time
 /// [source] already has rebuilds it exactly, so the caller can tell that
-/// no-op from a real move by the signed id. Any other time mints a new id.
+/// no-op from a real move by the signed id. Any other time mints a new id, and
+/// so does dropping the PGP proof an earlier app version signed into [source].
 RestampedScheduledEvent restampScheduledEvent(
   Event source, {
   required int createdAt,
@@ -25,7 +27,7 @@ RestampedScheduledEvent restampScheduledEvent(
   var wrotePublishedAt = false;
   var wroteExpiration = false;
   final tags = <List<String>>[];
-  for (final tag in source.tags) {
+  for (final tag in withoutPgpProof(source.tags)) {
     if (tag.isEmpty) continue;
     switch (tag[0]) {
       case 'published_at':

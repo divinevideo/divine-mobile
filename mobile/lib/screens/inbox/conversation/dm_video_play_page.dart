@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,9 +15,14 @@ import 'package:openvine/blocs/dm/video_playback/dm_video_playback_cubit.dart';
 import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/permissions_providers.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_clip_save_scope.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/recap_share_cache.dart';
+import 'package:openvine/utils/share_position_origin.dart';
+import 'package:openvine/utils/share_sheet.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Plays a received encrypted video DM.
@@ -98,26 +104,48 @@ class DmVideoPlayView extends StatelessWidget {
     final status = context.select(
       (DmVideoPlaybackCubit cubit) => cubit.state.status,
     );
+    // The Linux share sheet cannot accept files.
+    final canShareRecap =
+        defaultTargetPlatform != TargetPlatform.linux &&
+        context.read<DmVideoPlaybackCubit>().isCreatorRecap;
     return BlocListener<DmVideoPlaybackCubit, DmVideoPlaybackState>(
       listenWhen: (previous, current) =>
           previous.saveStatus != current.saveStatus,
       listener: _onSaveStatus,
       child: Scaffold(
         backgroundColor: VineTheme.backgroundColor,
-        appBar: AppBar(
-          backgroundColor: VineTheme.transparent,
-          foregroundColor: VineTheme.whiteText,
-          actions: [
+        // The video runs up under the bar, whose buttons float over it as in
+        // the fullscreen feed.
+        extendBodyBehindAppBar: true,
+        appBar: DiVineAppBar(
+          title: '',
+          showBackButton: true,
+          backgroundMode: DiVineAppBarBackgroundMode.transparent,
+          forceMaterialTransparency: true,
+          systemOverlayStyle: VineTheme.statusBarStyle,
+          expandLeadingHitArea: true,
+          style: DiVineAppBarStyle.overMediaStyle.copyWith(
+            horizontalPadding: 12,
+            leadingWidth: 72,
+          ),
+          customActions: [
+            if (status == DmVideoPlaybackStatus.ready && canShareRecap)
+              const _ShareRecapButton(),
             if (status == DmVideoPlaybackStatus.ready)
               _SaveButton(canAddToClips: canAddToClips),
           ],
         ),
-        body: Center(
-          child: switch (status) {
-            DmVideoPlaybackStatus.loading => const _Loading(),
-            DmVideoPlaybackStatus.failed => const _Unavailable(),
-            DmVideoPlaybackStatus.ready => const _Player(),
-          },
+        // Ends above the system navigation bar, which would otherwise cover
+        // the bottom of the clip.
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: switch (status) {
+              DmVideoPlaybackStatus.loading => const _Loading(),
+              DmVideoPlaybackStatus.failed => const _Unavailable(),
+              DmVideoPlaybackStatus.ready => const _Player(),
+            },
+          ),
         ),
       ),
     );
@@ -147,6 +175,68 @@ class DmVideoPlayView extends StatelessWidget {
   }
 }
 
+class _ShareRecapButton extends StatefulWidget {
+  const _ShareRecapButton();
+
+  @override
+  State<_ShareRecapButton> createState() => _ShareRecapButtonState();
+}
+
+class _ShareRecapButtonState extends State<_ShareRecapButton> {
+  bool _sharing = false;
+
+  @override
+  Widget build(BuildContext context) => DivineIconButton(
+    icon: DivineIconName.shareFat,
+    type: DivineIconButtonType.ghostOverMedia,
+    size: DivineIconButtonSize.small,
+    onPressed: _sharing ? null : () => unawaited(_share()),
+    semanticLabel: context.l10n.shareVideoLabel,
+  );
+
+  Future<void> _share() async {
+    final playback = context.read<DmVideoPlaybackCubit>();
+    final anchor = shareAnchorForContext(context);
+    setState(() => _sharing = true);
+    try {
+      await playback.withRecapFile((video) async {
+        final file = await createRecapShareFile();
+        var handedOff = false;
+        try {
+          await video.copy(file.path);
+          if (!mounted || playback.isClosed) return;
+
+          // A platform can return when the destination is chosen, before it
+          // reads the file. Leave the export in the cache for that handoff.
+          final result = await showShareSheetAtOrigin(
+            ShareParams(files: [XFile(file.path, mimeType: 'video/mp4')]),
+            sharePositionOrigin: anchor,
+          );
+          handedOff = result.status != ShareResultStatus.dismissed;
+        } finally {
+          if (!handedOff) await discardRecapShareFile(file);
+        }
+      });
+    } on Object catch (error) {
+      Log.warning(
+        'Recap share failed',
+        name: 'DmVideoPlayPage',
+        category: LogCategory.video,
+        error: error.runtimeType,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.shareActionFailed,
+          error: true,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+}
+
 /// Where the save action puts the video.
 enum _SaveDestination { clips, gallery }
 
@@ -161,15 +251,12 @@ class _SaveButton extends StatelessWidget {
       (DmVideoPlaybackCubit cubit) =>
           cubit.state.saveStatus == DmVideoSaveStatus.saving,
     );
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 8),
-      child: DivineIconButton(
-        icon: DivineIconName.downloadSimple,
-        type: DivineIconButtonType.ghostOverMedia,
-        size: DivineIconButtonSize.small,
-        onPressed: saving ? null : () => unawaited(_onPressed(context)),
-        semanticLabel: context.l10n.shareSheetSaveVideo,
-      ),
+    return DivineIconButton(
+      icon: DivineIconName.downloadSimple,
+      type: DivineIconButtonType.ghostOverMedia,
+      size: DivineIconButtonSize.small,
+      onPressed: saving ? null : () => unawaited(_onPressed(context)),
+      semanticLabel: context.l10n.shareSheetSaveVideo,
     );
   }
 
@@ -295,7 +382,11 @@ class _PlayerState extends State<_Player> {
       await controller.initialize();
       await controller.setSource(VideoClip.file(path));
       await controller.setLooping(looping: true);
-      await controller.play();
+      await controller.playAutomatically(
+        isForeground: playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        ),
+      );
     } catch (error, stackTrace) {
       // Torn down after the failure is told: a teardown that fails too must
       // not leave the page loading.
@@ -376,7 +467,7 @@ class _PlayerState extends State<_Player> {
     if (controller == null) {
       return const DivineCircularProgressIndicator(color: VineTheme.whiteText);
     }
-    final player = DivineVideoPlayer(controller: controller);
+    final player = ManualVideoPlayer(controller: controller);
     final aspectRatio = _aspectRatio;
     if (aspectRatio == null) return player;
     return AspectRatio(aspectRatio: aspectRatio, child: player);

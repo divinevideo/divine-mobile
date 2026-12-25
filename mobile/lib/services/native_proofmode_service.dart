@@ -1,6 +1,7 @@
 // ABOUTME: Flutter platform channel for native ProofMode library integration
 // ABOUTME: Bridges Dart to native Android/iOS libProofMode implementations
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -16,6 +17,17 @@ import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
+/// What signing the app's own recordings late left unsigned.
+///
+/// `pending` holds the paths of recordings that signing again later can still
+/// sign. `unsignedBecause` says, by path and from a fixed set of words, why a
+/// video was left as it was. `fileMissing` and `notARecording` are recorded
+/// before its manifest is read, so such a video can be signed already.
+typedef _OwnRecordings = ({
+  Set<String> pending,
+  Map<String, String> unsignedBecause,
+});
+
 /// Service for generating cryptographic proof using native ProofMode libraries
 ///
 /// Uses platform channels to call:
@@ -23,6 +35,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// - iOS: ProofMode iOS library (from Guardian Project GitLab)
 class NativeProofModeService {
   static const MethodChannel _channel = MethodChannel('org.openvine/proofmode');
+
+  /// How long a proof waits for Android's keystore to attest the file.
+  static const _deviceAttestationTimeout = Duration(seconds: 10);
 
   @visibleForTesting
   static Future<NativeProofData?> Function(
@@ -40,14 +55,43 @@ class NativeProofModeService {
   @visibleForTesting
   static C2paSigningService Function()? c2paSigningServiceFactoryOverride;
 
-  /// Builds the signed-in account's creator binding for a file about to be
-  /// signed, so every recording, edit and post names who made it (#9893).
+  /// Whether this build can C2PA-sign, in place of
+  /// [C2paSigningService.isSigningConfigured] and
+  /// [C2paSigningService.hasSigningToken]. A test build carries no token.
+  @visibleForTesting
+  static bool? buildSignsOverride;
+
+  static bool get _buildSigns =>
+      buildSignsOverride ??
+      (C2paSigningService.isSigningConfigured &&
+          C2paSigningService.hasSigningToken);
+
+  /// Starts the signed-in account's creator binding for a file about to be
+  /// signed, so every recording and edit names who made it (#9893).
   ///
   /// A static utility has no constructor to inject through, so startup
   /// assigns this once a provider container exists. Unset, files are signed
   /// without a binding.
-  static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
-  creatorBindingFactory;
+  static CreatorBindingSource? creatorBindingFactory;
+
+  /// Runs [body] with every file it signs bound through [factory] instead
+  /// of [creatorBindingFactory], which resolves whichever account is live.
+  ///
+  /// Late signing of one account's files can outlast an account switch, so a
+  /// caller that signs on behalf of a particular account pins that account's
+  /// binding here rather than letting a later file name the incoming one.
+  static Future<T> withCreatorBindingFactory<T>(
+    CreatorBindingSource factory,
+    Future<T> Function() body,
+  ) => runZoned(body, zoneValues: {_pinnedBindingFactoryKey: factory});
+
+  static final Object _pinnedBindingFactoryKey = Object();
+
+  /// The binding factory for the current signing: the one pinned by
+  /// [withCreatorBindingFactory], or else [creatorBindingFactory].
+  static CreatorBindingSource? get _activeBindingFactory =>
+      Zone.current[_pinnedBindingFactoryKey] as CreatorBindingSource? ??
+      creatorBindingFactory;
 
   /// Looks up the hashes the camera wrote the signed-in account's own
   /// recordings with, by file name, for [signOwnRecordings].
@@ -86,6 +130,10 @@ class NativeProofModeService {
   /// those sources (see [C2paSigningService.signEditInPlace]) and is left
   /// without a C2PA manifest when they cannot vouch for it; its ProofMode
   /// proof is generated either way.
+  ///
+  /// [creatorBindingAssertion] is the publish flow's binding of the posted
+  /// file. It is recorded in the returned proof and never embedded: the
+  /// manifest carries the binding [creatorBindingFactory] makes for it.
   static Future<NativeProofData?> proofFile(
     File videoFile, {
     NostrCreatorBindingAssertion? creatorBindingAssertion,
@@ -142,7 +190,7 @@ class NativeProofModeService {
         //print('SHA256 Hash of $path: $hash');
 
         // Read proof metadata from native library
-        final metadata = await NativeProofModeService.readProofMetadata(
+        var metadata = await NativeProofModeService.readProofMetadata(
           proofHash,
           warnIfMissing: false,
         );
@@ -170,6 +218,15 @@ class NativeProofModeService {
               name: 'VideoRecorderProofService',
               category: .video,
             );
+
+            if (!metadata.containsKey(
+                  NativeProofData.metadataDeviceAttestationKey,
+                ) &&
+                await _attestIfMissing(proofHash)) {
+              metadata =
+                  await NativeProofModeService.readProofMetadata(proofHash) ??
+                  metadata;
+            }
 
             metadata.putIfAbsent(
               NativeProofData.metadataC2paManifestIdKey,
@@ -209,31 +266,26 @@ class NativeProofModeService {
         name: 'VideoRecorderProofService',
         category: LogCategory.video,
       );
-      // An explicit binding is the publish flow's, which also records it in
-      // the proof metadata below. Otherwise the signed-in account's binding is
-      // embedded in the manifest only, so a recording or edit names its maker
-      // without changing what that metadata reports.
-      // Not built for an edit with no sources: it is never signed, and the
-      // binding costs a hash of the file and possibly a remote signer call.
-      final embeddedBinding =
-          creatorBindingAssertion ??
-          (derivedFrom?.isEmpty ?? false
-              ? null
-              : await creatorBindingFactory?.call(videoFile.path));
+      // The signed-in account's binding goes into the manifest only, so a
+      // recording or edit names its maker without changing what the proof
+      // metadata below reports. An edit with no sources is never signed.
+      final embeddedBinding = derivedFrom?.isEmpty ?? false
+          ? null
+          : _activeBindingFactory?.call();
 
       // Replaces videoFile's bytes in place — deliberately, so the ProofMode
       // hash below covers the credentialed media.
       final c2paResult = derivedFrom == null
           ? await c2paSigningService.signVideoInPlace(
               videoPath: videoFile.path,
-              creatorBindingAssertion: embeddedBinding,
+              creatorBinding: embeddedBinding,
               cawgIdentityAssertion: cawgIdentityAssertion,
               enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
             )
           : await c2paSigningService.signEditInPlace(
               outputPath: videoFile.path,
               sources: derivedFrom,
-              creatorBindingAssertion: embeddedBinding,
+              creatorBinding: embeddedBinding,
             );
 
       if (c2paResult.success) {
@@ -248,6 +300,20 @@ class NativeProofModeService {
           name: 'VideoRecorderProofService',
           category: LogCategory.video,
         );
+        // A ProofMode proof marks a photo as one the camera took (see
+        // [signOwnPhotos]), so a still that is an edit never gets one.
+        if (derivedFrom != null &&
+            C2paSigningService.photoMimeTypeFor(videoFile.path) != null) {
+          if (c2paResult.failureReason !=
+              C2paSigningFailureReason.sourceUnattested) {
+            return null;
+          }
+          return NativeProofData(
+            videoHash: await generateSha256FileHash(videoFile.path),
+            unattestedSources: true,
+            missingC2paReason: c2paResult.missingC2paReason,
+          );
+        }
       }
 
       // Signing already read this back off the signed file to decide whether
@@ -320,6 +386,7 @@ class NativeProofModeService {
         unattestedSources:
             c2paResult.failureReason ==
             C2paSigningFailureReason.sourceUnattested,
+        missingC2paReason: c2paResult.missingC2paReason,
       );
 
       Log.info(
@@ -350,14 +417,17 @@ class NativeProofModeService {
   /// [layerClips] are clips composited over the track, and [otherSources]
   /// any images or sounds that went in besides. The app's own recordings
   /// among the sources whose capture signing failed earlier are signed first
-  /// (see [signOwnRecordings]). When a clip's media cannot be named, such as
-  /// stop-motion stills, the output is not C2PA-signed at all rather than
-  /// signed with part of its history.
+  /// (see [signOwnRecordings]), unless this build cannot sign at all, where
+  /// every attempt would fail on every export (#10239). When a clip's media
+  /// cannot be named, such as stop-motion stills, the output is not
+  /// C2PA-signed at all rather than signed with part of its history.
   ///
   /// An own recording that still could not be signed, for example offline,
   /// leaves the output unsigned too, but not as footage without a camera
   /// proof: signing again later can succeed, so the proof does not report
   /// [NativeProofData.unattestedSources] and the editor keeps offering it.
+  /// Only an output that waits for nothing else counts: with footage that has
+  /// no camera proof beside the recording, signing later cannot succeed.
   static Future<NativeProofData?> proofEdit(
     File output, {
     required List<DivineVideoClip> clips,
@@ -366,28 +436,67 @@ class NativeProofModeService {
     Map<String, dynamic>? editorStateHistory,
     VoidCallback? onRecordingsSigned,
   }) async {
-    final recordingsLeftUnsigned = await signOwnRecordings([
-      ...clips,
-      ...layerClips,
-    ], otherSources: otherSources);
+    final recordings = _buildSigns
+        ? await _signOwnRecordingPaths([
+            ...clips,
+            ...layerClips,
+          ], otherSources: otherSources)
+        : null;
     onRecordingsSigned?.call();
+    final sources = editSources(
+      clips: clips,
+      layerClips: layerClips,
+      otherSources: otherSources,
+    );
     final proof = await proofFile(
       output,
       clips: clips,
       editorStateHistory: editorStateHistory,
       // An empty list leaves the output unsigned: some media has no name.
-      derivedFrom:
-          editSources(
-            clips: clips,
-            layerClips: layerClips,
-            otherSources: otherSources,
-          ) ??
-          const [],
+      derivedFrom: sources ?? const [],
     );
-    if (recordingsLeftUnsigned && (proof?.unattestedSources ?? false)) {
-      return proof!.withUnattestedSources(unattested: false);
+    if (recordings == null || !(proof?.unattestedSources ?? false)) {
+      return proof;
     }
-    return proof;
+    // The signer only knows that footage has no manifest; put why in place of
+    // that word. Its other words, like `untrustedSigner`, are about a signed
+    // file, which nothing found here describes.
+    final unsigned = await _withoutManifest(recordings.unsignedBecause);
+    final (signerWord, footageWord) = sources == null
+        ? (C2paSigningResult.noSourceVideo, 'unnamedMedia')
+        : (
+            C2paSigningResult.noManifest,
+            // The signer refuses the first source without a manifest.
+            unsigned.values.firstOrNull,
+          );
+    final signerReason = proof!.missingC2paReason;
+    // Signing later helps only when nothing but own recordings is unsigned.
+    final waitsForRecordings =
+        sources != null &&
+        (signerReason?.endsWith(C2paSigningResult.noManifest) ?? false) &&
+        unsigned.isNotEmpty &&
+        unsigned.keys.every(recordings.pending.contains);
+    return proof.withMissingC2paReason(
+      footageWord == null
+          ? signerReason
+          : signerReason?.replaceFirst(signerWord, footageWord),
+      unattestedSources: !waitsForRecordings,
+    );
+  }
+
+  /// Those of [unsignedBecause] whose file carries no C2PA manifest, in the
+  /// same order, which is that of [editSources].
+  static Future<Map<String, String>> _withoutManifest(
+    Map<String, String> unsignedBecause,
+  ) async {
+    final signingService =
+        c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+    return {
+      for (final MapEntry(key: path, value: reason) in unsignedBecause.entries)
+        if (!File(path).existsSync() ||
+            (await signingService.readManifest(path))?.activeManifest == null)
+          path: reason,
+    };
   }
 
   /// The sources an edit made from [clips], [layerClips] and [otherSources]
@@ -427,11 +536,11 @@ class NativeProofModeService {
     Iterable<DivineVideoClip> clips, {
     Iterable<C2paEditSource> otherSources = const [],
   }) async {
-    final unsigned = await _signOwnRecordingPaths(
+    final recordings = await _signOwnRecordingPaths(
       clips,
       otherSources: otherSources,
     );
-    return unsigned.isNotEmpty;
+    return recordings.pending.isNotEmpty;
   }
 
   /// Signs the app's own clips among [clips] that are still without a C2PA
@@ -449,7 +558,7 @@ class NativeProofModeService {
   /// afterwards, for example offline: signing them again later can succeed.
   /// A failure on one clip is logged and does not stop the others.
   static Future<Set<String>> signOwnClips(List<DivineVideoClip> clips) async {
-    final unsignedRecordings = await _signOwnRecordingPaths(clips);
+    final unsignedRecordings = (await _signOwnRecordingPaths(clips)).pending;
     final pending = <String>{};
     C2paSigningService? signingService;
     C2paSigningService signer() => signingService ??=
@@ -526,6 +635,67 @@ class NativeProofModeService {
     return pending;
   }
 
+  /// Records a ProofMode proof of a photo the camera just took, so
+  /// [signOwnPhotos] can sign it as a camera capture before it leaves the
+  /// app.
+  ///
+  /// The proof is all that tells a photo the app took from any other picture
+  /// on the device, so only call this right after the camera wrote [path].
+  /// Best effort: where ProofMode is unavailable, or proving fails, the photo
+  /// is never signed, and nothing is thrown.
+  static Future<void> recordCapturedPhoto(String path) async {
+    if (!await isAvailable()) return;
+    await generateProof(path);
+  }
+
+  /// Signs the photos among [paths] that the camera took and that are still
+  /// without a C2PA manifest as camera captures, so they can leave the app
+  /// with credentials.
+  ///
+  /// Only a photo whose file still hashes to a ProofMode proof qualifies:
+  /// [recordCapturedPhoto] records one for each photo the camera takes, so
+  /// nothing else is ever signed as a capture. Returns the paths that
+  /// qualify but are still unsigned afterwards, for example offline. A
+  /// failure on one photo is logged and does not stop the others.
+  static Future<Set<String>> signOwnPhotos(Iterable<String> paths) async {
+    C2paSigningService? signingService;
+    final pending = <String>{};
+    for (final path in paths.toSet()) {
+      if (C2paSigningService.photoMimeTypeFor(path) == null) continue;
+      try {
+        if (!File(path).existsSync()) continue;
+        final hash = await generateSha256FileHash(path);
+        final proof = await readProofMetadata(hash, warnIfMissing: false);
+        // The hash alone is always there; a proof adds its files.
+        if (proof == null || proof.length < 2) continue;
+        signingService ??=
+            c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+        final manifest = await signingService.readManifest(path);
+        if (manifest?.activeManifest != null) continue;
+        Log.info(
+          '🔐 Signing photo "$path" that was left unsigned',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+        );
+        final result = await signingService.signPhotoInPlace(
+          photoPath: path,
+          creatorBinding: _activeBindingFactory?.call(),
+        );
+        if (!result.success) pending.add(path);
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not sign photo "$path": $error',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        pending.add(path);
+      }
+    }
+    return pending;
+  }
+
   /// Signs [clip] as an edit of its [DivineVideoClip.derivedFrom] sources
   /// when it is an edit the app rendered and left unsigned.
   ///
@@ -590,9 +760,8 @@ class NativeProofModeService {
   }
 
   /// Signs the recordings among [clips]' sources and [otherSources] that are
-  /// still unsigned (see [signOwnRecordings]), and returns the paths of those
-  /// that qualify but are still unsigned afterwards.
-  static Future<Set<String>> _signOwnRecordingPaths(
+  /// still unsigned (see [signOwnRecordings]).
+  static Future<_OwnRecordings> _signOwnRecordingPaths(
     Iterable<DivineVideoClip> clips, {
     Iterable<C2paEditSource> otherSources = const [],
   }) async {
@@ -613,22 +782,32 @@ class NativeProofModeService {
     C2paSigningService? signingService;
     Map<String, Set<String>>? knownHashes;
     final leftUnsigned = <String>{};
+    final unsignedBecause = <String, String>{};
     for (final MapEntry(key: path, value: carried) in carriedHashes.entries) {
       try {
         final file = File(path);
-        if (!file.existsSync()) continue;
+        if (!file.existsSync()) {
+          unsignedBecause[path] = 'fileMissing';
+          continue;
+        }
         var recordingHashes = carried;
         if (recordingHashes.isEmpty) {
           knownHashes ??= await _lookUpRecordingHashes();
           recordingHashes = knownHashes[p.basename(path)] ?? const {};
         }
-        if (recordingHashes.isEmpty) continue;
+        if (recordingHashes.isEmpty) {
+          unsignedBecause[path] = 'notARecording';
+          continue;
+        }
         signingService ??=
             c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
         final manifest = await signingService.readManifest(path);
         if (manifest?.activeManifest != null) continue;
         final hash = await generateSha256FileHash(path);
-        if (!recordingHashes.contains(hash.toLowerCase())) continue;
+        if (!recordingHashes.contains(hash.toLowerCase())) {
+          unsignedBecause[path] = 'recordingChanged';
+          continue;
+        }
         Log.info(
           '🔐 Signing recording "$path" that was left unsigned',
           name: 'NativeProofModeService',
@@ -637,6 +816,8 @@ class NativeProofModeService {
         final proof = await proofFile(file);
         if (proof == null || proof.c2paManifestId == null) {
           leftUnsigned.add(path);
+          unsignedBecause[path] =
+              'recordingUnsigned.${proof?.missingC2paReason ?? 'noProof'}';
         } else {
           await _recordLateProof(path, proof);
         }
@@ -649,9 +830,10 @@ class NativeProofModeService {
           stackTrace: stackTrace,
         );
         leftUnsigned.add(path);
+        unsignedBecause[path] = 'recordingUnsigned.error';
       }
     }
-    return leftUnsigned;
+    return (pending: leftUnsigned, unsignedBecause: unsignedBecause);
   }
 
   /// Hands [proof] of the file at [path], signed late, to
@@ -728,6 +910,7 @@ class NativeProofModeService {
           name: 'NativeProofMode',
           category: LogCategory.system,
         );
+        await _attestIfMissing(proofHash);
       } else {
         Log.warning(
           '🔐 Native ProofMode proof generation returned null',
@@ -751,6 +934,31 @@ class NativeProofModeService {
         category: LogCategory.system,
       );
       return null;
+    }
+  }
+
+  /// Has Android's keystore attest the file hashing to [proofHash], unless its
+  /// proof already carries a device attestation.
+  ///
+  /// iOS attests when the video is published, see
+  /// [IosDeviceAttestationService]. Best effort, because a proof stands
+  /// without an attestation: returns false when there is none yet, and the
+  /// next call for the same file tries again.
+  static Future<bool> _attestIfMissing(String proofHash) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+
+    try {
+      await _channel
+          .invokeMethod<void>('attestProof', {'proofHash': proofHash})
+          .timeout(_deviceAttestationTimeout);
+      return true;
+    } on Exception catch (error) {
+      Log.warning(
+        '🔐 No device attestation for $proofHash: $error',
+        name: 'NativeProofMode',
+        category: LogCategory.system,
+      );
+      return false;
     }
   }
 
@@ -868,8 +1076,8 @@ class NativeProofModeService {
         );
       }
 
-      // Written by Android's notarization provider during generation. iOS
-      // leaves this absent and attests at publish time instead.
+      // Android only, see [_attestIfMissing]. iOS leaves this absent and
+      // attests at publish time instead.
       final deviceAttestation = File('$proofDir/$proofHash.attest');
       if (deviceAttestation.existsSync()) {
         metadata[NativeProofData.metadataDeviceAttestationKey] =
@@ -1001,6 +1209,7 @@ class NativeProofModeService {
           ? jsonEncode(verifiedIdentityBundle)
           : proofData.verifiedIdentityBundleJson,
       unattestedSources: proofData.unattestedSources,
+      missingC2paReason: proofData.missingC2paReason,
     );
   }
 }

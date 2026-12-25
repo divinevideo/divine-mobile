@@ -10,7 +10,6 @@ import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
@@ -21,7 +20,8 @@ import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
-/// its dependencies changes identity (see rules/state_management.md).
+/// its dependencies changes identity (see rules/state_management.md) or when
+/// blocks, mutes or content settings change.
 ///
 /// A profile puts one above all its tabs, so the shelf on the Videos tab and
 /// the Lists tab, which leaves out the series the shelf shows, read the same
@@ -49,11 +49,14 @@ class SeriesShelfScope extends ConsumerWidget {
     final curatedListRepository = ref.watch(curatedListRepositoryProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
+    // Blocks and mutes change which series are visible.
+    final blocklistVersion = ref.watch(blocklistVersionProvider);
     return BlocProvider<SeriesShelfCubit>(
       key: ValueKey((
         curatedListRepository,
         videosRepository,
         seenVideos,
+        blocklistVersion,
         creatorPubkey,
       )),
       create: (_) {
@@ -298,47 +301,38 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
   SeriesShelfSeries get entry => widget.entry;
 
   @override
-  void initState() {
-    super.initState();
-    // Fires now and again whenever the service is rebuilt, which it is once
-    // its repository becomes ready; a prefetch before then is a no-op.
-    ref
-      ..listenManual(
-        communityContentLabelServiceProvider,
-        (_, _) => _prefetchCommunityLabels(),
-        fireImmediately: true,
-      )
-      ..listenManual(
-        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-        (previous, next) {
-          if (next && previous != true) {
-            _prefetchCommunityLabels();
-          }
-        },
-      );
-  }
-
-  @override
   void didUpdateWidget(SeriesShelfEntryCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The first episode arrives after the card, once the episodes are read.
-    // Asking again on every change also renews a warning the service has
-    // dropped after its five minutes, or retries one it could not read.
-    _prefetchCommunityLabels();
+    // The preview handles first load and episode changes. Retry a previously
+    // unavailable lookup when the shelf refreshes the same episode.
+    if (entry.coverEpisode?.id == oldWidget.entry.coverEpisode?.id) {
+      _prefetchCommunityLabels();
+    }
   }
 
   /// Fetches the community warnings for the episode that covers the card, so
   /// a warned cover is withheld. Costs nothing while the service still holds
   /// a fresh answer.
   void _prefetchCommunityLabels() {
-    final firstEpisode = entry.firstEpisode;
-    if (firstEpisode == null) return;
+    final coverEpisode = entry.coverEpisode;
+    if (coverEpisode == null) return;
     final enabled = ref.read(
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
     if (!enabled) return;
+    final labels = ref.read(communityContentLabelServiceProvider);
+    final needsAnswer = labels.remainingValidity(coverEpisode) == null;
     runDetached(
-      ref.read(communityContentLabelServiceProvider).prefetch(firstEpisode),
+      labels.prefetch(coverEpisode).then((_) {
+        // A successful empty read doesn't notify the feed. Let the preview
+        // reconsider its placeholder and schedule expiry on this card.
+        if (mounted &&
+            needsAnswer &&
+            entry.coverEpisode?.id == coverEpisode.id &&
+            labels.remainingValidity(coverEpisode) != null) {
+          setState(() {});
+        }
+      }),
       'prefetch community content warnings for series cover',
       logName: 'SeriesShelf',
       category: LogCategory.ui,
@@ -367,24 +361,12 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
     final format = NumberFormat.decimalPattern(l10n.localeName);
     final total = entry.episodeCount;
     final furthest = entry.furthestWatchedEpisode;
-    final firstEpisode = entry.firstEpisode;
-    final communityWarningsEnabled = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
-    );
-    final communityLabels = communityWarningsEnabled
-        ? ref.watch(communityContentLabelServiceProvider)
-        : null;
-    final communityWarned =
-        firstEpisode != null &&
-        communityLabels != null &&
-        communityLabels.warnLabelsFor(firstEpisode).isNotEmpty;
-    ref.watch(contentFilterVersionProvider);
-    final filterRestricted =
-        firstEpisode != null &&
-        ref
-                .watch(contentFilterServiceProvider)
-                .getPreferenceForLabels(firstEpisode.contentWarningLabels) !=
-            ContentFilterPreference.show;
+    final coverEpisode = entry.coverEpisode;
+    // A creator's image may show the episode. Keep it covered until
+    // that episode is available to the viewer.
+    final withholdCover =
+        coverEpisode == null ||
+        ref.watch(curatedListThumbnailFilterProvider)(coverEpisode);
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -394,12 +376,10 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
               format.format(total),
             ),
       episodeCountLabel: format.format(total),
-      imageUrl: entry.list.imageUrl,
-      firstEpisode: firstEpisode,
-      hideFirstEpisodeThumbnail:
-          communityWarned ||
-          filterRestricted ||
-          (firstEpisode?.warnLabels.isNotEmpty ?? false),
+      // A chosen episode covers the series with its own current thumbnail.
+      imageUrl: entry.list.hasChosenCover ? null : entry.list.imageUrl,
+      coverEpisode: coverEpisode,
+      withholdCover: withholdCover,
       progress: entry.progress,
       onTap: () => runDetached(
         _open(context),

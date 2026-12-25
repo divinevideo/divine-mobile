@@ -23,20 +23,21 @@ import pro_video_editor
 /// effect started, so they are in the same place in the preview and in the
 /// export.
 /// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class RippleVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.ripple"
 
   private let intensity: Double
   private let fade: EffectFade
-  private let center: [Double]
+  private let center: EffectCenter
   private let spacing: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
-    center = Self.readCenter(params)
+    center = EffectCenter.read(params)
     spacing = Self.readNumber(params, "spacing", fallback: 1, in: 0.4...3)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...2)
     super.init(function: Self.function, source: Self.source)
@@ -52,8 +53,9 @@ final class RippleVideoEffect: ShaderVideoEffect {
 
   override func values(effectTimeUs: Int64) -> [Double]? {
     let intensity = self.intensity * fade.at(effectTimeUs)
-    return intensity > 0
-      ? [intensity, Double(effectTimeUs) / 1_000_000] + center + [spacing, speed] : nil
+    guard intensity > 0 else { return nil }
+    return [intensity, Double(effectTimeUs) / 1_000_000] + center.at(effectTimeUs)
+      + [spacing, speed]
   }
 
   static let function = "divineRipple"

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
@@ -35,13 +36,15 @@ class SocialSignInScope extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final repository = ref.watch(socialSignInRepositoryProvider);
     final authService = ref.watch(authServiceProvider);
+    final analyticsTracker = ref.watch(authAnalyticsTrackerProvider);
     return BlocProvider(
-      key: ValueKey((repository, authService)),
+      key: ValueKey((repository, authService, analyticsTracker)),
       create: (_) {
         final cubit = SocialSignInCubit(
           repository: repository,
           authService: authService,
           displayOrder: socialProviderOrderFor(defaultTargetPlatform),
+          analyticsTracker: analyticsTracker,
         );
         runDetached(
           cubit.confirmProviders(),

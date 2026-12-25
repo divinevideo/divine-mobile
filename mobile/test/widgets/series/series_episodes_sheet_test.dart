@@ -43,6 +43,7 @@ VideoEvent _episode(
   String? title,
   String? thumbnailUrl,
   List<String> warnLabels = const [],
+  List<String> contentWarningLabels = const [],
 }) => VideoEvent(
   id: 'ep-$number-event',
   pubkey: _author,
@@ -57,6 +58,7 @@ VideoEvent _episode(
   rawTags: {'d': 'ep-$number'},
   originalLoops: loops,
   warnLabels: warnLabels,
+  contentWarningLabels: contentWarningLabels,
 );
 
 CuratedList _series(int episodes) => CuratedList(
@@ -86,19 +88,22 @@ void main() {
     });
 
     /// Opens the sheet for a series of [episodes] where the first is watched
-    /// and the one at [currentIndex] plays.
+    /// and the one at [currentIndex] plays. The first was watched at
+    /// [lastWatched], which is after every episode came out when left out.
     Future<void> openSheet(
       WidgetTester tester, {
       int episodes = 3,
       int currentIndex = 1,
       List<VideoEvent>? videos,
       ThemeData? theme,
+      DateTime? lastWatched,
     }) async {
       final series = _series(episodes);
       final cubit = SeriesEpisodeStripCubit(
-        lastSeenAt: (videoId) =>
+        lastSeenAt: (videoId) => videoId == 'ep-1-event'
             // After the episodes, which come out in November of this year.
-            videoId == 'ep-1-event' ? DateTime(DateTime.now().year, 12) : null,
+            ? lastWatched ?? DateTime(DateTime.now().year, 12)
+            : null,
       );
       addTearDown(cubit.close);
       cubit.playerChanged(
@@ -167,6 +172,31 @@ void main() {
         expect(find.text('Nov 3'), findsOneWidget);
       });
 
+      testWidgets('live loops when they are ahead of the views', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          videos: [
+            _episode(1).copyWith(
+              rawTags: const {'d': 'ep-1', 'views': '359'},
+              liveLoops: 400,
+            ),
+            _episode(2),
+          ],
+        );
+
+        expect(
+          find.text(
+            l10n.seriesSheetEpisodeMeta(
+              'Nov 1',
+              l10n.listLoopsCount(400, '400'),
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets(
         'wraps long episode titles to two lines and scales with large text',
         (tester) async {
@@ -228,6 +258,26 @@ void main() {
 
         expect(find.byType(VineCachedImage), findsOneWidget);
       });
+
+      testWidgets(
+        'withholds the thumbnail of an episode whose creator warning has a '
+        'reason Divine has no label for',
+        (tester) async {
+          await openSheet(
+            tester,
+            videos: [
+              _episode(1, thumbnailUrl: 'https://example.com/safe.jpg'),
+              _episode(
+                2,
+                thumbnailUrl: 'https://example.com/warned.jpg',
+                contentWarningLabels: const ['flashing images'],
+              ),
+            ],
+          );
+
+          expect(find.byType(VineCachedImage), findsOneWidget);
+        },
+      );
 
       testWidgets(
         'withholds thumbnails when a community warning arrives while open',
@@ -358,6 +408,32 @@ void main() {
         expect(row(l10n.seriesStripEpisodeNotWatched('3')), findsOneWidget);
         handle.dispose();
       });
+
+      testWidgets(
+        'the New badge only on an unwatched episode that came out since the '
+        'viewer last watched',
+        (tester) async {
+          // Episode 2 came out before that, and 3 and 4 after it.
+          await openSheet(
+            tester,
+            episodes: 4,
+            currentIndex: 2,
+            lastWatched: DateTime(DateTime.now().year, 11, 2, 18),
+          );
+
+          final badge = find.text(l10n.seriesSheetNew);
+          expect(badge, findsOneWidget);
+          final newRow = tester.getRect(
+            find
+                .ancestor(
+                  of: find.text('Episode title 4'),
+                  matching: find.byType(GestureDetector),
+                )
+                .first,
+          );
+          expect(newRow.contains(tester.getCenter(badge)), isTrue);
+        },
+      );
 
       testWidgets('an episode that did not load, without a way to play it', (
         tester,

@@ -7,6 +7,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_crop_guide.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
@@ -225,20 +226,23 @@ class _Thumbnail extends StatelessWidget {
         tag: videoClipPreviewHeroTag(clip.id),
         // Stop-motion clips use a full-resolution still as their thumbnail;
         // bound the decode to the grid cell so it doesn't cost tens of MB.
-        child: ClipThumbnailImage(
-          path: thumbnailPath,
-          fit: BoxFit.cover,
-          cacheHeight:
-              (MediaQuery.sizeOf(context).width *
-                      MediaQuery.devicePixelRatioOf(context) /
-                      2)
-                  .round(),
-          placeholder: const VideoClipThumbnailPlaceholder(),
+        child: CaptureLookFiltered(
+          look: clip.captureLook,
+          child: ClipThumbnailImage(
+            path: thumbnailPath,
+            fit: BoxFit.cover,
+            cacheHeight:
+                (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context) /
+                        2)
+                    .round(),
+            placeholder: VideoClipThumbnailPlaceholder(seed: clip.id),
+          ),
         ),
       );
     }
 
-    return const VideoClipThumbnailPlaceholder();
+    return VideoClipThumbnailPlaceholder(seed: clip.id);
   }
 }
 

@@ -23,6 +23,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * each hit and fade out over half a second; see [BlurHits]. `fadeInUs`,
  * `fadeOutUs` and `durationUs` lengthen the streaks from none at the start of
  * the effect's window and shorten them back at its end; see [EffectFade].
+ * `centerPath` moves the centre along a followed object; see [EffectCenter].
  */
 class SpinBlurVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -32,14 +33,14 @@ class SpinBlurVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMEN
 
     private val fade = EffectFade.of(params)
 
-    private val center = centerOf(params)
+    private val center = EffectCenter.of(params)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setFloat(
             "uStrength",
             BlurHits.strength(intensity, beatsUs, effectTimeUs) * fade.at(effectTimeUs),
         )
-        shader.setFloats("uCenter", center)
+        shader.setFloats("uCenter", center.at(effectTimeUs))
     }
 
     companion object {

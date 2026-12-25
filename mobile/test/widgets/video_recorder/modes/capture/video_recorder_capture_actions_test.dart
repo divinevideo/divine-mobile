@@ -18,6 +18,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
@@ -60,7 +61,7 @@ void main() {
       bool isFrontCamera = false,
       bool hasFlash = true,
       bool showGridLines = false,
-      bool showLastClipOverlay = false,
+      GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       bool isVideoStabilizationSupported = false,
       bool isLiveChromaKeySupported = false,
       bool isChromaKeyEnabled = false,
@@ -71,6 +72,8 @@ void main() {
       List<DivineVideoClip>? clips,
       bool isDualCameraSupported = false,
       bool isDualCameraEnabled = false,
+      List<int> slowMotionFrameRates = const [],
+      int? slowMotionFrameRate,
       // Unfolded by default: most groups below drive a control that only the
       // unfolded rail lists.
       bool isActionRailExpanded = true,
@@ -94,7 +97,7 @@ void main() {
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
           showGridLines: showGridLines,
-          showLastClipOverlay: showLastClipOverlay,
+          ghostFrameMode: ghostFrameMode,
           isVideoStabilizationSupported: isVideoStabilizationSupported,
           isLiveChromaKeySupported: isLiveChromaKeySupported,
           isChromaKeyEnabled: isChromaKeyEnabled,
@@ -104,6 +107,8 @@ void main() {
           canRecord: true,
           isDualCameraSupported: isDualCameraSupported,
           isDualCameraEnabled: isDualCameraEnabled,
+          slowMotionFrameRates: slowMotionFrameRates,
+          slowMotionFrameRate: slowMotionFrameRate,
           isActionRailExpanded: isActionRailExpanded,
           pictureCapabilities: pictureCapabilities,
         ),
@@ -659,6 +664,54 @@ void main() {
       });
     });
 
+    group('slow motion', () {
+      Color gearColor(WidgetTester tester) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .color;
+
+      testWidgets('lights the camera settings gear while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.vineGreen));
+      });
+
+      testWidgets('leaves the gear white at normal speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.whiteText));
+      });
+
+      testWidgets('hides stabilization while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraStabilizationButton),
+          findsNothing,
+        );
+      });
+    });
+
     group('dual camera button', () {
       Finder dualButton() => findByTooltip(
         l10n.videoRecorderToggleDualCameraLabel,
@@ -1047,7 +1100,7 @@ void main() {
         for (final label in [
           l10n.videoRecorderToggleFlashLabel,
           l10n.videoRecorderToggleGridLabel,
-          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderRailGhostFrameLabel,
           l10n.videoRecorderToggleDualCameraLabel,
           l10n.videoRecorderStabilizationLabel,
         ]) {
@@ -1062,7 +1115,7 @@ void main() {
           buildWidget(
             flashMode: DivineFlashMode.torch,
             showGridLines: true,
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             isVideoStabilizationSupported: true,
             videoStabilizationMode: DivineVideoStabilizationMode.standard,
             availableVideoStabilizationModes: const [
@@ -1076,7 +1129,7 @@ void main() {
         for (final label in [
           l10n.videoRecorderToggleFlashLabel,
           l10n.videoRecorderToggleGridLabel,
-          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderRailGhostFrameLabel,
           l10n.videoRecorderStabilizationLabel,
         ]) {
           expect(isSlashed(tester, label), isFalse, reason: label);
@@ -1152,32 +1205,53 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
+          findByTooltip(l10n.videoRecorderRailGhostFrameLabel),
           findsNothing,
         );
       });
 
-      // The slash on the icon shows the new state, so no snackbar repeats it.
-      testWidgets(
-        'tap dispatches $VideoRecorderShowLastClipOverlayToggled without a '
-        'snackbar',
-        (tester) async {
-          await tester.pumpWidget(buildWidget());
-          await tester.pumpAndSettle();
+      testWidgets('tap opens the ghost menu and sets the frame picked', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
 
-          await tester.tap(
-            findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
+        await tester.tap(findByTooltip(l10n.videoRecorderRailGhostFrameLabel));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderGhostFrameLoopStartDescription),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(l10n.videoRecorderGhostFrameLoopStart));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderGhostFrameModeSet(GhostFrameMode.loopStart),
+          ),
+        ).called(1);
+        expect(find.byType(SnackBar), findsNothing);
+      });
+
+      testWidgets('dispatches nothing when the menu is dismissed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(findByTooltip(l10n.videoRecorderRailGhostFrameLabel));
+        await tester.pumpAndSettle();
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+
+        for (final mode in GhostFrameMode.values) {
+          verifyNever(
+            () => recorderBloc.add(VideoRecorderGhostFrameModeSet(mode)),
           );
-          await tester.pump();
-
-          verify(
-            () => recorderBloc.add(
-              const VideoRecorderShowLastClipOverlayToggled(),
-            ),
-          ).called(1);
-          expect(find.byType(SnackBar), findsNothing);
-        },
-      );
+        }
+      });
     });
 
     group('color mask button', () {
@@ -1472,17 +1546,20 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('announces the ghost frame as toggled when on', (
+      testWidgets('announces the ghost frame as toggled and its frame', (
         tester,
       ) async {
         final handle = tester.ensureSemantics();
-        await tester.pumpWidget(buildWidget(showLastClipOverlay: true));
+        await tester.pumpWidget(
+          buildWidget(ghostFrameMode: GhostFrameMode.loopStart),
+        );
         await tester.pumpAndSettle();
 
         final node = tester.getSemantics(
-          findByTooltip(l10n.videoRecorderToggleGhostFrameLabel),
+          findByTooltip(l10n.videoRecorderRailGhostFrameLabel),
         );
         expect(node.flagsCollection.isToggled, Tristate.isTrue);
+        expect(node.value, l10n.videoRecorderGhostFrameLoopStart);
 
         handle.dispose();
       });

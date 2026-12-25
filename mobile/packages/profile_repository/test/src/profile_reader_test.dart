@@ -95,6 +95,11 @@ class _ExhaustiveReader implements ProfileReader {
   @override
   bool isConfirmedMissing(String pubkey) => false;
 
+  // Widened consciously: this reads the in-memory set of deleted accounts;
+  // no signing or network capability.
+  @override
+  bool isVanished(String pubkey) => false;
+
   @override
   Future<Map<String, UserProfile>> fetchBatchProfiles({
     required List<String> pubkeys,

@@ -9,8 +9,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+/// Asks a video's creator for its original sound, under the sound's own row.
+///
+/// In the panel beside the video ([MetadataPanelScope]) it keeps its distance
+/// from that row and lines up with it.
 class SoundRequestButton extends StatefulWidget {
   const SoundRequestButton({required this.videoAddress, super.key});
   final String videoAddress;
@@ -73,66 +78,80 @@ class _SoundRequestButtonState extends State<SoundRequestButton> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<SoundRequestsCubit, SoundRequestsState>(
-        builder: (context, state) {
-          if (state.ownerPubkey.isEmpty ||
-              soundRequestCreator(widget.videoAddress) == state.ownerPubkey) {
-            return const SizedBox.shrink();
-          }
-          final eligibility = state.eligibility[widget.videoAddress];
-          if (eligibility == null ||
-              eligibility == SoundRequestEligibility.checking) {
-            return const SizedBox.shrink();
-          }
-          if (eligibility == SoundRequestEligibility.unavailable) {
-            return const SizedBox.shrink();
-          }
-          final hasRequest = state.snapshot.requests.values.any(
-            (r) =>
-                r.videoAddress == widget.videoAddress &&
-                r.requester == state.ownerPubkey &&
-                r.isPending,
-          );
-          final working =
-              state.target == widget.videoAddress &&
-              state.operation == SoundRequestOperation.working;
-          final failed =
-              eligibility == SoundRequestEligibility.failed ||
-              (state.target == widget.videoAddress &&
-                  state.operation == SoundRequestOperation.failed);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (failed) Text(context.l10n.soundReuseUnavailable),
-              DivineButton(
-                label: hasRequest
-                    ? context.l10n.soundRequestSent
-                    : eligibility == SoundRequestEligibility.failed
-                    ? context.l10n.commonRetry
-                    : context.l10n.soundRequestAction,
-                size: DivineButtonSize.small,
-                type: DivineButtonType.secondary,
-                isLoading: working,
-                onPressed: working
-                    ? null
-                    : () => runDetached(
-                        eligibility == SoundRequestEligibility.failed
-                            ? context
-                                  .read<SoundRequestsCubit>()
-                                  .checkEligibility(
-                                    widget.videoAddress,
-                                    refresh: true,
-                                  )
-                            : _request(),
-                        'request original sound',
-                        logName: 'SoundRequestButton',
-                        category: LogCategory.ui,
-                      ),
-              ),
-            ],
-          );
-        },
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<SoundRequestsCubit, SoundRequestsState>(
+    builder: (context, state) {
+      if (state.ownerPubkey.isEmpty ||
+          soundRequestCreator(widget.videoAddress) == state.ownerPubkey) {
+        return const SizedBox.shrink();
+      }
+      final eligibility = state.eligibility[widget.videoAddress];
+      if (eligibility == null ||
+          eligibility == SoundRequestEligibility.checking) {
+        return const SizedBox.shrink();
+      }
+      if (eligibility == SoundRequestEligibility.unavailable) {
+        return const SizedBox.shrink();
+      }
+      final hasRequest = state.snapshot.requests.values.any(
+        (r) =>
+            r.videoAddress == widget.videoAddress &&
+            r.requester == state.ownerPubkey &&
+            r.isPending,
       );
+      final working =
+          state.target == widget.videoAddress &&
+          state.operation == SoundRequestOperation.working;
+      final failed =
+          eligibility == SoundRequestEligibility.failed ||
+          (state.target == widget.videoAddress &&
+              state.operation == SoundRequestOperation.failed);
+      final inPanel = MetadataPanelScope.isOf(context);
+      final request = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        spacing: inPanel ? 8 : 0,
+        children: [
+          if (failed)
+            Text(
+              context.l10n.soundReuseUnavailable,
+              style: inPanel
+                  ? VineTheme.bodySmallFont(
+                      color: context.vineColors.onSurfaceMuted,
+                    )
+                  : null,
+            ),
+          DivineButton(
+            label: hasRequest
+                ? context.l10n.soundRequestSent
+                : eligibility == SoundRequestEligibility.failed
+                ? context.l10n.commonRetry
+                : context.l10n.soundRequestAction,
+            size: inPanel ? DivineButtonSize.compact : DivineButtonSize.small,
+            type: DivineButtonType.secondary,
+            isLoading: working,
+            onPressed: working
+                ? null
+                : () => runDetached(
+                    eligibility == SoundRequestEligibility.failed
+                        ? context.read<SoundRequestsCubit>().checkEligibility(
+                            widget.videoAddress,
+                            refresh: true,
+                          )
+                        : _request(),
+                    'request original sound',
+                    logName: 'SoundRequestButton',
+                    category: LogCategory.ui,
+                  ),
+          ),
+        ],
+      );
+      if (!inPanel) return request;
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: request,
+      );
+    },
+  );
 }

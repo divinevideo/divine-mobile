@@ -8,6 +8,7 @@ import 'package:cache_sync/cache_sync.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:iap_repository/iap_repository.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/models/signer_readiness.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
+import 'package:openvine/providers/bunny_playback_provider.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -55,6 +57,14 @@ class _IneligibleOgDivinerService extends Fake
 
   @override
   Future<bool> isEligible(String pubkey) async => false;
+}
+
+class _NoopBunnyPlaybackSelector extends Fake implements BunnyPlaybackSelector {
+  @override
+  Future<Set<String>> select(
+    VideoEvent video, {
+    bool opensCachedBytes = false,
+  }) async => const {};
 }
 
 /// A [NostrSession] that starts in a phase the test chooses.
@@ -375,6 +385,11 @@ MockProfileRepository createMockProfileRepository() {
   when(
     () => mockRepo.watchProfileStats(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));
+  // The own-profile header watches for a profile save that never went out
+  // (#8389); with nothing queued the banner stays hidden.
+  when(
+    () => mockRepo.watchPendingSave(any()),
+  ).thenAnswer((_) => const Stream.empty());
 
   return mockRepo;
 }
@@ -409,6 +424,9 @@ MockFollowRepository createMockFollowRepository({
   when(
     () => mock.followingStream,
   ).thenAnswer((_) => Stream.value(followingPubkeys));
+  when(
+    () => mock.localFollowEditStream,
+  ).thenAnswer((_) => const Stream<String>.empty());
   when(() => mock.isFollowing(any())).thenReturn(false);
   when(
     mock.watchMyFollowingCached,
@@ -439,6 +457,7 @@ MockModerationLabelService createMockModerationLabelService() {
   when(() => mock.customLabelers).thenReturn({});
   when(() => mock.isFollowingModerationEnabled).thenReturn(false);
   when(mock.initialize).thenAnswer((_) async {});
+  when(() => mock.labelChanges).thenAnswer((_) => const Stream.empty());
   when(() => mock.getContentWarnings(any())).thenReturn([]);
   when(() => mock.getContentWarningsByAddressableId(any())).thenReturn([]);
   when(() => mock.getContentWarningsByHash(any())).thenReturn([]);
@@ -557,6 +576,13 @@ List<Override> getStandardTestOverrides({
       _IneligibleOgDivinerService(),
     ),
 
+    // Feed widget tests must not hit live media.divine.video or leave pending
+    // selector timeout timers after teardown when a test turns bunnyPlayback
+    // on.
+    bunnyPlaybackSelectorProvider.overrideWithValue(
+      _NoopBunnyPlaybackSelector(),
+    ),
+
     // Always override FollowRepository: VideoFollowButton's MyFollowingBloc
     // calls watchMyFollowingCached(), which would otherwise reach CacheSync,
     // and every test starts with no CacheSync store.
@@ -656,6 +682,7 @@ Widget testProviderScope({
 /// Standard fixtures a caller's own override replaces instead of duplicating.
 final List<Object> _replaceableStandardOverrides = [
   analyticsServiceProvider,
+  bunnyPlaybackSelectorProvider,
   userRankingSignalsLoaderProvider,
   ownFollowListRankingSignalsLoaderProvider,
   profileFeedRetryTriggersProvider,

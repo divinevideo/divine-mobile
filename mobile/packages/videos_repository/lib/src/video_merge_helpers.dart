@@ -8,7 +8,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:models/models.dart' show NostrHexUtils, VideoEvent;
+import 'package:models/models.dart'
+    show NostrHexUtils, ProofVerificationSummary, VideoEvent;
 
 /// Merges raw video tags with primary-wins semantics on duplicate keys
 /// (`{...secondary, ...primary}`), except `views` and distinct viewers: the
@@ -73,6 +74,51 @@ int? mergeNullableEngagementMax(int? primary, int? secondary) {
   return math.max(primary ?? 0, secondary ?? 0);
 }
 
+/// The backend's answer about [primary]'s proof, from either copy of a video.
+///
+/// Relay copies carry none, so [secondary]'s fills in, but only for the same
+/// event or an unchanged file: the answer describes the media. Of two answers
+/// about the same event, the later check wins.
+ProofVerificationSummary? mergeProofSummary(
+  VideoEvent primary,
+  VideoEvent secondary,
+) {
+  final own = primary.proofSummary;
+  final other = secondary.proofSummary;
+  if (primary.id != secondary.id) {
+    return own ?? (_hasSameMedia(primary, secondary) ? other : null);
+  }
+  if (own == null || other == null) return own ?? other;
+  final ownCheck = own.checkedAt;
+  final otherCheck = other.checkedAt;
+  if (otherCheck == null) return own;
+  return ownCheck == null || otherCheck.isAfter(ownCheck) ? other : own;
+}
+
+/// [primary] with the backend's match in the Vine archive from [secondary],
+/// another copy of the same event. Relay copies carry none.
+///
+/// The backend matches one exact event, so another revision's answer does not
+/// count. "Could not check" is not taken over: a later "no" looks like a relay
+/// copy, so no merge could clear it again.
+VideoEvent mergeArchiveAnswer(VideoEvent primary, VideoEvent secondary) {
+  if (primary.id != secondary.id || !secondary.isVerifiedArchive) {
+    return primary;
+  }
+  return primary.copyWith(
+    isVerifiedArchive: true,
+    isArchiveVerificationUnknown: false,
+    archiveAudioReuseEnabled:
+        primary.archiveAudioReuseEnabled || secondary.archiveAudioReuseEnabled,
+  );
+}
+
+/// Whether both events name the same file: by digest, or by URL when [video]
+/// is a legacy event without a digest.
+bool _hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
+    ? video.sha256 == other.sha256
+    : video.videoUrl != null && video.videoUrl == other.videoUrl;
+
 /// Whether [candidate] wins over [previous] at their shared address per NIP-01.
 bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     candidate.nostrCreatedAt > previous.nostrCreatedAt ||
@@ -93,10 +139,7 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
 VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   final preserveTimestamp =
       existing.publishedAt == null && republished.publishedAt == null;
-  final sameMedia = republished.sha256 != null
-      ? republished.sha256 == existing.sha256
-      : republished.videoUrl != null &&
-            republished.videoUrl == existing.videoUrl;
+  final sameMedia = _hasSameMedia(republished, existing);
   final captionRef = republished.textTrackRef;
   final captionUrl = Uri.tryParse(captionRef ?? '');
   // An unchanged content-addressed file can still use the indexed fallback.
@@ -111,6 +154,10 @@ VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   return republished.copyWith(
     createdAt: preserveTimestamp ? existing.createdAt : null,
     timestamp: preserveTimestamp ? existing.timestamp : null,
+    liveLoops: mergeNullableEngagementMax(
+      republished.liveLoops,
+      existing.liveLoops,
+    ),
     nostrLikeCount: republished.nostrLikeCount ?? existing.nostrLikeCount,
     nostrCommentCount:
         republished.nostrCommentCount ?? existing.nostrCommentCount,

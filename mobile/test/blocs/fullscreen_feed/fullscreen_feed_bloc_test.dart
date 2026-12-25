@@ -256,7 +256,7 @@ void main() {
         expect(state.props, [
           FullscreenFeedStatus.ready,
           [
-            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.rawTags['views'] ?? ''}',
+            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.rawTags['views'] ?? ''}',
           ],
           2,
           true,
@@ -515,6 +515,27 @@ void main() {
           isNot(updatedState.videoUpdateSignature),
         );
         expect(baseState, isNot(updatedState));
+        expect(
+          baseState
+              .copyWith(videos: [baseVideo.copyWith(liveLoops: 42)])
+              .videoUpdateSignature,
+          isNot(baseState.videoUpdateSignature),
+        );
+      });
+
+      test('videoUpdateSignature changes when a content warning '
+          'arrives', () {
+        final video = createTestVideo('video1');
+        final state = FullscreenFeedState(videos: [video]);
+
+        expect(
+          FullscreenFeedState(
+            videos: [
+              video.copyWith(warnLabels: const ['nudity']),
+            ],
+          ),
+          isNot(state),
+        );
       });
 
       test('videoUpdateSignature is memoized and immutable', () {

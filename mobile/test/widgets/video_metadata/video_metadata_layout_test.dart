@@ -2,10 +2,7 @@
 // ABOUTME: form on phones and give it a pane beside the form in wide landscape
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
 
@@ -19,7 +16,6 @@ void main() {
     Future<void> pumpLayout(
       WidgetTester tester, {
       required Size window,
-      bool largeScreenLayout = true,
       FakeViewPadding padding = FakeViewPadding.zero,
       List<Widget> details = const [SizedBox(key: _detailsKey, height: 300)],
       Widget bottomBar = const SizedBox(
@@ -37,24 +33,17 @@ void main() {
       addTearDown(tester.view.resetPadding);
       addTearDown(tester.view.resetViewPadding);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(largeScreenLayout),
-          ],
-          child: MediaQuery.fromView(
-            view: tester.view,
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: AdaptiveLayoutScope(
-                child: VideoMetadataLayout(
-                  preview: const SizedBox(key: _previewKey, height: 200),
-                  sidePreview: (maxSize) =>
-                      SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
-                  details: details,
-                  bottomBar: bottomBar,
-                ),
+        MediaQuery.fromView(
+          view: tester.view,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: AdaptiveLayoutScope(
+              child: VideoMetadataLayout(
+                preview: const SizedBox(key: _previewKey, height: 200),
+                sidePreview: (maxSize) =>
+                    SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
+                details: details,
+                bottomBar: bottomBar,
               ),
             ),
           ),
@@ -78,20 +67,6 @@ void main() {
         );
         expect(rectOf(tester, _detailsKey).width, equals(402));
       });
-
-      testWidgets(
-        'keeps the preview above the details in landscape with the flag off',
-        (tester) async {
-          await pumpLayout(
-            tester,
-            window: const Size(951, 669),
-            largeScreenLayout: false,
-          );
-
-          expect(find.byKey(_sidePreviewKey), findsNothing);
-          expect(find.byKey(_previewKey), findsOneWidget);
-        },
-      );
 
       testWidgets('puts the preview in a pane beside the details in a wide '
           'landscape window', (tester) async {

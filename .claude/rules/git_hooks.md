@@ -34,7 +34,7 @@ When a developer reports CI failures on format, analyze, or codegen that they di
 - Merge conflict check against `origin/main` for each pushed branch tip (`scripts/check_branch_mergeable.sh`): known remote SHA baselines allow pushes outside conflicted paths with a warning; pushes touching a conflicted file, new branches, and unavailable baselines still block on genuine conflicts. Deletions and tags are skipped.
 - `flutter analyze lib test integration_test`
 - build_runner codegen verification
-- Runs tests for changed files
+- Runs tests for changed files; a package's tests run from that package's directory, as its CI workflow runs them
 
 ## The merge-conflict check cannot always answer
 

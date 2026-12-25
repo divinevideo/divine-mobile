@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   // Read here rather than in dispose(), where ref is no longer usable.
   late final LogMessageBatcher _logMessageBatcher;
   bool _tickersEnabled = true;
+  late final StreamSubscription<bool> _hostForegroundSubscription;
 
   /// Whether the app reached hidden or paused, or mounted outside the
   /// foreground, since it was last resumed.
@@ -79,6 +81,12 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
       defaultTargetPlatform,
     );
     WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!mounted) return;
+          ref.read(playbackWindowFocusedProvider.notifier).setFocused(focused);
+        });
 
     // Reconcile provider and background-manager state after this frame commits
     // in case a lifecycle transition (e.g. hidden -> resumed) arrived while no
@@ -131,15 +139,29 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     });
   }
 
+  /// Runs one startup sweep and logs when it starts and how long it took, so
+  /// a sweep that never finishes still shows in a user's log.
   Future<void> _runStartupSweep(
     String label,
     Future<int> Function() sweep,
   ) async {
+    Log.info(
+      '🧹 $label sweep started',
+      name: 'AppLifecycleHandler',
+      category: LogCategory.video,
+    );
+    final stopwatch = Stopwatch()..start();
     try {
-      await sweep();
+      final count = await sweep();
+      Log.info(
+        '🧹 $label sweep finished: $count item(s) in '
+        '${stopwatch.elapsedMilliseconds} ms',
+        name: 'AppLifecycleHandler',
+        category: LogCategory.video,
+      );
     } catch (e, st) {
       Log.error(
-        '$label sweep failed: $e',
+        '$label sweep failed after ${stopwatch.elapsedMilliseconds} ms: $e',
         name: 'AppLifecycleHandler',
         category: LogCategory.video,
         error: e,
@@ -218,6 +240,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _backgroundManager.unregisterService(_relayBackgroundActivity);
+    unawaited(_hostForegroundSubscription.cancel());
     // This widget is account-scoped while the batcher is device-scoped. Flush
     // pending summaries without cancelling the timer on account swaps.
     _logMessageBatcher.flush();
@@ -288,7 +311,9 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
         // Refetch protected-minor account state so a server-side flip that
         // landed while idle-authenticated is picked up on resume, rather than
         // waiting for the next relaunch or re-auth. TTL-guarded internally so a
-        // frequent backgrounder doesn't hit Keycast on every foreground.
+        // frequent backgrounder doesn't hit Keycast on every foreground. An
+        // account with no answer yet is asked again by
+        // ProtectedMinorStatusRetry.
         ref
             .read(accountStateResumeRefresherProvider)
             .refreshOnResume(
@@ -336,9 +361,8 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
           category: LogCategory.system,
         );
 
-        // Playback pause is handled by appForegroundProvider=false:
-        // - pooled FeedVideos forwards isActive=false to InfiniteVideoFeed
-        // - activeVideoIdProvider returns null for legacy video items.
+        // Playback pause is handled by appForegroundProvider=false: pooled
+        // FeedVideos forwards isActive=false to InfiniteVideoFeed.
         ref.read(appForegroundProvider.notifier).setForeground(false);
 
         if (_tickersEnabled) {

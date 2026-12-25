@@ -6,10 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/video_reply_parent_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 enum VideoReplyParentLinkVariant { overlay, metadata }
@@ -33,10 +35,14 @@ class VideoReplyParentLink extends ConsumerWidget {
     final l10n = context.l10n;
 
     final parent = ref.watch(videoReplyParentProvider(routeId));
+    // The route lookup keeps a hidden author's video so the detail screen can
+    // offer an unblock; this label has no such screen, so it names nothing
+    // from that video. Watched, so a block or mute updates it in place.
+    final isHidden = ref.watch(hiddenAuthorFilterProvider);
     final label = _labelFor(
       context,
       parent.when(
-        data: (video) => video,
+        data: (video) => video == null || isHidden(video.pubkey) ? null : video,
         error: (error, stackTrace) {
           Log.warning(
             'Failed to load parent video for reply routeId=$routeId',
@@ -147,14 +153,19 @@ class _MetadataReplyLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final inPanel = MetadataPanelScope.isOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: context.vineColors.outlineDisabled),
-        ),
+        border: inPanel
+            ? null
+            : Border(
+                bottom: BorderSide(color: context.vineColors.outlineDisabled),
+              ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: inPanel
+            ? MetadataPanelScope.sectionPadding
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             DivineIcon(

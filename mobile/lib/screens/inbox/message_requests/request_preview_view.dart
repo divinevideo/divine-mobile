@@ -6,9 +6,9 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/message_requests/message_request_actions_cubit.dart';
 import 'package:openvine/blocs/dm/message_requests/request_preview_cubit.dart';
@@ -19,6 +19,7 @@ import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/router/route_arrival.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
@@ -27,6 +28,7 @@ import 'package:openvine/screens/inbox/message_requests/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_triage_bar.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/services/collaborator_invite_parser.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -55,10 +57,10 @@ class RequestPreviewView extends ConsumerWidget {
     // cubit emits `denied` synchronously during its `create:`/`load()`, before
     // any listener could subscribe.
     if (status == RequestPreviewStatus.denied) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) context.go(InboxPage.path);
-      });
-      return const Scaffold(body: SizedBox.shrink());
+      return const RouteArrivalRedirect(
+        location: InboxPage.path,
+        child: Scaffold(body: SizedBox.shrink()),
+      );
     }
 
     final participantPubkeys = context.select(
@@ -171,10 +173,18 @@ class RequestPreviewView extends ConsumerWidget {
     );
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: [currentPubkey, ...participantPubkeys],
-      currentUserPubkey: currentPubkey,
       isGroup: isGroup,
       peerName: peerName,
+      otherMemberNames: isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: participantPubkeys,
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+              profileOf: userProfileReactiveProvider.call,
+            )
+          : const [],
       subject: subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves
@@ -397,9 +407,7 @@ class _ProfileContent extends StatelessWidget {
         : displayName;
     // Resolved with the name above, so the avatar cannot present a key more
     // officially than its name does.
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: isVanished,
       moderation: moderation,
       pictureUrl: profile?.picture,
@@ -432,13 +440,18 @@ class _ProfileContent extends StatelessWidget {
                 child: IdentitySkeletonizer(
                   isLoading: isResolving,
                   excludeSemantics: true,
-                  child: UserAvatar(
-                    imageUrl: avatar.imageUrl,
-                    name: visualDisplayName,
-                    placeholderSeed: otherPubkey,
-                    size: 96,
-                    contentOverride: avatar.contentOverride,
-                  ),
+                  child: isGroup
+                      ? GroupConversationAvatar(
+                          memberPubkeys: participantPubkeys,
+                          size: 96,
+                        )
+                      : UserAvatar(
+                          imageUrl: avatar.imageUrl,
+                          name: visualDisplayName,
+                          placeholderSeed: otherPubkey,
+                          size: 96,
+                          contentOverride: avatar.contentOverride,
+                        ),
                 ),
               ),
               const SizedBox(height: 32),
@@ -539,7 +552,7 @@ class _InvitePreview extends ConsumerWidget {
 
     final isSent =
         currentPubkey.isNotEmpty &&
-        inviteMessage.message.senderPubkey == currentPubkey;
+        pubkeysEqual(inviteMessage.message.senderPubkey, currentPubkey);
     final invite = inviteMessage.invite;
     final collaboratorPubkey = CollaboratorInvite.collaboratorPubkeyFor(
       isSent: isSent,

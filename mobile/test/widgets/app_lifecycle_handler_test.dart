@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -519,6 +520,32 @@ void main() {
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
+      expect(container.read(playbackEligibleProvider), isTrue);
+      await tester.pump(const Duration(seconds: 31));
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('pauses playback while the Mac sleeps', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final container = await _pumpHandler(tester);
+      expect(container.read(playbackEligibleProvider), isTrue);
+
+      Future<void> hostForeground({required bool foreground}) async {
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'divine_video_player',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall('onHostPlaybackForegroundChanged', foreground),
+          ),
+          (_) {},
+        );
+        await tester.pump();
+      }
+
+      // A sleep reports no Flutter lifecycle change, only the native signal.
+      await hostForeground(foreground: false);
+      expect(container.read(playbackEligibleProvider), isFalse);
+
+      await hostForeground(foreground: true);
       expect(container.read(playbackEligibleProvider), isTrue);
       await tester.pump(const Duration(seconds: 31));
       debugDefaultTargetPlatformOverride = null;

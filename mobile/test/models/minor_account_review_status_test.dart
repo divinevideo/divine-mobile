@@ -169,4 +169,28 @@ void main() {
       },
     );
   });
+
+  group('case state', () {
+    MinorReviewCase caseIn(String state) => MinorReviewCase.fromJson({
+      'id': 'case-1',
+      'state': state,
+      'suspectedAgeBand': 'age_13_15',
+      'allowedResolution': 'support_review_only',
+      'instructions': <String, dynamic>{},
+    });
+
+    test('treats needs_follow_up as waiting on the team, not the user', () {
+      final reviewCase = caseIn('needs_follow_up');
+
+      expect(reviewCase.isAwaitingTeamFollowUp, isTrue);
+      expect(reviewCase.needsUserAction, isFalse);
+    });
+
+    test('still asks the user to act while a response is pending', () {
+      final reviewCase = caseIn('restricted_pending_user_response');
+
+      expect(reviewCase.needsUserAction, isTrue);
+      expect(reviewCase.isAwaitingTeamFollowUp, isFalse);
+    });
+  });
 }

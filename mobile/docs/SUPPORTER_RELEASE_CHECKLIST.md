@@ -65,7 +65,8 @@ production payment evidence. Keep receipts, tokens, and identity-linked reports
 out of public issues and PRs.
 
 The screen sends `supporter_subscribe_tapped`,
-`supporter_subscribe_succeeded`, and `supporter_subscribe_failed` through the
+`supporter_subscribe_succeeded`, `supporter_subscribe_cancelled`,
+`supporter_subscribe_offer_changed`, and `supporter_subscribe_failed` through the
 configured analytics sink. Success means canonical entitlement became active
 during that screen's purchase flow; it is not a financial revenue event and may
 include an already-active account. `supporter_restore_completed` means the store

@@ -41,6 +41,8 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     case goldenHour = "golden_hour"
     case moonlight = "moonlight"
     case silver = "silver"
+    case infrared = "infrared"
+    case horror = "horror"
 
     /// The id the Dart `CustomVideoEffect` names.
     var id: String { "divine.look.\(self)" }

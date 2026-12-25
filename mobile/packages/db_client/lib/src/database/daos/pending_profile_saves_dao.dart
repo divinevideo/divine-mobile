@@ -181,6 +181,30 @@ class PendingProfileSavesDao extends DatabaseAccessor<AppDatabase>
     return generation;
   }
 
+  /// Re-queue the current failed save with a fresh generation and retry budget.
+  ///
+  /// The status check and update are atomic so a simultaneous newer edit or
+  /// discard cannot be overwritten by a retry of the previous failed save.
+  Future<bool> retryFailed(String userPubkey) async {
+    final rows =
+        await (update(pendingProfileSaves)..where(
+              (t) =>
+                  t.userPubkey.equals(userPubkey) &
+                  t.status.equals(PendingProfileSaveStatus.failed.name),
+            ))
+            .write(
+              PendingProfileSavesCompanion(
+                status: Value(PendingProfileSaveStatus.pending.name),
+                retryCount: const Value(0),
+                lastAttemptAt: const Value(null),
+                lastError: const Value(null),
+                queuedAt: Value(DateTime.now()),
+                generation: Value(_newGeneration()),
+              ),
+            );
+    return rows > 0;
+  }
+
   /// Update the status for [userPubkey]. Pass [lastError] when moving to
   /// [PendingProfileSaveStatus.failed]. Stamps `last_attempt_at` with
   /// [attemptAt] (defaults to now).

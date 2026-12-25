@@ -376,15 +376,6 @@ void main() {
   });
 
   group(dmConversationTitle, () {
-    const me =
-        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    const alice =
-        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-    const bob =
-        'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
-    const carol =
-        'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
-
     test('a 1:1 is named for its peer, subject or not', () {
       expect(
         dmConversationTitle(
@@ -496,50 +487,6 @@ void main() {
         ),
         equals('Weekend trip'),
       );
-    });
-
-    group(dmGroupOtherCount, () {
-      test('excludes the viewer, so a 3-person room counts 2 peers', () {
-        expect(
-          dmGroupOtherCount(
-            participantPubkeys: const [me, alice, bob],
-            currentUserPubkey: me,
-          ),
-          equals(1),
-        );
-      });
-
-      test('counts every peer beyond the one the label names', () {
-        expect(
-          dmGroupOtherCount(
-            participantPubkeys: const [me, alice, bob, carol],
-            currentUserPubkey: me,
-          ),
-          equals(2),
-        );
-      });
-
-      // Guards the plural against a negative: a degenerate row with only the
-      // viewer on it would otherwise render "and -1 others".
-      test('never returns a negative for a row with no peer', () {
-        expect(
-          dmGroupOtherCount(
-            participantPubkeys: const [me],
-            currentUserPubkey: me,
-          ),
-          isZero,
-        );
-      });
-
-      test('is zero for a single peer, so a 1:1 row cannot say "and 0"', () {
-        expect(
-          dmGroupOtherCount(
-            participantPubkeys: const [me, alice],
-            currentUserPubkey: me,
-          ),
-          isZero,
-        );
-      });
     });
   });
 

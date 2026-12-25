@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
@@ -11,11 +13,15 @@ class PausedVideoOverlay extends StatefulWidget {
   const PausedVideoOverlay({
     required this.controller,
     this.isVisible = true,
+    this.allowAutoAdvanceWithReducedMotion = false,
     super.key,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
 
   @override
   State<PausedVideoOverlay> createState() => _PausedVideoOverlayState();
@@ -31,6 +37,12 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
   /// clips loaded), so a swipe to a fresh video never inherits the
   /// latch from the previous playback session.
   bool _hasStartedPlaying = false;
+
+  /// Promoted after [_stablePauseDelay] when a Mac-hosted player remains in a
+  /// ready/paused/completed state without a rendered first frame (e.g. after
+  /// refocusing a video that never started). Using the same debounce prevents
+  /// the Play button from flashing during normal foreground autoplay.
+  bool _stableExplicitAwait = false;
 
   /// Previous paused state used to detect paused -> playing transitions.
   bool _previouslyPaused = false;
@@ -77,7 +89,19 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       ),
     );
     _subscribe();
+    final current = widget.controller.state;
+    if (widget.isVisible &&
+        (current.isPaused || _isExplicitAwaitingState(current))) {
+      _onState(current);
+    }
   }
+
+  bool _isExplicitAwaitingState(DivineVideoPlayerState state) =>
+      widget.controller.requiresExplicitPlayback &&
+      widget.controller.isInitialized &&
+      (state.status == PlaybackStatus.ready ||
+          state.isPaused ||
+          state.status == PlaybackStatus.completed);
 
   @override
   void didUpdateWidget(covariant PausedVideoOverlay oldWidget) {
@@ -88,12 +112,18 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       _stablePauseTimer?.cancel();
       _stablePauseTimer = null;
       _hasStartedPlaying = false;
+      _stableExplicitAwait = false;
       _previouslyPaused = false;
       _pausedAt = null;
       _showUnpauseFeedback = false;
       _unpauseFeedbackController.stop();
       _unpauseFeedbackController.value = 0;
       _subscribe();
+      final current = widget.controller.state;
+      if (widget.isVisible &&
+          (current.isPaused || _isExplicitAwaitingState(current))) {
+        _onState(current);
+      }
       return;
     }
     // Reset the latch on visibility transitions so the overlay doesn't
@@ -102,13 +132,19 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
     if (oldWidget.isVisible != widget.isVisible) {
       _stablePauseTimer?.cancel();
       _stablePauseTimer = null;
-      if (_hasStartedPlaying) {
-        setState(() => _hasStartedPlaying = false);
+      if (_hasStartedPlaying || _stableExplicitAwait) {
+        setState(() {
+          _hasStartedPlaying = false;
+          _stableExplicitAwait = false;
+        });
       }
       // A retained pause may still be in effect when the feed returns.
       // Reuse the stable-pause debounce even if the native state stays quiet.
       final current = widget.controller.state;
-      if (widget.isVisible && current.isPaused) _onState(current);
+      if (widget.isVisible &&
+          (current.isPaused || _isExplicitAwaitingState(current))) {
+        _onState(current);
+      }
     }
   }
 
@@ -120,32 +156,49 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
     if (!mounted) return;
 
     final isPaused = state.isPaused;
+    final isExplicitAwaiting = _isExplicitAwaitingState(state);
     final wasPaused = _previouslyPaused;
     _previouslyPaused = isPaused;
 
     if (!state.isFirstFrameRendered) {
       // New video loading — reset so the latch must be re-earned.
-      if (_hasStartedPlaying || _showUnpauseFeedback) {
+      if (_hasStartedPlaying ||
+          _showUnpauseFeedback ||
+          (_stableExplicitAwait && !isExplicitAwaiting)) {
         _cancelUnpauseFeedbackTimers();
         setState(() {
           _hasStartedPlaying = false;
           _showUnpauseFeedback = false;
+          if (!isExplicitAwaiting) _stableExplicitAwait = false;
         });
       }
       _pausedAt = null;
-      _stablePauseTimer?.cancel();
-      _stablePauseTimer = null;
+      if (isExplicitAwaiting && widget.isVisible && !_stableExplicitAwait) {
+        _stablePauseTimer ??= Timer(_stablePauseDelay, () {
+          _stablePauseTimer = null;
+          if (!mounted) return;
+          final current = widget.controller.state;
+          if (!widget.isVisible || !_isExplicitAwaitingState(current)) return;
+          setState(() => _stableExplicitAwait = true);
+        });
+      } else if (!isExplicitAwaiting) {
+        _stablePauseTimer?.cancel();
+        _stablePauseTimer = null;
+      }
       return;
     }
 
-    if (state.status == PlaybackStatus.playing &&
-        widget.isVisible &&
-        !_hasStartedPlaying) {
+    if (state.status == PlaybackStatus.playing && widget.isVisible) {
       _stablePauseTimer?.cancel();
       _stablePauseTimer = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _hasStartedPlaying = true;
-      });
+      if (_stableExplicitAwait) {
+        setState(() => _stableExplicitAwait = false);
+      }
+      if (!_hasStartedPlaying) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _hasStartedPlaying = true;
+        });
+      }
     }
 
     // Suppress the brief paused-frame flash emitted when a new video
@@ -154,21 +207,26 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
     // [_stablePauseDelay]. A real user-paused video sits in this state
     // long enough to be promoted; a swipe transition resolves to
     // playing before the timer fires.
-    if (isPaused && widget.isVisible && !_hasStartedPlaying) {
+    if ((isPaused || isExplicitAwaiting) &&
+        widget.isVisible &&
+        !_hasStartedPlaying) {
       _stablePauseTimer ??= Timer(_stablePauseDelay, () {
         _stablePauseTimer = null;
         if (!mounted) return;
         final current = widget.controller.state;
-        if (!widget.isVisible ||
-            !current.isPaused ||
-            !current.isFirstFrameRendered) {
-          return;
+        if (!widget.isVisible) return;
+        if (current.isPaused && current.isFirstFrameRendered) {
+          setState(() => _hasStartedPlaying = true);
+        } else if (_isExplicitAwaitingState(current)) {
+          setState(() => _stableExplicitAwait = true);
         }
-        setState(() => _hasStartedPlaying = true);
       });
-    } else if (!isPaused) {
+    } else if (!isPaused && !isExplicitAwaiting) {
       _stablePauseTimer?.cancel();
       _stablePauseTimer = null;
+      if (_stableExplicitAwait) {
+        setState(() => _stableExplicitAwait = false);
+      }
     }
 
     if (isPaused && !wasPaused) {
@@ -217,6 +275,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
   Widget build(BuildContext context) {
     return StreamBuilder<
       ({
+        PlaybackStatus status,
         bool isBuffering,
         bool isFirstFrameRendered,
         bool isPaused,
@@ -226,6 +285,7 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       stream: widget.controller.stateStream
           .map(
             (s) => (
+              status: s.status,
               isBuffering: s.isBuffering,
               isPaused: s.isPaused,
               isPlaying: s.isPlaying,
@@ -234,18 +294,29 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
           )
           .distinct(),
       builder: (context, snapshot) {
-        final isBuffering = snapshot.data?.isBuffering ?? false;
+        final status = snapshot.data?.status ?? widget.controller.state.status;
+        final isBuffering =
+            snapshot.data?.isBuffering ?? widget.controller.state.isBuffering;
         final isFirstFrameRendered =
-            snapshot.data?.isFirstFrameRendered ?? false;
-        final isPaused = snapshot.data?.isPaused ?? false;
-        final isPlaying = snapshot.data?.isPlaying ?? false;
+            snapshot.data?.isFirstFrameRendered ??
+            widget.controller.state.isFirstFrameRendered;
+        final isPaused =
+            snapshot.data?.isPaused ?? widget.controller.state.isPaused;
+        final isPlaying =
+            snapshot.data?.isPlaying ?? widget.controller.state.isPlaying;
 
+        final awaitsManualPlay =
+            _stableExplicitAwait &&
+            widget.controller.requiresExplicitPlayback &&
+            widget.controller.isInitialized &&
+            (status == PlaybackStatus.ready ||
+                isPaused ||
+                status == PlaybackStatus.completed);
         final shouldShow =
             widget.isVisible &&
-            _hasStartedPlaying &&
-            isPaused &&
             !isBuffering &&
-            isFirstFrameRendered;
+            (awaitsManualPlay ||
+                (_hasStartedPlaying && isPaused && isFirstFrameRendered));
         final shouldShowUnpauseFeedback =
             widget.isVisible &&
             _showUnpauseFeedback &&
@@ -259,8 +330,14 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const FeedPlaybackTogglesPill(),
-                const SizedBox(height: 16),
+                // On the desktop stage the toggles are in the bar over it.
+                if (context.read<DesktopStageCubit?>() == null) ...[
+                  FeedPlaybackTogglesPill(
+                    allowAutoAdvanceWithReducedMotion:
+                        widget.allowAutoAdvanceWithReducedMotion,
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 IgnorePointer(
                   child: CenterPlaybackControl(
                     state: CenterPlaybackControlState.play,

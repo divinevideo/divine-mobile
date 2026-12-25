@@ -1,13 +1,20 @@
 // ABOUTME: Hands the publish flow the series steps it runs through the
-// ABOUTME: account's lists, while series are on: create one, add an episode.
+// ABOUTME: account's lists, while series are on: create one, add an episode,
+// ABOUTME: and read the tags a new episode starts with.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_series_tag_publisher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Creates the series [request] names and returns it, or null when it was
@@ -16,18 +23,35 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
 );
 
+/// Reads the tags a new episode of [series] starts with. Empty when the
+/// series has none, or cannot be read.
+typedef SeriesTagsForPost = Future<List<String>> Function(
+  ExistingVideoSeries series,
+);
+
+/// Whether a video can be posted into a series: [FeatureFlag.videoSeries]
+/// and [FeatureFlag.seriesPlayer] are both on.
+///
+/// Posting needs the player too, so a build that turns series playback off
+/// never lets a creator post into a series it cannot play.
+final canPostIntoSeriesProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries)) &&
+      ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer)),
+);
+
 /// Creates the new series a publish asks for, before its first episode is
 /// uploaded and signed (#8105).
 ///
 /// A series counts as created only once a relay accepted it and this device
 /// saved it, so a video is never signed into a series no one can see.
 ///
-/// Null while [FeatureFlag.videoSeries] is off: a series a draft chose while
-/// it was on is not created, and the video posts outside any series.
+/// Null while [canPostIntoSeriesProvider] is false: a series a draft chose
+/// while it was true is not created, and the video posts outside any series.
 final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
   ref,
 ) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (request) async {
@@ -39,6 +63,12 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
             await service?.createSeries(
               request.name,
               description: request.description,
+              tags:
+                  ref.read(
+                    isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags),
+                  )
+                  ? request.tags
+                  : const [],
             ) ??
             const SeriesCreationFailed(),
       );
@@ -74,20 +104,20 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
 
 /// Adds a published video to the end of its creator's series (#8105).
 ///
-/// Null while [FeatureFlag.videoSeries] is off, so a publish signs no series
-/// into the video and adds it to none (see [PublishedSeriesEpisode]).
+/// Null while [canPostIntoSeriesProvider] is false, so a publish signs no
+/// series into the video and adds it to none (see [PublishedSeriesEpisode]).
 final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
-  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+  if (!ref.watch(canPostIntoSeriesProvider)) {
     return null;
   }
   return (seriesId, episodeCoordinate) =>
-      _withListService<void>(ref, (service) async {
+      _withListService<SeriesEpisodeOutcome>(ref, (service) async {
         if (service == null) {
           Log.warning(
             'No list service to add $episodeCoordinate to series $seriesId',
             category: LogCategory.video,
           );
-          return;
+          return SeriesEpisodeOutcome.retryLater;
         }
         final result = await service.appendToSeries(
           seriesId,
@@ -109,8 +139,71 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
               SeriesAppendFailed():
             break;
         }
+        return switch (result) {
+          SeriesAppendFailed() ||
+          SeriesAppendUnauthenticated() ||
+          SeriesAppendSeriesUnavailable(
+            mayStillArrive: true,
+          ) => SeriesEpisodeOutcome.retryLater,
+          SeriesEpisodeAppended() ||
+          SeriesEpisodeAppendedLocally() ||
+          SeriesEpisodeAlreadyInSeries() ||
+          SeriesAppendInvalidEpisode() ||
+          SeriesAppendSeriesUnavailable() => SeriesEpisodeOutcome.settled,
+        };
       });
 });
+
+/// Reads the tags a series' new episodes start with, which its creator set
+/// on the series.
+///
+/// Null while series posting or episode tags are off. Never throws: a series
+/// whose lists cannot be read fills in nothing.
+final seriesTagsForPostProvider = Provider<SeriesTagsForPost?>((ref) {
+  if (!ref.watch(canPostIntoSeriesProvider) ||
+      !ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+    return null;
+  }
+  return (series) async {
+    final address = _seriesAddress.firstMatch(series.coordinate);
+    if (address == null) return const <String>[];
+    try {
+      return await _withListService(
+        ref,
+        (service) async =>
+            service?.getListById('${address[1]}:${address[2]}')?.tags ??
+            const <String>[],
+      );
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Reading the tags of series ${series.coordinate} failed',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const <String>[];
+    }
+  };
+});
+
+final _seriesAddress = RegExp(r'^30005:([0-9a-f]{64}):(.+)$', dotAll: true);
+
+/// Names a series in a video its creator already published, so the video can
+/// be added to that series (#11408).
+final videoSeriesTagPublisherProvider = Provider<VideoSeriesTagPublisher>(
+  (ref) => VideoSeriesTagPublisher(
+    authService: ref.watch(authServiceProvider),
+    relayPublisher: SignedEventRelayPublisher(
+      nostrClient: ref.watch(nostrServiceProvider),
+      trustedRelayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
+    ),
+    personalEventCache: ref.watch(personalEventCacheServiceProvider),
+    videoEventService: ref.watch(videoEventServiceProvider),
+    readLatestRevision: ref
+        .watch(videosRepositoryProvider)
+        .fetchLatestVideoRevision,
+  ),
+);
 
 /// Runs [use] with the signed-in account's list service once its lists have
 /// loaded, holding them while it runs: a publish outlives the screens that

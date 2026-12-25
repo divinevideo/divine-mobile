@@ -10,6 +10,7 @@ import 'package:openvine/constants/clip_library_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
@@ -926,20 +927,21 @@ class ClipLibraryService {
       ownerPubkey: ownerPubkey,
     );
     if (expired.isEmpty) return 0;
+    Log.info(
+      '🧹 Purging ${expired.length} trashed clip(s) older than '
+      '${retention.inDays}d',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
-    var purged = 0;
+    final purgedClips = <DivineVideoClip>[];
     for (final row in expired) {
       try {
         final clipJson = json.decode(row.data) as Map<String, dynamic>;
         final clip = DivineVideoClip.fromJson(clipJson, documentsPath);
         await _clipsDao.deleteClip(row.id);
-        await FileCleanupService.deleteRecordingClipFiles(
-          clip,
-          draftsDao: _draftsDao,
-          clipsDao: _clipsDao,
-        );
-        purged++;
+        purgedClips.add(clip);
       } catch (e, s) {
         Log.error(
           '⚠️ Failed to purge trashed clip ${row.id}: $e',
@@ -951,12 +953,98 @@ class ClipLibraryService {
       }
     }
 
+    // Files are reaped once for the whole purge, after every row is gone: a
+    // check per clip rescanned every clip and draft for each one, and a
+    // backlog of expired trash kept startup busy for many minutes.
+    try {
+      await FileCleanupService.deleteRecordingClipsFiles(
+        purgedClips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      );
+    } catch (e, s) {
+      Log.error(
+        '⚠️ Failed to delete the files of purged trashed clips: $e',
+        name: 'ClipLibraryService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: s,
+      );
+    }
+
+    final purged = purgedClips.length;
     Log.info(
       '🧹 Purged $purged trashed clip(s) older than ${retention.inDays}d',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );
     return purged;
+  }
+
+  /// What the trash of every account on this device holds.
+  ///
+  /// The library shows only [ownerPubkey]'s trash, but the clips other
+  /// accounts deleted take up space on the same device.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from the database queries.
+  Future<ClipTrashUsage> trashUsage() async {
+    final rows = await _clipsDao.getAllTrashedClips();
+    if (rows.isEmpty) return ClipTrashUsage.empty;
+    final clips = await _parseTrashedRows(rows);
+    return ClipTrashUsage(
+      // A clip that went through the editor has two rows. Backdrops the editor
+      // generated are left out, as in [getTrashedClips].
+      clipCount: {
+        for (final clip in clips)
+          if (!clip.isPlaceholder && !clip.isFreezeFrame) clip.id,
+      }.length,
+      bytes: await FileCleanupService.sizeHeldByTrash(
+        clips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      ),
+      includesOtherAccounts: rows.any(
+        (row) => row.ownerPubkey != null && row.ownerPubkey != ownerPubkey,
+      ),
+    );
+  }
+
+  /// Permanently deletes every trashed clip of every account on this device,
+  /// and the files nothing else uses.
+  ///
+  /// Rows go in one step and files once afterwards, as in [purgeExpiredTrash].
+  /// A row too corrupt to parse leaves its files to the Storage screen, as in
+  /// [purgeOrphanedDraftClips].
+  ///
+  /// Returns the number of rows removed.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from deleting the rows. Failures to delete a file are logged.
+  Future<int> emptyTrashOfAllAccounts() async {
+    final rows = await _clipsDao.deleteAllTrashedClips();
+    if (rows.isEmpty) return 0;
+    await FileCleanupService.deleteRecordingClipsFiles(
+      await _parseTrashedRows(rows),
+      draftsDao: _draftsDao,
+      clipsDao: _clipsDao,
+    );
+    Log.info(
+      '🧹 Emptied the trash of every account: ${rows.length} clip row(s)',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
+    return rows.length;
+  }
+
+  Future<List<DivineVideoClip>> _parseTrashedRows(List<ClipRow> rows) async {
+    final documentsPath = await getDocumentsPath();
+    return [
+      for (final row in rows)
+        ?_tryParseClipRow(row, documentsPath, label: 'trashed clip'),
+    ];
   }
 
   /// Removes the clip rows of drafts that no longer exist, then the media only
@@ -980,6 +1068,12 @@ class ClipLibraryService {
       keepDraftIds: const {VideoEditorConstants.autoSaveId},
     );
     if (orphans.isEmpty) return 0;
+    Log.info(
+      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts, deleting '
+      'their files',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
 
     final documentsPath = await getDocumentsPath();
     final clips = [
@@ -993,7 +1087,7 @@ class ClipLibraryService {
     );
 
     Log.info(
-      '🧹 Removed ${orphans.length} clip row(s) of deleted drafts',
+      '🧹 Deleted the files of ${orphans.length} clip row(s) of deleted drafts',
       name: 'ClipLibraryService',
       category: LogCategory.video,
     );

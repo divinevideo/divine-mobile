@@ -22,6 +22,20 @@ enum BadgeEditorStatus {
 
   /// The definition could not be published.
   saveFailure,
+
+  /// Nothing was published: some of the user's relays did not answer in full,
+  /// so they may hold a version nobody has seen.
+  /// [BadgeEditorState.unansweredRelays] names them.
+  relaysUnanswered,
+
+  /// Nothing was published: Divine's own relay did not answer in full.
+  primaryRelayUnanswered,
+
+  /// Nothing was published: no relay answered at all.
+  relaysUnreachable,
+
+  /// Nothing was published: no relay holds the edited badge any more.
+  definitionMissing,
 }
 
 /// Status of the staged badge artwork upload.
@@ -48,9 +62,10 @@ class BadgeEditorState extends Equatable {
     this.identifierEdited = false,
     this.description = '',
     this.imageUrl = '',
-    this.thumbnailUrl = '',
+    this.opened,
     this.submitAttempted = false,
     this.takenIdentifiers = const {},
+    this.unansweredRelays = const [],
     this.savedCoordinate,
   });
 
@@ -78,8 +93,11 @@ class BadgeEditorState extends Equatable {
   /// Staged artwork URL.
   final String imageUrl;
 
-  /// Separate thumbnail URL carried over from an existing badge.
-  final String thumbnailUrl;
+  /// The version of the badge the form was filled from; null when creating.
+  ///
+  /// Publishing compares the fields with it, so only what the user changed
+  /// goes out.
+  final Nip58BadgeDefinition? opened;
 
   /// Whether the user has pressed Publish at least once.
   ///
@@ -87,11 +105,14 @@ class BadgeEditorState extends Equatable {
   /// already scolding the user for something they have not skipped yet.
   final bool submitAttempted;
 
-  /// Identifiers already used by the current user's badges.
+  /// Identifiers known to be used by the current user's badges.
   ///
-  /// Empty while editing, and empty when the lookup failed — in both cases
-  /// there is nothing to warn about.
+  /// Empty while editing. Not complete when a relay stayed silent, so
+  /// publishing asks again.
   final Set<String> takenIdentifiers;
+
+  /// The relays that kept the last attempt from being published.
+  final List<String> unansweredRelays;
 
   /// Address of the badge once it has been published.
   final BadgeCoordinate? savedCoordinate;
@@ -155,9 +176,10 @@ class BadgeEditorState extends Equatable {
     bool? identifierEdited,
     String? description,
     String? imageUrl,
-    String? thumbnailUrl,
+    Nip58BadgeDefinition? opened,
     bool? submitAttempted,
     Set<String>? takenIdentifiers,
+    List<String>? unansweredRelays,
     BadgeCoordinate? savedCoordinate,
   }) {
     return BadgeEditorState(
@@ -169,9 +191,10 @@ class BadgeEditorState extends Equatable {
       identifierEdited: identifierEdited ?? this.identifierEdited,
       description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
-      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      opened: opened ?? this.opened,
       submitAttempted: submitAttempted ?? this.submitAttempted,
       takenIdentifiers: takenIdentifiers ?? this.takenIdentifiers,
+      unansweredRelays: unansweredRelays ?? this.unansweredRelays,
       savedCoordinate: savedCoordinate ?? this.savedCoordinate,
     );
   }
@@ -186,9 +209,10 @@ class BadgeEditorState extends Equatable {
     identifierEdited,
     description,
     imageUrl,
-    thumbnailUrl,
+    opened,
     submitAttempted,
     takenIdentifiers,
+    unansweredRelays,
     savedCoordinate,
   ];
 }

@@ -69,7 +69,7 @@ VideoEvent _mergeEnrichmentIntoCurrent(
     moderationLabels: primary.moderationLabels.isNotEmpty
         ? primary.moderationLabels
         : secondary.moderationLabels,
-    proofSummary: primary.proofSummary ?? secondary.proofSummary,
+    proofSummary: mergeProofSummary(primary, secondary),
     title: primary.title ?? secondary.title,
     videoUrl: primary.videoUrl ?? secondary.videoUrl,
     thumbnailUrl: primary.thumbnailUrl ?? secondary.thumbnailUrl,
@@ -89,6 +89,10 @@ VideoEvent _mergeEnrichmentIntoCurrent(
     originalLoops: mergeNullableEngagementMax(
       primary.originalLoops,
       secondary.originalLoops,
+    ),
+    liveLoops: mergeNullableEngagementMax(
+      primary.liveLoops,
+      secondary.liveLoops,
     ),
     originalLikes: mergeNullableEngagementMax(
       primary.originalLikes,

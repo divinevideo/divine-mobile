@@ -17,6 +17,7 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/stub_blocklist_mute_subscription.dart';
 import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
 import '../helpers/test_pubkeys.dart';
 
@@ -43,6 +44,7 @@ void main() {
       addTearDown(blocklistRepository.dispose);
       final listClient = _MockNostrClient();
       when(() => listClient.publicKey).thenReturn(owner);
+      stubBlocklistMuteSubscription(listClient);
       when(
         () => listClient.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());

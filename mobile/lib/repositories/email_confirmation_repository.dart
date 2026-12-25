@@ -90,6 +90,7 @@ class EmailConfirmationRepository {
        _accountWrites = accountWrites;
 
   final KeycastOAuth _oauthClient;
+  bool _initialRead = true;
   final Future<String?> Function(String account) _readAccessToken;
   final SharedPreferences _preferences;
   final AccountStateWriteBarrier? _accountWrites;
@@ -106,13 +107,17 @@ class EmailConfirmationRepository {
   ///
   /// Never throws: any failure reads as [EmailConfirmation.unknown].
   Future<EmailConfirmation> fetchStatus(String account) async {
+    // Claim the initial read before waiting for the token. A resume or
+    // policy recheck can arrive while token resolution is still pending.
+    final initial = _initialRead;
+    _initialRead = false;
     try {
       final token = await _readAccessToken(account);
       if (token == null || token.isEmpty) {
         return const EmailConfirmation.unknown();
       }
       return EmailConfirmation.fromKeycast(
-        await _oauthClient.getAccountStatus(token),
+        await _oauthClient.getAccountStatus(token, joinPending: initial),
       );
     } on Exception {
       return const EmailConfirmation.unknown();

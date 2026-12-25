@@ -216,9 +216,23 @@ class HiddenWhileTopCommentShown extends StatelessWidget {
 /// Tapping the scrim dismisses it; tapping the comment opens the
 /// comments sheet at that comment.
 class FeedReactionsOverlay extends StatelessWidget {
-  const FeedReactionsOverlay({required this.video, super.key});
+  const FeedReactionsOverlay({
+    required this.video,
+    this.contentInsets,
+    super.key,
+  });
 
   final VideoEvent video;
+
+  /// Where the comment stands when the video does not fill the overlay, as
+  /// on the desktop stage: its distance from the overlay's left, top and
+  /// right edges, and the part of the overlay's bottom it stays clear of.
+  /// The scrim covers the whole overlay either way.
+  ///
+  /// Null where the video fills the overlay: the comment then stands below
+  /// the feed's top bar, [FeedReactionsOverlayLayout.sidePadding] from the
+  /// sides.
+  final EdgeInsets? contentInsets;
 
   @override
   Widget build(BuildContext context) {
@@ -226,15 +240,22 @@ class FeedReactionsOverlay extends StatelessWidget {
     if (cubit == null) return const SizedBox.shrink();
     return BlocProvider<FeedTopCommentCubit>.value(
       value: cubit,
-      child: _FeedReactionsOverlayView(video: video),
+      child: _FeedReactionsOverlayView(
+        video: video,
+        contentInsets: contentInsets,
+      ),
     );
   }
 }
 
 class _FeedReactionsOverlayView extends ConsumerStatefulWidget {
-  const _FeedReactionsOverlayView({required this.video});
+  const _FeedReactionsOverlayView({
+    required this.video,
+    required this.contentInsets,
+  });
 
   final VideoEvent video;
+  final EdgeInsets? contentInsets;
 
   @override
   ConsumerState<_FeedReactionsOverlayView> createState() =>
@@ -293,7 +314,11 @@ class _FeedReactionsOverlayViewState
             }
           },
           child: isVisible
-              ? _ReactionContent(video: widget.video, spokenText: _spokenText)
+              ? _ReactionContent(
+                  video: widget.video,
+                  spokenText: _spokenText,
+                  contentInsets: widget.contentInsets,
+                )
               : const SizedBox.shrink(),
         ),
       ),
@@ -333,28 +358,41 @@ String _spokenComment(BuildContext context, WidgetRef ref, String content) {
 }
 
 class _ReactionContent extends StatelessWidget {
-  const _ReactionContent({required this.video, required this.spokenText});
+  const _ReactionContent({
+    required this.video,
+    required this.spokenText,
+    required this.contentInsets,
+  });
 
   final VideoEvent video;
 
   /// The comment as the bubble shows it, read by screen readers.
   final String spokenText;
 
+  /// See [FeedReactionsOverlay.contentInsets].
+  final EdgeInsets? contentInsets;
+
   @override
   Widget build(BuildContext context) {
-    final top =
-        MediaQuery.viewPaddingOf(context).top +
-        FeedReactionsOverlayLayout.topBarHeight +
-        FeedReactionsOverlayLayout.gapBelowTopBar;
+    final insets =
+        contentInsets ??
+        EdgeInsets.fromLTRB(
+          FeedReactionsOverlayLayout.sidePadding,
+          MediaQuery.viewPaddingOf(context).top +
+              FeedReactionsOverlayLayout.topBarHeight +
+              FeedReactionsOverlayLayout.gapBelowTopBar,
+          FeedReactionsOverlayLayout.sidePadding,
+          0,
+        );
     return LayoutBuilder(
       builder: (context, constraints) => _ReactionLayers(
         video: video,
         spokenText: spokenText,
-        top: top,
+        contentInsets: insets,
         commentMaxLines: _commentLinesThatFit(
           context,
-          height: constraints.maxHeight,
-          top: top,
+          height: constraints.maxHeight - insets.bottom,
+          top: insets.top,
         ),
       ),
     );
@@ -411,13 +449,15 @@ class _ReactionLayers extends StatelessWidget {
   const _ReactionLayers({
     required this.video,
     required this.spokenText,
-    required this.top,
+    required this.contentInsets,
     required this.commentMaxLines,
   });
 
   final VideoEvent video;
   final String spokenText;
-  final double top;
+
+  /// The comment's distance from the overlay's left, top and right edges.
+  final EdgeInsets contentInsets;
   final int commentMaxLines;
 
   @override
@@ -440,8 +480,9 @@ class _ReactionLayers extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Solid from the top of the screen to the end of the comment,
-              // so it grows with the comment's real height.
+              // Solid from the top of the overlay to the end of the comment,
+              // so it grows with the comment's real height, and as wide as
+              // the overlay whatever the comment's insets.
               Stack(
                 children: [
                   const Positioned.fill(
@@ -453,9 +494,9 @@ class _ReactionLayers extends StatelessWidget {
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      FeedReactionsOverlayLayout.sidePadding,
-                      top,
-                      FeedReactionsOverlayLayout.sidePadding,
+                      contentInsets.left,
+                      contentInsets.top,
+                      contentInsets.right,
                       FeedReactionsOverlayLayout.solidBelowContent,
                     ),
                     child: _TopCommentContent(

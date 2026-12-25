@@ -21,7 +21,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
-import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -118,7 +117,6 @@ void main() {
       (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
     );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
-    when(() => videoEventService.popularNowVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate routing.
     // ignore: invalid_use_of_protected_member
@@ -156,6 +154,13 @@ void main() {
       expect(
         ExploreScreen.tabNameFromPathParameter('for-you'),
         equals('for_you'),
+      );
+    });
+
+    test('maps the series slug to the Series tab', () {
+      expect(
+        ExploreScreen.tabNameFromPathParameter('series'),
+        equals(exploreSeriesTabName),
       );
     });
 
@@ -319,7 +324,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.pathForTab('classics')),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             funnelcakeAvailableProvider.overrideWith(
               () => _DelayedFunnelcakeAvailable(availabilityRecheck.future),
             ),
@@ -387,7 +391,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.pathForTab('popular')),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               classicVinesAvailableProvider.overrideWith((ref) async => false),
               forYouAvailableProvider.overrideWithValue(false),
               curatedListsStateProvider.overrideWith(
@@ -428,7 +431,6 @@ void main() {
             routerLocationStreamProvider.overrideWith(
               (ref) => Stream.value(ExploreScreen.pathForTab('new')),
             ),
-            exploreTabVideosProvider.overrideWith((ref) => null),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),
             curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
@@ -466,7 +468,6 @@ void main() {
               routerLocationStreamProvider.overrideWith(
                 (ref) => Stream.value(ExploreScreen.pathForTab('new')),
               ),
-              exploreTabVideosProvider.overrideWith((ref) => null),
               buildConfigurationProvider.overrideWithValue(
                 const BuildConfiguration(newDivinersBackendVerified: true),
               ),

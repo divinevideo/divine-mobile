@@ -77,6 +77,7 @@ class DetachedClipPlayer {
         : await speedBodies?.bodyPathOf(clip);
 
     final controller = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       // Legacy surface, unlike the canvas player. Texture-backed players on
       // the SurfaceProducer share an ImageReader pool, which is how this

@@ -61,6 +61,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_voice_effect_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/layer_keyframe_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/playhead_on_keyframe_builder.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/tracking/effect_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/tracking/layer_tracking_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline_geometry.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/open_tune_editor.dart';
@@ -666,11 +667,11 @@ class _FilterOverlayControls extends StatelessWidget {
 /// sets how long it grows in at the start of its window and dies away at the
 /// end, for every effect that can fade (see [EditorEffectType.canFade]).
 /// Duplicate places the copy right after it in the list, overlapping until
-/// moved, except for a flashing effect, which may not overlap another; split
-/// cuts it at the playhead, the tail becoming a new effect whose animation
-/// starts over there, the head keeping the fade in and the tail the fade out.
-/// An intro or outro has no split: each half would play the whole reveal or
-/// cover again.
+/// moved, except for an effect that reads earlier frames, which may not
+/// overlap another; split cuts it at the playhead, the tail becoming a new
+/// effect whose animation starts over there, the head keeping the fade in and
+/// the tail the fade out. An intro or outro has no split: each half would play
+/// the whole reveal or cover again.
 class _EffectOverlayControls extends StatelessWidget {
   const _EffectOverlayControls({required this.item});
 
@@ -680,12 +681,12 @@ class _EffectOverlayControls extends StatelessWidget {
   Widget build(BuildContext context) {
     // Read from the history, as a layer's own is: the controls rebuild with
     // the timeline items whenever it changes.
-    final hasShapeMask =
-        VideoEditorScope.of(context).editor?.stateManager.videoEffectEntries
-            .where((e) => e.id == item.id)
-            .firstOrNull
-            ?.shapeMask !=
-        null;
+    final effect = VideoEditorScope.of(context)
+        .editor
+        ?.stateManager
+        .videoEffectEntries
+        .where((e) => e.id == item.id)
+        .firstOrNull;
     return VideoEditorTimelineControls(
       onDelete: () => _removeEffect(context: context),
       onEdit: () => openEffectsEditor(
@@ -705,7 +706,14 @@ class _EffectOverlayControls extends StatelessWidget {
           ? null
           : () => _splitEffect(context: context),
       onShapeMask: () => editEffectMask(context, item.id, item: item),
-      hasShapeMask: hasShapeMask,
+      hasShapeMask: effect?.shapeMask != null,
+      // Follows a moving object: the track moves the effect's centre.
+      onTrack: canTrackEffect(effect?.type)
+          ? () => trackEffectCenter(context, item.id, item: item)
+          : null,
+      hasTrack: effect?.centerPath != null,
+      trackSemanticLabel:
+          context.l10n.videoEditorTrackEffectButtonSemanticLabel,
       onDone: () => TimelineOverlayControls._deselect(context),
     );
   }
@@ -765,8 +773,8 @@ class _EffectOverlayControls extends StatelessWidget {
     final effects = editor.stateManager.videoEffectEntries;
     final index = effects.indexWhere((e) => e.id == item.id);
     if (index < 0) return;
-    // The copy would lie on top of the original: flash along with it, or
-    // read the same earlier frames, which only one effect may.
+    // The copy would lie on top of the original and read the same earlier
+    // frames, which only one effect may.
     if (effects[index].type.exclusiveGroup case final group?) {
       showExclusiveEffectNotDuplicatedSnackBar(context, group);
       return;

@@ -13,6 +13,9 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 /// locale the way an `errno` or a strerror string does.
 const _hostLookupFailure = 'Failed host lookup:';
 
+/// `ECONNREFUSED` on iOS and macOS (61) and on Android (111).
+const _connectionRefused = {61, 111};
+
 /// Prefix google_fonts gives a font fetch that failed in transport.
 ///
 /// `_httpFetchFontAndSaveToDevice` catches the `http` failure and rethrows
@@ -25,6 +28,17 @@ const _fontFetchFailure = 'Failed to load font with url';
 
 /// `package:http`'s transport failure, matched as text for the same reason.
 const _clientException = 'ClientException';
+
+/// Whether [error] ended a request before any connection was open: the host
+/// name did not resolve, or the host refused the connection. The server
+/// cannot have received such a request.
+///
+/// Every other failure answers false, including an unreachable network: a
+/// connection that was already open can end that way too.
+bool failedBeforeConnecting(Object error) =>
+    error is io.SocketException &&
+    (error.message.startsWith(_hostLookupFailure) ||
+        _connectionRefused.contains(error.osError?.errorCode));
 
 /// Whether [error] is an expected network failure that should not be reported.
 ///

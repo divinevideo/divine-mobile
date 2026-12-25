@@ -22,6 +22,7 @@ import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
@@ -99,6 +100,7 @@ void main() {
       bool enabled = true,
       CommunityContentLabelService? communityLabels,
       Listenable? reloads,
+      bool Function(VideoEvent)? hidesPreview,
     }) async {
       final shelf = ProfileSeriesShelf(creatorPubkey: _creator);
       await tester.pumpWidget(
@@ -114,6 +116,10 @@ void main() {
               ),
               videosRepositoryProvider.overrideWithValue(videosRepository),
               seenVideosServiceProvider.overrideWithValue(seenVideos),
+              curatedListThumbnailFilterProvider.overrideWith(
+                (_) =>
+                    (video) => hidesPreview?.call(video) ?? false,
+              ),
               if (communityLabels != null) ...[
                 isFeatureEnabledProvider(
                   FeatureFlag.communityContentWarnings,
@@ -159,6 +165,59 @@ void main() {
         verify(
           () => curatedListRepository.fetchPublicSeriesBy(_creator),
         ).called(2);
+      });
+
+      // The profile's videos grid drops a creator the viewer blocks or mutes
+      // as soon as they do, so the shelf above it must too.
+      testWidgets('reads the series again when the viewer blocks or mutes', (
+        tester,
+      ) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+
+        // The repository leaves out series by a blocked creator.
+        answerSeries(const []);
+        ProviderScope.containerOf(
+          tester.element(find.byType(ProfileSeriesShelf)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsNothing);
+        verify(
+          () => curatedListRepository.fetchPublicSeriesBy(_creator),
+        ).called(2);
+      });
+
+      // Content settings reach the shelf through the videos repository,
+      // which is rebuilt when they change, so a new repository reads again.
+      testWidgets('reads the episodes again when the videos repository '
+          'changes', (tester) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+
+        final previous = videosRepository;
+        videosRepository = _MockVideosRepository();
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => const []);
+        await pumpShelf(tester, reloads: reloads);
+
+        verify(
+          () => previous.getVideosForList(any(), includeFeedShape: false),
+        ).called(1);
+        verify(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).called(1);
       });
     });
 
@@ -286,19 +345,216 @@ void main() {
       });
     });
 
+    group('creator warnings', () {
+      setUp(() => answerSeries([_series('story', 2)]));
+
+      void answerEpisodes(List<String> coverWarnings) =>
+          when(
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
+          ).thenAnswer(
+            (_) async => [
+              _episode('story-1').copyWith(contentWarningLabels: coverWarnings),
+              _episode('story-2'),
+            ],
+          );
+
+      testWidgets('shows the cover of an episode with no warning (control)', (
+        tester,
+      ) async {
+        answerEpisodes(const []);
+
+        await pumpShelf(tester);
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
+      testWidgets('shows the chosen episode itself, not the image saved for '
+          'other apps', (tester) async {
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+        const savedUrl = 'https://example.com/saved-cover.jpg';
+        answerSeries([
+          _series('story', 2).copyWith(
+            imageUrl: savedUrl,
+            thumbnailEventId: '34236:$_creator:story-2',
+          ),
+        ]);
+        answerEpisodes(const []);
+
+        await pumpShelf(tester);
+        await tester.pump();
+
+        final shown = tester.widget<VideoThumbnailWidget>(
+          find.byType(VideoThumbnailWidget),
+        );
+        expect(shown.video.id, equals('story-2-event'));
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is VineCachedImage && widget.imageUrl == savedUrl,
+          ),
+          findsNothing,
+        );
+      });
+
+      for (final coverEpisodeVisible in [false, true]) {
+        testWidgets('shows series art only after resolving a visible first '
+            'episode ($coverEpisodeVisible)', (tester) async {
+          debugImageCacheOverride = createMockMediaCacheManager();
+          addTearDown(() => debugImageCacheOverride = null);
+          const coverUrl = 'https://example.com/series-cover.jpg';
+          answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+          final episodes = Completer<List<VideoEvent>>();
+          when(
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => episodes.future);
+
+          await pumpShelf(tester);
+          final cover = find.byWidgetPredicate(
+            (widget) =>
+                widget is VineCachedImage && widget.imageUrl == coverUrl,
+          );
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, findsNothing);
+
+          episodes.complete([
+            if (coverEpisodeVisible) _episode('story-1'),
+            _episode('story-2'),
+          ]);
+          await tester.pump();
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(cover, coverEpisodeVisible ? findsOneWidget : findsNothing);
+        });
+      }
+
+      testWidgets('withdraws loaded shelf art when the preview policy '
+          'rejects its first episode', (tester) async {
+        debugImageCacheOverride = createMockMediaCacheManager();
+        addTearDown(() => debugImageCacheOverride = null);
+        const coverUrl = 'https://example.com/series-cover.jpg';
+        answerSeries([_series('story', 2).copyWith(imageUrl: coverUrl)]);
+        answerEpisodes(const []);
+        var hidden = false;
+
+        await pumpShelf(tester, hidesPreview: (_) => hidden);
+        final cover = find.byWidgetPredicate(
+          (widget) => widget is VineCachedImage && widget.imageUrl == coverUrl,
+        );
+        expect(cover, findsOneWidget);
+
+        hidden = true;
+        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
+            .invalidate(curatedListThumbnailFilterProvider);
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(cover, findsNothing);
+        verify(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).called(1);
+      });
+
+      testWidgets(
+        'withholds a cover whose creator warning has a reason Divine has no '
+        'label for',
+        (tester) async {
+          answerEpisodes(const ['flashing images']);
+
+          await pumpShelf(tester);
+          await tester.pump();
+
+          expect(find.byType(SeriesShelfCard), findsOneWidget);
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
+    });
+
     group('community warnings', () {
       late _MockCommunityContentLabelService communityLabels;
 
       setUp(() {
         communityLabels = _MockCommunityContentLabelService();
         registerFallbackValue(_episode('fallback'));
+        registerFallbackValue(() => true);
         when(() => communityLabels.prefetch(any())).thenAnswer((_) async {});
+        when(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).thenAnswer((_) async {});
         when(() => communityLabels.warnLabelsFor(any())).thenReturn({});
+        when(() => communityLabels.remainingValidity(any())).thenReturn(
+          const Duration(minutes: 5),
+        );
+        when(() => communityLabels.hasCompleteResultFor(any())).thenAnswer(
+          (call) =>
+              communityLabels.remainingValidity(
+                call.positionalArguments.single as VideoEvent,
+              ) !=
+              null,
+        );
         answerSeries([_series('story', 3)]);
         when(
           () =>
               videosRepository.getVideosForList(any(), includeFeedShape: false),
         ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
+      });
+
+      testWidgets('a chosen cover needs a current successful warning lookup', (
+        tester,
+      ) async {
+        answerSeries([
+          _series('story', 2).copyWith(
+            thumbnailEventId: '34236:$_creator:story-2',
+          ),
+        ]);
+        final read = Completer<void>();
+        Duration? validity;
+        when(() => communityLabels.remainingValidity(any())).thenAnswer(
+          (_) => validity,
+        );
+        when(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).thenAnswer((_) => read.future);
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        validity = const Duration(minutes: 5);
+        read.complete();
+        await tester.pump();
+        await tester.pump();
+        final shown = tester.widget<VideoThumbnailWidget>(
+          find.byType(VideoThumbnailWidget),
+        );
+        expect(shown.video.id, equals('story-2-event'));
+
+        // Expiry followed by an unavailable lookup must cover it again.
+        validity = null;
+        await tester.pump(const Duration(minutes: 5));
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(2);
       });
 
       testWidgets('fetches the warnings of the episode that covers the card', (
@@ -308,7 +564,10 @@ void main() {
         await tester.pump();
 
         final prefetched = verify(
-          () => communityLabels.prefetch(captureAny()),
+          () => communityLabels.prefetchPreview(
+            captureAny(),
+            isMounted: any(named: 'isMounted'),
+          ),
         ).captured;
         expect(prefetched, hasLength(1));
         expect((prefetched.single as VideoEvent).id, equals('story-1-event'));
@@ -320,7 +579,12 @@ void main() {
           'warning only for a while', (tester) async {
         await pumpShelf(tester, communityLabels: communityLabels);
         await tester.pump();
-        verify(() => communityLabels.prefetch(any())).called(1);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(1);
 
         lastSeen = {'story-1-event': DateTime.utc(2026, 12)};
         tester
@@ -334,6 +598,34 @@ void main() {
         verify(() => communityLabels.prefetch(any())).called(1);
       });
 
+      testWidgets('a successful empty retry reveals the cover on return', (
+        tester,
+      ) async {
+        final watching = Completer<void>();
+        final retry = Completer<void>();
+        Duration? validity;
+        when(() => communityLabels.remainingValidity(any())).thenAnswer(
+          (_) => validity,
+        );
+        when(() => goRouter.push<void>(any(), extra: any(named: 'extra')))
+            .thenAnswer((_) => watching.future);
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        when(() => communityLabels.prefetch(any()))
+            .thenAnswer((_) => retry.future);
+        await tester.tap(find.byType(SeriesShelfCard));
+        watching.complete();
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+
+        validity = const Duration(minutes: 5);
+        retry.complete();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
       testWidgets('asks again on coming back from the series', (tester) async {
         final watching = Completer<void>();
         when(
@@ -341,7 +633,12 @@ void main() {
         ).thenAnswer((_) => watching.future);
         await pumpShelf(tester, communityLabels: communityLabels);
         await tester.pump();
-        verify(() => communityLabels.prefetch(any())).called(1);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(1);
 
         await tester.tap(find.byType(SeriesShelfCard));
         await tester.pump();
@@ -375,7 +672,12 @@ void main() {
           when(
             () => communityLabels.warnLabelsFor(any()),
           ).thenAnswer((_) => warnLabels);
-          when(() => communityLabels.prefetch(any())).thenAnswer((_) async {
+          when(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          ).thenAnswer((_) async {
             warnLabels = {'nudity'};
           });
 
@@ -398,6 +700,9 @@ void main() {
                   ),
                   videosRepositoryProvider.overrideWithValue(videosRepository),
                   seenVideosServiceProvider.overrideWithValue(seenVideos),
+                  curatedListThumbnailFilterProvider.overrideWithValue(
+                    (_) => false,
+                  ),
                 ],
                 home: Scaffold(
                   body: SingleChildScrollView(
@@ -410,7 +715,12 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          verifyNever(() => communityLabels.prefetch(any()));
+          verifyNever(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          );
           expect(find.byType(VideoThumbnailWidget), findsOneWidget);
 
           warningsEnabled = true;
@@ -421,7 +731,12 @@ void main() {
           );
           await tester.pump();
 
-          verify(() => communityLabels.prefetch(any())).called(1);
+          verify(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          ).called(1);
           expect(find.byType(VideoThumbnailWidget), findsNothing);
         },
       );

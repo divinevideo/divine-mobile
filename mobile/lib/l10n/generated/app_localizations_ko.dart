@@ -267,6 +267,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get privacySettingsSaveFailed => '저장하지 못했어요. 사용 데이터는 당분간 꺼진 상태예요.';
 
   @override
+  String get privacySettingsMessagesSection => '메시지';
+
+  @override
+  String get privacySettingsTypingIndicators => '입력 중 표시';
+
+  @override
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      '누군가 나에게 메시지를 입력 중일 때 확인할 수 있어요. 업데이트로 Divine이 공유할 수 있게 되면, 내가 입력 중일 때도 상대에게 보여요.';
+
+  @override
+  String get privacySettingsTypingSaveFailed => '저장하지 못했어요. 입력 중 표시는 그대로예요.';
+
+  @override
   String get generalSettingsSectionIntegrations => '연동';
 
   @override
@@ -427,10 +440,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get contentFiltersOther => '기타';
 
   @override
-  String get contentFiltersAgeGateMessage =>
-      '성인 콘텐츠 필터를 사용하려면 안전 및 개인정보 설정에서 나이를 인증해주세요';
-
-  @override
   String get contentFiltersShow => '보이기';
 
   @override
@@ -438,6 +447,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => '걸러내기';
+
+  @override
+  String get contentFiltersShowDescription => '평소처럼 재생돼요';
+
+  @override
+  String get contentFiltersWarnDescription => '먼저 물어봐요';
+
+  @override
+  String get contentFiltersFilterOutDescription => '전혀 보이지 않아요';
+
+  @override
+  String get contentFiltersAgeGateTitle => '만 18세 이상임을 확인해 주세요';
+
+  @override
+  String get contentFiltersAgeGateBody => '자물쇠가 표시된 필터를 사용할 수 있어요.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return '$settingsPage 열기';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable => '이 계정은 이용할 수 없어요';
@@ -540,6 +569,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileCollaboratorInviteRetryingAction => '다시 시도 중';
+
+  @override
+  String get profileSaveFailedTitle => '프로필 변경 사항이 전송되지 않았어요';
+
+  @override
+  String get profileSaveFailedDetail => '변경 사항은 보관해 뒀어요. 지금 보내려면 다시 시도해 주세요.';
+
+  @override
+  String get profileSaveRetryAction => '다시 시도';
+
+  @override
+  String get profileSaveRetryingAction => '다시 시도 중';
 
   @override
   String get profileCollaboratorInviteRetryUnavailable =>
@@ -650,6 +691,21 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => '배지 주기';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '마지막 방문($days일 전) 이후',
+      one: '마지막 방문(어제) 이후',
+      zero: '마지막 방문(오늘) 이후',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return '$displayName에게 배지 주기';
   }
@@ -737,6 +793,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => '아직 영상 없음';
+
+  @override
+  String get profileVideoSearchLabel => '영상 검색';
+
+  @override
+  String get profileVideoSearchOwnTitle => '내 영상 검색';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name님의 영상 검색';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '제목, 설명, 해시태그로 원하는 영상을 찾아보세요.';
 
   @override
   String get profileNoVideosOwnSubtitle => '첫 영상을 공유하고 여기에서 확인해보세요';
@@ -1340,16 +1410,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '새 영상 $count개 불러오기',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => '영상 재생';
 
   @override
@@ -1562,9 +1622,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get communitySuggestAlready => '이미 제안함';
-
-  @override
-  String get communitySuggestActionLabel => '분류하기';
 
   @override
   String get videoErrorNotFound => '영상을 찾을 수 없어요';
@@ -1794,9 +1851,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionLikeLabel => '좋아요';
 
   @override
-  String get videoActionReplyLabel => '답글';
-
-  @override
   String get videoActionRepostLabel => '리포스트';
 
   @override
@@ -1809,7 +1863,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionReport => '동영상 신고';
 
   @override
-  String get videoActionEditLabel => '편집';
+  String get videoActionSave => '동영상 저장';
 
   @override
   String get videoActionEdit => '동영상 편집';
@@ -1904,6 +1958,11 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return '플레이리스트 스티커, $title 열기';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return '챌린지 스티커, $title 열기';
   }
 
   @override
@@ -2134,6 +2193,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesSheetPlaying => '재생 중';
 
   @override
+  String get seriesSheetNew => '신규';
+
+  @override
   String get seriesStripShowAllEpisodes => '모든 에피소드 보기';
 
   @override
@@ -2152,6 +2214,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => '새 에피소드가 나오면 알려 드릴게요.';
+
+  @override
   String get seriesShelfTitle => '시리즈';
 
   @override
@@ -2166,11 +2231,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesShelfEmpty => '아직 시리즈가 없어요';
 
   @override
-  String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+  String get exploreTabSeries => '시리즈';
 
   @override
-  String get videoSeriesScheduled =>
-      '에피소드는 바로 올라가서 올릴 시간을 정할 수 없어요. 지금 올리거나 시리즈에서 빼 주세요.';
+  String get seriesDiscoveryEmptyTitle => '아직 시리즈가 없어요';
+
+  @override
+  String get seriesDiscoveryEmptyBody => '크리에이터가 에피소드를 올리기 시작하면 여기에 시리즈가 나타나요.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => '시리즈를 불러오지 못했어요';
+
+  @override
+  String get seriesDiscoveryErrorBody => '연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get seriesDiscoveryRetry => '다시 시도';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => '시리즈 불러오는 중';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return '$episode화, 다음 차례';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status: $title';
+  }
+
+  @override
+  String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
   String get videoMetadataSeriesLabel => '시리즈';
@@ -2216,10 +2308,118 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesPickerNoSeries => '시리즈 없음';
 
   @override
+  String get seriesAddEpisodesAction => '에피소드 추가';
+
+  @override
+  String get seriesAddEpisodesHint => '재생할 순서대로 영상을 탭하세요.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count화 추가',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count화를 추가했어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '영상 $count개를 추가하지 못했어요. 다시 시도해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => '추가할 다른 영상이 없어요';
+
+  @override
+  String get seriesCreateNext => '다음';
+
+  @override
+  String get seriesCreateSkip => '건너뛰기';
+
+  @override
+  String get seriesCreateEmptyTitle => '에피소드를 나중에 추가할까요?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      '빈 시리즈는 둘러보기나 공개 프로필에 표시되지 않아요. 링크가 있는 사람은 누구나 열 수 있어요.';
+
+  @override
+  String get seriesManageEpisodesTitle => '에피소드 관리';
+
+  @override
+  String get seriesManageEpisodesEmpty => '남은 에피소드가 없어요';
+
+  @override
+  String get seriesManageEpisodesSuccess => '에피소드를 업데이트했어요';
+
+  @override
+  String get seriesManageEpisodesFailure => '변경사항을 저장하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return '$date에 게시됨';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return '$episode화 빼기';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return '$episode화를 뺄까요?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody => '저장하면 시리즈에서 빠져요. 영상은 삭제되지 않아요.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => '빼기';
+
+  @override
+  String get seriesMoveEpisodesTitle => '이 시리즈로 옮길까요?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '영상 $count개가 다른 시리즈의 에피소드예요. 옮기면 그 시리즈에서 빠져요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => '옮기기';
+
+  @override
   String get videoSeriesNewSeries => '새 시리즈';
 
   @override
   String get videoSeriesNameLabel => '시리즈 이름';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => '회차 태그';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      '새 회차는 이 태그로 시작해요. 게시물마다 바꿀 수 있어요.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2385,27 +2585,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '이 신호들은 카메라와 영상 파일 자체에서 나옵니다. 영상이 담고 있는 신호가 많을수록 출처에 대해 더 많은 것을 증명할 수 있습니다.';
+      '체크 표시는 어떤 증명이 있는지 알려줘요. 체크 표시만으로는 증명이 검증되었다는 뜻이 아니에요.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '휴대폰 운영체제가 이 영상을 녹화한 앱을 보증했습니다. 누군가 올린 파일이 아니라 카메라에서 나왔다는 강력한 근거입니다.';
+      '유효한 기기 증명은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '영상은 촬영되는 순간 암호학적으로 서명되었습니다. 이후 한 프레임만 바뀌어도 서명은 깨집니다.';
+      '유효한 PGP 서명은 완성된 영상이 서명된 이후 변경되지 않았는지 확인하는 데 도움이 돼요.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
-      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록입니다. Divine이 아닌 앱에서도 확인할 수 있습니다.';
+      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록이에요. Divine이 아닌 앱에서도 확인할 수 있어요.';
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '전체 ProofMode 기록: 파일 지문, 타임스탬프, 촬영 정황이 영상과 함께 묶여 있습니다.';
+      '영상과 함께 게시된 ProofMode 기록: 파일 지문과 그에 딸린 증명이에요.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      '검사가 없다고 해서 영상이 가짜인 것은 아닙니다. 예전 클립과 업로드에는 애초에 없었습니다. 그 부분을 증명할 수 없다는 뜻일 뿐입니다.';
+      '검사가 없다고 해서 영상이 가짜인 것은 아니에요. 해당 증명이 없다는 뜻이에요.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -2900,7 +3100,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '게시하는 이벤트에 Divine 클라이언트 태그를 포함해 다른 Nostr 앱이 올바르게 표시할 수 있게 해요. 이게 없으면 보낸 신고는 모더레이터가 검토할 때 비중이 낮아져요.';
+      '게시하는 이벤트에 Divine 클라이언트 태그를 포함해 다른 Nostr 앱이 올바르게 표시할 수 있게 해요. 이게 없으면 보낸 신고는 모더레이터가 검토할 때 비중이 낮아져요. 이게 없이 저장한 리스트는 둘러보기에 표시되지 않아요.';
 
   @override
   String get nostrSettingsMoveAccount => '계정 옮기기';
@@ -3104,6 +3304,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notificationSettingsResetTooltip => '기본값으로 재설정';
 
   @override
+  String get notificationSettingsDelivery => '전달 방식';
+
+  @override
+  String get notificationSettingsDeliveryInstant => '즉시';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      '모든 알림을 일어나는 순간 바로 보내요';
+
+  @override
+  String get notificationSettingsDeliverySummarized => '요약';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      '알림을 줄여요: 좋아요와 리포스트를 모아 보내고 밤에는 조용히 해요';
+
+  @override
   String get notificationSettingsTypes => '알림 종류';
 
   @override
@@ -3197,7 +3414,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get safetySettingsAgeRequired => '성인 콘텐츠를 보려면 필요해요';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      '음주, 담배, 약물, 욕설, 도박 필터를 사용할 수 있어요. NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => '계정을 위해 잠겨 있어요';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      '계정이 아직 확인되지 않아서 이 설정은 보류 중이에요.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => '다시 시도';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => '확인 중...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      '지금은 계정을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -3281,6 +3516,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => '조회 데이터';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      '여기에는 최근 영상만 집계돼요. 이전 영상은 불러오지 못했어요.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -3507,6 +3746,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authSignInDifferentAccount => '다른 계정으로 로그인';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      '이 키는 이미 Divine 계정에 연결되어 있어요. 계정을 복구하려면 이메일로 로그인하세요.';
+
+  @override
   String get authUseAnotherAccount => '다른 계정 사용';
 
   @override
@@ -3524,13 +3767,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authWatchClassicsAsGuest => '게스트로 클래식 보기';
 
   @override
-  String get authTermsPrefix => '아래 옵션을 선택하면 만 16세 이상임(또는 ';
-
-  @override
-  String get authTermsAgeAuthorizationCta => 'Divine 연령 인증';
-
-  @override
-  String get authTermsAfterAgeAuthorization => '을 완료했음)을 확인하고 다음에 동의하게 됩니다: ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => '이용약관';
@@ -3659,6 +3897,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get authContinueWithGoogle => 'Google로 계속하기';
+
+  @override
+  String get authContinueWithNostr => 'Nostr로 계속하기';
 
   @override
   String get authSocialSignInUnavailable => '이 기기에서는 이 로그인 방법을 쓸 수 없어요.';
@@ -4005,9 +4246,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '워터마크와 함께 저장';
 
   @override
-  String get dmAttachVideo => '동영상 첨부';
-
-  @override
   String get dmVideoUnavailable => '영상을 열지 못했어요';
 
   @override
@@ -4015,6 +4253,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => '영상을 보내지 못했어요';
+
+  @override
+  String get dmVideoSendConnectionLost => '보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendConnectionLost => '초안을 보내는 중에 연결이 끊겼어요. 다시 시도해보세요.';
+
+  @override
+  String get dmVideoSendServerError => '서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
+
+  @override
+  String get dmDraftSendServerError =>
+      '초안을 보내는 중에 서버에 문제가 생겼어요. 잠시 후 다시 시도해보세요.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4026,6 +4277,41 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '갤러리의 동영상';
+
+  @override
+  String get dmAttachDraftFromLibrary => '보관함의 초안';
+
+  @override
+  String get dmDraftPickerTitle => '초안 추가';
+
+  @override
+  String get dmComposerShowEmoji => '이모지 보기';
+
+  @override
+  String get dmComposerShowKeyboard => '키보드 보기';
+
+  @override
+  String get dmAttachRecordVideo => '동영상 촬영';
+
+  @override
+  String get dmComposerAttachmentVideo => '동영상';
+
+  @override
+  String get dmComposerAttachmentDraft => '초안';
+
+  @override
+  String get dmAttachSticker => '스티커 추가';
+
+  @override
+  String get dmSticker => '스티커';
+
+  @override
+  String dmStickerLabel(String name) {
+    return '스티커: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => '보낸 건 상대방이 쓸 수 있어요';
 
   @override
   String get dmClipBadge => '클립';
@@ -4080,8 +4366,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmPendingVideoFailedSemantics => '동영상을 보내지 못했어요';
 
   @override
-  String get dmClipSendNotVerified =>
-      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 클립으로 보낼 수 없어요.';
+  String get dmClipNotVerifiedWarning =>
+      '이 클립이 Divine 카메라로 촬영된 것을 확인할 수 없어서 상대방이 자기 클립에 추가할 수 없어요.';
+
+  @override
+  String get dmClipSendAnyway => '그래도 보내기';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      '클립 하나를 확인하지 못했어요. 채팅을 열어 그래도 보낼 수 있어요.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => '클립을 아직 보내지 않았어요';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4137,6 +4433,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get remixStartFailed => '리믹스를 시작하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get remixNoCameraProofTitle => '카메라 증명이 없어요';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '이 영상이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 리믹스하거나 클립에 추가할 수 없어요.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '이 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 사용할 수 없어요. 클립은 라이브러리에 그대로 있어요.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '일부 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 해당 클립은 선택에서 제외했어요. 클립은 라이브러리에 그대로 있어요.';
+
+  @override
   String get remixSettingSaveFailed => '리믹스 설정을 업데이트하지 못했어요. 다시 시도해 주세요.';
 
   @override
@@ -4173,6 +4484,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => '다른 곳으로 공유';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => '이벤트 JSON';
@@ -4306,6 +4620,12 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       '워터마크가 적용된 영상을 카메라 롤에 저장하는 중...';
+
+  @override
+  String get instagramStoryShareOpening => 'Instagram 여는 중';
+
+  @override
+  String get instagramStoryShareFailed => 'Instagram에 공유하지 못했어요';
 
   @override
   String get shareMenuBookmarks => '북마크';
@@ -4906,6 +5226,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '팔로우한 사람들의 새 동영상이 없어요.\n마음에 드는 크리에이터를 더 찾아 팔로우해 보세요.';
 
   @override
+  String get feedFollowingAllSeen => '모두 확인했어요.\n팔로우한 사람들의 동영상을 모두 봤어요.';
+
+  @override
+  String get feedFollowingShowSeen => '다시 보기';
+
+  @override
   String get feedLatestEmpty => '아직 새로운 동영상이 없어요.\n잠시 후 다시 확인해 주세요.';
 
   @override
@@ -5434,6 +5760,44 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileListsEmpty => '아직 목록이 없어요. 함께 모아 두고 싶은 루프로 하나 만들어 보세요.';
 
   @override
+  String get seriesCoverLabel => '커버';
+
+  @override
+  String get seriesCoverPickerTitle => '커버 선택';
+
+  @override
+  String get seriesEditInfoAction => '시리즈 정보 편집';
+
+  @override
+  String get seriesNameLabel => '시리즈 이름';
+
+  @override
+  String get seriesMakePublicSubtitle => '다른 사람도 이 시리즈를 볼 수 있어요';
+
+  @override
+  String get seriesDeleteAction => '시리즈 삭제';
+
+  @override
+  String get seriesDeleteConfirmTitle => '시리즈를 삭제할까요?';
+
+  @override
+  String get seriesDeleteConfirmBody => '릴레이에서 시리즈를 지워요. 시리즈에 있는 영상은 삭제되지 않아요.';
+
+  @override
+  String get seriesDeleteFailed => '시리즈를 삭제하지 못했어요';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      '저장하면 선택한 커버가 사라져요. 에피소드 목록은 나만 볼 수 있어요. 이름, 설명, 태그는 계속 보여요.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      '저장하면 선택한 커버가 사라져요. 에피소드 목록이 암호화돼서 나만 볼 수 있어요. 이름, 설명, 태그는 계속 보이고, 이미 공유한 사본은 남아 있을 수 있어요.';
+
+  @override
+  String get seriesEditTitle => '시리즈 편집';
+
+  @override
   String get listEditTitle => '목록 편집';
 
   @override
@@ -5774,9 +6138,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get soundCloseTooltip => '닫기';
-
-  @override
-  String get exploreNotExploreRoute => '둘러보기 경로가 아니에요';
 
   @override
   String get legalTitle => '법적 고지';
@@ -6342,6 +6703,47 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFilePreviewFile => '파일을 보냈어요';
+
+  @override
+  String get inboxFilePreviewPhoto => '사진을 보냈어요';
+
+  @override
+  String get inboxFilePreviewVideo => '동영상을 보냈어요';
+
+  @override
+  String get inboxFilePreviewAudio => '오디오 메시지를 보냈어요';
+
+  @override
+  String get inboxVoiceMessageLabel => '음성 메시지';
+
+  @override
+  String get inboxVoiceMessagePlay => '음성 메시지 재생';
+
+  @override
+  String get inboxVoiceMessagePause => '음성 메시지 일시정지';
+
+  @override
+  String get inboxVoiceMessageLoading => '음성 메시지 불러오는 중';
+
+  @override
+  String get inboxVoiceMessagePosition => '음성 메시지 재생 위치';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration 중 $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '음성 메시지를 불러오지 못했어요. 재생을 눌러 다시 시도해 주세요.';
+
+  @override
+  String get inboxVoiceMessageGone => '이 음성 메시지는 더 이상 이용할 수 없어요.';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '이 음성 메시지는 여기서 재생할 수 없어요.';
+
+  @override
   String get inboxConversationCollabInvitePreview => '콜라보 초대';
 
   @override
@@ -6380,9 +6782,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       '이 대화는 아무도 읽지 않습니다. 대신 Divine Moderation에 메시지를 보내세요.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage => '모두에게서 삭제하지 못했어요.';
@@ -6431,6 +6830,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => '메시지를 불러오지 못했어요';
+
+  @override
+  String get dmConversationTyping => '입력 중…';
 
   @override
   String get dmMessageInputHint => '한마디 남겨보세요…';
@@ -6578,6 +6980,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmStatusNotSentToEveryone => '모두에게 보내지는 못했어요';
 
   @override
+  String get dmStatusNotSent => '보내지 못했어요';
+
+  @override
   String get inboxConversationActionsSheetLabel => '대화 작업';
 
   @override
@@ -6591,32 +6996,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count명',
-    );
-    return '$name 외 $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => '대화 작업 보기';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '제목: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '동영상 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '검색...';
@@ -6750,6 +7130,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '콘텐츠 자격 증명을 추가하려면 App Store에서 Divine을 설치하세요.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle => '애니메이션을 다운로드하지 못했어요';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return '$names 애니메이션을 다운로드하지 못했어요. 다시 시도하거나 정지 버전으로 계속하세요.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill => '정지 버전 사용';
+
+  @override
   String get videoMetadataGenerationFailed => '생성 실패';
 
   @override
@@ -6794,6 +7185,44 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       '임시 저장과 클립은 기기에 저장됩니다. 관리하려면 휴대폰에서 Divine을 열어 주세요.';
+
+  @override
+  String get librarySeriesGuideTitle => '시리즈 이용 방법';
+
+  @override
+  String get librarySeriesIntro => '시리즈는 다른 사람들이 순서대로 볼 수 있도록 내 영상을 모아 놓은 거예요.';
+
+  @override
+  String get librarySeriesVisibility =>
+      '첫 에피소드를 추가하기 전에도 누구나 시리즈 이름과 설명을 볼 수 있어요.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      '이미 올린 영상을 재생할 순서대로 선택하세요. 영상을 다른 시리즈로 옮기면 원래 시리즈에서 빠져요.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      '시리즈를 탭하면 세부 정보를 수정할 수 있어요. 시리즈에서 에피소드를 빼도 영상은 프로필에 남아 있어요.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      '에피소드 옆의 점 여섯 개를 드래그해 순서를 바꾼 다음 체크 표시를 탭해 변경사항을 저장하세요. 첫 번째 영상이 1화가 돼요.';
+
+  @override
+  String get librarySeriesSignIn => '시리즈를 만들고 관리하려면 로그인하세요.';
+
+  @override
+  String get librarySeriesEdit => '시리즈 수정';
+
+  @override
+  String get libraryNoDraftsForSeries => '추가할 수 있는 임시 저장 영상이 없어요';
+
+  @override
+  String get librarySeriesAddDrafts => '임시 저장 영상 추가';
 
   @override
   String get libraryTabDrafts => '임시 저장';
@@ -7929,7 +8358,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      '이건 계정과 콘텐츠의 삭제 요청을 보내고, 가능하면 Divine 계정을 삭제하고, 이 기기에서 로그아웃해요. 일부 릴레이, 클라이언트, 검색 색인에는 사본이 남을 수 있어요. 로그인된 다른 기기는 거기서 키를 제거할 때까지 계속 활성 상태예요.';
+      '이건 계정과 콘텐츠의 삭제 요청을 보내고, 가능하면 Divine 계정을 삭제하고, 이 기기에서 로그아웃해요. 일부 릴레이, 클라이언트, 검색 색인에는 사본이 남을 수 있어요. 로그인된 다른 기기는 거기서 키를 제거할 때까지 계속 활성 상태예요. 이 계정으로 이 기기에 저장한 초안과 클립은 삭제돼요.';
 
   @override
   String get findPeopleNoContacts => '연락처를 찾을 수 없어요.\n사람들을 팔로우하면 여기에 나타나요.';
@@ -8768,9 +9197,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get commentReplyToPrefix => 'Re:';
 
   @override
-  String get commentHideKeyboard => '키보드 숨기기';
-
-  @override
   String get commentsErrorLoadFailed => '댓글을 불러오지 못했어요';
 
   @override
@@ -8930,6 +9356,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get cameraCouldNotStart => '카메라를 시작할 수 없어요';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine은 Mac 카메라나 iPhone으로만 촬영할 수 있어요.\nMacBook이라면 덮개를 열어 주세요. 아니라면 iPhone을 가까이 가져온 다음 다시 시도해 보세요.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       '이 플랫폼에서는 아직 카메라를 사용할 수 없어요.\n영상 둘러보기와 재생은 계속할 수 있어요.';
 
@@ -9028,9 +9458,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGridLabel => '그리드 전환';
-
-  @override
-  String get videoRecorderToggleGhostFrameLabel => '고스트 프레임 전환';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -9156,6 +9583,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderRailGhostFrameLabel => '고스트 프레임';
 
   @override
+  String get videoRecorderGhostFrameOff => '끔';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '마지막 촬영';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '마지막 촬영이 끝난 지점을 보고 바로 거기서 이어서 찍어요.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => '루프 시작';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '영상의 첫 프레임을 보고 거기서 끝내면 루프가 자연스럽게 이어져요.';
+
+  @override
   String get videoRecorderRailGridLabel => '그리드';
 
   @override
@@ -9206,6 +9650,57 @@ class AppLocalizationsKo extends AppLocalizations {
       '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => '슬로 모션';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => '보통 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => '절반 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => '4분의 1 속도';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth => '8분의 1 속도';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed · ${fps}fps, 소리 없음';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      '오디오를 추가한 동안에는 쓸 수 없어요';
+
+  @override
+  String get videoRecorderCameraSettingsModeAuto => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => '수동';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO와 셔터 속도를 직접 설정해요. 밝기, 저조도 부스트, 자동 플래시는 꺼져요.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => '셔터 속도';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator초';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
 
   @override
@@ -9213,6 +9708,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => '초점을 현재 거리에 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => '수동 초점';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      '초점을 직접 맞춰요. 드래그하는 동안 선명한 가장자리가 빨갛게 표시돼요.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '거리';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '가까이';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '멀리';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => '화이트 밸런스';
@@ -9247,10 +9758,43 @@ class AppLocalizationsKo extends AppLocalizations {
       '자동일 때만 사용할 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel => '수동 화이트 밸런스';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      '색온도와 틴트를 직접 설정해요.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
+
+  @override
   String get videoRecorderCameraSettingsLookSection => '스타일';
 
   @override
   String get videoRecorderCameraSettingsSharpenHint => '뷰파인더가 아닌 편집기에서 보여요';
+
+  @override
+  String get videoRecorderFilterOriginal => '원본';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => '필터 표시';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      '녹화 버튼 옆에서 필터를 고르거나 뷰파인더를 스와이프해요';
+
+  @override
+  String get videoRecorderNextFilterAction => '다음 필터';
+
+  @override
+  String get videoRecorderPreviousFilterAction => '이전 필터';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return '필터: $name';
+  }
 
   @override
   String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
@@ -9471,6 +10015,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '타임 스플릿';
 
   @override
+  String get videoEditorEffectTimeMirror => '타임 미러';
+
+  @override
   String get videoEditorEffectLongExposure => '장노출';
 
   @override
@@ -9493,6 +10040,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelSort => '픽셀 정렬';
+
+  @override
+  String get videoEditorEffectDeepFried => '딥프라이드';
+
+  @override
+  String get videoEditorEffectPixelStretch => '픽셀 늘이기';
 
   @override
   String get videoEditorEffectFisheye => '피시아이';
@@ -9535,6 +10088,75 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => '경광등';
+
+  @override
+  String get videoEditorEffectAurora => '오로라';
+
+  @override
+  String get videoEditorEffectFirelight => '모닥불 빛';
+
+  @override
+  String get videoEditorEffectBlackLight => '블랙라이트';
+
+  @override
+  String get videoEditorEffectInstantPhoto => '즉석 사진';
+
+  @override
+  String get videoEditorEffectWebcam => '웹캠 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '깨진 화면';
+
+  @override
+  String get videoEditorEffectDigitalRain => '디지털 비';
+
+  @override
+  String get videoEditorEffectChalkboard => '칠판';
+
+  @override
+  String get videoEditorEffectUnderwater => '물속';
+
+  @override
+  String get videoEditorEffectBlackHole => '블랙홀';
+
+  @override
+  String get videoEditorEffectInsectEye => '곤충 눈';
+
+  @override
+  String get videoEditorEffectStarGlint => '별빛 반짝임';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 기울이기';
+
+  @override
+  String get videoEditorEffectFrozenWindow => '멈춘 창';
+
+  @override
+  String get videoEditorEffectPixelDust => '픽셀 먼지';
+
+  @override
+  String get videoEditorEffectRobotVision => '로봇 시야';
+
+  @override
+  String get videoEditorEffectKnitted => '니트';
+
+  @override
+  String get videoEditorEffectLineRelief => '라인 릴리프';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '요술 거울';
+
+  @override
+  String get videoEditorEffectMirrorLake => '거울 호수';
+
+  @override
+  String get videoEditorEffectFrost => '성에';
+
+  @override
+  String get videoEditorEffectNeonFrame => '네온 프레임';
+
+  @override
+  String get videoEditorEffectPassingCar => '지나가는 자동차';
 
   @override
   String get videoEditorEffectSnow => '눈';
@@ -9594,6 +10216,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectButterflies => '나비';
 
   @override
+  String get videoEditorEffectFlames => '불길';
+
+  @override
+  String get videoEditorEffectShootingStars => '별똥별';
+
+  @override
+  String get videoEditorEffectPaperPlanes => '종이비행기';
+
+  @override
+  String get videoEditorEffectStreamers => '종이테이프';
+
+  @override
+  String get videoEditorEffectDandelions => '민들레 홀씨';
+
+  @override
+  String get videoEditorEffectBats => '박쥐';
+
+  @override
+  String get videoEditorEffectStarFlight => '별 비행';
+
+  @override
+  String get videoEditorEffectColorPowder => '컬러 파우더';
+
+  @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
 
   @override
@@ -9613,6 +10259,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => '서브우퍼';
+
+  @override
+  String get videoEditorEffectHeartbeat => '심장 박동';
+
+  @override
+  String get videoEditorEffectSlowZoom => '슬로 줌';
 
   @override
   String get videoEditorEffectPlasma => '플라즈마';
@@ -9636,6 +10288,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => '플루티드 글라스';
 
   @override
+  String get videoEditorEffectFrostedGlass => '젖빛 유리';
+
+  @override
   String get videoEditorEffectTunnel => '터널';
 
   @override
@@ -9648,6 +10303,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => '깨진 유리';
 
   @override
+  String get videoEditorEffectTinyPlanet => '리틀 플래닛';
+
+  @override
   String get videoEditorEffectEightBit => '8비트';
 
   @override
@@ -9658,6 +10316,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => '휴대용 게임기 화면';
+
+  @override
+  String get videoEditorEffectFilmBurn => '필름 번';
+
+  @override
+  String get videoEditorEffectLedWall => 'LED 전광판';
+
+  @override
+  String get videoEditorEffectCctv => 'CCTV 화면';
 
   @override
   String get videoEditorEffectRiso => '리소 인쇄';
@@ -9702,6 +10369,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectXRay => '엑스레이';
 
   @override
+  String get videoEditorEffectHologram => '홀로그램';
+
+  @override
+  String get videoEditorEffectEmboss => '엠보싱';
+
+  @override
+  String get videoEditorEffectBlueprint => '청사진';
+
+  @override
   String get videoEditorEffectTealOrange => '틸 & 오렌지';
 
   @override
@@ -9732,7 +10408,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSilver => '실버';
 
   @override
+  String get videoEditorEffectInfrared => '적외선';
+
+  @override
+  String get videoEditorEffectHorror => '호러';
+
+  @override
   String get videoEditorEffectColorSplash => '컬러 포인트';
+
+  @override
+  String get videoEditorEffectCyberpunk => '사이버펑크';
+
+  @override
+  String get videoEditorEffectVaporwave => '베이퍼웨이브';
+
+  @override
+  String get videoEditorEffectRainbowCycle => '무지개 순환';
 
   @override
   String get videoEditorEffectCategoryRetro => '레트로';
@@ -9825,6 +10516,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => '픽셀 크기';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => '날개 개수';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
+
+  @override
+  String get videoEditorEffectShapeInkDrops => '잉크 방울 개수';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => '지퍼 이빨 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -9876,6 +10579,42 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectPixelateOut => '픽셀화 아웃';
 
   @override
+  String get videoEditorEffectShutterOpen => '셔터 열기';
+
+  @override
+  String get videoEditorEffectShutterClose => '셔터 닫기';
+
+  @override
+  String get videoEditorEffectBlindsOpen => '블라인드 열기';
+
+  @override
+  String get videoEditorEffectBlindsClose => '블라인드 닫기';
+
+  @override
+  String get videoEditorEffectEyesOpen => '눈 뜨기';
+
+  @override
+  String get videoEditorEffectEyesClose => '눈 감기';
+
+  @override
+  String get videoEditorEffectInkIn => '잉크 인';
+
+  @override
+  String get videoEditorEffectInkOut => '잉크 아웃';
+
+  @override
+  String get videoEditorEffectZipperOpen => '지퍼 열기';
+
+  @override
+  String get videoEditorEffectZipperClose => '지퍼 닫기';
+
+  @override
+  String get videoEditorEffectBurnIn => '번 인';
+
+  @override
+  String get videoEditorEffectBurnOut => '번 아웃';
+
+  @override
   String get videoEditorFilterCategoryNatural => '내추럴';
 
   @override
@@ -9895,6 +10634,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorFilterCategoryTints => '틴트';
+
+  @override
+  String get videoEditorEffectSearchHint => '효과 검색';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      '효과를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorFilterSearchHint => '필터 검색';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      '필터를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorPickerSearchClose => '검색 닫기';
 
   @override
   String get videoEditorFilterSettingsOpen => '필터 설정';
@@ -9948,14 +10704,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => '섞기';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어서 여기서는 다른 효과를 바꿨어요.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -10114,6 +10862,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSettingOutline => '윤곽선';
 
   @override
+  String get videoEditorEffectSettingDepth => '깊이';
+
+  @override
   String get videoEditorEffectSettingLevels => '단계';
 
   @override
@@ -10195,6 +10946,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => '깜빡임';
 
   @override
+  String get videoEditorEffectSettingGlow => '글로우';
+
+  @override
   String get videoEditorEffectSettingVignette => '비네트';
 
   @override
@@ -10214,6 +10968,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingTime => '시간';
 
   @override
   String get videoEditorEffectSettingLightShade => '밝은 색';
@@ -10353,7 +11110,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '자막 편집기 열기';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '영상에 새기기';
+  String get videoEditorCaptionsStyleTab => '스타일';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC만';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '시청자가 자막을 켜고 끌 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '자막이 영상에 포함되어 항상 보여요.';
+
+  @override
+  String get videoEditorCaptionsCueStart => '시작';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '끝';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '영상 내 위치';
 
   @override
   String get videoEditorCaptionsPresetCustom => '사용자';
@@ -10407,20 +11182,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '오디오로 자막 제안을 만들고 있어요.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      '음성이 들리지 않았어요. 자막을 직접 작성할 수도 있어요.';
+  String get videoEditorCaptionsNoSpeechTitle => '음성이 들리지 않았어요';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      '이 기기에서는 음성 인식을 사용할 수 없어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsNoSpeechSubtitle => '자막을 직접 작성할 수도 있어요.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '음성 인식이 허용되지 않았어요. 설정에서 켜거나 자막을 직접 작성하세요.';
+  String get videoEditorCaptionsUnavailableTitle => '이 기기에서는 음성 인식을 사용할 수 없어요';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      '이번에는 변환이 되지 않았어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsUnavailableSubtitle => '자막을 직접 작성할 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '음성 인식이 허용되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      '설정에서 켜거나 자막을 직접 작성하세요.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '이번에는 변환이 되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '자막을 직접 작성할 수 있어요.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '자막 직접 쓰기';
@@ -10430,9 +11214,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '자막 텍스트';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '자막 삭제';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '모든 자막 제거';
@@ -10531,6 +11312,28 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 스타일을 이미 쓰고 있는 텍스트는 그대로 유지돼요.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '저장된 효과 스타일';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => '이 영상의 효과 저장';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      '스타일을 적용하면 이 영상의 효과가 바뀌어요. 실행 취소로 되돌릴 수 있어요.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      '먼저 이 영상에 효과를 추가한 다음 여기에 저장해 보세요.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      '아직 저장된 스타일이 없어요. 효과 조합을 여기에 저장하면 다음 영상에도 한 번의 탭으로 같은 모습을 줄 수 있어요.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      '이 스타일을 이미 쓰고 있는 영상의 효과는 그대로 유지돼요.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => '클래식';
 
   @override
@@ -10624,6 +11427,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => '시네마';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => '단어 상자';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '단어 팝';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '따라 부르기';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => '프롬프터';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '한 단어';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => '타이핑';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => '시네마 옐로';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => '터미널';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => '텍스트 편집기 열기';
 
   @override
@@ -10659,6 +11486,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => '원형';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => '음성';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '블록';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '블롭';
 
   @override
   String get videoEditorAudioVisualizerAdd => '비주얼라이저 추가';
@@ -10783,6 +11619,117 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextShadowColor => '그림자 색상';
 
   @override
+  String get videoEditorTextLook => '효과';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => '샤인';
+
+  @override
+  String get videoEditorTextLookHollow => '할로우';
+
+  @override
+  String get videoEditorTextLookChrome => '크롬';
+
+  @override
+  String get videoEditorTextLookBreathe => '숨쉬기';
+
+  @override
+  String get videoEditorTextLookEclipse => '일식';
+
+  @override
+  String get videoEditorTextLookOnFire => '불꽃';
+
+  @override
+  String get videoEditorTextLookGold => '골드';
+
+  @override
+  String get videoEditorTextLookFillUp => '차오름';
+
+  @override
+  String get videoEditorTextLookDrip => '흘러내림';
+
+  @override
+  String get videoEditorTextLookPixel => '픽셀';
+
+  @override
+  String get videoEditorTextLookJelly => '젤리';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '줌 잔상';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '눈 덮임';
+
+  @override
+  String get videoEditorTextLookDancing => '댄스';
+
+  @override
+  String get videoEditorTextLookScramble => '스크램블';
+
+  @override
+  String get videoEditorTextLookLava => '용암';
+
+  @override
+  String get videoEditorTextLookCodeRain => '코드 비';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '플립 보드';
+
+  @override
+  String get videoEditorTextLookEarthquake => '지진';
+
+  @override
+  String get videoEditorTextLookShatter => '산산조각';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '동전 던지기';
+
+  @override
+  String get videoEditorTextLookDomino => '도미노';
+
+  @override
+  String get videoEditorTextLookOnStrings => '줄에 매달림';
+
+  @override
+  String get videoEditorTextLookRansomNote => '협박 편지';
+
+  @override
+  String get videoEditorTextLookMagnifier => '돋보기';
+
+  @override
+  String get videoEditorTextLookLeopard => '표범 무늬';
+
+  @override
+  String get videoEditorTextLookDiscoBall => '미러볼';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '스프레이';
+
+  @override
+  String get videoEditorTextLookSynthwave => '신스웨이브';
+
+  @override
+  String get videoEditorTextLookTumble => '와르르';
+
+  @override
+  String get videoEditorTextLookBlownAway => '바람에 날림';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '인형 눈알';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '짧은 다리';
+
+  @override
+  String get videoEditorTextLookRedacted => '검열됨';
+
+  @override
+  String get videoEditorTextLookStrength => '효과 강도';
+
+  @override
   String get videoEditorTextLineHeight => '줄 높이';
 
   @override
@@ -10805,6 +11752,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => '곡선';
+
+  @override
+  String get videoEditorTextStyleFormat => '서식';
+
+  @override
+  String get videoEditorTextThickness => '두께';
+
+  @override
+  String get videoEditorTextStrength => '강도';
+
+  @override
+  String get videoEditorTextStyleInUse => '사용 중';
 
   @override
   String get videoEditorTextFillSolid => '단색';
@@ -11802,10 +12761,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTransitionCube => '큐브';
 
   @override
-  String get videoEditorTransitionFlashTooClose =>
-      '다른 플래시와 1초 이내라서 여기서는 디졸브로 재생돼요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
-
-  @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';
 
   @override
@@ -11922,6 +12877,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTrackLostPartway => '중간에 놓쳤어요. 그 이후로는 레이어가 멈춰 있어요.';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      '움직이는 대상을 효과가 따라가게 하기';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      '중간에 놓쳤어요. 그 이후로는 효과가 멈춰 있어요.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => '프레임으로 지정한 대상을 따라가요';
+
+  @override
+  String get videoEditorEffectStopFollowing => '따라가기 중지';
 
   @override
   String get videoEditorLoopLabel => '루프 정렬';
@@ -12107,6 +13076,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine 오리지널';
 
   @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return '$names 애니메이션을 다운로드하지 못했어요.';
+  }
+
+  @override
+  String get videoEditorStickersStill => '정지';
+
+  @override
+  String get videoEditorStickersAnimated => '움직임';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => '정지 또는 움직이는 스티커';
+
+  @override
   String get videoEditorStickerSearchHint => '스티커 검색...';
 
   @override
@@ -12227,6 +13210,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       '비공개 목록은 시청자에게 보이지 않아요. 여기서 고르려면 프로필에서 목록을 공개로 바꿔 주세요.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => '챌린지';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      '시청자가 탭하면 챌린지가 열리고 참여할 수 있어요.';
 
   @override
   String get videoEditorInteractiveStickersTitle => '인터랙티브';
@@ -13047,6 +14037,25 @@ class AppLocalizationsKo extends AppLocalizations {
       '켜진 상태로 유지돼요: 영상에 깜빡이는 효과가 있어요';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      '켜진 상태로 유지돼요: 영상이 빠르게 깜빡여요';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      '영상이 깜빡이는지 확인하고 있어요…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      '켜진 상태로 유지돼요: 영상의 깜빡임을 확인할 수 없었어요';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '번쩍이는 빛 경고를 추가했어요';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      '영상이 깜빡이는 빛에 민감한 사람에게 영향을 줄 수 있을 만큼 빠르게 깜빡여요.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       '다른 사람들이 이 동영상의 오디오를 저장하고 재사용할 수 있도록 합니다.';
 
@@ -13355,6 +14364,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get badgeEditorSaveError => '배지를 게시하지 못했어요';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 다시 시도하거나 응답하지 않은 릴레이를 제거해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 릴레이에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      '어떤 릴레이에도 연결하지 못해서 아무것도 게시되지 않았어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '이 배지가 더 이상 릴레이에 없어서 업데이트할 게 없어요. 다른 앱에서 삭제됐을 수 있어요.';
+
+  @override
+  String get badgeEditorManageRelays => '릴레이 관리';
+
+  @override
   String get badgeEditorLoadError => '이 배지를 불러오지 못했어요';
 
   @override
@@ -13534,8 +14569,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get minorAccountReviewWelcomeTitle => '아직 16세가 아닌가요? 괜찮아요.';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      '그냥 통과되는 답을 고르는 대신 이 페이지까지 눌러서 들어온 건 의미가 있어요. 정직함과 소신, 그리고 주변 사람들을 진짜로 생각하는 마음을 보여주니까요.\n\n16세 미만에 적용되는 규칙은 사는 곳에 따라 달라요. Divine은 가족이 함께 이야기 나누고, 건강한 소셜 미디어 사용이 어떤 모습인지 같이 정하길 바라요.';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle => '한 단계가 더 필요해요';
@@ -13563,15 +14598,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get minorAccountReviewKidsPolicyCta => 'Divine의 어린이 정책 읽기';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle => '맞는 경로를 선택하세요';
-
-  @override
-  String get minorAccountReviewUnder13Cta => '13세 미만';
-
-  @override
-  String get minorAccountReviewTeenCta => '13~15세';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -13633,6 +14659,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
 
   @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
+
+  @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
 
   @override
@@ -13689,15 +14719,8 @@ class AppLocalizationsKo extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage => '검수 메시지 열기';
@@ -13724,6 +14747,18 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get minorAccountReviewInProgressBody =>
       '지금 필요한 자료는 받았어요. 계정을 정상적으로 되돌리기 전에 팀이 이 케이스를 검토하고 있습니다.';
+
+  @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
 
   @override
   String get minorAccountReviewUnder13Title => '13세 미만 계정';
@@ -13766,148 +14801,7 @@ class AppLocalizationsKo extends AppLocalizations {
       '우리는 젊은 사람들이 자신과 주변 사람들에게 건강하고 긍정적인 방식으로 Divine을 쓰도록 돕고 있어요. 또 우리는 지역마다 다른 법을 따라야 해요. 그래서 13세 미만이라면, 오늘은 본인의 계정을 가질 수 없다는 게 답이에요.';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      '이 계정이 13~15세인 분의 것이라면, 검수 메시지나 지원 경로를 통해 보호자 동의 안내를 따르세요.';
-
-  @override
-  String get minorAccountReviewParentConsentTitle => '계정이 13~15세인 분의 것이 될 경우';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      '부모님이나 보호자가 짧은 비공개 영상을 첨부해 Divine 지원팀에 이메일을 보내주세요. 팀이 검토한 뒤 다음 단계를 도와드릴게요.\n\n부모님이나 보호자에게 연락하기 어렵거나, 연락이 누군가를 위험에 빠뜨릴 수 있다면 Divine 지원팀에 이메일로 알려주세요.';
-
-  @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'Divine 지원팀이 영상을 검토하는 동안 잠시 멈추는 거예요. 승인되면 새 계정을 설정하는 과정을 안내해 드릴게요.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      '부모님이나 보호자의 참여를 요청하는 이유';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine은 전 세계의 연령 관련 법을 따라야 해요. 또 대부분의 기술적 연령 관문이 완벽하지 않다는 것도 알아요. 규칙이 없는 척하거나 나이를 속이는 게 멋진 척하기보다는, 십 대와 가족이 Divine을 어떻게 쓰는 게 가장 좋을지 신중하게 결정하기를 바라요. 그래서 13~15세라면 계정 생성 과정에 부모님이 함께하도록 요청해요.';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      '우리는 법도 따라야 하는데, 그 규칙은 사는 곳에 따라 달라요. 그래서 규칙이 없는 척하는 대신, 부모님이나 보호자가 이 과정에 함께하도록 요청해요.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist => '영상에 담겨야 할 내용';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid => '영상 속 청소년 본인';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      '카메라 앞에서 말하는 부모님 또는 보호자';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      '청소년이 13~15세이며 Divine 이용 허락을 받았다는 명확한 진술';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      '부모님 또는 보호자가 계정을 알고 있으며 이용을 지켜보겠다는 명확한 진술';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => '보내는 방법';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Divine 지원팀에 이메일을 보낼 때 영상을 첨부하세요';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      '영상은 비공개로 두고 앱에 올리지 마세요';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove => '팀이 검토한 뒤 다음 단계를 안내드릴게요';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta => 'Divine 지원팀에 이메일 보내기';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Divine Greenlight 검토 문의 (13~15세)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Divine 지원팀께,\n\n13~15세 청소년과 관련해 Divine Greenlight 건으로 연락드립니다.\n\n다음 내용이 담긴 짧은 비공개 영상을 첨부했습니다:\n- 청소년 본인\n- 카메라 앞에서 말하는 부모님 또는 보호자\n- 청소년이 Divine 이용 허락을 받았다는 점\n- 부모님 또는 보호자가 계정을 알고 있으며 이용을 지켜보겠다는 점\n\n거주 국가:\n\n참고 사항:\n\n감사합니다.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions => '보호자 지원 안내';
-
-  @override
-  String get minorAccountReviewContinue => '계속';
 
   @override
   String get minorAccountReviewErrorTitle => '계정 검토 상태를 불러오지 못했어요.';
@@ -13919,46 +14813,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get minorAccountReviewTryAgain => '다시 시도';
 
   @override
-  String get minorAccountReviewParentContactTitle => '보호자 연락처';
-
-  @override
-  String get minorAccountReviewParentContactHeading => '부모님 또는 보호자 이메일 추가';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return '이 주소는 케이스 $caseId의 보호자 동의 검토에 사용됩니다.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel => '부모님 또는 보호자 이메일';
-
-  @override
-  String get minorAccountReviewSubmitting => '보내는 중...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => '이메일 보내기';
-
-  @override
   String get minorAccountReviewBackToReview => '계정 검토로 돌아가기';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => '이메일을 보냈어요';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return '$email을(를) 검토에 제출했어요. 확인을 위해 이 주소로 메일을 보낼게요. 부모님이나 보호자가 답변하면 케이스가 다음 단계로 넘어갑니다. 최신 상황은 계정 검토 화면의 ‘다시 확인’에서 볼 수 있어요.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      '이 계정의 보호자 연락처를 받았어요. 접근을 복구하기 전에 팀이 검토할 예정입니다.';
-
-  @override
-  String get minorAccountReviewMissingCase => '이 계정에 진행 중인 검토 케이스를 찾지 못했어요.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      '보호자 이메일을 보내지 못했어요. 다시 시도해 주세요.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => '보호자 지원';
@@ -14305,13 +15160,14 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => '아직 16세가 아니세요? 괜찮아요. ';
 
   @override
-  String get authUnder16ChoicesCta => '선택지를 알려드릴게요.';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => '그 이유는';
@@ -14424,6 +15280,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => '직접 쓰기';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '이 영상에는 이미 자막이 있어요. 새로 써서 저장하면 기존 자막이 대체돼요.';
 
   @override
   String get subtitleEditorAddCue => '줄 추가';
@@ -14683,6 +15543,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '삭제된 클립 $count개';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '아직 $size를 차지하고 있어요. 탭하면 휴지통을 비울 수 있어요.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '이 기기에 있는 다른 계정의 클립도 포함돼요.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '라이브러리에 없는 녹화 $count개';
   }
@@ -14911,7 +15784,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => '서포터 되기';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -14975,6 +15848,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 버전의 Divine에서는 멤버십을 Google Play나 App Store로만 이용할 수 있어요. Divine을 응원할 다른 방법도 곧 나와요.';
 
   @override
+  String get supporterPricePerMonth => '월';
+
+  @override
+  String get supporterPricePerYear => '년';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return '$percent 절약';
+  }
+
+  @override
   String get supporterRestorePurchases => '구매 복원';
 
   @override
@@ -14996,6 +15880,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get supporterErrorPurchaseFailed => '구매가 완료되지 않았어요. 결제되지 않았어요.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      '결제하기 전에 가격이나 혜택이 바뀌었어요. 결제되지 않았어요. 플랜을 확인하고 다시 시도해주세요.';
 
   @override
   String get supporterErrorPurchasePending => '구매가 승인 대기 중이에요.';
@@ -15950,20 +16838,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
-
-  @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeBody =>
@@ -16005,11 +16885,11 @@ class AppLocalizationsKo extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';
@@ -16018,13 +16898,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner => '새 업데이트가 나왔어요. 확인해 보세요 →';
+  String get updateGentleTitle => '새 업데이트';
+
+  @override
+  String updateGentleBody(String version) {
+    return '$version 버전이 나왔어요';
+  }
 
   @override
   String get updateModerateTitle => '마지막 확인 이후 업데이트가 나왔어요';
 
   @override
   String get updateUrgentTitle => '중요한 수정 사항이 빠져 있어요';
+
+  @override
+  String get requiredUpdateTitle => 'Divine을 업데이트할 때예요';
+
+  @override
+  String get requiredUpdateBody =>
+      '이 버전에는 그대로 둘 수 없는 문제가 있어요. 계속하려면 업데이트해 주세요. 초안과 클립은 이 기기에 그대로 남아요.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => '이 버전은 더 이상 사용할 수 없어요';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '그대로 둘 수 없는 문제가 있는데, 이 기기에 맞는 업데이트를 아직 찾지 못했어요. 나중에 다시 시도하거나 고객센터에 문의해 주세요. 앱을 삭제하면 초안과 클립이 사라지니 삭제하지 마세요.';
 
   @override
   String get updateNotNow => '나중에';
@@ -16228,7 +17127,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => '새 동영상 목록';
+  String get peopleListsExplainer =>
+      '목록에 사람을 추가하면 최신 동영상이 누구나 볼 수 있는 피드 하나에 모여요.';
 
   @override
   String get peopleListsPublicNotice =>
@@ -16675,6 +17575,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxActionLeaveGroup => '그룹 나가기';
 
   @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => '그룹 멤버';
+
+  @override
+  String get inboxRenameGroup => '그룹 이름 변경';
+
+  @override
+  String get inboxGroupNameLabel => '그룹 이름';
+
+  @override
+  String get inboxRenameGroupSave => '저장';
+
+  @override
+  String get inboxRenameGroupFailed => '그룹 이름을 바꾸지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return '그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender님이 그룹 이름을 ‘$name’(으)로 바꿨어요';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return '그룹 이름이 ‘$name’(으)로 바뀌었어요';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => '그룹에서 나갈까요?';
 
   @override
@@ -16724,16 +17657,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => '협업자 추가';
-
-  @override
   String get listMakePublicLabel => '공개로 설정';
-
-  @override
-  String get listCollaboratorSearchHint => 'Divine 검색...';
-
-  @override
-  String get listCollaboratorsNone => '없음';
 
   @override
   String get listMakePublicSubtitle => '다른 사람도 이 목록을 볼 수 있어요';
@@ -16742,8 +17666,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get listVideoNotAdded => '목록은 만들어졌지만 이 동영상은 추가되지 않았어요.';
 
   @override
-  String get listPrivateCollaboratorsWarning =>
-      '이 목록을 비공개로 만들면 공동 작업자도 삭제돼요. 나만 동영상을 추가할 수 있게 돼요.';
+  String get listPrivateCollaboratorsWarning => '이 목록을 비공개로 만들면 공동 작업자도 삭제돼요.';
 
   @override
   String get listVideoPendingSync => '목록과 동영상이 여기에 저장되었어요. 동영상이 동기화를 기다리고 있어요.';
@@ -17074,20 +17997,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody => '검토를 위해 동영상을 제출했어요.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => '동영상 제출 완료';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      '동영상은 검토를 위해 Divine 지원 및 신뢰·안전 팀에 비공개로 전송됩니다. 공개되거나 다른 사용자와 공유되지 않습니다.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      '제출이 승인되지 않았어요. 이메일 주소를 확인하거나, 동영상을 다시 촬영하거나, 이메일을 이용해 주세요.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {
@@ -17707,4 +18616,683 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'NSFW 콘텐츠 설정은 divine.video에서 관리됩니다.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      '이 영상은 연령 제한이 적용되어 있습니다. 성인 콘텐츠 설정은 divine.video에서 관리하세요.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine은 불쾌감을 주는 콘텐츠나 악의적인 사용자를 일절 용납하지 않습니다.';
+
+  @override
+  String get cameraTipsOpenLabel => '6초 팁';
+
+  @override
+  String get cameraTipsSheetTitle => '6초 팁';
+
+  @override
+  String get cameraTipsAttribution => '@howtodivine 튜토리얼';
+
+  @override
+  String get cameraTipsRecommendedSection => '이 도구에 맞는 팁';
+
+  @override
+  String get cameraTipsMoreSection => '더 많은 6초 팁';
+
+  @override
+  String get cameraTipsAllSection => '6초 튜토리얼 보기';
+
+  @override
+  String get cameraTipsLoadErrorTitle => '동영상 튜토리얼을 불러올 수 없어요';
+
+  @override
+  String get cameraTipsLoadErrorRetry => '다시 시도';
+
+  @override
+  String get cameraTipsEmptyMessage => '@howtodivine의 새 6초 튜토리얼이 곧 올라올 예정이에요.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => '튜토리얼 재생';
+
+  @override
+  String get cameraTipsPauseVideoLabel => '튜토리얼 일시정지';
+
+  @override
+  String get cameraTipsClosePlayerLabel => '튜토리얼 플레이어 닫기';
+
+  @override
+  String get cameraTipsFullscreenLabel => '튜토리얼 전체 화면으로 보기';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => '전체 화면 종료';
+
+  @override
+  String get cameraTipsLoadingLabel => '튜토리얼 불러오는 중';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return '음악: $author의 $work';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => '제작자';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$source의 $author';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => '라이선스';
+
+  @override
+  String get cameraTipsCreditEdited => '이 튜토리얼에 맞게 편집함';
+
+  @override
+  String get cameraTipsVideoUnavailable => '지금은 미리보기를 재생할 수 없어요';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      '셔터를 탭하거나 길게 눌러 최대 6초 클립을 찍고 편집기에서 다듬어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      '셔터를 탭해 한 프레임씩 찍으며 반복 애니메이션을 만들어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipTogether => '친구를 초대해 분할 화면 6초 루프를 함께 촬영해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      '정사각형 미리보기 아무 곳이나 길게 눌러 즉시 6초 루프를 촬영하세요.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      '모든 Divine 영상은 사람이 직접 만든 피드를 지키기 위해 앱 안에서 촬영돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      '클립 자르기, 사운드 추가, 그리기, 스티커 넣기를 둘러보는 동안 초안은 안전하게 유지돼요.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      '텍스트 오버레이를 꾸미고 화면 원하는 위치로 드래그해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      '영상 위에 직접 그리거나 장면을 강조하고, 가리고 싶은 부분을 덮어 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      '멘션, 프롬프트, 답장 스티커를 넣어 다른 사람들이 루프에 참여하게 하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      '음악, 커스텀 사운드, 보이스오버를 겹쳐 클립에 맞게 타이밍을 조절하세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      '클립을 분할 화면 레이아웃으로 배치하거나 떠 있는 오버레이로 분리해 보세요.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      '시각 효과, 필터, 색상 보정을 조합해 나만의 루프 스타일을 만들어 보세요.';
+
+  @override
+  String get videoRecorderModeHintCapture => '사운드와 효과를 더한 멀티 클립 촬영';
+
+  @override
+  String get videoRecorderModeHintStopMotion => '프레임별로 찍는 스톱모션 애니메이션';
+
+  @override
+  String get videoRecorderModeHintTogether => '친구와 분할 화면 루프 함께 촬영';
+
+  @override
+  String get videoRecorderModeHintClassic => '아무 곳이나 길게 눌러 정사각형 6초 루프';
+
+  @override
+  String get videoRecorderModeHintUpload => 'Divine 영상이 앱 내에서만 촬영되는 이유';
+
+  @override
+  String get videoRecorderShutterHintCapture => '탭하거나 길게 눌러 촬영';
+
+  @override
+  String get videoRecorderShutterHintStopMotion => '탭하여 프레임 촬영';
+
+  @override
+  String get videoRecorderShutterHintClassic => '아무 곳이나 길게 눌러 촬영';
+
+  @override
+  String get walletTitle => '지갑';
+
+  @override
+  String get walletSettingsSubtitle => 'Cashu ecash 및 Zap';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage => '이 계정에서는 지갑을 사용할 수 없습니다.';
+
+  @override
+  String get walletApprovalNeededTitle => '지갑 설정 승인';
+
+  @override
+  String get walletApprovalNeededBody => 'Cashu 지갑을 설정하려면 서명자의 권한 승인이 필요합니다.';
+
+  @override
+  String get walletApprovalNeededAction => '다시 시도';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      '이전 결제를 백그라운드에서 확인 중입니다. 잔액이 부족해 보이면 새로고침하세요.';
+
+  @override
+  String get walletRefreshTooltip => '지갑 새로고침';
+
+  @override
+  String get walletDepositAction => '입금';
+
+  @override
+  String get walletWithdrawAction => '출금';
+
+  @override
+  String get walletReceiveTokenAction => '토큰 받기';
+
+  @override
+  String get walletSendTokenAction => '토큰 보내기';
+
+  @override
+  String get walletDepositTitle => 'Lightning으로 입금';
+
+  @override
+  String get walletAmountSatsLabel => '금액 (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => '인보이스 생성';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Lightning 인보이스';
+
+  @override
+  String get walletCopyInvoiceAction => '인보이스 복사';
+
+  @override
+  String get walletInvoiceCopied => '인보이스가 클립보드에 복사되었습니다';
+
+  @override
+  String get walletCheckPaymentAction => '결제 확인';
+
+  @override
+  String get walletDismissAction => '닫기';
+
+  @override
+  String get walletWithdrawTitle => 'Lightning 인보이스 결제';
+
+  @override
+  String get walletInvoiceInputLabel => 'BOLT11 인보이스';
+
+  @override
+  String get walletPayInvoiceAction => '인보이스 결제';
+
+  @override
+  String get walletReceiveTokenTitle => 'Cashu 토큰 사용';
+
+  @override
+  String get walletTokenInputLabel => 'Cashu 토큰 (cashuB...)';
+
+  @override
+  String get walletRedeemAction => '받기';
+
+  @override
+  String get walletSendTokenTitle => 'Cashu 토큰 생성';
+
+  @override
+  String get walletExportTokenAction => '토큰 생성';
+
+  @override
+  String get walletExportedTokenTitle => 'Cashu 토큰 준비됨';
+
+  @override
+  String get walletCopyTokenAction => '토큰 복사';
+
+  @override
+  String get walletTokenCopied => '토큰이 클립보드에 복사되었습니다';
+
+  @override
+  String get walletLightningAddressCopied => 'Lightning 주소가 복사되었습니다';
+
+  @override
+  String get walletMintsSectionTitle => '민트';
+
+  @override
+  String get walletNoMintsConfigured => '설정된 민트가 아직 없습니다.';
+
+  @override
+  String get walletAddMintAction => '민트 추가';
+
+  @override
+  String get walletAddMintTitle => 'Cashu 민트 추가';
+
+  @override
+  String get walletMintUrlLabel => '민트 URL';
+
+  @override
+  String get walletHistorySectionTitle => '최근 활동';
+
+  @override
+  String get walletHistoryEmpty => '지갑 활동이 아직 없습니다.';
+
+  @override
+  String get walletHistoryReceived => '받음';
+
+  @override
+  String get walletHistorySent => '보냄';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '지갑에 $count sats가 추가되었습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      '인보이스가 아직 결제되지 않았습니다. 결제 후 다시 확인하세요.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 받았습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats 토큰을 생성했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 결제했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending => '결제 확인을 기다리는 중입니다.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      '결제 상태를 확인할 수 없습니다 — 자금이 아직 전송 중일 수 있습니다. 다시 시도하기 전에 지갑을 새로고침하세요.';
+
+  @override
+  String get walletFeedbackMintAdded => '민트가 추가되었습니다';
+
+  @override
+  String get walletPaymentInsufficientBalance => '금액과 수수료를 내기에 sats가 부족해요.';
+
+  @override
+  String get zapRecipientWalletUnavailable => '이 상대는 Zap을 받을 수 없어요.';
+
+  @override
+  String get walletGenericError => '지갑 작업에 실패했습니다';
+
+  @override
+  String get walletNotReadyError => '지갑이 아직 준비되지 않았습니다. 설정에서 지갑을 열어 설정을 완료하세요.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return '$recipient님에게 Zap';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Zap 보내기';
+
+  @override
+  String get zapCustomAmountLabel => '직접 입력 (sats)';
+
+  @override
+  String get zapCommentLabel => '메모(공개될 수 있어요)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats Zap 보내기',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      '잔액이 부족합니다. 계속하려면 Lightning으로 sats를 입금하세요.';
+
+  @override
+  String get zapAddSatsAction => 'Lightning으로 sats 추가';
+
+  @override
+  String get zapSendingLabel => 'Zap 전송 중...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats를 Zap했습니다',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap 확인 대기 중';
+
+  @override
+  String get zapUncertainTitle => 'Zap 상태 불확실';
+
+  @override
+  String get zapUncertainBody =>
+      '이 결제가 아직 진행 중일 수 있습니다. 무작정 다시 시도하지 말고 먼저 지갑을 새로고침하여 확인하세요.';
+
+  @override
+  String get zapFailedTitle => 'Zap 실패';
+
+  @override
+  String get zapDoneAction => '완료';
+
+  @override
+  String get zapRetryAction => '다시 시도';
+
+  @override
+  String get zapCancelAction => '취소';
+
+  @override
+  String get walletPaymentSendingDisabled => '이 계정에서는 Zap 보내기가 비활성화되어 있습니다.';
+
+  @override
+  String get walletPaymentInvalidInput => '인보이스 또는 토큰을 확인하고 다시 시도하세요.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle => '먼저 지갑 잔액을 옮기세요';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      '지갑에 아직 ecash 사토시가 남아 있습니다. 이 계정을 삭제하기 전에 잔액을 출금하거나 내보내세요 — 삭제된 서명 키는 복구할 수 없습니다.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      '지갑 결제가 백그라운드에서 아직 정산 중입니다. 계정을 삭제하기 전에 지갑을 열어 완료될 때까지 새로고침하세요.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      '아직 수령되지 않은 내보낸 Cashu 토큰이 있습니다. 계정을 삭제하기 전에 상태를 확인하거나 되찾으세요.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      '이 기기에 로컬 지갑 파일이 있지만 암호화 키를 읽을 수 없습니다. 계정을 삭제하기 전에 지갑을 확인하세요.';
+
+  @override
+  String get walletOpenWalletAction => '지갑 열기';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'ecash 잔액은 Divine이 아니라 사용 중인 Cashu 민트가 보관합니다. 민트가 종료되거나 토큰 교환을 중단하면 Divine은 자금을 복구할 수 없습니다.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      '이 계정에서는 Zap 보내기와 새 입금이 비활성화되어 있습니다. 남은 잔액의 출금 및 내보내기는 계속할 수 있습니다.';
+
+  @override
+  String get walletTakeBackTokenAction => '되찾기';
+
+  @override
+  String get walletReviewPaymentAction => '결제 검토';
+
+  @override
+  String get walletReviewTokenAction => '토큰 검토';
+
+  @override
+  String get walletPreviewAmountLabel => '금액';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => '최대 수수료 예비금';
+
+  @override
+  String get walletPreviewMintLabel => '민트';
+
+  @override
+  String get walletEditInputAction => '수정';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return '이 토큰은 익숙하지 않은 민트($mintHost)에서 발행되었습니다. 신뢰하는 민트의 토큰만 수령하세요.';
+  }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      '아직 만료되지 않은 활성 Lightning 입금 인보이스가 있습니다. 이 계정을 삭제하기 전에 지갑을 열어 결제를 확인하세요.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '지갑에 아직 $count sats가 남아 있습니다. 이 계정을 삭제하기 전에 잔액을 출금하거나 내보내세요 — 삭제된 서명 키는 복구할 수 없습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => '그래도 삭제';
+
+  @override
+  String get walletDeleteAccountForfeitTitle => '지갑 자금을 영구적으로 포기할까요?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      '이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 ecash 잔액이나 대기 중인 결제는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 $count sats는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction => '자금 포기 후 삭제';
+
+  @override
+  String get yearInReviewTitle => '루프로 돌아보는 2026년';
+
+  @override
+  String get yearInReviewUnavailable => '연말 결산을 볼 수 없어요.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date까지';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '내 통계 보기';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '좋아요를 가장 많이 받은 내 영상 $countString개';
+  }
+
+  @override
+  String get yearInReviewTagline => '다음 루프에서 만나요.';
+
+  @override
+  String get yearInReviewPreview => '내 결산 만들기';
+
+  @override
+  String get yearInReviewSharePost => '게시물 공유';
+
+  @override
+  String get yearInReviewPublicPost => '누구나 이 게시물을 보고 공유할 수 있어요.';
+
+  @override
+  String get yearInReviewPost => 'Divine에 게시';
+
+  @override
+  String get yearInReviewCommunity => '루프로 돌아보는 Divine의 한 해';
+
+  @override
+  String get yearInReviewPosts => '내가 올린 영상';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date부터 시청한 사람';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
+
+  @override
+  String get watchHistoryTitle => '시청 기록';
+
+  @override
+  String get watchHistorySettingsSubtitle => '이 기기에서 본 영상';
+
+  @override
+  String get watchHistoryEmptyTitle => '아직 본 영상이 없어요';
+
+  @override
+  String get watchHistoryEmptyMessage => '본 영상이 여기에 표시돼서 다시 찾을 수 있어요.';
+
+  @override
+  String get watchHistoryClearLabel => '시청 기록 지우기';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '시청 기록을 지울까요?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '이 기기에서 삭제되며 되돌릴 수 없어요. 이미 본 영상이 피드에 다시 나타날 수 있어요.';
+
+  @override
+  String get watchHistoryClearConfirmButton => '지우기';
+
+  @override
+  String get watchHistoryClearFailed => '시청 기록을 지울 수 없어요. 다시 시도해 주세요.';
+
+  @override
+  String get desktopRailActivity => '활동';
+
+  @override
+  String get desktopRailLibrary => '라이브러리';
+
+  @override
+  String get desktopRailCreate => '만들기';
+
+  @override
+  String get desktopToggleAutoAdvance => '자동 넘기기';
+
+  @override
+  String get desktopToggleReactions => '반응';
+
+  @override
+  String get desktopAboutMadeWith => '함께 만든 사람';
+
+  @override
+  String get desktopProvenanceVerified => '확인됨';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine 카메라로 촬영하고 기기에서 서명했어요.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '확인 방법';
+
+  @override
+  String get desktopMenuComment => '댓글 달기';
+
+  @override
+  String get desktopCopyLink => '링크 복사';
+
+  @override
+  String get desktopShareTitle => '루프 공유';
+
+  @override
+  String get desktopShareSendTo => '보낼 사람';
+
+  @override
+  String get desktopShareSaveToLibrary => '라이브러리에 저장';
+
+  @override
+  String get desktopShareEscToClose => 'Esc로 닫기';
+
+  @override
+  String get desktopCreatorLatestLoops => '최신 루프';
+
+  @override
+  String get desktopCreatorOpenProfile => '프로필 열기';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first님과 $second님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first님, $second님 외 $count명이 팔로우해요';
+  }
 }

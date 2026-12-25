@@ -20,8 +20,8 @@ The current inventory is defined by [FeatureFlag](models/feature_flag.dart),
 with build defaults in [BuildConfiguration](services/build_configuration.dart).
 Internal flags allow device overrides only in Developer Mode.
 
-Video replies and profile tip/support links are always on and are not feature
-flags.
+Video replies, profile tip/support links, library backup (Android and iOS) and
+the large-screen layouts are always on and are not feature flags.
 
 ## Quick Start
 
@@ -83,7 +83,7 @@ Feature flags have build-time defaults that can be configured per environment:
 bool getDefault(FeatureFlag flag) {
   switch (flag) {
     case FeatureFlag.debugTools:
-      return const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true);
+      return const bool.fromEnvironment('FF_DEBUG_TOOLS');
     case FeatureFlag.blueskyPublishing:
       return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
     // ... other flags
@@ -198,7 +198,12 @@ sources without waiting for DNS.
 ### Server-selected Bunny playback
 
 `bunnyPlayback` is an internal flag, off by default. Enable it per device in
-Developer Mode, or use `--dart-define=FF_BUNNY_PLAYBACK=true` in a test build.
+Developer Mode, or use `--dart-define=FF_BUNNY_PLAYBACK=true` in a build.
+
+It stays off until the selection path and the normal playback path enforce the same policy, as Daniel Cadenas recommended in the review of #11974. When server selection is active on Android or iOS, eligible videos wait on a lookup and skip disk prefetch even at `0` rollout. Three lookup exceptions, such as timeouts or 5xx responses, without a valid answer in between start a 30-second pause on new lookups for uncached videos. Further exceptions restart the active pause. During the pause, those videos can play from the normal media host without the lookup's policy check.
+
+Server-side `bunny_playback_rollout_percent` (`0`–`100`) controls which new lookups can return Bunny sources. At `0`, new server responses contain no Bunny paths. The lookup cache can reuse a prior result for 30 seconds, and existing players can continue using their current source.
+
 Android and iOS feeds query the canonical media service for each public parent;
 the server controls readiness, market and cohort selection. This includes exact
 original, 720p/480p MP4 and HLS master paths, without changing rendition order.
@@ -207,7 +212,9 @@ and 480p paths through `BUNNY_PLAYBACK_PATHS` for isolated fixtures. B2 canary
 selection takes precedence. Authenticated retries remain canonical.
 
 Selection requests have a one-second deadline, at most eight concurrent parents,
-256 cached parents and 30-second expiry. Transport/configuration failures keep
+256 cached parents, and 30-second expiry. Neither the pause nor the concurrency
+bound skips the lookup for a video that would play from disk cache, so a denial
+still blocks cached bytes. Transport/configuration failures keep
 canonical playback. A policy denial remains terminal, including when event-key
 video bytes are cached. Bunny network/timeout/503 failures can use the matching
 canonical source; 401/403/404 and unknown failures stop. HLS children carry no viewer credentials. Android bypasses its app-owned
@@ -215,25 +222,9 @@ disk cache for every Bunny request. iOS HLS uses a direct AVURLAsset rather than
 the progressive download cache; native streaming-cache behavior still needs
 device validation.
 
-Turning the flag off rebuilds live and queued sources and ignores late selection
-responses. Disk prefetch is suspended while server selection is active. Uploads
-continue through the canonical upload flow, and signed post URLs remain canonical;
-a newly published video can select Bunny after server enrollment is verified.
-Deploy the selection endpoint and verified publisher before testing this flag.
-There is no visual change outside the developer flag entry.
+With the client flag on, eligible videos still perform selection before opening cached bytes, even at `0` rollout. The server checks the video's policy only inside the rollout percentage and country list. Outside them it returns an empty list, and cached videos open as they do with the flag off. Disk prefetch skips those videos. Turning the client flag off restores their normal cache and prefetch paths, rebuilds live and queued sources, and ignores late selection responses.
 
-## Library backup
-
-`libraryBackup` is an internal flag, off by default (#11841). Enable it per
-device in Developer Mode, or use `--dart-define=FF_LIBRARY_BACKUP=true` in a
-test build. It adds a **Back up or restore** row to **Settings → Storage**,
-which opens a screen that writes every clip and draft to one encrypted
-`.divinebackup` file and restores such a file on another device. Clip files are
-copied byte for byte, so their content credentials stay valid. The file's key
-is wrapped to the signed-in account, so only that account can restore it.
-
-Turning the flag off only hides the row; backups already saved stay
-restorable once it is on again.
+Uploads continue through the canonical upload flow, and signed post URLs remain canonical. A newly published video can select Bunny after server enrollment is verified.
 
 ## Song catalog
 

@@ -17,7 +17,9 @@ class _MoreActionsSection extends ConsumerWidget {
     this.onEditVideo,
     this.onDeleteVideo,
     this.onSaveOriginal,
+    this.onShareToInstagramStories,
     this.onCrosspost,
+    this.asTiles = false,
   });
 
   final VideoEvent video;
@@ -28,10 +30,16 @@ class _MoreActionsSection extends ConsumerWidget {
   final Future<void> Function() onAddToList;
   final VoidCallback onCopyLink;
   final VoidCallback onShareVia;
+  final Future<void> Function()? onShareToInstagramStories;
   final Future<void> Function()? onEditVideo;
   final Future<void> Function()? onDeleteVideo;
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;
+
+  /// Whether to lay the actions out as the desktop dialog's tiles, which
+  /// lead with the ways to share and leave Save to the video's own menu,
+  /// rather than as the sheet's row.
+  final bool asTiles;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,7 +60,8 @@ class _MoreActionsSection extends ConsumerWidget {
           bloc.state.bookmarkStatus == VideoBookmarkStatus.saved,
     );
 
-    final actions = <VideoActionRowItem>[
+    final l10n = context.l10n;
+    final ownerActions = [
       if (onEditVideo case final onEdit?)
         editOwnerVideoActionItem(context, onEdit: onEdit),
       if (onDeleteVideo case final onDelete?)
@@ -61,58 +70,110 @@ class _MoreActionsSection extends ConsumerWidget {
           onDelete: onDelete,
           isDeletePending: isDeletePending,
         ),
+    ];
+    final downloads = [
+      if (onSaveOriginal != null)
+        VideoActionRowItem(
+          icon: DivineIconName.downloadSimple,
+          label: l10n.shareSheetSaveToGallery,
+          onTap: () => onSaveOriginal!.call(),
+        ),
+      VideoActionRowItem(
+        icon: DivineIconName.downloadSimple,
+        label: isOwnContent
+            ? l10n.shareSheetSaveWithWatermark
+            : l10n.shareSheetSaveVideo,
+        onTap: onSaveWithWatermark,
+      ),
+    ];
+    final addToClips = addToClipsActionItem(
+      context,
+      video: video,
+      isOwnContent: isOwnContent,
+    );
+    final crosspost = onCrosspost == null
+        ? null
+        : VideoActionRowItem(
+            icon: DivineIconName.arrowsClockwise,
+            label: l10n.shareSheetCrosspost,
+            onTap: () => unawaited(onCrosspost!.call()),
+            onShown: onCrosspostShown,
+          );
+    final addToList = addToListActionItem(context, onAddToList: onAddToList);
+    final copyLink = VideoActionRowItem(
+      icon: DivineIconName.linkSimple,
+      label: asTiles ? l10n.desktopCopyLink : l10n.shareSheetCopy,
+      onTap: onCopyLink,
+    );
+    final shareVia = VideoActionRowItem(
+      icon: DivineIconName.shareFat,
+      label: l10n.shareSheetShareVia,
+      onTap: onShareVia,
+    );
+    final instagramStories = switch (onShareToInstagramStories) {
+      null => null,
+      final onShare => VideoActionRowItem(
+        icon: DivineIconName.instagramLogo,
+        label: l10n.shareSheetInstagramStories,
+        onTap: () => _runShareDetached(
+          onShare(),
+          'open Instagram Stories share sheet',
+        ),
+      ),
+    };
+    final debugTools = [
+      if (showDebugTools) ...[
+        copyEventJsonActionItem(context, bloc: contentActions),
+        copyEventIdActionItem(context, bloc: contentActions),
+      ],
+    ];
+    final isLocked = isDeletePending || isSavePending || isImporting;
+
+    if (asTiles) {
+      return _ShareTiles(
+        isLocked: isLocked,
+        actions: [
+          copyLink,
+          addToList,
+          if (addToClips != null)
+            VideoActionRowItem(
+              icon: DivineIconName.downloadSimple,
+              label: l10n.desktopShareSaveToLibrary,
+              onTap: addToClips.onTap,
+              isPending: addToClips.isPending,
+            ),
+          shareVia,
+          ...downloads,
+          ?crosspost,
+          ?instagramStories,
+          ...ownerActions,
+          ...debugTools,
+        ],
+      );
+    }
+
+    final actions = <VideoActionRowItem>[
+      ...ownerActions,
       saveVideoActionItem(
         context,
         bloc: contentActions,
         isSaved: isSaved,
         isPending: isSavePending,
       ),
-      if (onSaveOriginal != null)
-        VideoActionRowItem(
-          icon: DivineIconName.downloadSimple,
-          label: context.l10n.shareSheetSaveToGallery,
-          onTap: () => onSaveOriginal!.call(),
-        ),
-      VideoActionRowItem(
-        icon: DivineIconName.downloadSimple,
-        label: isOwnContent
-            ? context.l10n.shareSheetSaveWithWatermark
-            : context.l10n.shareSheetSaveVideo,
-        onTap: onSaveWithWatermark,
-      ),
-      ?addToClipsActionItem(
-        context,
-        video: video,
-        isOwnContent: isOwnContent,
-      ),
-      if (onCrosspost != null)
-        VideoActionRowItem(
-          icon: DivineIconName.arrowsClockwise,
-          label: context.l10n.shareSheetCrosspost,
-          onTap: () => unawaited(onCrosspost!.call()),
-          onShown: onCrosspostShown,
-        ),
-      addToListActionItem(context, onAddToList: onAddToList),
-      VideoActionRowItem(
-        icon: DivineIconName.linkSimple,
-        label: context.l10n.shareSheetCopy,
-        onTap: onCopyLink,
-      ),
-      VideoActionRowItem(
-        icon: DivineIconName.shareFat,
-        label: context.l10n.shareSheetShareVia,
-        onTap: onShareVia,
-      ),
-      if (showDebugTools) ...[
-        copyEventJsonActionItem(context, bloc: contentActions),
-        copyEventIdActionItem(context, bloc: contentActions),
-      ],
+      ...downloads,
+      ?addToClips,
+      ?crosspost,
+      addToList,
+      copyLink,
+      shareVia,
+      ?instagramStories,
+      ...debugTools,
     ];
 
     return VideoActionRow(
-      title: context.l10n.shareSheetMoreActions,
+      title: l10n.shareSheetMoreActions,
       actions: actions,
-      isLocked: isDeletePending || isSavePending || isImporting,
+      isLocked: isLocked,
     );
   }
 }

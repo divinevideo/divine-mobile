@@ -27,6 +27,7 @@ class _FakeValidator implements EntitlementValidator {
   String? restoredPubkey;
   bool? restoredSilently;
   int purchaseCallCount = 0;
+  SupporterTier? lastQuotedTier;
   int completePurchaseCallCount = 0;
   Completer<void>? completionObserved;
   void Function()? onRestore;
@@ -50,10 +51,12 @@ class _FakeValidator implements EntitlementValidator {
   @override
   Future<SupporterEntitlement> purchase(
     String productId, {
+    SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
   }) async {
     purchaseCallCount++;
+    lastQuotedTier = quotedTier;
     if (purchaseError != null) throw purchaseError!;
     return purchaseResult;
   }
@@ -562,6 +565,8 @@ void main() {
       const PurchaseFailedException('not_started', 'Store did not start.'),
       const PurchaseFailedException('cancelled', 'Canceled.'),
       const PurchasePendingException(),
+      const StoreProductNotFoundException(),
+      const StoreOfferChangedException(),
     ]) {
       test('releases pending ownership after $error', () async {
         final prefs = await SharedPreferences.getInstance();
@@ -1797,6 +1802,29 @@ void main() {
         throwsA(isA<SupporterApiException>()),
       );
       expect(validator.purchaseCallCount, 0);
+    });
+
+    test('hands the plan on screen to the store', () async {
+      const annual = SupporterTier(
+        productId: 'divine.supporter.annual',
+        title: 'Supporter',
+        price: r'$49.99',
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final apiClient = buildApiClient();
+      addTearDown(apiClient.dispose);
+      final repo = SupporterRepository(
+        pubkey: pubkeyA,
+        validator: validator,
+        prefs: prefs,
+        apiClient: apiClient,
+      );
+      addTearDown(repo.dispose);
+
+      await repo.purchase(annual.productId, quotedTier: annual);
+
+      expect(validator.purchaseCallCount, 1);
+      expect(validator.lastQuotedTier, same(annual));
     });
 
     test('does not charge an already active supporter again', () async {

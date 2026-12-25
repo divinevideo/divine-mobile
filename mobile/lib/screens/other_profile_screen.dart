@@ -3,7 +3,6 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,33 +12,23 @@ import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_scope.dart';
 import 'package:openvine/blocs/profile_link/profile_link_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
-import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
-import 'package:openvine/features/people_lists/models/people_list_entry_point.dart';
-import 'package:openvine/features/people_lists/view/add_to_people_lists_sheet.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
-import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/messaging_routes.dart';
-import 'package:openvine/router/routes/settings_routes.dart';
-import 'package:openvine/utils/clipboard_utils.dart';
-import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/utils/profile_share_url.dart';
 import 'package:openvine/utils/share_position_origin.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
-import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
-import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
-import 'package:openvine/widgets/profile/new_people_list_sheet.dart';
+import 'package:openvine/widgets/profile/other_profile_actions.dart';
+import 'package:openvine/widgets/profile/profile_conversation.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
-import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Fullscreen profile screen for viewing other users' profiles.
@@ -97,17 +86,22 @@ class OtherProfileScreen extends ConsumerWidget {
     final identityClaimsRepository = ref.watch(
       identityClaimsRepositoryProvider,
     );
+    final profileVisitsRepository = ref.watch(profileVisitsRepositoryProvider);
 
     return BlocProvider(
-      // Re-create the bloc when captured dependencies change. A keyless
-      // create: would keep stale repositories/current-user state after auth or
-      // account changes.
+      // Re-create the bloc when the viewed profile or any captured dependency
+      // changes. Navigating directly from one /profile-view/:npub to another
+      // reuses the route's pageKey and updates this widget in place; without
+      // `pubkey` in the key, the previous profile's OtherProfileBloc (and its
+      // name, bio, avatar, and claims) would stay mounted for the new profile.
       key: ValueKey((
+        pubkey,
         profileRepository,
         blocklistRepository,
         currentUserPubkey,
         followRepository,
         identityClaimsRepository,
+        profileVisitsRepository,
       )),
       create: (context) => OtherProfileBloc(
         pubkey: pubkey,
@@ -116,6 +110,7 @@ class OtherProfileScreen extends ConsumerWidget {
         currentUserPubkey: currentUserPubkey,
         followRepository: followRepository,
         identityClaimsRepository: identityClaimsRepository,
+        profileVisitsRepository: profileVisitsRepository,
       )..add(const OtherProfileLoadRequested()),
       child: OtherProfileView(
         pubkey: pubkey,
@@ -151,7 +146,8 @@ class OtherProfileView extends ConsumerStatefulWidget {
   ConsumerState<OtherProfileView> createState() => _OtherProfileViewState();
 }
 
-class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
+class _OtherProfileViewState extends ConsumerState<OtherProfileView>
+    with OtherProfileActions<OtherProfileView> {
   final ScrollController _scrollController = ScrollController();
 
   /// Notifier to trigger refresh of profile BLoCs (likes, reposts).
@@ -178,38 +174,6 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
     _scrollController.dispose();
     _refreshNotifier.dispose();
     super.dispose();
-  }
-
-  /// Whether the current user may not DM this profile (#176) — DM-restricted
-  /// (protected minor, or an unresolved status that fails closed) and this
-  /// pubkey is not an approved official recipient. Drives hiding the Message
-  /// affordance and guards the tap itself.
-  bool _messagingBlockedForProtectedMinor({bool? isDmRestricted}) {
-    if (!(isDmRestricted ?? ref.read(isDmRestrictedProvider))) return false;
-    return !ref
-        .read(officialAccountsServiceProvider)
-        .isApprovedMinorDmRecipientSync(widget.pubkey);
-  }
-
-  void _messageUser() {
-    // Defense-in-depth: the button is hidden when blocked, but a stale tap or
-    // programmatic call must not open a conversation the minor can't use.
-    if (_messagingBlockedForProtectedMinor()) return;
-    final currentPubkey = ref.read(authServiceProvider).currentPublicKeyHex;
-    if (currentPubkey == null || currentPubkey.isEmpty) return;
-    // The route id must be the canonical sha256 of the sorted participants —
-    // the same id `sendMessage` persists under. Passing the raw peer pubkey
-    // here opened a thread whose id matched no stored row, so history never
-    // rendered and messages sent from this screen never appeared in it.
-    runDetached(
-      ConversationRouteData(
-        id: DmRepository.computeConversationId([currentPubkey, widget.pubkey]),
-        $extra: [widget.pubkey],
-      ).push<void>(context),
-      'open direct message from profile',
-      logName: 'OtherProfileView',
-      category: LogCategory.ui,
-    );
   }
 
   Future<void> _shareProfile(BuildContext shareButtonContext) async {
@@ -257,189 +221,16 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
     }
   }
 
-  Future<void> _more() async {
-    final l10n = context.l10n;
-    final fallbackName = l10n.profileUserFallback;
-    final otherProfileBloc = context.read<OtherProfileBloc>();
-    final isBlocked = otherProfileBloc.isBlocked;
-    final isFollowing = otherProfileBloc.isFollowing;
+  @override
+  String get actionsPubkey => widget.pubkey;
 
-    // Get display name for actions (match pattern from build())
-    final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
-    final displayName =
-        profile?.bestDisplayName ?? widget.displayNameHint ?? fallbackName;
+  @override
+  String? get actionsDisplayNameHint => widget.displayNameHint;
 
-    final isOwnProfile =
-        widget.pubkey == ref.read(authServiceProvider).currentPublicKeyHex;
-    final showAddToList = !isOwnProfile;
-
-    final result = await VineBottomSheet.show<MoreSheetResult>(
-      context: context,
-      scrollable: false,
-      body: StatefulBuilder(
-        builder: (context, setState) {
-          return MoreSheetContent(
-            userIdHex: widget.pubkey,
-            displayName: displayName,
-            isFollowing: isFollowing,
-            isBlocked: isBlocked,
-            showAddToList: showAddToList,
-            showReport: !isOwnProfile,
-            showAwardBadge: !isOwnProfile,
-          );
-        },
-      ),
-      children: const [], // Required but unused when body is provided
-    );
-
-    if (!mounted || result == null) return;
-
-    switch (result) {
-      case MoreSheetResult.copy:
-        final npub = NostrKeyUtils.encodePubKey(widget.pubkey);
-        await ClipboardUtils.copyPubkey(context, npub);
-      case MoreSheetResult.addToList:
-        final profile = ref
-            .read(userProfileReactiveProvider(widget.pubkey))
-            .value;
-        final hasEditableLists = context
-            .read<PeopleListsBloc>()
-            .state
-            .lists
-            .any((list) => list.isEditable);
-        if (hasEditableLists) {
-          await AddToPeopleListsSheet.show(
-            context,
-            pubkey: widget.pubkey,
-            entryPoint: PeopleListEntryPoint.profile,
-            displayName: profile?.bestDisplayName,
-            initialCollaborator: profile,
-          );
-        } else {
-          await showNewPeopleListSheet(
-            context,
-            initialCollaborator: profile,
-            initialPubkey: widget.pubkey,
-          );
-        }
-      case MoreSheetResult.unfollow:
-        await _unfollowUser();
-      case MoreSheetResult.report:
-        await ReportContentDialog.showForUser(
-          context,
-          userPubkey: widget.pubkey,
-        );
-      case MoreSheetResult.blockConfirmed:
-        context.read<OtherProfileBloc>().add(
-          const OtherProfileBlockRequested(),
-        );
-        if (mounted) {
-          final profile = ref
-              .read(userProfileReactiveProvider(widget.pubkey))
-              .value;
-          final name =
-              profile?.bestDisplayName ??
-              widget.displayNameHint ??
-              fallbackName;
-          ScaffoldMessenger.of(context).showSnackBar(
-            DivineSnackbarContainer.snackBar(l10n.profileBlockedUser(name)),
-          );
-          context.safePop();
-        }
-      case MoreSheetResult.unblockConfirmed:
-        await _unblock();
-      case MoreSheetResult.awardBadge:
-        await ProfileBadgeAwardRouteData(
-          npub: NostrKeyUtils.encodePubKey(widget.pubkey),
-        ).push<void>(context);
-      case MoreSheetResult.embedCode:
-        // Not surfaced here: MoreSheetContent above never sets
-        // showEmbedCode, so this branch is unreachable on another user's
-        // profile.
-        break;
-    }
-  }
-
-  Future<void> _unfollowUser() async {
-    final fallbackName = context.l10n.profileUserFallback;
-    final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
-    final displayName =
-        profile?.bestDisplayName ?? widget.displayNameHint ?? fallbackName;
-
-    final followRepository = ref.read(followRepositoryProvider);
-    try {
-      // The user chose Unfollow; don't decide again from a follow list that
-      // can change while the sheet is open (#6903).
-      await followRepository.unfollow(widget.pubkey);
-    } on Exception {
-      // FollowRepository has already logged the failure and left the follow
-      // in place; the user only needs to know the unfollow didn't happen.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.followersUpdateFollowFailed,
-            error: true,
-          ),
-        );
-      }
-      return;
-    }
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        DivineSnackbarContainer.snackBar(
-          context.l10n.profileUnfollowedUser(displayName),
-        ),
-      );
-    }
-  }
-
-  Future<void> _showUnblockConfirmation() async {
-    final fallbackName = context.l10n.profileUserFallback;
-    final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
-    final displayName =
-        profile?.bestDisplayName ?? widget.displayNameHint ?? fallbackName;
-
-    final result = await VineBottomSheet.show<MoreSheetResult>(
-      context: context,
-      scrollable: false,
-      body: MoreSheetContent(
-        userIdHex: widget.pubkey,
-        displayName: displayName,
-        isFollowing: false,
-        isBlocked: true,
-        initialMode: MoreSheetMode.unblockConfirmation,
-      ),
-      children: const [],
-    );
-
-    if (!mounted) return;
-
-    if (result == MoreSheetResult.unblockConfirmed) {
-      await _unblock();
-    }
-  }
-
-  Future<void> _unblock() async {
-    final l10n = context.l10n;
-    // The publish can outlast this screen, so the receipt goes to the
-    // app-level messenger rather than being dropped when the user leaves.
-    final messenger = ScaffoldMessenger.of(context);
-    final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
-    final displayName =
-        profile?.bestDisplayName ??
-        widget.displayNameHint ??
-        l10n.profileUserFallback;
-    final confirmed = await context.read<OtherProfileBloc>().unblock();
-    if (!messenger.mounted) return;
-
-    messenger.showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        confirmed
-            ? l10n.profileUnblockedUser(displayName)
-            : l10n.relaySettingsSavedLocallyPublishPending,
-      ),
-    );
+  @override
+  void showBlockedReceipt(SnackBar receipt) {
+    ScaffoldMessenger.of(context).showSnackBar(receipt);
+    context.safePop();
   }
 
   @override
@@ -486,7 +277,12 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
               final headerProfile = isVanished
                   ? null
                   : switch (state) {
-                      OtherProfileInitial() => null,
+                      // What the profile card or the player already shows, so
+                      // the first frame is not a skeleton of a known person.
+                      OtherProfileInitial() =>
+                        ref
+                            .watch(userProfileReactiveProvider(widget.pubkey))
+                            .value,
                       OtherProfileLoading(:final profile) => profile,
                       OtherProfileLoaded(:final profile) => profile,
                       OtherProfileError(:final profile) => profile,
@@ -502,7 +298,9 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
                         widget.displayNameHint ??
                         context.l10n.profileTitle;
               final isDmRestricted = ref.watch(isDmRestrictedProvider);
-              final isMessageRestricted = _messagingBlockedForProtectedMinor(
+              final isMessageRestricted = isProfileMessagingRestricted(
+                ref,
+                pubkey: widget.pubkey,
                 isDmRestricted: isDmRestricted,
               );
 
@@ -520,11 +318,15 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
                   isLoadingVideos: feedState.isLoadingVideos,
                   scrollController: _scrollController,
                   onBack: context.safePop,
-                  onMore: _more,
-                  onMessageUser: _messageUser,
+                  onMore: showMoreActions,
+                  onMessageUser: () => openProfileConversation(
+                    context,
+                    ref,
+                    pubkey: widget.pubkey,
+                  ),
                   isMessageRestricted: isMessageRestricted,
                   onShareProfile: _shareProfile,
-                  onBlockedTap: _showUnblockConfirmation,
+                  onBlockedTap: confirmUnblock,
                   displayNameHint: widget.displayNameHint,
                   avatarUrlHint: widget.avatarUrlHint,
                   refreshNotifier: _refreshNotifier,

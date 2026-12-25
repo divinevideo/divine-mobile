@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -20,8 +21,8 @@ class SeriesShelfCard extends StatelessWidget {
     required this.meta,
     required this.episodeCountLabel,
     this.imageUrl,
-    this.firstEpisode,
-    this.hideFirstEpisodeThumbnail = false,
+    this.coverEpisode,
+    this.withholdCover = false,
     this.progress,
     this.onTap,
     super.key,
@@ -47,13 +48,14 @@ class SeriesShelfCard extends StatelessWidget {
   /// The series' own cover image.
   final String? imageUrl;
 
-  /// The series' first episode, whose thumbnail covers a series without
+  /// The episode whose thumbnail covers a series without
   /// [imageUrl]; with neither, the cover is a plain placeholder.
-  final VideoEvent? firstEpisode;
+  final VideoEvent? coverEpisode;
 
-  /// Whether [firstEpisode]'s thumbnail must be withheld behind a content
-  /// warning.
-  final bool hideFirstEpisodeThumbnail;
+  /// Whether the viewer's policy withholds both [imageUrl] and the fallback
+  /// thumbnail. A caller can also withhold both while [coverEpisode] is
+  /// unavailable, since a creator's cover can show what the warning hides.
+  final bool withholdCover;
 
   /// How far along the series the viewer is, from 0 to 1, or null to leave
   /// the progress bar out.
@@ -88,8 +90,8 @@ class SeriesShelfCard extends StatelessWidget {
                   children: [
                     _Cover(
                       imageUrl: imageUrl,
-                      firstEpisode: firstEpisode,
-                      hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
+                      coverEpisode: coverEpisode,
+                      withholdCover: withholdCover,
                     ),
                     PositionedDirectional(
                       start: 6,
@@ -129,39 +131,45 @@ class SeriesShelfCard extends StatelessWidget {
 class _Cover extends StatelessWidget {
   const _Cover({
     required this.imageUrl,
-    required this.firstEpisode,
-    required this.hideFirstEpisodeThumbnail,
+    required this.coverEpisode,
+    required this.withholdCover,
   });
 
   final String? imageUrl;
-  final VideoEvent? firstEpisode;
-  final bool hideFirstEpisodeThumbnail;
+  final VideoEvent? coverEpisode;
+  final bool withholdCover;
 
   @override
   Widget build(BuildContext context) {
-    final firstEpisode = this.firstEpisode;
-    final withholdFallback =
-        firstEpisode == null ||
-        hideFirstEpisodeThumbnail ||
-        firstEpisode.warnLabels.isNotEmpty;
-    final placeholder = withholdFallback
-        ? ColoredBox(color: context.vineColors.surfaceContainer)
+    final coverEpisode = this.coverEpisode;
+    final plain = ColoredBox(color: context.vineColors.surfaceContainer);
+    if (withholdCover) return plain;
+    final placeholder = coverEpisode == null
+        ? plain
         // Its thumbnail, or its blurhash while there is none.
-        : VideoThumbnailWidget(video: firstEpisode);
+        : VideoThumbnailWidget(video: coverEpisode);
     final imageUrl = this.imageUrl;
-    if (imageUrl == null || imageUrl.isEmpty) return placeholder;
-    return LayoutBuilder(
-      builder: (context, constraints) => VineCachedImage(
-        imageUrl: imageUrl,
-        // Decoded at its drawn size, not the uploaded image's: a creator's
-        // cover can be many times larger than the card.
-        memCacheWidth: constraints.hasBoundedWidth
-            ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
-                  .ceil()
-            : null,
-        placeholder: (_, _) => placeholder,
-        errorWidget: (_, _, _) => placeholder,
-      ),
+    final media = imageUrl == null || imageUrl.isEmpty
+        ? placeholder
+        : LayoutBuilder(
+            builder: (context, constraints) => VineCachedImage(
+              imageUrl: imageUrl,
+              // Decoded at its drawn size, not the uploaded image's: a creator's
+              // cover can be many times larger than the card.
+              memCacheWidth: constraints.hasBoundedWidth
+                  ? (constraints.maxWidth *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                  : null,
+              placeholder: (_, _) => placeholder,
+              errorWidget: (_, _, _) => placeholder,
+            ),
+          );
+    if (coverEpisode == null) return media;
+    return CommunityWarningPreview(
+      video: coverEpisode,
+      placeholder: plain,
+      child: media,
     );
   }
 }

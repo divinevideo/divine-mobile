@@ -26,13 +26,16 @@ class TutorialFeedMixer {
     required bool Function() isEnabled,
     required bool Function(VideoEvent) isTutorial,
     required Future<List<VideoEvent>> Function() loadTutorials,
+    bool Function(VideoEvent)? isStarterClassic,
     List<VideoEvent> Function(List<VideoEvent>)? filterVideos,
   }) : _isEnabled = isEnabled,
        _isTutorial = isTutorial,
+       _isStarterClassic = isStarterClassic ?? _never,
        _loadTutorials = loadTutorials,
        _filterVideos = filterVideos ?? _identity;
 
   static List<VideoEvent> _identity(List<VideoEvent> videos) => videos;
+  static bool _never(VideoEvent _) => false;
 
   static const _classicsPerTutorial = 5;
 
@@ -42,6 +45,7 @@ class TutorialFeedMixer {
   final List<VideoEvent> Function(List<VideoEvent>) _filterVideos;
   final bool Function() _isEnabled;
   final bool Function(VideoEvent) _isTutorial;
+  final bool Function(VideoEvent) _isStarterClassic;
   final Future<List<VideoEvent>> Function() _loadTutorials;
 
   /// Inserts one tutorial after every five classics, preserving page metadata.
@@ -55,15 +59,21 @@ class TutorialFeedMixer {
 
   /// Loads optional tutorials once. The caller supplies the up-to-date prefix
   /// when composing the page, which may have changed while the read ran.
+  /// [keepVideo] is evaluated at composition time before spacing tutorials.
   Future<ClassicFeedPageMix> prepare(
     HomeFeedResult page,
-    List<VideoEvent> precedingVideos,
-  ) async {
+    List<VideoEvent> precedingVideos, {
+    bool Function(VideoEvent)? keepVideo,
+  }) async {
+    HomeFeedResult currentPage() => keepVideo == null
+        ? page
+        : page.withVideos(page.videos.where(keepVideo).toList());
+
     if (!_isEnabled() ||
         page.videos.isEmpty ||
         _classicsSinceTutorial(precedingVideos) + page.videos.length <
             _classicsPerTutorial) {
-      return (_) => page;
+      return (_) => currentPage();
     }
 
     final List<VideoEvent> tutorials;
@@ -77,15 +87,19 @@ class TutorialFeedMixer {
         error: error,
         stackTrace: stackTrace,
       );
-      return (_) => page;
+      return (_) => currentPage();
     }
     HomeFeedResult mix(List<VideoEvent> preceding) =>
-        _mix(page, preceding, tutorials);
+        _mix(currentPage(), preceding, tutorials);
     return mix;
   }
 
   int _classicsSinceTutorial(List<VideoEvent> preceding) =>
-      preceding.reversed.takeWhile((video) => !_isTutorial(video)).length %
+      preceding.reversed
+          .takeWhile(
+            (video) => !_isTutorial(video) && !_isStarterClassic(video),
+          )
+          .length %
       _classicsPerTutorial;
 
   HomeFeedResult _mix(
@@ -107,7 +121,7 @@ class TutorialFeedMixer {
     final mixed = <VideoEvent>[];
     for (final video in fresh) {
       mixed.add(video);
-      if (_isTutorial(video)) {
+      if (_isTutorial(video) || _isStarterClassic(video)) {
         classics = 0;
       } else if (++classics == _classicsPerTutorial) {
         classics = 0;

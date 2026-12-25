@@ -26,6 +26,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/proofmode_folders.dart';
 import '../helpers/video_editor/loop_repair.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -1100,6 +1101,76 @@ void main() {
 
         final drafts = await service.getAllDrafts();
         expect(drafts.length, 1);
+      });
+
+      group('when a restored backup renamed the files', () {
+        /// The ProofMode folder of the bytes in [name], made while they had
+        /// another name that is gone now.
+        Directory provedAs(String oldName, {required String name}) {
+          final support = p.join(documentsPath, 'support');
+          (PathProviderPlatform.instance as MockPathProviderPlatform)
+              .setApplicationSupportPath(support);
+          final original = File(p.join(documentsPath, oldName))
+            ..writeAsStringSync('bytes of $name');
+          final folder = ProofModeFolders(
+            documents: Directory(documentsPath),
+            support: Directory(support),
+          ).prove(original);
+          original.renameSync(p.join(documentsPath, name));
+          return folder;
+        }
+
+        test('deletes the ProofMode folder of the render', () async {
+          final draft = renderedDraft(
+            finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+          );
+          final folder = provedAs('VID_1.mp4', name: 'rendered.mp4');
+          final render = File(p.join(documentsPath, 'rendered.mp4'));
+          await service.saveDraft(
+            draft.copyWith(proofManifestJson: ProofModeFolders.proofOf(render)),
+          );
+
+          await service.deleteDraft(draft.id);
+
+          expect(render.existsSync(), isFalse);
+          expect(folder.existsSync(), isFalse);
+        });
+
+        test('deletes the ProofMode folder of a detached clip', () async {
+          final folder = provedAs('VID_2.mp4', name: 'detached.mp4');
+          final detached = File(p.join(documentsPath, 'detached.mp4'));
+          final layer = DetachedClipLayerData(
+            clip: DivineVideoClip(
+              id: 'detached',
+              video: EditorVideo.file(detached.path),
+              duration: const Duration(seconds: 6),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              proofManifestJson: ProofModeFolders.proofOf(detached),
+            ),
+            layerId: 'layer',
+          ).toMeta();
+          final draft = renderedDraft(
+            finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+          );
+          await service.saveDraft(
+            draft.copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [layer],
+                  },
+                ],
+              },
+            ),
+          );
+
+          await service.deleteDraft(draft.id);
+
+          expect(detached.existsSync(), isFalse);
+          expect(folder.existsSync(), isFalse);
+        });
       });
     });
 
@@ -2539,6 +2610,50 @@ void main() {
         );
       });
 
+      test('keeps the file of an animated sticker while a draft shows it, '
+          'and deletes it with the last one', () async {
+        final kept = writeVideo('animated_sticker_heart.webp');
+        DivineVideoDraft draft(String id) => DivineVideoDraft.create(
+          id: id,
+          clips: [
+            DivineVideoClip(
+              id: 'clip_$id',
+              video: EditorVideo.file(writeVideo('$id.mp4').path),
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 1,
+            ),
+          ],
+          title: 'Animated sticker',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          editorStateHistory: {
+            'history': [
+              {
+                'layers': [
+                  {
+                    'assetPath': 'assets/divine_stickers/heart.webp',
+                    'animation': {'width': 512, 'height': 256},
+                  },
+                ],
+              },
+            ],
+          },
+        );
+        await service.saveDraft(draft('first'));
+        await service.saveDraft(draft('second'));
+
+        await service.saveDraft(
+          draft('first').copyWith(editorStateHistory: const {}),
+        );
+        expect(kept.existsSync(), isTrue, reason: 'the second one shows it');
+
+        await service.deleteDraft('second');
+        expect(kept.existsSync(), isFalse);
+      });
+
       test('reclaims a reverse cache the clip stopped pointing at', () async {
         // A transform clears both reverse caches. Until this sweep read
         // [DivineVideoClip.ownedFilePaths] it enumerated only the video, the
@@ -3279,8 +3394,11 @@ class _BackstopBlindClipsDao extends ClipsDao {
   _BackstopBlindClipsDao(super.attachedDatabase);
 
   @override
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async =>
-      const {};
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+    bool includeTrashed = true,
+  }) async => const {};
 
   @override
   Future<bool> isFileReferenced(String filename) async => false;

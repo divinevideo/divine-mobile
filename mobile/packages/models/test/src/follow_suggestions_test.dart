@@ -11,6 +11,15 @@ const _pubkey2 =
 const _videoId =
     'e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13';
 
+const _completePreviewSafety = <String, Object>{
+  'labels_complete': true,
+  'sha256': _videoId,
+  'kind': 34236,
+  'd_tag': 'synthetic-preview',
+  'content_warning_labels': <String>[],
+  'moderation_labels': <String>[],
+};
+
 void main() {
   group('FollowSuggestion.fromJson', () {
     test('preserves full identity and independent archive provenance', () {
@@ -27,6 +36,80 @@ void main() {
       expect(suggestion.isClassic, isTrue);
     });
 
+    test(
+      'incomplete warning metadata keeps the creator but drops the preview',
+      () {
+        for (final completeness in [null, false, 'true']) {
+          final suggestion = FollowSuggestion.fromJson({
+            'pubkey': _pubkey1,
+            'video_preview': {
+              ..._completePreviewSafety,
+              'id': _videoId,
+              'thumbnail_url': 'https://media.example.test/preview.jpg',
+              'labels_complete': completeness,
+              'content_warning_labels': <String>[],
+              'moderation_labels': <String>[],
+            },
+          });
+          expect(suggestion.pubkey, _pubkey1);
+          expect(suggestion.videoPreview, isNull);
+        }
+      },
+    );
+
+    test(
+      'rejects malformed or oversized safety fields without losing the creator',
+      () {
+        final base = <String, Object>{
+          ..._completePreviewSafety,
+          'id': _videoId,
+          'thumbnail_url': 'https://media.example.test/preview.jpg',
+        };
+        for (final bad in <Map<String, Object?>>[
+          {'sha256': 'short'},
+          {'kind': 34236.0},
+          {'kind': 1},
+          {'d_tag': 42},
+          {'d_tag': 'x' * 257},
+          {'content_warning_labels': 'nudity'},
+          {
+            'content_warning_labels': <Object>[42],
+          },
+          {
+            'content_warning_labels': [''],
+          },
+          {
+            'moderation_labels': <Object?>[null],
+          },
+          {'content_warning_labels': List.filled(129, 'profanity')},
+          {
+            'content_warning_labels': ['x' * 257],
+          },
+          {'thumbnail_url': 'https://media.example.test/${'x' * 2048}'},
+          {'blurhash': 'x' * 257},
+        ]) {
+          final suggestion = FollowSuggestion.fromJson({
+            'pubkey': _pubkey1,
+            'video_preview': {...base, ...bad},
+          });
+          expect(suggestion.pubkey, _pubkey1);
+          expect(suggestion.videoPreview, isNull, reason: bad.keys.single);
+        }
+      },
+    );
+
+    test('bounds raw bytes across both warning arrays before trimming', () {
+      final raw = '${' ' * 255}x';
+      final preview = FollowSuggestionVideoPreview.tryParse({
+        ..._completePreviewSafety,
+        'id': _videoId,
+        'thumbnail_url': 'https://media.example.test/preview.jpg',
+        'content_warning_labels': List.filled(20, raw),
+        'moderation_labels': List.filled(20, raw),
+      });
+      expect(preview, isNull);
+    });
+
     test('legacy responses keep the creator without a video preview', () {
       final suggestion = FollowSuggestion.fromJson({'pubkey': _pubkey1});
       expect(suggestion.videoPreview, isNull);
@@ -37,6 +120,7 @@ void main() {
       final suggestion = FollowSuggestion.fromJson({
         'pubkey': _pubkey1,
         'video_preview': {
+          ..._completePreviewSafety,
           'id': _videoId,
           'thumbnail_url': 'https://media.example.test/image.jpg?version=1',
           'blurhash': 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
@@ -74,7 +158,9 @@ void main() {
       ]) {
         final suggestion = FollowSuggestion.fromJson({
           'pubkey': _pubkey1,
-          'video_preview': preview,
+          'video_preview': preview is Map<String, Object>
+              ? {..._completePreviewSafety, ...preview}
+              : preview,
         });
         expect(suggestion.videoPreview, isNull);
         expect(suggestion.pubkey, _pubkey1);
@@ -86,6 +172,7 @@ void main() {
         final suggestion = FollowSuggestion.fromJson({
           'pubkey': _pubkey1,
           'video_preview': {
+            ..._completePreviewSafety,
             'id': _videoId,
             'thumbnail_url': 'http://127.0.0.1/image.jpg',
             'blurhash': blurhash,

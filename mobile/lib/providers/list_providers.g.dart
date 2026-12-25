@@ -92,13 +92,13 @@ final class CuratedListVideosFamily extends $Family
   String toString() => r'curatedListVideosProvider';
 }
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 @ProviderFor(userListMemberVideosByRoster)
 final userListMemberVideosByRosterProvider =
     UserListMemberVideosByRosterFamily._();
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterProvider
     extends
@@ -108,7 +108,7 @@ final class UserListMemberVideosByRosterProvider
           Stream<List<VideoEvent>>
         >
     with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
   UserListMemberVideosByRosterProvider._({
     required UserListMemberVideosByRosterFamily super.from,
     required String super.argument,
@@ -155,9 +155,9 @@ final class UserListMemberVideosByRosterProvider
 }
 
 String _$userListMemberVideosByRosterHash() =>
-    r'5e1e2ee8822c156866389999109f837165f253b5';
+    r'fb372058eb280110a5357b27c7ffba2d2fd8fca1';
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<VideoEvent>>, String> {
@@ -170,7 +170,7 @@ final class UserListMemberVideosByRosterFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
   UserListMemberVideosByRosterProvider call(String rosterKey) =>
       UserListMemberVideosByRosterProvider._(argument: rosterKey, from: this);
@@ -363,7 +363,7 @@ final class MyListsWithThumbnailsProvider
 }
 
 String _$myListsWithThumbnailsHash() =>
-    r'6e5be792fb9f7125ca0d9c7c70496a8116307ccf';
+    r'21b1f62203b6076b884f80ee1b4ef099afbefd99';
 
 /// Resolves a discovered public people list by author + d-tag from relays.
 ///
@@ -582,7 +582,7 @@ final class CuratedListVideoEventsProvider
 }
 
 String _$curatedListVideoEventsHash() =>
-    r'7ac32ba0446b0410ea7e61de61c1885b27b7753f';
+    r'4f4014c30ea83ab6a052e5873862fa3a46b9944f';
 
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them, from the relays
@@ -704,7 +704,7 @@ final class VideoEventsByIdsProvider
   }
 }
 
-String _$videoEventsByIdsHash() => r'8b4540161a11e0f874b8b8b05e280d7e30e19fab';
+String _$videoEventsByIdsHash() => r'4bbafe27b2cec41ead36cfe9cfd79d334e171c65';
 
 /// The videos a list names, for a discovered list that is not in local
 /// storage, as [_listVideos] reads them.
@@ -734,4 +734,236 @@ final class VideoEventsByIdsFamily extends $Family
 
   @override
   String toString() => r'videoEventsByIdsProvider';
+}
+
+/// The videos of some of the items of a stored list, read from the relays
+/// alone as [curatedListVideoEvents] reads a whole one: a private list's
+/// decrypted contents must not reach Funnelcake as one request.
+///
+/// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+/// does for [videoEventsByIds].
+
+@ProviderFor(storedListVideoEventsByIds)
+final storedListVideoEventsByIdsProvider = StoredListVideoEventsByIdsFamily._();
+
+/// The videos of some of the items of a stored list, read from the relays
+/// alone as [curatedListVideoEvents] reads a whole one: a private list's
+/// decrypted contents must not reach Funnelcake as one request.
+///
+/// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+/// does for [videoEventsByIds].
+
+final class StoredListVideoEventsByIdsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<VideoEvent>>,
+          List<VideoEvent>,
+          Stream<List<VideoEvent>>
+        >
+    with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
+  /// The videos of some of the items of a stored list, read from the relays
+  /// alone as [curatedListVideoEvents] reads a whole one: a private list's
+  /// decrypted contents must not reach Funnelcake as one request.
+  ///
+  /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+  /// does for [videoEventsByIds].
+  StoredListVideoEventsByIdsProvider._({
+    required StoredListVideoEventsByIdsFamily super.from,
+    required List<String> super.argument,
+  }) : super(
+         retry: null,
+         name: r'storedListVideoEventsByIdsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$storedListVideoEventsByIdsHash();
+
+  @override
+  String toString() {
+    return r'storedListVideoEventsByIdsProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<VideoEvent>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<VideoEvent>> create(Ref ref) {
+    final argument = this.argument as List<String>;
+    return storedListVideoEventsByIds(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is StoredListVideoEventsByIdsProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$storedListVideoEventsByIdsHash() =>
+    r'7286a96647a97d5f0dec0db49e1e01f9b8a08825';
+
+/// The videos of some of the items of a stored list, read from the relays
+/// alone as [curatedListVideoEvents] reads a whole one: a private list's
+/// decrypted contents must not reach Funnelcake as one request.
+///
+/// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+/// does for [videoEventsByIds].
+
+final class StoredListVideoEventsByIdsFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<List<VideoEvent>>, List<String>> {
+  StoredListVideoEventsByIdsFamily._()
+    : super(
+        retry: null,
+        name: r'storedListVideoEventsByIdsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The videos of some of the items of a stored list, read from the relays
+  /// alone as [curatedListVideoEvents] reads a whole one: a private list's
+  /// decrypted contents must not reach Funnelcake as one request.
+  ///
+  /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
+  /// does for [videoEventsByIds].
+
+  StoredListVideoEventsByIdsProvider call(List<String> videoIds) =>
+      StoredListVideoEventsByIdsProvider._(argument: videoIds, from: this);
+
+  @override
+  String toString() => r'storedListVideoEventsByIdsProvider';
+}
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+@ProviderFor(VideoEventsByIdsSettled)
+final videoEventsByIdsSettledProvider = VideoEventsByIdsSettledFamily._();
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+final class VideoEventsByIdsSettledProvider
+    extends $NotifierProvider<VideoEventsByIdsSettled, bool> {
+  /// Whether [videoEventsByIds] has finished reading these ids, so a video it
+  /// has not shown is not coming. The stream itself cannot tell: a read that
+  /// fails after a first paint keeps what is shown and surfaces no error.
+  VideoEventsByIdsSettledProvider._({
+    required VideoEventsByIdsSettledFamily super.from,
+    required List<String> super.argument,
+  }) : super(
+         retry: null,
+         name: r'videoEventsByIdsSettledProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$videoEventsByIdsSettledHash();
+
+  @override
+  String toString() {
+    return r'videoEventsByIdsSettledProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  VideoEventsByIdsSettled create() => VideoEventsByIdsSettled();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is VideoEventsByIdsSettledProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$videoEventsByIdsSettledHash() =>
+    r'ac0b36d0980329e83c9bf2026acf8649077c57b1';
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+final class VideoEventsByIdsSettledFamily extends $Family
+    with
+        $ClassFamilyOverride<
+          VideoEventsByIdsSettled,
+          bool,
+          bool,
+          bool,
+          List<String>
+        > {
+  VideoEventsByIdsSettledFamily._()
+    : super(
+        retry: null,
+        name: r'videoEventsByIdsSettledProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// Whether [videoEventsByIds] has finished reading these ids, so a video it
+  /// has not shown is not coming. The stream itself cannot tell: a read that
+  /// fails after a first paint keeps what is shown and surfaces no error.
+
+  VideoEventsByIdsSettledProvider call(List<String> videoIds) =>
+      VideoEventsByIdsSettledProvider._(argument: videoIds, from: this);
+
+  @override
+  String toString() => r'videoEventsByIdsSettledProvider';
+}
+
+/// Whether [videoEventsByIds] has finished reading these ids, so a video it
+/// has not shown is not coming. The stream itself cannot tell: a read that
+/// fails after a first paint keeps what is shown and surfaces no error.
+
+abstract class _$VideoEventsByIdsSettled extends $Notifier<bool> {
+  late final _$args = ref.$arg as List<String>;
+  List<String> get videoIds => _$args;
+
+  bool build(List<String> videoIds);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

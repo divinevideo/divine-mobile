@@ -26,6 +26,8 @@ extension FlutterError: @retroactive Error {}
     EchoVideoEffect.register()
     TimeVideoEffects.register()
     PixelSortVideoEffect.register()
+    DeepFriedVideoEffect.register()
+    PixelStretchVideoEffect.register()
     FisheyeVideoEffect.register()
     DropsVideoEffect.register()
     LightLeakVideoEffect.register()
@@ -39,26 +41,36 @@ extension FlutterError: @retroactive Error {}
     LightningVideoEffect.register()
     LensFlareVideoEffect.register()
     PoliceLightsVideoEffect.register()
+    AuroraVideoEffect.register()
+    FirelightVideoEffect.register()
+    BlackLightVideoEffect.register()
     ParticlesVideoEffect.register()
     EmojiRainVideoEffect.register()
     TiltShiftVideoEffect.register()
     SwirlVideoEffect.register()
     RippleVideoEffect.register()
     FlutedGlassVideoEffect.register()
+    FrostedGlassVideoEffect.register()
     TunnelVideoEffect.register()
     HeatHazeVideoEffect.register()
     ShatteredGlassVideoEffect.register()
+    TinyPlanetVideoEffect.register()
     HandheldSwayVideoEffect.register()
     ZoomBlurVideoEffect.register()
     SpinBlurVideoEffect.register()
     SpeedLinesVideoEffect.register()
     BassHitVideoEffect.register()
+    HeartbeatVideoEffect.register()
+    SlowZoomVideoEffect.register()
     BlastVideoEffect.register()
     ComicVideoEffect.register()
     EightBitVideoEffect.register()
     AnaglyphVideoEffect.register()
     CamcorderVideoEffect.register()
     HandheldVideoEffect.register()
+    FilmBurnVideoEffect.register()
+    LedWallVideoEffect.register()
+    CctvVideoEffect.register()
     RisoVideoEffect.register()
     PaintVideoEffect.register()
     PencilSketchVideoEffect.register()
@@ -68,6 +80,9 @@ extension FlutterError: @retroactive Error {}
     ThermalVideoEffect.register()
     NightVisionVideoEffect.register()
     XRayVideoEffect.register()
+    HologramVideoEffect.register()
+    EmbossVideoEffect.register()
+    BlueprintVideoEffect.register()
     PopArtVideoEffect.register()
     PaperCutVideoEffect.register()
     CrossStitchVideoEffect.register()
@@ -75,7 +90,29 @@ extension FlutterError: @retroactive Error {}
     IntroOutroVideoEffect.register()
     LookVideoEffect.register()
     ColorSplashVideoEffect.register()
+    StylizedLookVideoEffect.register()
+    RainbowCycleVideoEffect.register()
     AdjustVideoEffect.register()
+    InstantPhotoVideoEffect.register()
+    WebcamVideoEffect.register()
+    BrokenScreenVideoEffect.register()
+    DigitalRainVideoEffect.register()
+    ChalkboardVideoEffect.register()
+    UnderwaterVideoEffect.register()
+    BlackHoleVideoEffect.register()
+    InsectEyeVideoEffect.register()
+    StarGlintVideoEffect.register()
+    Tilt3dVideoEffect.register()
+    FrozenWindowVideoEffect.register()
+    PixelDustVideoEffect.register()
+    RobotVisionVideoEffect.register()
+    KnittedVideoEffect.register()
+    LineReliefVideoEffect.register()
+    FunhouseMirrorVideoEffect.register()
+    MirrorLakeVideoEffect.register()
+    FrostVideoEffect.register()
+    NeonFrameVideoEffect.register()
+    PassingCarVideoEffect.register()
     if #available(iOS 16.2, *) {
       // A Live Activity while the camera is open puts the Apple Watch remote
       // in the Watch's Smart Stack.
@@ -138,6 +175,13 @@ extension FlutterError: @retroactive Error {}
       pluginRegistry: engineBridge.pluginRegistry
     )
 
+    // Route sandboxed apps' file inputs through the metadata-stripping
+    // picker (#9074). Same ordering requirement as the attestation channel.
+    NostrSandboxFilePanelPlugin.setup(
+      messenger: engineBridge.applicationRegistrar.messenger(),
+      pluginRegistry: engineBridge.pluginRegistry
+    )
+
     // Set up ProofMode platform channel
     setupProofModeChannel(with: engineBridge)
 
@@ -158,11 +202,13 @@ extension FlutterError: @retroactive Error {}
     // Disk capacity and free space, which size the media caches.
     setupDeviceStorageChannel(with: engineBridge)
 
-    // Whether the Large Screen Layout feature is on, for the orientation mask.
-    setupLargeScreenLayoutChannel(with: engineBridge)
-
     // Library backups: where they are saved and which one is restored (#11841).
     LibraryBackupFilesChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
+    // Hands a video to Instagram's story composer.
+    InstagramStoryShareChannel.setup(
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
@@ -170,20 +216,17 @@ extension FlutterError: @retroactive Error {}
   }
 
   // Portrait for the entire app (including camera preview), except on a large
-  // screen — an iPad, or the iPhone Duo's inner display — while the Large
-  // Screen Layout feature is on, as it is by default. There every orientation is
-  // allowed here and Dart narrows it through SystemChrome
+  // screen — an iPad, or the iPhone Duo's inner display. There every
+  // orientation is allowed here and Dart narrows it through SystemChrome
   // (AdaptiveLayoutScope), asking for portrait while the camera is on top.
-  // Asked again on every rotation and whenever the feature turns on or off,
-  // so neither needs a restart. The Duo honors only this mask: it refuses
+  // Asked again on every rotation. The Duo honors only this mask: it refuses
   // programmatic orientation changes, so there the camera keeps the window's
   // orientation (PortraitOrientationLock).
   override func application(
     _ application: UIApplication,
     supportedInterfaceOrientationsFor window: UIWindow?
   ) -> UIInterfaceOrientationMask {
-    guard largeScreenLayoutEnabled,
-          let screen = window?.windowScene?.screen,
+    guard let screen = window?.windowScene?.screen,
           min(screen.bounds.width, screen.bounds.height)
             >= Self.largeScreenMinShortestSide
     else {
@@ -192,45 +235,9 @@ extension FlutterError: @retroactive Error {}
     return .all
   }
 
-  /// FeatureFlag.largeScreenLayout as the app resolves it: the user's choice,
-  /// or else the build default. Dart reports it (AdaptiveLayoutScope); a
-  /// persisted override alone would miss a build that turns it on by default.
-  ///
-  /// Starts at the build default, on (#11472), so an iPad held in landscape
-  /// launches in landscape instead of turning once Dart reports. Only someone
-  /// who turned the layouts off sees the app turn to portrait at launch.
-  private var largeScreenLayoutEnabled = true
-
   /// AdaptiveBreakpoints.large: the shortest side, in points, from which a
   /// screen counts as large.
   private static let largeScreenMinShortestSide: CGFloat = 600
-
-  private func setupLargeScreenLayoutChannel(
-    with engineBridge: FlutterImplicitEngineBridge
-  ) {
-    let channel = FlutterMethodChannel(
-      name: "divine/large_screen_layout",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    channel.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "setEnabled", let enabled = call.arguments as? Bool
-      else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      self?.largeScreenLayoutEnabled = enabled
-      // Ask every window for the mask again, so the change applies now and
-      // not only at the next rotation.
-      for case let windowScene as UIWindowScene
-        in UIApplication.shared.connectedScenes {
-        for window in windowScene.windows {
-          window.rootViewController?
-            .setNeedsUpdateOfSupportedInterfaceOrientations()
-        }
-      }
-      result(nil)
-    }
-  }
 
   private func setupProofModeChannel(with engineBridge: FlutterImplicitEngineBridge) {
     let channel = FlutterMethodChannel(
@@ -440,8 +447,7 @@ extension FlutterError: @retroactive Error {}
   /// Device-storage platform channel.
   ///
   /// The Dart side reads the disk's capacity and free space to shrink the
-  /// media caches as the disk fills. Free space is the "important usage"
-  /// figure, which counts space iOS would purge on demand.
+  /// media caches as the disk fills, and to show both in Settings → Storage.
   private func setupDeviceStorageChannel(with engineBridge: FlutterImplicitEngineBridge) {
     let channel = FlutterMethodChannel(
       name: "divine/device_storage",
@@ -461,19 +467,28 @@ extension FlutterError: @retroactive Error {}
 
   /// Capacity and free space of the volume holding the app's home directory,
   /// or nil when the OS does not report them.
+  ///
+  /// `freeBytes` counts what iOS would purge to make room; `unusedBytes` is
+  /// what is free right now.
   static func deviceStorageSpace() -> [String: Int]? {
     let home = URL(fileURLWithPath: NSHomeDirectory())
     guard
       let values = try? home.resourceValues(forKeys: [
         .volumeTotalCapacityKey,
+        .volumeAvailableCapacityKey,
         .volumeAvailableCapacityForImportantUsageKey,
       ]),
       let total = values.volumeTotalCapacity,
+      let unused = values.volumeAvailableCapacity,
       let free = values.volumeAvailableCapacityForImportantUsage
     else {
       return nil
     }
-    return ["totalBytes": total, "freeBytes": Int(clamping: free)]
+    return [
+      "totalBytes": total,
+      "freeBytes": Int(clamping: free),
+      "unusedBytes": unused,
+    ]
   }
 
   private func setupZendeskChannel(with engineBridge: FlutterImplicitEngineBridge) {
@@ -1070,5 +1085,171 @@ final class LibraryBackupFilesChannel: NSObject, UIDocumentPickerDelegate {
       top = presented
     }
     return top
+  }
+}
+
+/// The iOS side of `InstagramStoryShareService`.
+///
+/// Instagram takes a story background from the general pasteboard: the app
+/// puts the video there under Instagram's own type, then opens the
+/// `instagram-stories` scheme, and Instagram shows it in its story composer.
+/// Nothing is published until the user posts the story there.
+enum InstagramStoryShareChannel {
+  static let channelName = "divine/instagram_story_share"
+
+  /// The pasteboard type Instagram reads a story's background video from.
+  static let backgroundVideoType = "com.instagram.sharedSticker.backgroundVideo"
+
+  /// Instagram's documented time to live for the shared pasteboard items.
+  private static let pasteboardLifetime: TimeInterval = 5 * 60
+
+  /// Instagram's story composer scheme. `canOpenURL` answers for it only
+  /// while `LSApplicationQueriesSchemes` lists it.
+  static let scheme = "instagram-stories"
+
+  /// The methods `InstagramStoryShareService` calls.
+  enum Method {
+    static let isAvailable = "isAvailable"
+    static let shareVideo = "shareVideo"
+  }
+
+  /// The arguments of `shareVideo`.
+  enum Argument {
+    static let path = "path"
+    static let appId = "appId"
+  }
+
+  /// The video file exists but holds no bytes.
+  struct EmptyVideoError: LocalizedError {
+    var errorDescription: String? { "The video file is empty" }
+  }
+
+  static func setup(messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        switch call.method {
+        case Method.isAvailable:
+          result(isAvailable)
+        case Method.shareVideo:
+          let args = call.arguments as? [String: Any]
+          shareVideo(
+            path: args?[Argument.path] as? String,
+            appId: args?[Argument.appId] as? String,
+            result: result
+          )
+        default:
+          result(FlutterMethodNotImplemented)
+        }
+      }
+  }
+
+  /// The story composer's URL, which names the sharing app to Instagram.
+  static func shareURL(appId: String) -> URL? {
+    var components = URLComponents()
+    components.scheme = scheme
+    components.host = "share"
+    components.queryItems = [URLQueryItem(name: "source_application", value: appId)]
+    return components.url
+  }
+
+  /// What goes on the pasteboard for Instagram: the video, under the one
+  /// type its story composer reads a background video from.
+  static func pasteboardItems(video: Data) -> [[String: Any]] {
+    [[backgroundVideoType: video]]
+  }
+
+  /// Local only, so Universal Clipboard never carries the video to the
+  /// person's other devices.
+  static func writeVideo(_ video: Data, to pasteboard: UIPasteboard) -> Int {
+    pasteboard.setItems(
+      pasteboardItems(video: video),
+      options: [
+        .localOnly: true,
+        .expirationDate: Date().addingTimeInterval(pasteboardLifetime)
+      ]
+    )
+    return pasteboard.changeCount
+  }
+
+  static func clearVideo(from pasteboard: UIPasteboard, ifUnchangedSince changeCount: Int) {
+    guard pasteboard.changeCount == changeCount else { return }
+    pasteboard.items = []
+  }
+
+  /// Names the watermarked copy `WatermarkDownloadService` renders straight
+  /// into the app's caches folder, `watermarked_<micros>.mp4`.
+  static let renderFilePrefix = "watermarked_"
+  static let renderFileExtension = ".mp4"
+
+  /// Whether `path` is a watermarked render directly in the app's caches
+  /// folder, the only file the share puts on the pasteboard. Symlinks and `..`
+  /// are resolved first, so neither can pass off another file, such as a
+  /// decrypted DM video in a folder under the caches, as one.
+  static func isShareableVideoPath(_ path: String) -> Bool {
+    guard !path.isEmpty,
+      let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+    else { return false }
+    let file = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
+    let name = file.lastPathComponent
+    // Resolved again: a missing file keeps the `/private` its folder drops.
+    let folder = file.deletingLastPathComponent().resolvingSymlinksInPath().path
+    return folder == caches.resolvingSymlinksInPath().path
+      && name.hasPrefix(renderFilePrefix) && name.hasSuffix(renderFileExtension)
+  }
+
+  /// The bytes of the video at `path`, for the pasteboard.
+  ///
+  /// Throws when the file is missing, unreadable or empty.
+  static func readVideo(atPath path: String) throws -> Data {
+    // Mapped, not read: the pasteboard copies the bytes itself.
+    let video = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
+    guard !video.isEmpty else { throw EmptyVideoError() }
+    return video
+  }
+
+  /// What went wrong, as the message of the error Dart receives. Dart logs
+  /// it, and that log is what a bug report carries.
+  static func errorDetail(_ error: Error) -> String {
+    let nsError = error as NSError
+    return "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)"
+  }
+
+  // True only when Instagram is installed: `canOpenURL` needs the scheme in
+  // `LSApplicationQueriesSchemes`.
+  private static var isAvailable: Bool {
+    guard let url = URL(string: "\(scheme)://share") else { return false }
+    return UIApplication.shared.canOpenURL(url)
+  }
+
+  private static func shareVideo(path: String?, appId: String?, result: @escaping FlutterResult) {
+    guard let path, let appId, !appId.isEmpty, let url = shareURL(appId: appId) else {
+      return result(error("INVALID_ARGUMENT", "A video path and an app id are required"))
+    }
+    guard isShareableVideoPath(path) else {
+      return result(error("INVALID_ARGUMENT", "The video is not the app's watermarked render"))
+    }
+    guard isAvailable else {
+      return result(error("UNAVAILABLE", "Instagram is not installed"))
+    }
+    let video: Data
+    do {
+      video = try readVideo(atPath: path)
+    } catch let readError {
+      return result(error("FILE_UNREADABLE", errorDetail(readError)))
+    }
+    let pasteboard = UIPasteboard.general
+    let changeCount = writeVideo(video, to: pasteboard)
+    UIApplication.shared.open(url, options: [:]) { opened in
+      if opened {
+        result(nil)
+      } else {
+        clearVideo(from: pasteboard, ifUnchangedSince: changeCount)
+        result(error("LAUNCH_FAILED", "Instagram did not open"))
+      }
+    }
+  }
+
+  private static func error(_ code: String, _ message: String) -> FlutterError {
+    FlutterError(code: code, message: message, details: nil)
   }
 }

@@ -53,6 +53,109 @@ void main() {
       );
     });
 
+    test('pending deletion does not mask the signed description on rename', () {
+      const text = 'Curated video list: short films';
+      final event = relayEvent();
+      event.tags.add(['description', text]);
+      final pending = 'f' * 64;
+      lists[0] = CuratedList.fromJson(
+        lists.single
+            .copyWith(
+              nostrEventId: event.id,
+              description: text,
+              pendingPlaintextEventIds: [pending],
+            )
+            .toJson()
+          ..remove('explicitDescription'),
+      );
+      expect(lists.single.description, isNull);
+      expect(lists.single.needsSync, isTrue);
+      merger.merge(
+        event,
+        const UnsealedItemTags.notSealed(),
+        ownerPubkey: owner,
+      );
+      final renamed = lists.single.copyWith(name: 'New name');
+      expect(renamed.description, text);
+      expect(renamed.pendingPlaintextEventIds, [pending]);
+    });
+
+    test('matching revision preserves a pending explicit edit or clear', () {
+      const oldText = 'Curated video list: Relay title';
+      const newText = 'Curated video list: Local title';
+      final event = relayEvent()..tags.add(['description', oldText]);
+      final pending = lists.single.copyWith(
+        nostrEventId: event.id,
+        pendingRepublish: true,
+      );
+      for (final row in [
+        pending.copyWith(description: newText),
+        pending.copyWith(description: oldText).copyWith(clearDescription: true),
+      ]) {
+        lists[0] = CuratedList.fromJson(row.toJson());
+        merger.merge(
+          event,
+          const UnsealedItemTags.notSealed(),
+          ownerPubkey: owner,
+        );
+        expect(lists.single.description, row.description);
+        expect(lists.single.unresolvedDescription, isNull);
+        expect(lists.single.pendingRepublish, isTrue);
+      }
+    });
+
+    test('a pending placeholder cannot acknowledge a different revision', () {
+      final pending = CuratedList.fromJson(
+        lists.single
+            .copyWith(nostrEventId: 'a' * 64, pendingRepublish: true)
+            .toJson()
+          ..['description'] = 'Curated video list: Owner text',
+      );
+      final incoming = lists.single.copyWith(
+        nostrEventId: 'b' * 64,
+        updatedAt: pending.updatedAt.add(const Duration(minutes: 1)),
+      );
+      expect(
+        CuratedListRelayMerger.samePublicationValue(pending, incoming),
+        isFalse,
+      );
+      expect(
+        CuratedListRelayMerger.samePublicationValue(incoming, pending),
+        isFalse,
+      );
+      expect(
+        CuratedListRelayMerger.hasConflictingPendingRevision(
+          pending,
+          incoming,
+          publicationInFlight: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('matching revision identifies a pre-draft description edit', () {
+      const own = 'Curated video list: Local title';
+      final event = relayEvent()..tags.add(['description', 'Previous text']);
+      lists[0] = CuratedList.fromJson(
+        lists.single
+            .copyWith(
+              nostrEventId: event.id,
+              pendingRepublish: true,
+            )
+            .toJson()
+          ..['description'] = own,
+      );
+      expect(lists.single.unresolvedDescription, own);
+      merger.merge(
+        event,
+        const UnsealedItemTags.notSealed(),
+        ownerPubkey: owner,
+      );
+      expect(lists.single.description, own);
+      expect(lists.single.unresolvedDescription, isNull);
+      expect(lists.single.pendingRepublish, isTrue);
+    });
+
     test('failed unseal preserves cached private items', () {
       lists[0] = lists.single.copyWith(isPublic: false);
       final original = lists.single;

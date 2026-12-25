@@ -179,6 +179,13 @@ class _NewPeopleListSheetBodyState extends State<_NewPeopleListSheetBody> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            l10n.peopleListsExplainer,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.secondaryText,
+            ),
+          ),
+          const SizedBox(height: 16),
           DivineAuthTextField(
             label: l10n.listNameLabel,
             controller: _nameController,

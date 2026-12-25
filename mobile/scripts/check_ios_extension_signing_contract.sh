@@ -75,7 +75,7 @@ unless missing.empty? && stale.empty?
   puts "Actual shipping app-extension and Watch app targets: #{actual.join(', ')}"
   puts "Missing from IOS_EXTENSION_BUNDLE_IDS: #{missing.join(', ')}" unless missing.empty?
   puts "No matching app-extension or Watch app target: #{stale.join(', ')}" unless stale.empty?
-  puts "Every app extension and the Watch app also need a matching App Store provisioning profile in Codemagic Code signing identities."
+  puts "Every app extension and the Watch app also need a registered App Store bundle ID so setup_ios_app_store_signing.sh can fetch or create its profile."
   exit 1
 end
 

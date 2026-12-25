@@ -120,6 +120,17 @@ void main() {
           event,
     ];
 
+    /// Whether [event] is the sender's own copy: a gift wrap addressed to an
+    /// account of this device.
+    bool isOwnCopy(Event event) =>
+        event.kind == EventKind.giftWrap &&
+        event.tags.any(
+          (tag) =>
+              tag.length >= 2 &&
+              tag[0] == 'p' &&
+              (tag[1] == owner || tag[1] == nextAccount),
+        );
+
     Future<Event?> openAsOwner(Event wrap) => GiftWrapUtil.getRumorEvent(
       Nostr(
         LocalNostrSigner(_ownerKey),
@@ -202,6 +213,29 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
+        // The sender's own copy, which waits for a relay's `OK` too (#11524).
+        if (isOwnCopy(event)) {
+          final relays =
+              invocation.namedArguments[#targetRelays] as List<String>? ??
+              const [_poolRelay];
+          if (!ownCopiesPublish) {
+            await onOwnCopyRefused?.call();
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: {for (final relay in relays) relay: 'invalid: test'},
+              noResponseFrom: const [],
+            );
+          }
+          published.add(event);
+          await onOwnCopyPublish?.call();
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: relays,
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        }
         published.add(event);
         await onRecipientPublish?.call(event);
         final targets =
@@ -235,23 +269,6 @@ void main() {
           rejectedBy: const {},
           noResponseFrom: answered ? const [] : targets,
         );
-      });
-      // The sender's own copy.
-      when(
-        () => nostrClient.publishEvent(
-          any(),
-          targetRelays: any(named: 'targetRelays'),
-          canPublish: any(named: 'canPublish'),
-        ),
-      ).thenAnswer((invocation) async {
-        if (!ownCopiesPublish) {
-          await onOwnCopyRefused?.call();
-          return const PublishFailed();
-        }
-        final event = invocation.positionalArguments.first as Event;
-        published.add(event);
-        await onOwnCopyPublish?.call();
-        return PublishSuccess(event: event);
       });
 
       final signer = LocalNostrSigner(_ownerKey);

@@ -73,11 +73,24 @@ class VideoEditorTextColorPickerToggled extends VideoEditorTextEvent {
   const VideoEditorTextColorPickerToggled();
 }
 
-/// Triggered when the outline or shadow changes.
+/// Triggered when the look's color or strength, the outline or the shadow
+/// changes.
 class VideoEditorTextEffectsChanged extends VideoEditorTextEvent {
   const VideoEditorTextEffectsChanged(this.effects);
 
-  /// The new outline and shadow.
+  /// The effects with the change.
+  final TextEffects effects;
+
+  @override
+  List<Object?> get props => [effects];
+}
+
+/// Triggered when a look is picked, or taken away again; see
+/// [VideoEditorTextState.withLook].
+class VideoEditorTextLookPicked extends VideoEditorTextEvent {
+  const VideoEditorTextLookPicked(this.effects);
+
+  /// The effects with the picked look.
   final TextEffects effects;
 
   @override
@@ -113,8 +126,24 @@ class VideoEditorTextEffectsPanelToggled extends VideoEditorTextEvent {
   const VideoEditorTextEffectsPanelToggled();
 }
 
-/// Triggered to close all open panels (font selector, color picker, outline
-/// and shadow).
+/// Triggered when a tab of the text style panel is picked.
+class VideoEditorTextStyleTabSelected extends VideoEditorTextEvent {
+  const VideoEditorTextStyleTabSelected(this.tab);
+
+  /// The tab picked.
+  final VideoEditorTextStyleTab tab;
+
+  @override
+  List<Object?> get props => [tab];
+}
+
+/// Opens or closes the selected text effect's settings.
+class VideoEditorTextLookSettingsToggled extends VideoEditorTextEvent {
+  const VideoEditorTextLookSettingsToggled();
+}
+
+/// Triggered to close all open panels: the font selector, the color picker
+/// and the style panel, including an effect's color settings.
 class VideoEditorTextClosePanels extends VideoEditorTextEvent {
   const VideoEditorTextClosePanels();
 }

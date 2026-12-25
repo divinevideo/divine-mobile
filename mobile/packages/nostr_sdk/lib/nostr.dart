@@ -21,7 +21,7 @@ import 'relay/relay_type.dart';
 import 'relay/signature_verification_policy.dart';
 import 'relay/web_socket_connection_manager.dart';
 import 'signer/nostr_signer.dart';
-import 'src/relay/paged_read_cursor.dart';
+import 'relay/paged_read_cursor.dart';
 import 'subscription.dart';
 import 'utils/string_util.dart';
 
@@ -369,6 +369,7 @@ class Nostr {
     void Function(String reason)? onClosed,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     return _pool.subscribe(
       filters,
@@ -382,6 +383,7 @@ class Nostr {
       onClosed: onClosed,
       onStoredEventsStart: onStoredEventsStart,
       onStoredEventsEnd: onStoredEventsEnd,
+      onCoverageChanged: onCoverageChanged,
     );
   }
 
@@ -748,9 +750,9 @@ class Nostr {
     // A long read that starts once its client is closing ends the same way:
     // nothing it found could be used, and it must not hold the close open.
     final closing = silentRelayTimeout != null && _closing;
-    // So does a read whose owner already ended its scope.
+    // So does a read whose owner already ended or revoked its scope.
     final scope = ReadScope.current;
-    final scopeEnded = scope?.isEnded ?? false;
+    final scopeEnded = !(scope?.canRead ?? true);
     if (closing || scopeEnded || !deadline.isAfter(now)) {
       // The pool files a completion line for every read it sees; this one
       // it never will, so the line is filed here — under [clientScope],
@@ -872,15 +874,22 @@ class Nostr {
         ),
       );
       final outcome = await ended.future;
+      final sentTo = endedAtDeadline ? null : (await fanout).sentTo;
       return (
         result: QueryResult(
           events: eventBox.all(),
           endedBy: outcome.endedBy,
           answeredNetworkRelayCount: outcome.answeredNetworkRelayCount,
+          answeredRelays: outcome.answeredRelays,
           unsentNetworkRelayCount: outcome.unsentNetworkRelayCount,
           unansweredRelayCount: outcome.unansweredRelayCount,
           rateLimitedRelayCount: outcome.rateLimitedRelayCount,
           closedRelayReasons: outcome.closedRelayReasons,
+          relays: outcome.relays,
+          cappedWithoutEvents: outcome.cappedWithoutEvents,
+          authRestrictedRelays: outcome.authRestrictedRelays,
+          moreRelays: outcome.moreRelays,
+          sentTo: sentTo,
           possiblyCapped: collectionLimited || outcome.possiblyCapped,
           hasCapEvidence: collectionLimited || outcome.hasCapEvidence,
           confirmedExhaustive:
@@ -891,7 +900,7 @@ class Nostr {
         cappedWithoutEvents: outcome.cappedWithoutEvents,
         // The pool completes a read only once its fan-out has finished, so
         // this does not wait on a relay.
-        sentTo: endedAtDeadline ? null : (await fanout).sentTo,
+        sentTo: sentTo,
       );
     } finally {
       deadlineTimer.cancel();
@@ -1042,12 +1051,14 @@ class Nostr {
     return _pool.writable();
   }
 
-  /// Configure a relay to always require authentication
+  /// Marks a relay's current socket as requiring authentication, until the
+  /// socket is replaced or reconnected; see [RelayPool.setRelayAlwaysAuth].
   void setRelayAlwaysAuth(String relayUrl, bool alwaysAuth) {
     _pool.setRelayAlwaysAuth(relayUrl, alwaysAuth);
   }
 
-  /// Configure multiple relays with authentication requirements
+  /// Marks each listed relay's current socket as requiring authentication,
+  /// until that socket is replaced or reconnected; see [setRelayAlwaysAuth].
   void configureRelayAuth(Map<String, bool> relayAuthConfig) {
     _pool.configureRelayAuth(relayAuthConfig);
   }

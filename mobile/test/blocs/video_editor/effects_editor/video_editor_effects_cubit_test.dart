@@ -7,13 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -147,7 +150,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews a flashing pick without the other flashing effects',
+        'previews a flashing pick on top of the other flashing effects',
         build: buildCubit,
         seed: () => const VideoEditorEffectsState(
           applied: [
@@ -168,6 +171,10 @@ void main() {
           expect(
             [for (final e in cubit.state.previewEffects) e.effect],
             [
+              const VideoEffect.negativeFlash(
+                startTime: Duration(seconds: 1),
+                endTime: Duration(seconds: 2),
+              ),
               vignette.effect,
               const VideoEffect.strobe(
                 intensity: VideoEditorEffectsCubit.defaultIntensity,
@@ -207,7 +214,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews picked lightning without the built-in flashing effects',
+        'previews picked lightning beside the built-in flashing effects',
         build: buildCubit,
         seed: () => const VideoEditorEffectsState(
           applied: [
@@ -219,7 +226,10 @@ void main() {
           ..startEditing()
           ..selectType(EditorEffectType.lightning),
         verify: (cubit) {
-          expect(cubit.state.previewEffects, const [vignette]);
+          expect(cubit.state.previewEffects, const [
+            EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
+            vignette,
+          ]);
           expect(
             [for (final e in cubit.state.previewCustomEffects) e.id],
             [lightningVideoEffectId],
@@ -228,8 +238,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews a picked strobe without committed lightning, and keeps '
-        'disco',
+        'previews a picked strobe beside committed lightning and disco',
         build: buildCubit,
         seed: () => VideoEditorEffectsState(
           applied: [
@@ -251,7 +260,7 @@ void main() {
         verify: (cubit) {
           expect(
             [for (final e in cubit.state.previewCustomEffects) e.id],
-            [discoVideoEffectId],
+            [lightningVideoEffectId, discoVideoEffectId],
           );
         },
       );
@@ -532,6 +541,116 @@ void main() {
         expect(edited.shapeMask, mask);
       });
 
+      group('an effect whose centre follows an object', () {
+        final path = EffectCenterPath(const [
+          (time: Duration.zero, center: Offset(0.2, 0.2)),
+          (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+        ]);
+        final swirl = EditorVideoEffect.of(
+          id: 'swirl',
+          type: EditorEffectType.swirl,
+          intensity: 0.6,
+          startTime: const Duration(seconds: 1),
+          endTime: const Duration(seconds: 3),
+        ).withCenter(const Offset(0.5, 0.5)).withCenterPath(path);
+
+        test('keeps following it when the pick has a centre too, and '
+            'previews it there', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.ripple);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, path);
+          // The pick previews over the whole video, so the place a second
+          // after the effect's start at 1 s is 2 s from there.
+          expect(
+            cubit.state.selection!.centerPath!.points.last.time,
+            const Duration(seconds: 2),
+          );
+          final edited = cubit.confirm().effects.first;
+          expect(edited.type, EditorEffectType.ripple);
+          expect(edited.centerPath, path);
+        });
+
+        test('leaves an unchanged effect as it is', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl');
+          addTearDown(cubit.close);
+
+          expect(identical(cubit.confirm().effects.first, swirl), isTrue);
+        });
+
+        test('stops following it when the pick has no centre', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.rainbowCycle);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, isNull);
+          expect(cubit.confirm().effects.first.centerPath, isNull);
+        });
+
+        test('stops following it when asked, the centre staying where it '
+            'was marked', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
+          final cubit = buildCubit()
+            ..syncApplied([marked, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, isNull);
+          final edited = cubit.confirm().effects.first;
+          expect(edited.centerPath, isNull);
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
+        });
+
+        test('keeps where the object was marked across a switch to another '
+            'effect with a centre', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
+          final cubit = buildCubit()
+            ..syncApplied([marked, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..selectType(EditorEffectType.rainbowCycle)
+            ..selectType(EditorEffectType.ripple)
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          final edited = cubit.confirm().effects.first;
+          expect(edited.type, EditorEffectType.ripple);
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
+        });
+
+        test('keeps where the object was marked when its look is reset', () {
+          final marked = swirl.withCenter(const Offset(0.3, 0.7));
+          final cubit = buildCubit()
+            ..syncApplied([marked, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..setSetting(EffectSettingKeys.size, 1.8)
+            ..resetSettings(EffectSettingGroup.look)
+            ..stopFollowing();
+          addTearDown(cubit.close);
+
+          final edited = cubit.confirm().effects.first;
+          expect(edited.centerAt(Duration.zero), const Offset(0.3, 0.7));
+        });
+
+        test('follows it again when editing starts anew', () {
+          final cubit = buildCubit()
+            ..syncApplied([swirl, vignette])
+            ..startEditing(effectId: 'swirl')
+            ..stopFollowing()
+            ..startEditing(effectId: 'swirl');
+          addTearDown(cubit.close);
+
+          expect(cubit.state.selectionCenterPath, path);
+        });
+      });
+
       test('removes an edited effect dialed down to no intensity', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs, vignette])
@@ -587,8 +706,7 @@ void main() {
         });
       });
 
-      test('lets a new flashing effect replace another one in its window, '
-          'and says so', () {
+      test('lets a new flashing effect play on top of another one', () {
         const negative = EditorVideoEffect(
           id: 'negative',
           effect: VideoEffect.negativeFlash(
@@ -604,8 +722,12 @@ void main() {
 
         final result = cubit.confirm();
 
-        expect(result.replaced, EditorEffectExclusiveGroup.flashing);
-        expect(result.effects.map((e) => e.id), ['vignette', 'new']);
+        expect(result.replaced, isNull);
+        expect(result.effects.map((e) => e.id), [
+          'negative',
+          'vignette',
+          'new',
+        ]);
         expect(cubit.state.applied, result.effects);
       });
 
@@ -793,6 +915,77 @@ void main() {
         // A kick every half second of the six-second video.
         expect(state.beats.length, inInclusiveRange(11, 12));
         expect(reads, hasLength(1));
+        await cubit.close();
+      });
+
+      test('finds the beats through every clip the preview plays, while an '
+          'outro is placed against where the export stops', () async {
+        final cubit = buildWithMusic()
+          ..syncBeatSource(
+            sounds: [music],
+            clips: [mutedClip.copyWith(duration: const Duration(seconds: 10))],
+          )
+          ..startEditing()
+          ..selectType(
+            const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+          )
+          ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        expect(state.beats.last, greaterThan(VideoEditorConstants.maxDuration));
+        expect(state.timelineEnd, VideoEditorConstants.maxDuration);
+        await cubit.close();
+      });
+
+      test('finds the beats the export finds before where it stops, also '
+          'when the music swells past it', () async {
+        // Quiet kicks every half second, 46 dB louder from 8 s on: read
+        // through all ten seconds, the quiet ones fall below the floor.
+        Uint8List swellingDrums(AudioExtractConfigs configs) {
+          final from = configs.startTime ?? Duration.zero;
+          final to = configs.endTime ?? const Duration(seconds: 30);
+          final samples = silentAudio(to - from);
+          for (
+            var kick = const Duration(milliseconds: 250);
+            kick < to;
+            kick += const Duration(milliseconds: 500)
+          ) {
+            if (kick < from) continue;
+            addKick(
+              samples,
+              kick - from,
+              level: kick < const Duration(seconds: 8) ? 0.02 : 4,
+            );
+          }
+          return wavBytes(samples, bits: 32, float: true);
+        }
+
+        final cubit =
+            VideoEditorEffectsCubit(
+                createId: () => 'new',
+                beatResolver: VideoEditorBeatResolver(
+                  extractAudio: (configs) async => swellingDrums(configs),
+                ),
+              )
+              ..syncBeatSource(
+                sounds: [music],
+                clips: [
+                  mutedClip.copyWith(duration: const Duration(seconds: 10)),
+                ],
+              )
+              ..startEditing()
+              ..selectType(
+                const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+              )
+              ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        // A kick every half second from 0.25 s, as the export reads them.
+        expect(
+          state.beats.where((beat) => beat < VideoEditorConstants.maxDuration),
+          hasLength(13),
+        );
+        expect(state.beats.last, greaterThan(const Duration(seconds: 8)));
         await cubit.close();
       });
 
@@ -1207,8 +1400,8 @@ void main() {
             ],
           );
 
-      test('starts a new stamp at the day the first clip was recorded, '
-          "written the creator's way", () async {
+      test('starts a new stamp at the day and time of day the first clip was '
+          "recorded, written the creator's way", () async {
         final cubit = buildRecorded();
 
         expect(
@@ -1216,6 +1409,7 @@ void main() {
           const DateStampDefaults(
             day: 19981224,
             layout: DateStampLayout.dayMonthYearDots,
+            secondOfDay: 18 * 3600 + 30 * 60,
           ),
         );
         await cubit.close();
@@ -1247,6 +1441,25 @@ void main() {
         expect(camcorderStampGlyphs(added.custom!.params), [
           2, 4, 10, 1, 2, 10, 1, 9, 9, 8, //
         ]);
+        await cubit.close();
+      });
+
+      test('stores the day and the time of day with a new security '
+          'cam', () async {
+        final cubit = buildRecorded()
+          ..startEditing()
+          ..selectType(EditorEffectType.cctv);
+
+        final added = cubit.confirm().effects.single;
+
+        expect(added.custom!.params[EffectSettingKeys.date], 19981224);
+        expect(added.custom!.params[EffectSettingKeys.time], 66600);
+        expect(
+          cctvTimestampParams(
+            added.custom!.params,
+          )[EditorVideoEffect.stampParam],
+          [2, 4, 10, 1, 2, 10, 1, 9, 9, 8],
+        );
         await cubit.close();
       });
 
@@ -1930,6 +2143,66 @@ void main() {
         cubit.syncApplied([glow]);
         expect(cubit.state.needsSoundLevels, isTrue);
         await cubit.close();
+      });
+    });
+
+    group('styles', () {
+      const videoEnd = Duration(seconds: 3);
+      final outro = EditorVideoEffect.of(
+        id: 'outro',
+        type: EditorEffectType.outroFade,
+        intensity: 1,
+        startTime: const Duration(seconds: 5),
+      );
+
+      VideoEditorEffectsCubit buildNumbered() {
+        var next = 0;
+        final cubit = VideoEditorEffectsCubit(createId: () => 'style-${++next}')
+          ..emit(
+            const VideoEditorEffectsState(
+              timelineEnd: videoEnd,
+              applied: [vignette, vhs],
+            ),
+          );
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      test('lifts the committed effects off with where the video ends', () {
+        final cubit = buildNumbered();
+
+        expect(
+          cubit.state.appliedStyle,
+          const EffectStyle(effects: [vignette, vhs], videoEnd: videoEnd),
+        );
+      });
+
+      test('replaces every committed effect with the style placed on this '
+          'video', () {
+        final cubit = buildNumbered();
+
+        final effects = cubit.applyStyle(
+          EffectStyle(effects: [outro], videoEnd: const Duration(seconds: 6)),
+        );
+
+        expect(effects.map((e) => e.id), ['style-1']);
+        expect(effects.single.startTime, const Duration(seconds: 2));
+        expect(cubit.state.applied, effects);
+      });
+
+      test('closes the editor and drops the picked effect', () {
+        final cubit = buildNumbered()
+          ..startEditing()
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.glitch));
+        expect(cubit.state.isEditing, isTrue);
+
+        final effects = cubit.applyStyle(
+          const EffectStyle(effects: [vhs], videoEnd: Duration(seconds: 6)),
+        );
+
+        expect(cubit.state.isEditing, isFalse);
+        expect(effects.map((e) => e.type), [vhs.type]);
+        expect(cubit.state.previewEffects, effects);
       });
     });
   });

@@ -44,6 +44,18 @@ void main() {
         expect(restored, equals(selection));
       });
 
+      test('reads back the tags a $NewVideoSeries gives its episodes', () {
+        const selection = NewVideoSeries(
+          name: 'Kitchen diaries',
+          tags: ['cooking', 'recipes'],
+        );
+
+        final restored = VideoSeriesSelection.fromJson(selection.toJson());
+
+        expect(restored, equals(selection));
+        expect((restored! as NewVideoSeries).tags, ['cooking', 'recipes']);
+      });
+
       test('reads back a $NewVideoSeries without a description', () {
         const selection = NewVideoSeries(name: 'Shower thoughts');
 
@@ -105,6 +117,22 @@ void main() {
       });
     });
 
+    group('ExistingVideoSeries address parts', () {
+      test('reads the owner and the d tag from the address', () {
+        final series = ExistingVideoSeries(coordinate);
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series');
+      });
+
+      test('keeps the colons a d tag holds', () {
+        final series = ExistingVideoSeries('$coordinate:part:two');
+
+        expect(series.pubkey, creator);
+        expect(series.listId, '9c1d4e2a-series:part:two');
+      });
+    });
+
     group('equality', () {
       test('tells an existing series from a new one', () {
         expect(
@@ -132,7 +160,7 @@ void main() {
         );
       });
 
-      test('compares a $NewVideoSeries by its name and description', () {
+      test('compares a $NewVideoSeries by its name, description and tags', () {
         const a = NewVideoSeries(name: 'Series', description: 'About');
         expect(a, const NewVideoSeries(name: 'Series', description: 'About'));
         expect(
@@ -140,6 +168,18 @@ void main() {
           const NewVideoSeries(name: 'Series', description: 'About').hashCode,
         );
         expect(a, isNot(equals(const NewVideoSeries(name: 'Series'))));
+        expect(
+          a,
+          isNot(
+            equals(
+              const NewVideoSeries(
+                name: 'Series',
+                description: 'About',
+                tags: ['cooking'],
+              ),
+            ),
+          ),
+        );
         expect(
           a,
           isNot(

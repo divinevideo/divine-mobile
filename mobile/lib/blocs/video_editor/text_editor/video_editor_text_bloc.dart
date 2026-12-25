@@ -31,8 +31,11 @@ class VideoEditorTextBloc
     on<VideoEditorTextFontSelectorToggled>(_onFontSelectorToggled);
     on<VideoEditorTextColorPickerToggled>(_onColorPickerToggled);
     on<VideoEditorTextEffectsChanged>(_onEffectsChanged);
+    on<VideoEditorTextLookPicked>(_onLookPicked);
     on<VideoEditorTextFormattingChanged>(_onFormattingChanged);
     on<VideoEditorTextEffectsPanelToggled>(_onEffectsPanelToggled);
+    on<VideoEditorTextStyleTabSelected>(_onStyleTabSelected);
+    on<VideoEditorTextLookSettingsToggled>(_onLookSettingsToggled);
     on<VideoEditorTextGradientChanged>(_onGradientChanged);
     on<VideoEditorTextClosePanels>(_onClosePanels);
     on<VideoEditorTextInitFromLayer>(_onInitFromLayer);
@@ -82,7 +85,16 @@ class VideoEditorTextBloc
       name: 'VideoEditorTextBloc',
       category: LogCategory.video,
     );
-    emit(state.copyWith(color: event.color));
+    final before = state.styleBeforeLook;
+    emit(
+      state.copyWith(
+        color: event.color,
+        // The background a look took away comes back under the new color.
+        styleBeforeLook: before == null
+            ? null
+            : (backgroundStyle: before.backgroundStyle, color: event.color),
+      ),
+    );
   }
 
   /// Updates the background style.
@@ -112,6 +124,7 @@ class VideoEditorTextBloc
         // Close the other panels when opening the font selector
         showColorPicker: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
@@ -127,16 +140,25 @@ class VideoEditorTextBloc
         // Close the other panels when opening the color picker
         showFontSelector: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
 
-  /// Updates the outline and shadow.
+  /// Updates the look's color and strength, the outline and the shadow.
   void _onEffectsChanged(
     VideoEditorTextEffectsChanged event,
     Emitter<VideoEditorTextState> emit,
   ) {
     emit(state.copyWith(effects: event.effects));
+  }
+
+  /// Puts another look on the text, or takes it away.
+  void _onLookPicked(
+    VideoEditorTextLookPicked event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    emit(state.withLook(event.effects).copyWith(isLookSettingsOpen: false));
   }
 
   /// Updates the line height, letter spacing, weight, slant, decoration and
@@ -174,12 +196,29 @@ class VideoEditorTextBloc
         showEffectsPanel: !state.showEffectsPanel,
         showFontSelector: false,
         showColorPicker: false,
+        isLookSettingsOpen: false,
       ),
     );
   }
 
-  /// Closes all open panels (font selector, color picker, outline and
-  /// shadow).
+  /// Shows another tab of the text style panel.
+  void _onStyleTabSelected(
+    VideoEditorTextStyleTabSelected event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    emit(state.copyWith(styleTab: event.tab, isLookSettingsOpen: false));
+  }
+
+  void _onLookSettingsToggled(
+    VideoEditorTextLookSettingsToggled event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    if (!state.showsLookControls || !state.effects.lookTakesColor) return;
+    emit(state.copyWith(isLookSettingsOpen: !state.isLookSettingsOpen));
+  }
+
+  /// Closes all open panels: the font selector, the color picker and the
+  /// style panel, including an effect's color settings.
   void _onClosePanels(
     VideoEditorTextClosePanels event,
     Emitter<VideoEditorTextState> emit,
@@ -189,6 +228,7 @@ class VideoEditorTextBloc
         showFontSelector: false,
         showColorPicker: false,
         showEffectsPanel: false,
+        isLookSettingsOpen: false,
       ),
     );
   }

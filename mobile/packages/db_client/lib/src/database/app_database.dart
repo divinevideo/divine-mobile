@@ -3,6 +3,7 @@
 // ABOUTME: and uploads.
 
 import 'package:db_client/db_client.dart';
+import 'package:db_client/src/database/draft_library_index.dart';
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
@@ -122,6 +123,7 @@ const _v34Columns = <(String, String)>[
     VanishedProfiles,
     SavedCaptionStyles,
     SavedTitleStyles,
+    SavedEffectStyles,
     ScheduledPosts,
     ConcordStoreEntries,
     SoundRequestStates,
@@ -134,6 +136,7 @@ const _v34Columns = <(String, String)>[
     DmPushTicketRevocations,
     DmPushTicketHandoffs,
     DmNotifyRequests,
+    ProfileVisits,
   ],
   daos: [
     UserProfilesDao,
@@ -169,6 +172,7 @@ const _v34Columns = <(String, String)>[
     VanishedProfilesDao,
     SavedCaptionStylesDao,
     SavedTitleStylesDao,
+    SavedEffectStylesDao,
     ScheduledPostsDao,
     ConcordStoreDao,
     SoundRequestStateDao,
@@ -176,6 +180,7 @@ const _v34Columns = <(String, String)>[
     ChallengeRecordsDao,
     DmPushTicketsDao,
     DmNotifyRequestsDao,
+    ProfileVisitsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -186,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 46;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -194,6 +199,7 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _normalizeLegacyV1Schema();
       await _createClipCategoryIndexes();
+      await customStatement(createDraftLibraryIndexSql);
     },
     onUpgrade: (m, from, to) async {
       if (from < 36 && to >= 36) {
@@ -482,6 +488,35 @@ class AppDatabase extends _$AppDatabase {
         }
         await _backfillPushTicketsBestEffort();
       }
+      if (from >= 42) {
+        // A database from v42 on ran this recovery on every open, including
+        // the development shapes of the push-ticket tables. Upgrades skip
+        // beforeOpen, so every upgrade from v42 on runs it instead.
+        if (await _needsSchemaRepair(
+          expectedVersion: from,
+          useV36CacheIndexes: true,
+        )) {
+          await _repairDamagedSchema(to);
+        } else {
+          await _ensureDmPushTickets(m);
+        }
+      }
+      if (from < 43 && to >= 43) {
+        await m.createTable(savedEffectStyles);
+        // `createTable` does not emit `@TableIndex.sql` indexes; see the
+        // `from < 13` step above.
+        await _createSavedEffectStyleIndexes();
+      }
+      if (from < 45 && to >= 45) {
+        // Composite primary key, no `@TableIndex.sql`, so `createTable` is
+        // the whole job; see the `from < 13` step.
+        await m.createTable(profileVisits);
+      }
+      if (from < 46 && to >= 46) {
+        // Reads every draft once, which is what each opening of the drafts
+        // list did before.
+        await customStatement(createDraftLibraryIndexSql);
+      }
     },
     beforeOpen: (details) async {
       // Salvage may preserve only one of these local-only tables. A missing
@@ -508,7 +543,7 @@ class AppDatabase extends _$AppDatabase {
           useV36CacheIndexes: details.versionNow >= 36,
         )) {
           await _repairDamagedSchema(details.versionNow);
-        } else if (details.versionNow == 42) {
+        } else if (details.versionNow >= 42) {
           await _ensureDmPushTickets(createMigrator());
         }
       }
@@ -547,6 +582,9 @@ class AppDatabase extends _$AppDatabase {
     await _withholdV39Columns(version);
     if (version >= 42) {
       await _ensureDmPushTickets(createMigrator());
+    }
+    if (version >= 46) {
+      await customStatement(createDraftLibraryIndexSql);
     }
   }
 
@@ -909,6 +947,7 @@ class AppDatabase extends _$AppDatabase {
       ),
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
+      (44, 'outgoing_dms', 'unconfirmed_self_wrap_json', 'TEXT NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       // A historical target may not own this table yet, and a damaged
@@ -1164,6 +1203,15 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey '
       'ON saved_title_styles (owner_pubkey)',
+    );
+  }
+
+  /// Creates the `saved_effect_styles` indexes (#11695), for the same reason
+  /// as [_createSavedCaptionStyleIndexes].
+  Future<void> _createSavedEffectStyleIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey '
+      'ON saved_effect_styles (owner_pubkey)',
     );
   }
 
@@ -2208,6 +2256,7 @@ class AppDatabase extends _$AppDatabase {
         if (expectedVersion >= 34) 'unconfirmed_recipient_wrap_json',
         if (expectedVersion >= 37) 'skip_nip04_fallback',
         if (expectedVersion >= 38) 'is_video_share',
+        if (expectedVersion >= 44) 'unconfirmed_self_wrap_json',
       ],
       'processed_gift_wraps': [
         if (expectedVersion >= 39) 'verified_message_id',
@@ -2503,6 +2552,12 @@ class AppDatabase extends _$AppDatabase {
       await dmNotifyRequestsDao.deleteExpired(
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
       );
+    }
+
+    // Profile visits a year old say nothing useful about what is new. Guarded
+    // for the same reason as the table above.
+    if (await _tableExists('profile_visits')) {
+      await profileVisitsDao.deleteExpired(DateTime.now());
     }
 
     return CleanupResult(

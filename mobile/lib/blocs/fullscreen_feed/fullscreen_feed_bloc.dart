@@ -743,7 +743,7 @@ class FullscreenFeedBloc
         return;
       }
 
-      // Only trigger a skip animation when removing the currently active video.
+      // Only trigger a skip when removing the currently active video.
       // Preloaded off-screen videos confirmed unavailable in the background are
       // spliced out silently so the active video keeps playing undisturbed.
       if (removedIndex == state.currentIndex) {

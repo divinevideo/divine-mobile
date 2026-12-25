@@ -220,6 +220,7 @@ Future<_Harness> _harness({
       recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
       selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
       onSelfWrapDue: any(named: 'onSelfWrapDue'),
+      onRecipientAccepted: any(named: 'onRecipientAccepted'),
     ),
   ).thenAnswer((inv) async {
     sendRumorCalls.add(inv.namedArguments);

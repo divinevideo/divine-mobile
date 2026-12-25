@@ -1,5 +1,6 @@
 // ABOUTME: Tests for CuratedListInfoCubit: the form's values, which
-// ABOUTME: collaborators a pick keeps, and how each kind of save ends.
+// ABOUTME: collaborators a pick keeps, a series' episode tags, and how each
+// ABOUTME: kind of save ends.
 
 import 'dart:async';
 
@@ -39,6 +40,35 @@ CuratedList _list({
   isPublic: isPublic,
   isCollaborative: collaborators.isNotEmpty,
   allowedCollaborators: collaborators,
+);
+
+String _episode(String dTag) => '34236:$_viewer:$dTag';
+
+CuratedList _series({
+  String? cover,
+  bool isPublic = true,
+  List<String> episodes = const ['one', 'two', 'three'],
+}) => _list(isPublic: isPublic).copyWith(
+  videoEventIds: [for (final dTag in episodes) _episode(dTag)],
+  thumbnailEventId: cover == null ? null : _episode(cover),
+  preservedTags: const [
+    ['series', 'true'],
+  ],
+);
+
+CuratedList _taggedSeries() => CuratedList(
+  id: 'list-1',
+  pubkey: _viewer,
+  name: 'Kitchen diaries',
+  description: 'One recipe a week',
+  videoEventIds: const [],
+  tags: const ['cooking'],
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+  playOrder: PlayOrder.manual,
+  preservedTags: const [
+    ['series', 'true'],
+  ],
 );
 
 void main() {
@@ -251,6 +281,7 @@ void main() {
           listId: any(named: 'listId'),
           name: any(named: 'name'),
           description: any(named: 'description'),
+          tags: any(named: 'tags'),
           isPublic: any(named: 'isPublic'),
           isCollaborative: any(named: 'isCollaborative'),
           allowedCollaborators: any(named: 'allowedCollaborators'),
@@ -513,6 +544,60 @@ void main() {
         expect: () => const [
           CuratedListInfoState(description: 'Strings attached'),
         ],
+      );
+    });
+
+    group('episodeTagsChanged', () {
+      test('opens a series on the tags its episodes start with', () {
+        final cubit = buildCubit(existingList: _taggedSeries());
+        addTearDown(cubit.close);
+
+        expect(cubit.state.isSeries, isTrue);
+        expect(cubit.state.episodeTags, ['cooking']);
+      });
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'saves the tags picked for a series',
+        setUp: () => stubUpdate(() async => true),
+        build: () => buildCubit(existingList: _taggedSeries()),
+        act: (cubit) async {
+          cubit.episodeTagsChanged(const ['cooking', 'pasta']);
+          await cubit.submitted();
+        },
+        verify: (_) => verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Kitchen diaries',
+            tags: const ['cooking', 'pasta'],
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1),
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        "leaves a series' tags alone when only its name changed",
+        setUp: () => stubUpdate(() async => true),
+        build: () => buildCubit(existingList: _taggedSeries()),
+        act: (cubit) async {
+          cubit.nameChanged('Kitchen diaries 2');
+          await cubit.submitted();
+        },
+        verify: (_) => verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Kitchen diaries 2',
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1),
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'is ignored for a list that is not a series',
+        build: () => buildCubit(existingList: _list()),
+        act: (cubit) => cubit.episodeTagsChanged(const ['cooking']),
+        expect: () => const <CuratedListInfoState>[],
       );
     });
 
@@ -837,7 +922,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -859,7 +943,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -878,7 +961,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -905,7 +987,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Marionettes',
-            description: 'Strings attached',
             onLocalSaved: any(named: 'onLocalSaved'),
             onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
           ),
@@ -927,7 +1008,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isCollaborative: true,
             allowedCollaborators: any(
               named: 'allowedCollaborators',
@@ -954,7 +1034,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isCollaborative: false,
             allowedCollaborators: const [],
             onLocalSaved: any(named: 'onLocalSaved'),
@@ -978,7 +1057,6 @@ void main() {
           () => service.updateListWithResult(
             listId: _listIdentity,
             name: 'Puppets',
-            description: 'Strings attached',
             isPublic: false,
             isCollaborative: false,
             allowedCollaborators: const [],
@@ -1106,6 +1184,146 @@ void main() {
           await expectLater(save, completes);
         },
       );
+    });
+
+    group('coverPicked', () {
+      late List<Invocation> saves;
+
+      setUp(() {
+        saves = [];
+        when(
+          () => service.updateListWithResult(
+            listId: any(named: 'listId'),
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            imageUrl: any(named: 'imageUrl'),
+            thumbnailEventId: any(named: 'thumbnailEventId'),
+            tags: any(named: 'tags'),
+            isPublic: any(named: 'isPublic'),
+            isCollaborative: any(named: 'isCollaborative'),
+            allowedCollaborators: any(named: 'allowedCollaborators'),
+            previousAllowedCollaborators: any(
+              named: 'previousAllowedCollaborators',
+            ),
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).thenAnswer((invocation) async {
+          saves.add(invocation);
+          return const CuratedListUpdateResult.saved();
+        });
+      });
+
+      CuratedListInfoCubit editing(CuratedList series) {
+        when(() => service.getListById(any())).thenAnswer((_) => series);
+        final cubit = buildCubit(existingList: series);
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      (Object?, Object?) savedCover() => (
+        saves.single.namedArguments[#thumbnailEventId],
+        saves.single.namedArguments[#imageUrl],
+      );
+
+      test('saves the episode and clears the image', () async {
+        final cubit = editing(_series());
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+
+        cubit.coverPicked(episode: _episode('two'));
+        expect(cubit.state.coverEpisode, equals(_episode('two')));
+        await cubit.submitted();
+
+        // Clients reading only the image would show it without warnings.
+        expect(savedCover(), equals((_episode('two'), '')));
+      });
+
+      test('saves a cover and episode tags in the same edit', () async {
+        final cubit = editing(_series());
+        cubit
+          ..coverPicked(episode: _episode('two'))
+          ..episodeTagsChanged(const ['pasta']);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((_episode('two'), '')));
+        expect(saves.single.namedArguments[#tags], ['pasta']);
+      });
+
+      test('leaves the saved cover alone when none is picked', () async {
+        final cubit = editing(_series(cover: 'three'));
+        expect(cubit.state.coverEpisode, equals(_episode('three')));
+
+        cubit.nameChanged('Renamed');
+        await cubit.submitted();
+
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test('ignores a video that is not an episode', () {
+        final cubit = editing(_series());
+
+        cubit.coverPicked(episode: _episode('other'));
+
+        expect(cubit.state.pickedCover, isNull);
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+      });
+
+      test('names no episode of a series made private', () async {
+        final cubit = editing(_series());
+
+        cubit
+          ..coverPicked(episode: _episode('two'))
+          ..visibilityChanged(isPublic: false);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test('is dropped when the episode leaves the series meanwhile', () async {
+        final cubit = editing(_series());
+        cubit.coverPicked(episode: _episode('two'));
+
+        when(
+          () => service.getListById(any()),
+        ).thenAnswer((_) => _series(episodes: ['one', 'three']));
+        cubit.refreshRecoveryReadOnly();
+
+        expect(cubit.state.coverEpisode, equals(_episode('one')));
+        await cubit.submitted();
+        expect(savedCover(), equals((null, null)));
+      });
+
+      test(
+        'is dropped when the version on the relays is taken instead',
+        () async {
+          final cubit = editing(_series());
+          cubit.coverPicked(episode: _episode('two'));
+          when(
+            () => service.getListById(any()),
+          ).thenAnswer((_) => _series().copyWith(hasRelayConflict: true));
+          cubit.requestDiscardDraft();
+          when(
+            () => service.discardLocalEditsAndAdoptRelay(any()),
+          ).thenAnswer((_) async => true);
+          when(
+            () => service.getListById(any()),
+          ).thenAnswer((_) => _series(cover: 'three'));
+
+          await cubit.discardDraftAndAdoptRelay();
+
+          expect(cubit.state.pickedCover, isNull);
+          expect(cubit.state.coverEpisode, equals(_episode('three')));
+        },
+      );
+
+      test('has no episodes to offer for an ordinary list', () {
+        final cubit = editing(
+          _series().copyWith(preservedTags: const []),
+        );
+
+        expect(cubit.state.episodes, isEmpty);
+        expect(cubit.state.coverEpisode, isNull);
+      });
     });
   });
 }

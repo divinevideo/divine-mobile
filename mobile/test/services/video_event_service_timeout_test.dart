@@ -20,9 +20,6 @@ class _FakeConnectionStatusService extends ConnectionStatusService {
 
   @override
   bool get isConnected => online;
-
-  @override
-  Map<String, dynamic> getConnectionInfo() => {'isConnected': online};
 }
 
 void main() {
@@ -107,14 +104,6 @@ void main() {
             reason: 'Should be subscribed initially',
           );
 
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isTrue,
-            reason: 'Should be loading initially',
-          );
-
           // 2. Fast forward 30 seconds to trigger timeout
           async.elapse(const Duration(seconds: 31));
 
@@ -123,15 +112,6 @@ void main() {
             videoEventService.isSubscribed(SubscriptionType.discovery),
             isFalse,
             reason: 'Should be unsubscribed after timeout cleanup',
-          );
-
-          // Verify loading state is reset
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isFalse,
-            reason: 'Loading state should be reset after timeout',
           );
 
           // Verify subscription was cancelled (Fix #1 verification)
@@ -241,6 +221,21 @@ void main() {
               'the retry must re-establish the feed that timed out, which is '
               'only possible if the timeout kept its stored parameters',
         );
+      });
+    });
+
+    test('does not re-issue a timed-out profile feed that was closed', () {
+      fakeAsync((fake) {
+        unawaited(service.subscribeToUserVideos(author));
+        fake
+          ..flushMicrotasks()
+          ..elapse(const Duration(seconds: 31));
+        expect(service.isSubscribed(SubscriptionType.profile), isFalse);
+
+        unawaited(service.unsubscribeFromUserVideos(author));
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(subscribeCalls, hasLength(1));
       });
     });
 
@@ -390,8 +385,8 @@ void main() {
           notifications,
           greaterThan(0),
           reason:
-              'every other completion path notifies; without this the loading '
-              'state flips with nothing re-reading it',
+              'every other completion path notifies; without this nothing '
+              're-reads the feed',
         );
       });
     });

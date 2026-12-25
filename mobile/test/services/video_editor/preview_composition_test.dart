@@ -9,6 +9,7 @@ import 'package:divine_video_player/divine_video_player.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/services/video_editor/clip_speed_render_service.dart';
 import 'package:openvine/services/video_editor/preview_composition.dart';
 import 'package:openvine/services/video_editor/transition_seam_render_service.dart';
@@ -208,6 +209,59 @@ void main() {
           );
         },
       );
+    });
+
+    group('stop-motion stand-ins', () {
+      DivineVideoClip framesClip(String id) => DivineVideoClip(
+        id: id,
+        duration: const Duration(milliseconds: 200),
+        recordedAt: DateTime(2024),
+        targetAspectRatio: model.AspectRatio.square,
+        originalAspectRatio: 1,
+        stopMotionFrames: const [
+          StopMotionClipFrame(
+            path: '/tmp/still.jpg',
+            duration: Duration(milliseconds: 200),
+          ),
+        ],
+      );
+
+      test('plays the stand-in of a frames clip that has one', () {
+        final stills = framesClip('stills');
+        clips = [stills];
+        composition = PreviewComposition(
+          readClips: () => clips,
+          runDetached: (operation, _) => unawaited(operation),
+          onSeamRendered: () {},
+          onSpeedClipRendered: () {},
+          stopMotionStandIn: (clip) => clip.copyWith(
+            video: editor.EditorVideo.file(File('/tmp/stand_in.mp4')),
+            clearStopMotionFrames: true,
+          ),
+          seamService: seams,
+          speedRenderService: speeds,
+        );
+
+        final playerClips = composition.buildPlayerClips(clips);
+
+        expect(playerClips.map((c) => c.uri), ['/tmp/stand_in.mp4']);
+        expect(playerClips.single.end, const Duration(milliseconds: 200));
+      });
+
+      test('skips a frames clip whose stand-in is not ready', () {
+        clips = [framesClip('stills')];
+        composition = PreviewComposition(
+          readClips: () => clips,
+          runDetached: (operation, _) => unawaited(operation),
+          onSeamRendered: () {},
+          onSpeedClipRendered: () {},
+          stopMotionStandIn: (_) => null,
+          seamService: seams,
+          speedRenderService: speeds,
+        );
+
+        expect(composition.buildPlayerClips(clips), isEmpty);
+      });
     });
 
     group('ensureSeamsRendered', () {

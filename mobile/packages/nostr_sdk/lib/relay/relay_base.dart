@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import 'client_connected.dart';
 import 'platform_websocket_factory.dart';
+import 'read_scope.dart';
 import 'relay.dart';
 import 'relay_diagnostics.dart';
 import 'web_socket_connection_manager.dart';
@@ -215,11 +216,17 @@ class RelayBase extends Relay {
           relayStatus.connected = ClientConnected.disconnect;
           // NIP-42 state belongs to one socket. The manager reconnects on its
           // own after an idle or remote drop without passing through
-          // [Relay.connect] or [forceReconnect], the two paths that reset
-          // this flag, so without this a self-healed socket would start life
-          // reading as authenticated and the pool would write auth-gated
-          // frames to it instead of parking them for the handshake (#8992).
-          relayStatus.authed = false;
+          // [Relay.connect] or [forceReconnect], the two other paths that
+          // reset these flags, so without this a self-healed socket would
+          // start life reading as authenticated and the pool would write
+          // auth-gated frames to it instead of parking them for the
+          // handshake (#8992). A relay may challenge only when a read needs
+          // sign-in, so the next socket may never be challenged at all; a
+          // challenge remembered from this one would hold every write for an
+          // AUTH that never comes.
+          relayStatus
+            ..authed = false
+            ..alwaysAuth = false;
       }
       if (relayStatusCallback != null) {
         relayStatusCallback!();
@@ -261,7 +268,11 @@ class RelayBase extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
-    final guard = message is GuardedPublishFrame ? message.canPublish : null;
+    final guard = switch (message) {
+      GuardedPublishFrame() => message.canPublish,
+      ScopedReadRequest() => () => message.scope.canRead,
+      _ => null,
+    };
     if (_connectionManager == null || guard?.call() == false) {
       return false;
     }
@@ -373,12 +384,14 @@ class RelayBase extends Relay {
   ///
   /// Unlike [connect], this bypasses [doConnect]'s already-connected
   /// short-circuit, which would keep a zombie socket alive. The fresh
-  /// connection starts unauthenticated, so the auth flag is reset the same
-  /// way [Relay.connect] resets it.
+  /// connection starts unchallenged and unauthenticated, so the NIP-42 flags
+  /// are reset the same way [Relay.connect] resets them.
   Future<bool> forceReconnect() async {
     _activeConnectTokens.clear();
     final manager = _connectionManager;
-    relayStatus.authed = false;
+    relayStatus
+      ..authed = false
+      ..alwaysAuth = false;
     if (manager == null) return connect();
     return manager.reconnect();
   }

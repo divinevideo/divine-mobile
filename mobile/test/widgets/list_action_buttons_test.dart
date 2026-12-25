@@ -58,14 +58,10 @@ void main() {
 
     group('on a wide window', () {
       /// Two buttons in a header as wide as a 1024 pt window.
-      Future<(Rect, Rect)> pumpWide(
-        WidgetTester tester, {
-        required bool largeScreenLayout,
-      }) async {
+      Future<(Rect, Rect)> pumpWide(WidgetTester tester) async {
         setTestWindowSize(tester, 1024);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             home: const Scaffold(
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +86,7 @@ void main() {
       testWidgets('stops at the readable width with the large-screen layouts', (
         tester,
       ) async {
-        final (a, b) = await pumpWide(tester, largeScreenLayout: true);
+        final (a, b) = await pumpWide(tester);
 
         expect(a.left, 0);
         expect(b.right, kListActionButtonsMaxWidth);
@@ -98,13 +94,6 @@ void main() {
           a.width,
           (kListActionButtonsMaxWidth - kListActionButtonsSpacing) / 2,
         );
-      });
-
-      testWidgets('spans the window with the flag off', (tester) async {
-        final (a, b) = await pumpWide(tester, largeScreenLayout: false);
-
-        expect(a.left, 0);
-        expect(b.right, 1024);
       });
     });
   });

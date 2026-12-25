@@ -24,6 +24,7 @@ import 'package:openvine/providers/shorebird_availability_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/bandwidth_tracker_service.dart';
+import 'package:openvine/services/classic_viner_seed_preload_service.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/services/notification_helpers.dart'
     show fcmPayloadWithMessageId, parseFcmPayload;
@@ -224,9 +225,9 @@ StartupCoordinator createStartupCoordinator(
   // Intentionally essential (not deferred): the manifest must be ready before
   // the first frame so getCachedFileSync() can serve already-cached videos
   // instantly on cold launch without falling through to the slower async path.
-  // The I/O cost (aliases.json read + existsSync per entry) is accepted as
-  // the price for zero-latency cache hits from frame 1. If this ever regresses
-  // cold-start on low-end devices, profile first before moving back to deferred.
+  // Filesystem verification (`aliases.json` read + `existsSync` per entry)
+  // runs off the UI isolate via `compute` so manifest hydration stays
+  // non-blocking on frame 1.
   coordinator.registerService(
     name: 'VideoCacheManifest',
     phase: StartupPhase.essential,
@@ -243,6 +244,7 @@ StartupCoordinator createStartupCoordinator(
   );
 
   if (!kIsWeb) {
+    final classicVinerSeedPreload = ClassicVinerSeedPreloadService();
     // On web, loading the bundled seed JSON is an HTTP download and `compute`
     // decodes it on the main thread, both on the first-boot path.
     coordinator.registerService(
@@ -252,6 +254,7 @@ StartupCoordinator createStartupCoordinator(
         container,
         startupPerformance: startupPerformance,
         crashReporting: crashReporting,
+        classicVinerService: classicVinerSeedPreload,
       ),
       optional: true,
     );
@@ -264,19 +267,29 @@ StartupCoordinator createStartupCoordinator(
     );
 
     coordinator.registerService(
+      name: 'UndeletedAccountFiles',
+      phase: StartupPhase.deferred,
+      initialize: () => retryUndeletedAccountFiles(container),
+      optional: true,
+    );
+
+    coordinator.registerService(
       name: 'SeedMediaMaintenance',
       phase: StartupPhase.deferred,
       initialize: () => initializeSeedMediaMaintenance(
         startupPerformance: startupPerformance,
         crashReporting: crashReporting,
+        classicVinerService: classicVinerSeedPreload,
       ),
       optional: true,
     );
   }
 
+  // Critical phase (in-memory only): stores credentials for lazy native SDK
+  // initialization so early support/report calls never race deferred startup.
   coordinator.registerService(
     name: 'ZendeskSupport',
-    phase: StartupPhase.deferred,
+    phase: StartupPhase.critical,
     initialize: () => initializeZendeskSupport(
       startupPerformance: startupPerformance,
       crashReporting: crashReporting,

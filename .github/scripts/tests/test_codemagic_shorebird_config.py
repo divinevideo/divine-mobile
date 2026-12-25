@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import shlex
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -667,9 +668,9 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         )
 
     def test_shorebird_install_reuses_only_the_expected_cached_version(self) -> None:
-        self.assertIn('EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.138"', self.contents)
+        self.assertIn('EXPECTED_SHOREBIRD_VERSION="Shorebird 1.6.159"', self.contents)
         self.assertIn(
-            'EXPECTED_SHOREBIRD_REVISION="86b9685a87ba8945ddca2d1dfcd20b6828233f59"',
+            'EXPECTED_SHOREBIRD_REVISION="4a9958649e6c997fdfe07ac296de44894446beb8"',
             self.contents,
         )
         self.assertIn('if [ -x "$SHOREBIRD_BIN" ]; then', self.contents)
@@ -678,6 +679,70 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             self.contents,
             r"(?s)&shorebird_install.*?script: \|\n\s+set -euo pipefail\n",
         )
+
+    def test_patch_toolchains_follow_the_selected_release(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        pins = {
+            "3.50.3": ("Shorebird 1.6.159", "4a9958649e6c997fdfe07ac296de44894446beb8"),
+            "3.47.9": ("Shorebird 1.6.138", "86b9685a87ba8945ddca2d1dfcd20b6828233f59"),
+        }
+        for platform in ("ios", "android"):
+            release = workflows[f"{platform}-build"]["environment"]
+            self.assertEqual("3.50.3", release["flutter"])
+            self.assertEqual("3.50.3", release["vars"]["FLUTTER_VERSION"])
+            patch = workflows[f"{platform}-patch"]
+            choice = patch["inputs"]["PATCH_FLUTTER_VERSION"]
+            self.assertEqual("choice", choice["type"])
+            self.assertEqual(release["flutter"], choice["default"])
+            self.assertCountEqual(pins, choice["options"])
+            for value in (patch["environment"]["flutter"],
+                          patch["environment"]["vars"]["FLUTTER_VERSION"]):
+                self.assertEqual("${{ inputs.PATCH_FLUTTER_VERSION }}", value)
+
+            steps = {step["name"]: step["script"] for step in patch["scripts"]}
+            verify = steps["Verify private Shorebird release provenance"]
+            self.assertIn('--flutter-version "$FLUTTER_VERSION"', verify)
+            self.assertIn('--shorebird-cli-version "$SHOREBIRD_CLI_VERSION"', verify)
+            self.assertIn('--shorebird-cli-revision "$SHOREBIRD_REVISION"', verify)
+            # Exercise only pin selection. Never run the installer or fetch a CLI.
+            installer = steps["Install Shorebird"]
+            select, separator, _ = installer.partition('SHOREBIRD_VERSION_OUTPUT=""')
+            self.assertTrue(separator)
+            select += 'echo "$EXPECTED_SHOREBIRD_VERSION $EXPECTED_SHOREBIRD_REVISION"'
+            for version in (*pins, "unsupported"):
+                with self.subTest(platform=platform, flutter=version):
+                    result = subprocess.run(
+                        ["bash", "-c", select],
+                        env={"HOME": "/unused", "FLUTTER_VERSION": version},
+                        text=True, capture_output=True,
+                    )
+                    if version in pins:
+                        self.assertEqual(0, result.returncode, result.stderr)
+                        self.assertEqual(" ".join(pins[version]), result.stdout.strip())
+                    else:
+                        self.assertNotEqual(0, result.returncode)
+
+    def test_patch_confirmation_refuses_unknown_toolchains_before_install(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        for platform in ("ios", "android"):
+            first, installer, *_ = workflows[f"{platform}-patch"]["scripts"]
+            self.assertEqual("Confirm patch to production", first["name"])
+            self.assertEqual("Install Shorebird", installer["name"])
+            script = first["script"].replace("${{ inputs.CONFIRM_PATCH }}", "YES")
+            script = script.replace("${{ inputs.RELEASE_VERSION }}", "1.2.3+456")
+            script = script.replace("${{ inputs.DEFAULT_ENV }}", "PRODUCTION")
+            for version in ("3.47.9", "3.50.3", ""):
+                with self.subTest(platform=platform, flutter=version):
+                    result = subprocess.run(
+                        ["bash", "-c", script],
+                        env={"PATH": os.environ["PATH"], "FLUTTER_VERSION": version},
+                        text=True, capture_output=True,
+                    )
+                    if version in ("3.47.9", "3.50.3"):
+                        self.assertEqual(0, result.returncode, result.stderr)
+                    else:
+                        self.assertNotEqual(0, result.returncode)
+                        self.assertIn("Unsupported patch toolchain", result.stderr)
 
     def test_shorebird_cli_install_is_pinned_to_a_full_commit(self) -> None:
         self.assertRegex(
@@ -735,12 +800,20 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         mobile_ci_versions = set(
             re.findall(r'flutter-version: "([^"]+)"', self.mobile_ci_contents)
         )
-        codemagic_flutter_versions = set(
-            re.findall(r"^\s+flutter: ([0-9]+\.[0-9]+\.[0-9]+)$", self.contents, re.MULTILINE)
-        )
-        shorebird_release_versions = set(
-            re.findall(r"^\s+FLUTTER_VERSION: ([0-9]+\.[0-9]+\.[0-9]+)$", self.contents, re.MULTILINE)
-        )
+        workflows = self._resolved_config()["workflows"]
+        build_environments = [
+            workflow.get("environment", {})
+            for name, workflow in workflows.items()
+            if name not in ("ios-patch", "android-patch")
+        ]
+        codemagic_flutter_versions = {
+            environment["flutter"] for environment in build_environments
+            if "flutter" in environment
+        }
+        shorebird_release_versions = {
+            workflows[f"{platform}-build"]["environment"]["vars"]["FLUTTER_VERSION"]
+            for platform in ("ios", "android")
+        }
 
         self.assertEqual({expected}, mobile_ci_versions)
         self.assertEqual({expected}, codemagic_flutter_versions)
@@ -762,6 +835,90 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             if set(versions) != {expected}:
                 stale_workflows.append(workflow.name)
         self.assertEqual([], stale_workflows)
+
+    def test_signed_patch_requires_a_clean_asset_preview_on_current_sdk(self) -> None:
+        workflows = self._resolved_config()["workflows"]
+        helper = "shorebird_dart_only_patch.rb"
+        for platform in ("ios", "android"):
+            steps = {s["name"]: s["script"] for s in workflows[f"{platform}-patch"]["scripts"]}
+            checkout = steps["Verify patch source"]
+            self.assertLess(
+                checkout.index(f"cp scripts/{helper} build/shorebird/{helper}"),
+                checkout.index("git checkout --detach"),
+            )
+            step = next(s for s in steps.values() if f"shorebird patch {platform} " in s)
+            # Exercise the actual command with a recording CLI, never Shorebird.
+            command = step[step.index(f"ruby build/shorebird/{helper}"):]
+            command = command.replace("${{ inputs.RELEASE_VERSION }}", "1.2.3+456")
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                target = root / "build" / "shorebird" / helper
+                target.parent.mkdir(parents=True)
+                shutil.copy(SHOREBIRD_CONFIG_PATH.parent / "scripts" / helper, target)
+                config = re.sub(r"(?m)^app_id:.*$", "app_id: fixture", SHOREBIRD_CONFIG_PATH.read_text())
+                (root / "shorebird.yaml").write_text(config)
+                cli = root / "shorebird"
+                cli.write_text(
+                    '#!/bin/sh\necho "$*" >> calls\n'
+                    'case " $* " in *" --dry-run "*) echo "$PREVIEW"; exit "$PREVIEW_EXIT";; esac\n'
+                )
+                cli.chmod(0o755)
+                clean = {"dry_run": True, "app_id": "fixture", "platform": platform,
+                         "release_version": "1.2.3+456", "release_id": 1,
+                         "link_percentage": None}
+                calls = root / "calls"
+
+                def run(version, report, *, preview_exit=0, raw=None, script=command):
+                    calls.write_text("")
+                    return subprocess.run(
+                        ["bash", "-c", script], cwd=root, text=True, capture_output=True,
+                        env={"PATH": f"{root}:{os.environ['PATH']}", "FLUTTER_VERSION": version,
+                             "SHOREBIRD_PLATFORM": platform, "PREVIEW_EXIT": str(preview_exit),
+                             "PREVIEW": json.dumps(report) if raw is None else raw},
+                    )
+
+                for change in (
+                    {"ignored_assets": [{"key": "fonts/icons.ttf", "size": 1248}]},
+                    {"assets": [{"key": "empty", "size": 0}], "asset_count": 1},
+                    {"skipped_native_files": ["native"]}, {"release_version": "1.2.3+999"},
+                    {"app_id": "different"}, {"platform": "other"}, {"dry_run": False},
+                    {"unrecognized_preview_field": True},
+                ):
+                    with self.subTest(platform=platform, change=change):
+                        result = run("3.50.3", {"status": "success", "data": {**clean, **change}})
+                        self.assertNotEqual(0, result.returncode)
+                        self.assertEqual(1, len(calls.read_text().splitlines()))
+                        self.assertIn("--dry-run --json", calls.read_text())
+
+                success = {"status": "success", "data": clean}
+                for name, kwargs in (
+                    ("failed preview", {"report": success, "preview_exit": 1}),
+                    ("error status", {"report": {"status": "error", "data": clean}}),
+                    ("invalid JSON", {"report": None, "raw": "not json"}),
+                ):
+                    with self.subTest(platform=platform, refused=name):
+                        self.assertNotEqual(0, run("3.50.3", **kwargs).returncode)
+                        self.assertEqual(1, len(calls.read_text().splitlines()))
+                for track in ("", "--track=stable", "--track=staging --track=stable",
+                              "--track=staging --track stable"):
+                    with self.subTest(platform=platform, track=track):
+                        script = command.replace("--track=staging", track)
+                        self.assertNotEqual(0, run("3.50.3", success, script=script).returncode)
+                        self.assertNotEqual(0, run("3.47.9", success, script=script).returncode)
+                        self.assertEqual("", calls.read_text())
+
+                result = run("3.50.3", success)
+                self.assertEqual(0, result.returncode, result.stderr)
+                preview, publish = calls.read_text().splitlines()
+                self.assertEqual(publish + " --dry-run --json", preview)
+                self.assertIn("--track=staging", publish)
+                self.assertIn("--private-key-path=", publish)
+                (root / "shorebird.yaml").write_text("app_id: fixture\n")
+                self.assertNotEqual(0, run("3.50.3", {}).returncode)
+                self.assertEqual("", calls.read_text())
+                legacy = run("3.47.9", {})
+                self.assertEqual(0, legacy.returncode, legacy.stderr)
+                self.assertEqual([publish], calls.read_text().splitlines())
 
     def test_shorebird_patch_commands_publish_to_staging_and_are_signed(self) -> None:
         self.assertIn(
@@ -878,40 +1035,69 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
                             self.assertEqual(0o600, output.stat().st_mode & 0o777)
                             self.assertNotIn("synthetic", result.stdout + result.stderr)
 
-    def test_patch_workflows_bootstrap_package_map_before_paired_writer(self) -> None:
-        # A fresh runner has no .dart_tool map. Simulate pub get and Dart's
-        # package-map prerequisite while exercising the real release writer.
+    def test_patch_validator_resolves_packages_outside_the_checkout(self) -> None:
         workflows = self._resolved_config()["workflows"]
-        invite = json.loads((CODEMAGIC_PATH.parent / "mobile/packages/concord_protocol/test/fixtures/community-interop.json").read_text())["inviteUrl"]
+        mobile = CODEMAGIC_PATH.parent / "mobile"
+        invite = json.loads((mobile / "packages/concord_protocol/test/fixtures/community-interop.json").read_text())["inviteUrl"]
         for name in ("ios-patch", "android-patch"):
             with self.subTest(workflow=name), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 (root / "scripts").mkdir()
                 (root / "bin").mkdir()
-                shutil.copy(CODEMAGIC_PATH.parent / "mobile/scripts/write_concord_release_defines.rb", root / "scripts")
-                (root / "bin/flutter").write_text('#!/bin/sh\n[ "$*" = "pub get" ] || exit 1\nmkdir -p .dart_tool\nprintf "{}" > .dart_tool/package_config.json\n')
+                shutil.copy(mobile / "scripts/write_concord_release_defines.rb", root / "scripts")
+                (root / "pubspec.lock").write_text("current")
+                # The older SDK rewrites the current lock during resolution.
+                (root / "bin/flutter").write_text(
+                    '#!/bin/sh\n[ "$*" = "pub get" ] || exit 1\n'
+                    'echo legacy > pubspec.lock\nmkdir -p .dart_tool\n'
+                    'echo "{}" > .dart_tool/package_config.json\n'
+                )
                 (root / "bin/dart").write_text('#!/bin/sh\nmap=${1#--packages=}\ntest -f "$map"\n')
-                (root / "bin/flutter").chmod(0o755)
-                (root / "bin/dart").chmod(0o755)
-                output = root / "defines.json"
+                for tool in ("flutter", "dart"):
+                    (root / "bin" / tool).chmod(0o755)
+                git_env = {"PATH": os.environ["PATH"], "GIT_CONFIG_GLOBAL": os.devnull,
+                           "GIT_CONFIG_NOSYSTEM": "1"}
+                for args in (["init", "-q"], ["add", "scripts", "pubspec.lock"],
+                             ["-c", "user.name=fixture", "-c", "user.email=fixture@example.test",
+                              "commit", "-qm", "fixture"]):
+                    subprocess.run(["git", *args], cwd=root, env=git_env, check=True)
+                output = root / "build/shorebird/dart_defines.json"
+                output.parent.mkdir(parents=True)
                 output.write_text('{"DEFAULT_ENV":"PRODUCTION"}')
-                env = {"PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
+                env = {**git_env, "PATH": str(root / "bin") + os.pathsep + os.environ["PATH"],
                        "CONCORD_INVITE_URL": invite,
-                       "CONCORD_RELAY_URL": "wss://synthetic.divine.video/relay"}
-                for step in workflows[name]["scripts"]:
-                    if step["name"] == "Get Flutter dependencies":
-                        result = subprocess.run(["bash", "-c", step["script"]], cwd=root,
-                                                env=env, text=True, capture_output=True)
-                        self.assertEqual(0, result.returncode, result.stderr)
-                    if step["name"] == "Verify private Shorebird release provenance":
-                        result = subprocess.run(["ruby", str(root / "scripts/write_concord_release_defines.rb"),
-                                                 "--output", str(output), "--required"], cwd=root,
-                                                env=env, text=True, capture_output=True)
-                        self.assertEqual(0, result.returncode, result.stderr)
-                        self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
-                        break
-                else:
-                    self.fail("missing provenance step")
+                       "CONCORD_RELAY_URL": "wss://synthetic.divine.video/relay",
+                       "CONCORD_INVITE_REQUIRED": "true"}
+                steps = {step["name"]: step["script"] for step in workflows[name]["scripts"]}
+                names = list(steps)
+                self.assertGreater(names.index("Get Flutter dependencies"),
+                                   names.index("Verify patch source"))
+                self.assertEqual("flutter pub get --enforce-lockfile",
+                                 steps["Get Flutter dependencies"].strip())
+                verify = steps["Verify private Shorebird release provenance"]
+                start = verify.index('if [ "$CONCORD_INVITE_REQUIRED"')
+                end = verify.index('\nfi', start) + len('\nfi')
+                command = ["bash", "-c", "set -euo pipefail\n" + verify[start:end]]
+                result = subprocess.run(
+                    command,
+                    cwd=root, env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
+                self.assertEqual("current", (root / "pubspec.lock").read_text())
+                self.assertFalse((root / ".dart_tool").exists())
+
+                # A prepared checkout should validate without network access.
+                (root / ".dart_tool").mkdir()
+                (root / ".dart_tool/package_config.json").write_text("{}")
+                (root / "bin/flutter").write_text("#!/bin/sh\nexit 1\n")
+                output.write_text('{"DEFAULT_ENV":"PRODUCTION"}')
+                result = subprocess.run(
+                    command,
+                    cwd=root, env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual(invite, json.loads(output.read_text())["CONCORD_INVITE_URL"])
 
     def test_concord_release_and_patch_defines_follow_original_release_shape(self) -> None:
         base = self._definition_block("write_shorebird_dart_defines")
@@ -1069,6 +1255,42 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             "firebase_analytics links FirebaseAnalyticsCore (#7303): "
             f"{missing}",
         )
+
+    def test_release_launchers_dispatch_only_the_build_id_from_main(self):
+        workflows = self._resolved_config()["workflows"]
+        with tempfile.TemporaryDirectory() as directory:
+            gh = Path(directory) / "gh"
+            gh.write_text('#!/bin/bash\nprintf "%s\\n" "$@"\n')
+            gh.chmod(0o755)
+            for platform in ("ios", "android", "macos"):
+                with self.subTest(platform=platform):
+                    launcher = workflows[platform + "-release-request"]
+                    self.assertNotIn("publishing", launcher)
+                    self.assertEqual(launcher["environment"]["groups"], ["github_credentials"])
+                    self.assertEqual(launcher["triggering"]["events"], [])
+                    self.assertEqual(len(launcher["scripts"]), 1)
+                    worker = workflows[platform + "-build"]
+                    self.assertEqual(set(launcher["inputs"]), set(worker["inputs"]))
+                    for name, choice in launcher["inputs"].items():
+                        self.assertEqual(choice["options"], worker["inputs"][name]["options"])
+                        self.assertEqual(choice["default"], worker["inputs"][name]["default"])
+                    script = launcher["scripts"][0]["script"]
+                    for branch, tag, success in [("main", "", True), ("feature", "", False),
+                                                  ("main", "candidate", False)]:
+                        env = dict(PATH=directory + os.pathsep + os.environ["PATH"],
+                                   CM_BRANCH=branch, CM_TAG=tag, CM_BUILD_ID="a" * 24,
+                                   GITHUB_TOKEN="synthetic")
+                        result = subprocess.run(["bash", "-c", script], env=env,
+                                                cwd=CODEMAGIC_PATH.parent / launcher["working_directory"],
+                                                capture_output=True, text=True)
+                        self.assertEqual(result.returncode == 0, success, result.stderr)
+                        if success:
+                            self.assertIn("repos/divinevideo/divine-mobile/dispatches", result.stdout)
+                            self.assertIn("event_type=codemagic-" + platform + "-release", result.stdout)
+                            self.assertIn("client_payload[build_id]=" + "a" * 24, result.stdout)
+                            self.assertNotIn("synthetic", result.stdout + result.stderr)
+                        else:
+                            self.assertNotIn("dispatches", result.stdout)
 
     def test_store_release_source_guard_requires_the_expected_checkout(self) -> None:
         steps = self._resolved_config()["workflows"]["ios-build"]["scripts"]
@@ -1426,6 +1648,63 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             self._workflow_block("e2e-smoke-android"),
         )
 
+    def test_precache_step_installs_shorebird_flutter_only_when_missing(self) -> None:
+        # Runs the real step. Shorebird 1.6.159 no longer installs its Flutter
+        # on `shorebird --version`, which failed every Android release build
+        # after the upgrade (#12268). 1.6.138 does, but has no
+        # `flutter precache`, so the step must not call it there.
+        definition = self._definition_block(
+            "precache_shorebird_android_artifacts"
+        )
+        script = textwrap.dedent(definition.split("script: |\n", 1)[1])
+        revision = "a" * 40
+        install = (
+            'mkdir -p "$FLUTTER_BIN"\n'
+            "printf '#!/bin/sh\\necho \"flutter $*\" >> \"$CALLS\"\\n' "
+            '> "$FLUTTER_BIN/flutter"\n'
+            'chmod +x "$FLUTTER_BIN/flutter"\n'
+        )
+        cases = {
+            "missing": (False, install, 0,
+                        ["shorebird flutter precache", "flutter precache --android"]),
+            "already installed": (True, "exit 64\n", 0,
+                                  ["flutter precache --android"]),
+            "install fails": (False, "exit 70\n", 70,
+                              ["shorebird flutter precache"]),
+            "install leaves nothing": (False, "", 1,
+                                       ["shorebird flutter precache"]),
+        }
+        for name, (preinstalled, on_precache, code, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                calls = home / "calls"
+                calls.touch()
+                cli_bin = home / ".shorebird/bin"
+                cli_bin.mkdir(parents=True)
+                env = {
+                    "HOME": str(home),
+                    "PATH": f"{cli_bin}:/usr/bin:/bin",
+                    "CALLS": str(calls),
+                    "FLUTTER_BIN": str(cli_bin / f"cache/flutter/{revision}/bin"),
+                }
+                if preinstalled:
+                    subprocess.run(["bash", "-c", install], env=env, check=True)
+                cli = cli_bin / "shorebird"
+                cli.write_text(
+                    "#!/bin/bash\n"
+                    'if [ "$1" = --version ]; then\n'
+                    f'  echo "Flutter 3.50.3 • revision {revision}"\n'
+                    "  exit 0\n"
+                    "fi\n"
+                    'echo "shorebird $*" >> "$CALLS"\n' + on_precache
+                )
+                cli.chmod(0o755)
+                result = subprocess.run(["bash", "-c", script], env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(code, result.returncode,
+                                 result.stdout + result.stderr)
+                self.assertEqual(expected, calls.read_text().splitlines())
+
     def test_shorebird_install_runs_before_ios_dependency_resolution(self) -> None:
         for workflow_name in ("ios-build", "ios-patch"):
             workflow = self._workflow_block(workflow_name)
@@ -1479,7 +1758,13 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         self.assertIn("macos_signing_credentials", groups)
         self.assertEqual(groups[-1], "store_release_credentials")
         for other_name, other_workflow in resolved.items():
-            if other_name in {"macos-build", "macos-scheduled-build"}:
+            if other_name in {
+                "macos-build",
+                "macos-scheduled-build",
+                "ios-build",
+                "ios-scheduled-build",
+                "ios-patch",
+            }:
                 continue
             other_groups = (other_workflow.get("environment") or {}).get("groups") or []
             self.assertNotIn("macos_signing_credentials", other_groups)
@@ -1672,6 +1957,255 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
         if next_definition is None:
             return self.contents[start:]
         return self.contents[start : start + 1 + next_definition.start()]
+
+    def test_ios_workflows_use_app_store_connect_api_signing(self) -> None:
+        resolved = self._resolved_config()["workflows"]
+        for name in ("ios-build", "ios-scheduled-build", "ios-patch"):
+            with self.subTest(workflow=name):
+                workflow = resolved[name]
+                self.assertEqual(
+                    workflow["integrations"]["app_store_connect"],
+                    "API key for Codemagic",
+                )
+                env = workflow["environment"]
+                self.assertNotIn("ios_signing", env)
+                groups = env["groups"]
+                self.assertIn("macos_signing_credentials", groups)
+                if name in {"ios-build", "ios-scheduled-build"}:
+                    self.assertEqual(groups[-1], "store_release_credentials")
+
+                step_names = [step["name"] for step in workflow["scripts"]]
+                self.assertIn("Set up iOS App Store code signing", step_names)
+                self.assertLess(
+                    step_names.index("Check iOS extension signing contract"),
+                    step_names.index("Set up iOS App Store code signing"),
+                )
+                self.assertLess(
+                    step_names.index("Set up iOS App Store code signing"),
+                    step_names.index("Clean stale Xcode/SPM workspace state"),
+                )
+
+        prepare_patch = self._definition_block("prepare_patch_source")
+        self.assertIn(
+            "cp scripts/setup_ios_app_store_signing.sh build/shorebird/setup_ios_app_store_signing.sh",
+            prepare_patch,
+        )
+        self.assertLess(
+            prepare_patch.index("cp scripts/setup_ios_app_store_signing.sh"),
+            prepare_patch.index("git checkout --detach"),
+        )
+
+    def test_ios_signing_script_fetches_active_profiles_and_configures_xcode(self) -> None:
+        script_path = CODEMAGIC_PATH.parent / "mobile/scripts/setup_ios_app_store_signing.sh"
+        script_text = script_path.read_text()
+        self.assertNotIn(r"\|", script_text)
+        self.assertIn("Library/Developer/Xcode/UserData/Provisioning Profiles", script_text)
+        self.assertIn("--strict-match-identifier", script_text)
+
+        bundles = [
+            "co.openvine.app",
+            "co.openvine.app.NotificationServiceExtension",
+            "co.openvine.app.CameraQuickActionWidget",
+            "co.openvine.app.watchkitapp",
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            profiles_dir = root / "Provisioning Profiles"
+            profiles_dir.mkdir()
+            export_plist = root / "export_options.plist"
+            log_file = root / "calls.log"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+
+            def write_fake_profile(path: Path, bundle_id: str, name: str, uuid: str, exp_iso: str, devices: bool = False) -> None:
+                devices_xml = "<key>ProvisionedDevices</key><array><string>DEV1</string></array>" if devices else ""
+                path.write_text(
+                    '<?xml version="1.0" encoding="UTF-8"?>\n'
+                    '<plist version="1.0"><dict>'
+                    f"<key>Name</key><string>{name}</string>"
+                    f"<key>UUID</key><string>{uuid}</string>"
+                    f"<key>ExpirationDate</key><date>{exp_iso}</date>"
+                    "<key>TeamIdentifier</key><array><string>GZCZBKH7MY</string></array>"
+                    f"{devices_xml}"
+                    "<key>Entitlements</key><dict>"
+                    f"<key>application-identifier</key><string>GZCZBKH7MY.{bundle_id}</string>"
+                    "</dict></dict></plist>\n"
+                )
+
+            # Seed stale expired and ad-hoc profiles that must be ignored.
+            write_fake_profile(
+                profiles_dir / "expired_main.mobileprovision",
+                "co.openvine.app",
+                "CM co.openvine.app expired",
+                "UUID-EXPIRED",
+                "2026-12-08T00:00:00Z",
+            )
+            write_fake_profile(
+                profiles_dir / "adhoc_main.mobileprovision",
+                "co.openvine.app",
+                "CM co.openvine.app adhoc",
+                "UUID-ADHOC",
+                "2028-12-08T00:00:00Z",
+                devices=True,
+            )
+
+            asc_stub = bin_dir / "app-store-connect"
+            asc_stub.write_text(
+                "#!/usr/bin/env python3\n"
+                "import os, pathlib, sys\n"
+                f"log = pathlib.Path({str(log_file)!r})\n"
+                "with log.open('a') as f:\n"
+                "    f.write('ASC:' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                "bundle_id = sys.argv[2]\n"
+                "pdir = pathlib.Path(sys.argv[sys.argv.index('--profiles-dir') + 1])\n"
+                "if os.environ.get('SKIP_BUNDLE') == bundle_id:\n"
+                "    sys.exit(0)\n"
+                "(pdir / f'active_{bundle_id}.mobileprovision').write_text(\n"
+                "    '<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n'\n"
+                "    '<plist version=\"1.0\"><dict>'\n"
+                "    f'<key>Name</key><string>CM {bundle_id} active</string>'\n"
+                "    f'<key>UUID</key><string>UUID-{bundle_id}</string>'\n"
+                "    '<key>ExpirationDate</key><date>2028-11-23T00:00:00Z</date>'\n"
+                "    '<key>TeamIdentifier</key><array><string>GZCZBKH7MY</string></array>'\n"
+                "    '<key>Entitlements</key><dict>'\n"
+                "    f'<key>application-identifier</key><string>GZCZBKH7MY.{bundle_id}</string>'\n"
+                "    '</dict></dict></plist>\\n'\n"
+                ")\n"
+            )
+            asc_stub.chmod(0o755)
+
+            keychain_stub = bin_dir / "keychain"
+            keychain_stub.write_text(
+                "#!/usr/bin/env bash\n"
+                f"echo \"KEYCHAIN:$*\" >> {shlex.quote(str(log_file))}\n"
+                'if [ "${1:-}" = "get-default" ]; then\n'
+                '  echo "/Users/builder/Library/Keychains/build with spaces.keychain-db"\n'
+                "fi\n"
+            )
+            keychain_stub.chmod(0o755)
+
+            security_stub = bin_dir / "security"
+            security_stub.write_text(
+                "#!/usr/bin/env bash\n"
+                'if [ "${1:-}" = "find-identity" ]; then\n'
+                '  echo \'  1) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "Apple Distribution: Verse Communications, Inc. (GZCZBKH7MY)"\'\n'
+                "  exit 0\n"
+                "fi\n"
+                'if [ "${1:-}" = "cms" ]; then\n'
+                '  cat "${4}"\n'
+                "  exit 0\n"
+                "fi\n"
+                f"echo \"SECURITY:$*\" >> {shlex.quote(str(log_file))}\n"
+            )
+            security_stub.chmod(0o755)
+
+            xcode_project_stub = bin_dir / "xcode-project"
+            xcode_project_stub.write_text(
+                "#!/usr/bin/env python3\n"
+                "import pathlib, plistlib, sys\n"
+                f"log = pathlib.Path({str(log_file)!r})\n"
+                "with log.open('a') as f:\n"
+                "    f.write('XCODE_PROJECT:' + '|'.join(sys.argv[1:]) + '\\n')\n"
+                "out = pathlib.Path(sys.argv[sys.argv.index('--export-options-plist') + 1])\n"
+                "idx = sys.argv.index('--profile') + 1\n"
+                "profiles = {}\n"
+                "while idx < len(sys.argv) and not sys.argv[idx].startswith('--'):\n"
+                "    p = pathlib.Path(sys.argv[idx])\n"
+                "    data = plistlib.loads(p.read_bytes())\n"
+                "    app_id = data['Entitlements']['application-identifier']\n"
+                "    team_id = data['TeamIdentifier'][0]\n"
+                "    bid = app_id[len(team_id) + 1:]\n"
+                "    profiles[bid] = data['Name']\n"
+                "    idx += 1\n"
+                "out.write_bytes(plistlib.dumps({'method': 'app-store', 'provisioningProfiles': profiles}))\n"
+            )
+            xcode_project_stub.chmod(0o755)
+
+            plutil_stub = bin_dir / "plutil"
+            plutil_stub.write_text("#!/usr/bin/env bash\nexit 0\n")
+            plutil_stub.chmod(0o755)
+
+            base_env = {
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "HOME": str(root),
+                "BUNDLE_ID": bundles[0],
+                "IOS_EXTENSION_BUNDLE_IDS": " ".join(bundles[1:]),
+                "PROFILES_DIR": str(profiles_dir),
+                "XCODE_PROJECT": "ios/Runner.xcodeproj",
+                "EXPORT_OPTIONS_PLIST": str(export_plist),
+                "CERTIFICATE_PRIVATE_KEY": "synthetic-pem-key",
+            }
+
+            result = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=base_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+
+            calls = log_file.read_text().splitlines()
+            asc_calls = [line for line in calls if line.startswith("ASC:")]
+            self.assertEqual(len(bundles), len(asc_calls))
+            for bundle_id in bundles:
+                self.assertTrue(
+                    any(
+                        f"fetch-signing-files {bundle_id} --platform IOS --type IOS_APP_STORE --strict-match-identifier"
+                        in line
+                        and "--certificate-key=@env:CERTIFICATE_PRIVATE_KEY --create" in line
+                        for line in asc_calls
+                    ),
+                    f"Missing fetch-signing-files call for {bundle_id}: {asc_calls}",
+                )
+
+            self.assertIn("KEYCHAIN:initialize", calls)
+            self.assertIn("KEYCHAIN:add-certificates", calls)
+            self.assertIn(
+                "SECURITY:set-key-partition-list -S apple-tool:,apple:,codesign: -s -k  /Users/builder/Library/Keychains/build with spaces.keychain-db",
+                calls,
+            )
+
+            xcode_calls = [line for line in calls if line.startswith("XCODE_PROJECT:")]
+            self.assertEqual(1, len(xcode_calls))
+            xcode_args = xcode_calls[0].removeprefix("XCODE_PROJECT:").split("|")
+            self.assertIn("--archive-method", xcode_args)
+            self.assertIn("app-store", xcode_args)
+            self.assertNotIn(str(profiles_dir / "expired_main.mobileprovision"), xcode_args)
+            self.assertNotIn(str(profiles_dir / "adhoc_main.mobileprovision"), xcode_args)
+            for bundle_id in bundles:
+                self.assertIn(str(profiles_dir / f"active_{bundle_id}.mobileprovision"), xcode_args)
+
+            # Missing CERTIFICATE_PRIVATE_KEY must fail fast before calling Apple/keychain.
+            no_key_env = dict(base_env)
+            no_key_env.pop("CERTIFICATE_PRIVATE_KEY")
+            fail_no_key = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=no_key_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(0, fail_no_key.returncode)
+            self.assertIn("CERTIFICATE_PRIVATE_KEY", fail_no_key.stderr)
+
+            # Missing active profile for a bundle ID (only expired present) must fail fast.
+            (profiles_dir / "active_co.openvine.app.mobileprovision").unlink()
+            expired_only_env = {**base_env, "SKIP_BUNDLE": "co.openvine.app"}
+            fail_expired = subprocess.run(
+                ["bash", str(script_path)],
+                cwd=CODEMAGIC_PATH.parent / "mobile",
+                env=expired_only_env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertNotEqual(0, fail_expired.returncode)
+            self.assertIn("Missing active iOS App Store provisioning profile(s)", fail_expired.stderr)
+            self.assertIn("co.openvine.app", fail_expired.stderr)
 
     def _resolved_config(self) -> dict[str, object]:
         return json.loads(

@@ -92,6 +92,17 @@ final class VideoFeedRefreshRequested extends VideoFeedEvent {
   List<Object?> get props => [];
 }
 
+/// Request to show Following again with the videos the viewer has seen.
+///
+/// Sent from Following's caught-up state. Reloads Following from its first
+/// page, which keeps the seen videos until another source is selected.
+final class VideoFeedSeenVideosRequested extends VideoFeedEvent {
+  const VideoFeedSeenVideosRequested();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Request an auto-refresh of the home feed.
 ///
 /// On app resume, refreshes Following, For You or New when the previous load
@@ -198,6 +209,7 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
     required this.source,
     required this.enrichedVideos,
     required this.sourceIds,
+    this.baselineById = const <String, VideoEvent>{},
   });
 
   /// Feed source that requested enrichment.
@@ -209,8 +221,13 @@ final class VideoFeedEnrichmentReady extends VideoFeedEvent {
   /// IDs present in the source snapshot that was enriched.
   final Set<String> sourceIds;
 
+  /// Snapshot instances captured when enrichment started so delayed enrichment
+  /// callbacks do not overwrite newer same-ID replacements (e.g. API warning
+  /// updates applied by a subsequent page).
+  final Map<String, VideoEvent> baselineById;
+
   @override
-  List<Object?> get props => [source, enrichedVideos, sourceIds];
+  List<Object?> get props => [source, enrichedVideos, sourceIds, baselineById];
 }
 
 /// Fetches creator profiles independently of the feed load.

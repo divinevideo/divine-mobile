@@ -117,7 +117,8 @@ enum LibraryBackupLeftOutReason {
   missingFootage,
 
   /// The app's own clip whose credentials could not be added just now, for
-  /// example offline. A later backup can include it.
+  /// example offline, or to the green-screen photo it fills its key with.
+  /// A later backup can include it.
   signingUnavailable,
 
   /// This build of the app cannot sign clips.

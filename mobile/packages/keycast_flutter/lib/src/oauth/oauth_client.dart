@@ -87,33 +87,40 @@ class KeycastOAuth {
   /// with a [TimeoutException].
   final Duration requestTimeout;
 
-  // Invalidates in-flight refresh saves after logout clears credential storage.
+  // Invalidates in-flight refresh saves after logout clears credential storage,
+  // and keeps later account reads from joining one started before logout.
   int _storageEpoch = 0;
 
-  /// Get stored session from storage
-  /// Returns null if no session or session is expired
-  Future<KeycastSession?> getSession() async {
-    final json = await _storage.read(_storageKeySession);
-    if (json == null) return null;
+  final _accountReads = <(int, String), Future<KeycastAccountStatus?>>{};
 
-    try {
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      final session = KeycastSession.fromJson(data);
-      if (session.isExpired) {
-        return null;
-      }
-      return session;
-    } catch (_) {
-      return null;
-    }
+  /// Get the stored session if it has not expired.
+  Future<KeycastSession?> getSession() async {
+    final session = await getStoredSession();
+    return session?.isExpired == true ? null : session;
   }
+
+  /// Read the stored session, including expired sessions.
+  ///
+  /// An expired session still identifies the owner before a refresh.
+  Future<KeycastSession?> getStoredSession() =>
+      runKeycastCredentialTransaction(_storage, () async {
+        final json = await _storage.read(_storageKeySession);
+        if (json == null) return null;
+
+        try {
+          return KeycastSession.fromJson(_decodeJsonObject(json));
+        } catch (_) {
+          return null;
+        }
+      });
 
   /// Get stored authorization handle (for silent re-auth when session expires)
-  Future<String?> getAuthorizationHandle() async {
-    return _storage.read(_storageKeyHandle);
-  }
+  Future<String?> getAuthorizationHandle() =>
+      runKeycastCredentialTransaction(_storage, () async {
+        return _storage.read(_storageKeyHandle);
+      });
 
-  /// Clear the local session, keeping the authorization handle.
+  /// Clear the local session and its standalone credentials.
   ///
   /// Also pings the server's logout endpoint, which revokes nothing: keycast's
   /// handler takes no extractors and only returns a cookie-clearing header this
@@ -121,11 +128,19 @@ class KeycastOAuth {
   /// identify the session are already deleted. The call is kept because the
   /// endpoint may grow a real revocation later; tokens expire on their own
   /// until then. Local logout is complete either way.
-  Future<void> logout() async {
+  Future<void> logout() => runKeycastCredentialTransaction(_storage, () async {
     _storageEpoch++;
-    await _storage.delete(_storageKeySession);
-    await _storage.delete(_storageKeyHandle);
+    // The session goes last: it alone names the owner of the other two.
     await _storage.delete(_storageKeyRefreshToken);
+    await _storage.delete(_storageKeyHandle);
+    if (await _storage.read(_storageKeyRefreshToken) != null ||
+        await _storage.read(_storageKeyHandle) != null) {
+      throw OAuthException('Could not remove local OAuth credentials');
+    }
+    await _storage.delete(_storageKeySession);
+    if (await _storage.read(_storageKeySession) != null) {
+      throw OAuthException('Could not remove local OAuth session');
+    }
     // Best-effort server logout; the local one is already complete. The
     // handler has to be on the future itself — a surrounding try/catch
     // cannot see a rejection that surfaces after logout() has returned.
@@ -133,17 +148,18 @@ class KeycastOAuth {
         .post(Uri.parse('${config.serverUrl}/api/auth/logout'))
         .timeout(const Duration(seconds: 2))
         .ignore();
-  }
+  });
 
-  Future<void> _saveSession(KeycastSession session) async {
-    await _storage.write(_storageKeySession, jsonEncode(session.toJson()));
-    if (session.authorizationHandle != null) {
-      await _storage.write(_storageKeyHandle, session.authorizationHandle!);
-    }
-    if (session.refreshToken != null) {
-      await _storage.write(_storageKeyRefreshToken, session.refreshToken!);
-    }
-  }
+  Future<void> _saveSession(KeycastSession session) =>
+      runKeycastCredentialTransaction(_storage, () async {
+        await _storage.write(_storageKeySession, jsonEncode(session.toJson()));
+        if (session.authorizationHandle != null) {
+          await _storage.write(_storageKeyHandle, session.authorizationHandle!);
+        }
+        if (session.refreshToken != null) {
+          await _storage.write(_storageKeyRefreshToken, session.refreshToken!);
+        }
+      });
 
   /// Attempt to refresh the session using a stored refresh token.
   ///
@@ -151,7 +167,10 @@ class KeycastOAuth {
   /// is not possible (no refresh token) or the server rejects the token.
   ///
   /// [userPubkey] is attached to the session before it is persisted so
-  /// the saved session is always owner-bound.
+  /// the saved session is always owner-bound. Native credential storage holds
+  /// one shared transaction through the existing bounded HTTP request and save;
+  /// account actions wait for that request before archiving or deleting it.
+  /// An outgoing owner's switch pause is awaited outside that transaction.
   ///
   /// When Keycast rejects the token (`400 invalid_grant`) it is cleared and
   /// the method returns null. On network error, timeout, or a temporary
@@ -159,57 +178,78 @@ class KeycastOAuth {
   /// the token is preserved: Keycast never judged it, so a later retry can
   /// still succeed. Clearing it there turned a Keycast outage into a
   /// permanent sign-out.
-  Future<KeycastSession?> refreshSession({String? userPubkey}) async {
-    final refreshEpoch = _storageEpoch;
-    final refreshToken = await _storage.read(_storageKeyRefreshToken);
-    if (refreshToken == null) return null;
+  Future<KeycastSession?> refreshSession({String? userPubkey}) =>
+      runKeycastRefreshTransaction(_storage, userPubkey, () async {
+        final refreshEpoch = _storageEpoch;
+        final refreshToken = await _storage.read(_storageKeyRefreshToken);
+        if (refreshToken == null) return null;
+        if (_storage is TransactionalKeycastStorage && userPubkey != null) {
+          final raw = await _storage.read(_storageKeySession);
+          if (raw != null) {
+            try {
+              final session = KeycastSession.fromJson(
+                jsonDecode(raw) as Map<String, dynamic>,
+              );
+              // A retired outgoing client must never spend the incoming
+              // account's token after its refresh-admission pause is released.
+              if ((session.userPubkey != null &&
+                      session.userPubkey != userPubkey) ||
+                  (session.refreshToken != null &&
+                      session.refreshToken != refreshToken)) {
+                return null;
+              }
+            } on Object {
+              return null;
+            }
+          }
+        }
 
-    late final http.Response response;
-    try {
-      response = await _client
-          .post(
-            Uri.parse(config.tokenUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'grant_type': 'refresh_token',
-              'refresh_token': refreshToken,
-              'client_id': config.clientId,
-            }),
-          )
-          .timeout(requestTimeout);
-    } catch (error) {
-      // Network error or timeout — server may not have consumed the
-      // token, keep it so the next attempt can retry the refresh.
-      throw OAuthNetworkException('Refresh request failed: $error');
-    }
+        late final http.Response response;
+        try {
+          response = await _client
+              .post(
+                Uri.parse(config.tokenUrl),
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'grant_type': 'refresh_token',
+                  'refresh_token': refreshToken,
+                  'client_id': config.clientId,
+                }),
+              )
+              .timeout(requestTimeout);
+        } catch (error) {
+          // Network error or timeout — server may not have consumed the
+          // token, keep it so the next attempt can retry the refresh.
+          throw OAuthNetworkException('Refresh request failed: $error');
+        }
 
-    if (response.statusCode == 200) {
-      final json = jsonDecode(response.body) as Map<String, dynamic>;
-      final tokenResponse = TokenResponse.fromJson(json);
-      var session = KeycastSession.fromTokenResponse(
-        tokenResponse,
-        grantType: KeycastSession.refreshTokenGrant,
-      );
-      if (userPubkey != null && userPubkey.isNotEmpty) {
-        session = session.copyWith(userPubkey: userPubkey);
-      }
-      if (refreshEpoch != _storageEpoch) {
+        if (response.statusCode == 200) {
+          final json = jsonDecode(response.body) as Map<String, dynamic>;
+          final tokenResponse = TokenResponse.fromJson(json);
+          var session = KeycastSession.fromTokenResponse(
+            tokenResponse,
+            grantType: KeycastSession.refreshTokenGrant,
+          );
+          if (userPubkey != null && userPubkey.isNotEmpty) {
+            session = session.copyWith(userPubkey: userPubkey);
+          }
+          if (refreshEpoch != _storageEpoch) {
+            return null;
+          }
+          await _saveSession(session);
+          return session;
+        }
+
+        if (_isTemporaryStatus(response.statusCode)) {
+          throw OAuthNetworkException(
+            'Refresh request failed: HTTP ${response.statusCode}',
+          );
+        }
+
+        // Keycast rejected the token — it is spent, clear it.
+        await _storage.delete(_storageKeyRefreshToken);
         return null;
-      }
-      await _saveSession(session);
-      return session;
-    }
-
-    if (_isTemporaryStatus(response.statusCode)) {
-      throw OAuthNetworkException(
-        'Refresh request failed: HTTP ${response.statusCode}',
-      );
-    }
-
-    // Keycast rejected the token — it is spent, clear it.
-    await _storage.delete(_storageKeyRefreshToken);
-    return null;
-  }
+      });
 
   /// Get an active session, refreshing if the current one is expired.
   ///
@@ -926,8 +966,25 @@ class KeycastOAuth {
   /// Requires an active bearer [token]. Returns the parsed
   /// [KeycastAccountStatus], or null on any non-200 response, timeout, or
   /// network/parse error — callers treat null as "unknown / not a minor".
-  Future<KeycastAccountStatus?> getAccountStatus(String token) async =>
-      (await _probeAccount(token))?.status;
+  ///
+  /// Set [joinPending] only on an initial load. A recheck must start a
+  /// new request even when a pre-change response is still on its way.
+  Future<KeycastAccountStatus?> getAccountStatus(
+    String token, {
+    bool joinPending = false,
+  }) {
+    final key = (_storageEpoch, token);
+    final pending = _accountReads[key];
+    if (joinPending && pending != null) return pending;
+
+    late final Future<KeycastAccountStatus?> read;
+    read = _probeAccount(token).then((probe) => probe?.status).whenComplete(() {
+      if (identical(_accountReads[key], read)) {
+        unawaited(_accountReads.remove(key));
+      }
+    });
+    return _accountReads[key] = read;
+  }
 
   /// Verify a pending registration with the 6-digit PIN from the email.
   ///

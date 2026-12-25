@@ -3,6 +3,7 @@
 
 import 'package:nostr_client/nostr_client.dart' as nostr_client;
 import 'package:nostr_sdk/nostr_sdk.dart' as nostr_sdk;
+import 'package:openvine/models/environment_config.dart';
 
 /// The relay-URL admission policy lives in `nostr_sdk` so package-layer
 /// callers can share it without importing app code, and is re-exported here
@@ -115,6 +116,10 @@ String resolvePinnedApiBaseUrlFromRelays({
   String pinnedRelayHost = _divineRelayHost,
 }) {
   final fallbackHost = Uri.tryParse(fallbackBaseUrl)?.host.toLowerCase();
+  // Sign and send production notification requests to the same API origin,
+  // even before the stored relay list has loaded. Private responses pass
+  // through the edge without entering the shared cache.
+  if (fallbackHost == _divineRelayHost) return productionApiBaseUrl;
   if (fallbackHost != null && fallbackHost.isNotEmpty) {
     final fallbackRelay = configuredRelays.where((url) {
       final host = Uri.tryParse(url)?.host.toLowerCase();
@@ -134,5 +139,8 @@ String resolvePinnedApiBaseUrlFromRelays({
     return fallbackBaseUrl;
   }
 
+  if (pinnedRelayHost.toLowerCase() == _divineRelayHost) {
+    return productionApiBaseUrl;
+  }
   return relayWsToHttpBase(pinnedRelay.first);
 }

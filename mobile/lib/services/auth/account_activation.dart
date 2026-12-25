@@ -322,11 +322,18 @@ extension AccountActivationAuthority on AuthService {
   }
 
   /// Imports and real generation fence the device before mutating PRIMARY.
-  /// The lease includes archive writes, cache updates and durable readback.
+  /// The lease includes archive writes, cache updates and a PRIMARY readback,
+  /// which reads storage unless [primaryReadBeforeFence] is set.
+  ///
+  /// Pass [primaryReadBeforeFence] only when [mutation] writes nothing and
+  /// PRIMARY was read from storage right before the fence: the readback then
+  /// checks that cached read instead of reading PRIMARY again (#11993). That
+  /// holds only while no other PRIMARY writer can run, as on a cold start.
   Future<_AccountPrimaryMutation<T>> _mutateAccountPrimary<T>(
     String ownerPubkey,
     Future<T> Function() mutation, {
     bool clearPrimaryFirst = false,
+    bool primaryReadBeforeFence = false,
     _AccountActivationEntry? preparedEntry,
   }) => _mutateAccountNative<T>(ownerPubkey, (ensureCurrent) async {
     if (clearPrimaryFirst) {
@@ -341,7 +348,12 @@ extension AccountActivationAuthority on AuthService {
       );
     }
     // Dropping the cache does not dispose a signer held by the leaving account.
-    _keyStorage.clearCache();
+    // Only the cold-start restore keeps a read taken before the fence: it runs
+    // at startup with no other PRIMARY writer in flight, and a later attempt
+    // retires it. A cleared cache falls back to storage.
+    if (!primaryReadBeforeFence) {
+      _keyStorage.clearCache();
+    }
     final storedKeys = await _keyStorage.getKeyContainer();
     ensureCurrent();
     if (storedKeys?.publicKeyHex != ownerPubkey) {
@@ -538,10 +550,15 @@ extension AccountActivationAuthority on AuthService {
 
   /// A rollback receives authority only after its exact old metadata is read
   /// back and its original rendered container still owns the device.
+  ///
+  /// [awaitsHost] refuses signing in to any other account until the rollback
+  /// has finished. Outside an account switch pass false, so a newer sign-in
+  /// replaces it.
   Future<void> restoreCurrentAccountActivation(
     SharedPreferences preferences, {
     required bool Function() hostIsCurrent,
     AccountActivationTicket? previousTicket,
+    bool awaitsHost = true,
   }) async {
     final identity = _currentIdentity;
     final keys = _currentKeyContainer;
@@ -552,7 +569,7 @@ extension AccountActivationAuthority on AuthService {
       throw const AccountActivationRetiredException();
     }
     final state = _activation;
-    state.awaitsHost = true;
+    state.awaitsHost = awaitsHost;
     state.boundIdentity = identity;
     state.boundKeys = keys;
     state.identityIsCurrent = () =>

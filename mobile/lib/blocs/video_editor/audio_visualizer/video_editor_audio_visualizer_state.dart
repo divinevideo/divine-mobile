@@ -18,19 +18,34 @@ enum VideoEditorAudioLevelStatus {
   failed,
 }
 
-/// What plays in the video: the parts of sound the visualizers follow, on a
-/// video ending at [videoEnd].
+/// What plays in the video: the parts of sound the visualizers follow.
+///
+/// Up to [exportEnd] they follow [exportParts], as the export reads them, so a
+/// sound that fades out where the export stops fades there too; past it,
+/// [parts]. While the clips end before the export would stop, both are the
+/// same.
 class VideoEditorAudioLevelInput extends Equatable {
   const VideoEditorAudioLevelInput({
     required this.parts,
     required this.videoEnd,
+    required this.exportParts,
+    required this.exportEnd,
   });
 
+  /// What plays through every clip.
   final List<AudioLevelPart> parts;
+
+  /// Where the clips end, as the preview plays them.
   final Duration videoEnd;
 
+  /// What plays in the export: the sounds of [parts], cut where it stops.
+  final List<AudioLevelPart> exportParts;
+
+  /// Where the exported video ends and loops.
+  final Duration exportEnd;
+
   @override
-  List<Object?> get props => [parts, videoEnd];
+  List<Object?> get props => [parts, videoEnd, exportParts, exportEnd];
 }
 
 class VideoEditorAudioVisualizerState extends Equatable {
@@ -46,7 +61,8 @@ class VideoEditorAudioVisualizerState extends Equatable {
 
   final VideoEditorAudioLevelStatus status;
 
-  /// The band energies of everything that plays, on the exported video; see
+  /// The band energies of everything that plays, on the exported video's
+  /// time, through every clip as the preview plays them; see
   /// [VideoEditorAudioLevelResolver.energiesOnOutput]. `null` until read, and
   /// a new list whenever what plays changes.
   final Float32List? energies;
@@ -79,8 +95,17 @@ class VideoEditorAudioVisualizerState extends Equatable {
       VideoEditorAudioLevelStatus.ready || VideoEditorAudioLevelStatus.noSound,
       final energies?,
     ) =>
-      EffectSoundLevels.of(energies),
+      EffectSoundLevels.of(energies, loudestWithin: loudestWithin),
     _ => null,
+  };
+
+  /// How many of the first rows of [energies] the levels drawn from them are
+  /// measured against: those before where the export stops, so the preview
+  /// draws them as loud as the export does; `null` before the editor said
+  /// what plays. See [audioVisualizerLevels].
+  int? get loudestWithin => switch (input) {
+    final input? => audioBandRowsUntil(input.exportEnd),
+    null => null,
   };
 
   VideoEditorAudioVisualizerState copyWith({

@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 42** (see `app_database.dart`).
+**Version: 45** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -754,3 +754,43 @@ table created without them.
 When `dm_push_tickets` has no `notify_url`, it also deletes every stored alert
 request and adds that column, in one transaction: those requests were built
 before tickets were bound to an alert endpoint.
+
+## Version 43: saved effect styles
+
+Version 43 adds `saved_effect_styles` (#11695), the third saved-style table
+beside `saved_caption_styles` and `saved_title_styles`: the combinations of
+video effects a user saves from the effects editor, each effect with its
+intensity, settings, on-beat choice and window, so a signature look can be
+applied to later videos with one tap. Same JSON-blob shape (`EffectStyle`),
+same owner scoping, legacy-row claim and destructive-sign-out delete, and the
+`from < 43` step creates the owner index by hand for the same reason v13 and
+v16 do. Salvage copies it: a saved style has no other copy.
+
+A v42 database ran the guarded `beforeOpen` recovery, including
+`_ensureDmPushTickets` for the development shapes of the push-ticket tables,
+on every open. An upgrading open skips `beforeOpen`, so the `from == 42` step
+runs that recovery itself before the table is added, and `beforeOpen` keeps
+running `_ensureDmPushTickets` on every open from v42 on.
+
+## Version 44: the own copy a queued DM still owes
+
+Version 44 adds nullable `outgoing_dms.unconfirmed_self_wrap_json` (#11524):
+the signed self-addressed gift wrap of an attempt that no relay accepted, kept
+until a relay refuses it for good. The retry sends that same event again
+instead of a new copy, as v34 does for the recipient's wrap. Existing rows keep
+NULL. The column is a `_migrateVersionedColumns` entry, so the upgrade, the
+guarded repair and the historical migration tests all add it or withhold it by
+version. The upgrade to v44 also runs the guarded repair, as every upgrade from
+v42 on now does: a v43 database ran it on every open, and an upgrade skips
+`beforeOpen`, so a v43 database that had lost a table would otherwise open its
+first v44 session without it.
+
+## Version 45: profile visits
+
+Version 45 adds `profile_visits`: when each account last visited other people's
+profiles, one row per account and person, so the profile card opened from the
+player can show what someone posted since. It is local only and never
+published. Rows expire after a year in the startup cleanup, stay across an
+account switch, and are deleted when the account leaves the device. Salvage
+drops the table beside `seen_videos`, which it is read with: the next visit
+writes the row again.

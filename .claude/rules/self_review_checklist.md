@@ -346,9 +346,10 @@ Then:
   `Mobile CI`, `Format`, `Generated Files`, `Guards` all green before requesting
   review — plus `iOS Native Tests` whenever the change touches `mobile/ios`,
   a package's `ios/` or `darwin/` directory, a `pubspec.yaml`/`pubspec.lock`
-  that decides plugin registration, or the workflow and detector themselves.
-  It also runs on any fail-open path — an API failure, a PR at the 300-file
-  compare cap or over 3000 changed files. A red `Goldens` on a UI change is usually a real visual
+  that decides plugin registration, or the workflow and detector themselves,
+  and `Android App Unit Tests` on the same terms for `mobile/android` and a
+  package's `android/` directory. Both also run on any fail-open path — an API
+  failure, a PR at the 300-file compare cap or over 3000 changed files. A red `Goldens` on a UI change is usually a real visual
   regression — download its `golden-failures` artifact and look at the
   diff before assuming drift.
 - [ ] **Checks watched to completion after the push**

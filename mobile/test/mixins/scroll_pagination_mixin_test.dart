@@ -192,6 +192,144 @@ void main() {
         expect(loadMoreCalls, 1);
       },
     );
+
+    group('continuePagination', () {
+      Future<_TestWidgetState> pumpList(
+        WidgetTester tester, {
+        required FutureOr<void> Function() onLoadMore,
+        bool Function()? canLoadMore,
+        int itemCount = 100,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: _TestWidget(
+              canLoadMore: canLoadMore ?? () => true,
+              onLoadMore: onLoadMore,
+              itemCount: itemCount,
+            ),
+          ),
+        );
+        return tester.state<_TestWidgetState>(find.byType(_TestWidget));
+      }
+
+      Future<void> continueAndPump(
+        WidgetTester tester,
+        _TestWidgetState state,
+      ) async {
+        state.showPage();
+        tester.binding.scheduleFrame();
+        await tester.pump();
+      }
+
+      testWidgets('loads the next page while the list rests at its end', (
+        tester,
+      ) async {
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          onLoadMore: () async => loadMoreCalls++,
+        );
+        final position = state.paginationScrollController.position;
+        state.paginationScrollController.jumpTo(position.maxScrollExtent);
+        await tester.pump();
+        expect(loadMoreCalls, 1);
+
+        await continueAndPump(tester, state);
+
+        expect(loadMoreCalls, 2);
+      });
+
+      testWidgets('loads the next page of a list too short to scroll', (
+        tester,
+      ) async {
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          onLoadMore: () async => loadMoreCalls++,
+          itemCount: 2,
+        );
+        expect(state.paginationScrollController.position.maxScrollExtent, 0);
+
+        await continueAndPump(tester, state);
+
+        expect(loadMoreCalls, 1);
+      });
+
+      testWidgets('leaves a list that has not reached its end to scrolling', (
+        tester,
+      ) async {
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          onLoadMore: () async => loadMoreCalls++,
+        );
+        final position = state.paginationScrollController.position;
+        state.paginationScrollController.jumpTo(position.maxScrollExtent - 100);
+        await tester.pump();
+        expect(loadMoreCalls, 1);
+
+        await continueAndPump(tester, state);
+
+        expect(loadMoreCalls, 1);
+      });
+
+      testWidgets('waits for a page that is still loading', (tester) async {
+        final completer = Completer<void>();
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          onLoadMore: () {
+            loadMoreCalls++;
+            return completer.future;
+          },
+          itemCount: 2,
+        );
+        await continueAndPump(tester, state);
+        await continueAndPump(tester, state);
+        expect(loadMoreCalls, 1);
+
+        completer.complete();
+        await tester.pump();
+        await continueAndPump(tester, state);
+
+        expect(loadMoreCalls, 2);
+      });
+
+      testWidgets('asks nothing when no page can be loaded', (tester) async {
+        var canLoadMore = false;
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          canLoadMore: () => canLoadMore,
+          onLoadMore: () async => loadMoreCalls++,
+          itemCount: 2,
+        );
+        await continueAndPump(tester, state);
+        expect(loadMoreCalls, 0);
+
+        canLoadMore = true;
+        await continueAndPump(tester, state);
+
+        expect(loadMoreCalls, 1);
+      });
+
+      testWidgets('asks nothing once the list is gone', (tester) async {
+        var loadMoreCalls = 0;
+        final state = await pumpList(
+          tester,
+          onLoadMore: () async => loadMoreCalls++,
+          itemCount: 2,
+        );
+
+        state.showPage();
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        expect(tester.takeException(), isNull);
+        expect(loadMoreCalls, 0);
+      });
+    });
   });
 }
 
@@ -201,11 +339,13 @@ class _TestWidget extends StatefulWidget {
     required this.canLoadMore,
     required this.onLoadMore,
     this.loadMoreThreshold,
+    this.itemCount = 100,
   });
 
   final bool Function() canLoadMore;
   final FutureOr<void> Function() onLoadMore;
   final double? loadMoreThreshold;
+  final int itemCount;
 
   @override
   State<_TestWidget> createState() => _TestWidgetState();
@@ -227,6 +367,8 @@ class _TestWidgetState extends State<_TestWidget> with ScrollPaginationMixin {
   @override
   FutureOr<void> onLoadMore() => widget.onLoadMore();
 
+  void showPage() => continuePagination();
+
   @override
   void initState() {
     super.initState();
@@ -244,7 +386,7 @@ class _TestWidgetState extends State<_TestWidget> with ScrollPaginationMixin {
   Widget build(BuildContext context) {
     return ListView.builder(
       controller: _scrollController,
-      itemCount: 100,
+      itemCount: widget.itemCount,
       itemBuilder: (context, index) =>
           SizedBox(height: 80, child: Text('Item $index')),
     );

@@ -11,6 +11,7 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_filters.dart';
 import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
@@ -66,15 +67,14 @@ Duration appendedSoundEndTime({
   ].reduce((a, b) => a < b ? a : b);
 }
 
-/// Whether the burned-in style of [track] lights each word as it is spoken.
+/// The style the cues of [track] are burned in with.
 ///
-/// Read from the style rather than from a layer's highlights, which are empty
-/// whenever a retime leaves no word to light.
-bool _burnInHighlightsWords(CaptionTrack track) =>
-    (track.customStyle?.resolve() ??
-            CaptionStylePreset.byId(track.presetId).style)
-        .highlightColor !=
-    null;
+/// A retime reads what follows the spoken words from it rather than from a
+/// layer, whose highlights are empty whenever a retime leaves no word to
+/// light.
+CaptionStyle _burnInStyle(CaptionTrack track) =>
+    track.customStyle?.resolve() ??
+    CaptionStylePreset.byId(track.presetId).style;
 
 extension VideoEditorExtensions on ProImageEditorState {
   /// Serializes every relevant edit at the moment a repair is requested or
@@ -240,8 +240,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// started), otherwise a new undo point is created. [listIndex] moves the
   /// effect to that position in the list, which is the order overlapping
   /// effects combine in and the timeline stacks them in. A [trimmedStart]
-  /// leaves the motion of the effect's shape mask on the frames it was set
-  /// on; see [EditorVideoEffect.retimed]. No-op when [id] is unknown.
+  /// leaves the motion of the effect's shape mask, and the path its centre
+  /// follows, on the frames they were set on; see [EditorVideoEffect.retimed].
+  /// No-op when [id] is unknown.
   void setVideoEffectTimeline({
     required String id,
     required Duration startTime,
@@ -347,6 +348,32 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Shows [captionLayers] on the canvas instead of the committed caption
+  /// layers, without a history entry: undo, drafts and exports keep what is
+  /// committed. [endCaptionPreview] brings that back.
+  void previewCaptionLayers(List<Layer> captionLayers) {
+    stateManager.activeLayers = [
+      ..._committedLayers.where((layer) => !isCaptionCueLayer(layer)),
+      ...captionLayers,
+    ];
+    setState(() {});
+  }
+
+  /// Shows the committed layers again after [previewCaptionLayers].
+  void endCaptionPreview() {
+    stateManager.activeLayers = _committedLayers;
+    setState(() {});
+  }
+
+  /// The caption layers in the current history entry, whatever
+  /// [previewCaptionLayers] shows meanwhile. The editor rescales these with
+  /// the canvas.
+  List<Layer> get committedCaptionLayers =>
+      _committedLayers.where(isCaptionCueLayer).toList();
+
+  List<Layer> get _committedLayers =>
+      stateManager.stateHistory[stateManager.historyPointer].layers;
+
   /// Removes one caption cue and, when it's burned in, its matching text layer
   /// — in a single history entry, so the track metadata and the
   /// rendered/exported layers can never drift apart. Callable from either the
@@ -409,7 +436,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     final newStart = startTime ?? cue.start;
     final newEnd = endTime ?? cue.end;
     final retimed = cue.withTiming(start: newStart, end: newEnd, moved: moved);
-    final highlightsWords = _burnInHighlightsWords(track);
+    final style = _burnInStyle(track);
     final cues = List<CaptionCue>.from(track.cues);
     cues[index] = retimed;
     final updated = track.copyWith(cues: cues).toJson();
@@ -434,11 +461,14 @@ extension VideoEditorExtensions on ProImageEditorState {
         // would drift the CC track and the burned-in text apart.
         final layers = [...activeLayers];
         final layer = activeLayers[layerIndex];
-        layers[layerIndex] = layer is TextLayer && highlightsWords
+        layers[layerIndex] = layer is TextLayer
             ? layer.copyWith(
                 startTime: newStart,
                 endTime: newEnd,
-                highlights: captionWordHighlights(retimed),
+                highlights: style.highlightsWords
+                    ? style.wordHighlights(retimed)
+                    : null,
+                animations: style.fitAnimations(layer.animations, retimed),
               )
             : layer.copyWith(startTime: newStart, endTime: newEnd);
         addHistory(layers: layers, meta: meta);
@@ -460,8 +490,11 @@ extension VideoEditorExtensions on ProImageEditorState {
         // setLayerTimeline swapped in a copy of the layer, so updating it in
         // place leaves the history entries alone.
         final layer = activeLayers[layerIndex];
-        if (layer is TextLayer && highlightsWords) {
-          layer.highlights = captionWordHighlights(retimed);
+        if (layer is TextLayer) {
+          if (style.highlightsWords) {
+            layer.highlights = style.wordHighlights(retimed);
+          }
+          layer.animations = style.fitAnimations(layer.animations, retimed);
         }
       }
     }
@@ -554,6 +587,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      filters: _filtersFollowing(clips, copiedClipIds: copiedClipIds),
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
@@ -678,11 +712,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// layers, and `meta` carries the clips. The layer is left unselected, like
   /// the sticker path's `blockSelectLayer: true`.
   ///
-  /// [detachedClipId] is the clip that left the track for [layer]. An Adjust
-  /// set made from its recorded look drops it, since a set colours the whole
-  /// frame and would land on the footage that took the clip's place. Its
-  /// picture-in-picture layer keeps its place, beside the layer that now plays
-  /// the clip over the same stretch.
+  /// [detachedClipId] is the clip that left the track for [layer]. A filter
+  /// or an Adjust set made from its recorded look drops it, since either
+  /// colours the whole frame and would land on the footage that took the
+  /// clip's place. Its picture-in-picture layer keeps its place, beside the
+  /// layer that now plays the clip over the same stretch.
   void setClipStateWithNewLayer({
     required List<DivineVideoClip> clips,
     required Layer layer,
@@ -693,6 +727,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     addHistory(
       layers: followed == null ? null : [...followed, layer],
       newLayer: followed == null ? layer : null,
+      filters: _filtersFollowing(clips, removedClipIds: {?detachedClipId}),
       tuneAdjustments: _tunesFollowing(
         clips,
         removedClipIds: {?detachedClipId},
@@ -717,6 +752,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      filters: _filtersFollowing(clips, copiedClipIds: copiedClipIds),
       tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
@@ -734,17 +770,17 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
-  /// Places the Adjust sets of the looks clips were recorded with in each
-  /// history entry that holds the clips and has not placed them yet, and
-  /// shows them; see
-  /// [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
+  /// Places the filters and Adjust sets of the looks clips were recorded
+  /// with in each history entry that holds the clips and has not placed them
+  /// yet, and shows them; see
+  /// [VideoEditorHistoryExtensions.placeCaptureLooks].
   ///
   /// Returns the ids of the clips it placed.
-  Set<String> placeCaptureLookTuneSets(
+  Set<String> placeCaptureLooks(
     String documentsPath, {
     List<DivineVideoClip> liveClips = const [],
   }) {
-    final placed = stateManager.placeCaptureLookTuneSets(
+    final placed = stateManager.placeCaptureLooks(
       documentsPath: documentsPath,
       newSetId: TuneSet.newId,
       liveClips: liveClips,
@@ -785,6 +821,7 @@ extension VideoEditorExtensions on ProImageEditorState {
           duration: compositionDuration(clips),
         ),
       ),
+      filters: _filtersFollowing(clips),
       tuneAdjustments: _tunesFollowing(clips),
       meta: _clipHistoryMeta(
         clips,
@@ -807,10 +844,11 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [replacedClipIds] are clips the edit rendered into new files under the
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [removedClipIds] are clips the edit deleted; the
-  /// picture-in-picture layers following them go with them, and an Adjust
-  /// set made from a recorded look drops them and goes only with its last
-  /// take. [copiedClipIds] maps each clip the edit duplicated to its source;
-  /// an Adjust set made from the source's recorded look covers the copy too.
+  /// picture-in-picture layers following them go with them, and a filter or
+  /// an Adjust set made from a recorded look drops them and goes only with
+  /// its last take. [copiedClipIds] maps each clip the edit duplicated to its
+  /// source; a filter or an Adjust set made from the source's recorded look
+  /// covers the copy too.
   void setClipState(
     List<DivineVideoClip> clips, {
     bool skipUpdateHistory = false,
@@ -846,6 +884,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     if (!skipUpdateHistory) {
       addHistory(
         layers: _layersFollowing(clips, removedClipIds: removedClipIds),
+        filters: _filtersFollowing(
+          clips,
+          removedClipIds: removedClipIds,
+          copiedClipIds: copiedClipIds,
+        ),
         tuneAdjustments: _tunesFollowing(
           clips,
           removedClipIds: removedClipIds,
@@ -890,6 +933,24 @@ extension VideoEditorExtensions on ProImageEditorState {
     return layers == null
         ? LayerCopyManager().copyLayerList(followed)
         : followed;
+  }
+
+  /// The active filters with those made from a recorded look moved along
+  /// with their clips in [clips], or null when none moved, so the entry
+  /// keeps the active ones; see [captureLookFiltersFollowingClips].
+  List<FilterState>? _filtersFollowing(
+    List<DivineVideoClip> clips, {
+    Set<String> removedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
+  }) {
+    final current = stateManager.activeFilters;
+    final followed = captureLookFiltersFollowingClips(
+      current,
+      clips: clips,
+      removedClipIds: removedClipIds,
+      copiedClipIds: copiedClipIds,
+    );
+    return identical(followed, current) ? null : followed;
   }
 
   /// The active Adjust sets with those made from a recorded look moved

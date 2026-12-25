@@ -8,6 +8,7 @@ import subprocess
 import time
 from typing import Protocol
 
+ANDROID_IDENTITY_FIELDS = ("number", "version", "sha", "digest", "build_id", "artifact_name")
 BOOTSTRAP_PATH = "allocations/bootstrap.json"
 _MAX_CONFLICT_RETRIES = 5
 ALLOWED_MACOS_DEFAULT_ENVS = frozenset({"PRODUCTION", "STAGING", "POC"})
@@ -54,11 +55,30 @@ class LedgerError(RuntimeError):
 
 
 class LedgerStore(Protocol):
-    def paths(self) -> frozenset[str]: ...
+    def paths(self, *, refresh=False) -> frozenset[str]: ...
 
     def read_json(self, path: str) -> dict: ...
 
     def create_json(self, path: str, record: dict, message: str) -> bool: ...
+
+
+def validate_android_rejection(record: dict, number: int):
+    """Require matching rejection evidence while allowing extra audit fields."""
+    if (type(record.get("number")) is not int or record["number"] != number
+            or record.get("status") != "failed" or record.get("reason") != "invalid-bundle"):
+        raise LedgerError("Conflicting Android bundle rejection record")
+
+
+def record_android_rejection(ledger: LedgerStore, number: int, *, verified_existing=False):
+    """Keep a permanent exclusion without replacing the original upload record."""
+    path = f"uploads/android/{number}.invalid.json"
+    failure = {"number": number, "status": "failed", "reason": "invalid-bundle"}
+    if path in ledger.paths():
+        if verified_existing:
+            return
+    elif ledger.create_json(path, failure, f"Record rejected Android bundle {number}"):
+        return
+    validate_android_rejection(ledger.read_json(path), number)
 
 
 def reservation_path(platform, n) -> str:
@@ -100,8 +120,8 @@ class GhLedgerStore:
             ["gh", "api", *args], capture_output=True, text=True, check=False, **kwargs
         )
 
-    def paths(self) -> frozenset[str]:
-        if self._paths is None:
+    def paths(self, *, refresh=False) -> frozenset[str]:
+        if refresh or self._paths is None:
             result = self._gh(
                 f"repos/{self._repository}/git/trees/{self._branch}?recursive=1"
             )

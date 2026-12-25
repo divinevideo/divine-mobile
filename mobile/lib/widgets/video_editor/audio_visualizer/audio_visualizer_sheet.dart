@@ -10,12 +10,13 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_preview.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerPainter, AudioVisualizerStyle;
+    show AudioVisualizerPainter;
 
 /// Opens the visualizer sheet and resolves with what the creator picked, or
 /// `null` when they closed it.
@@ -88,23 +89,10 @@ class _AudioVisualizerSheetState extends State<AudioVisualizerSheet> {
               mainAxisSize: .min,
               crossAxisAlignment: .stretch,
               children: [
-                Padding(
-                  padding: const .symmetric(horizontal: 16),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      for (final style in AudioVisualizerStyle.values)
-                        Expanded(
-                          child: _StyleTile(
-                            data: _data.copyWith(style: style),
-                            selected: style == _data.style,
-                            onTap: () => setState(
-                              () => _data = _data.copyWith(style: style),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                _StyleRow(
+                  data: _data,
+                  onSelected: (style) =>
+                      setState(() => _data = _data.copyWith(style: style)),
                 ),
                 const SizedBox(height: 24),
                 VideoEditorColorRow(
@@ -139,8 +127,7 @@ class _AudioVisualizerSheetState extends State<AudioVisualizerSheet> {
                   onChanged: (value) =>
                       setState(() => _data = _data.copyWith(reaction: value)),
                 ),
-                // The wave has no bars to make thinner or wider.
-                if (_data.style != .wave)
+                if (_data.style.hasBars)
                   _OptionSlider(
                     label: l10n.videoEditorAudioVisualizerBarWidthLabel,
                     minLabel: l10n.videoEditorAudioVisualizerBarWidthThin,
@@ -233,6 +220,77 @@ class _OptionSlider extends StatelessWidget {
   }
 }
 
+/// Every style to pick, side by side. They do not all fit on a phone, so the
+/// row scrolls and cuts a tile off at its edge to show it.
+class _StyleRow extends StatefulWidget {
+  const _StyleRow({required this.data, required this.onSelected});
+
+  /// The visualizer as picked so far.
+  final AudioVisualizerLayerData data;
+  final ValueChanged<AudioVisualizerLook> onSelected;
+
+  @override
+  State<_StyleRow> createState() => _StyleRowState();
+}
+
+class _StyleRowState extends State<_StyleRow> {
+  static const double _padding = 16;
+  static const double _spacing = 8;
+
+  /// How many tiles a phone shows at once.
+  static const double _tilesInView = 4.5;
+  static const double _maxTileWidth = 96;
+
+  /// Marks the tile of the style picked when the sheet opened.
+  final GlobalKey _initialTile = GlobalKey();
+  late final AudioVisualizerLook _initialStyle = widget.data.style;
+
+  @override
+  void initState() {
+    super.initState();
+    // A visualizer being changed can have a style past the edge.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tile = _initialTile.currentContext;
+      if (tile == null || !tile.mounted) return;
+      Scrollable.of(
+        tile,
+      ).position.ensureVisible(tile.findRenderObject()!, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileWidth = math.min(
+          _maxTileWidth,
+          (constraints.maxWidth - _padding - _spacing * _tilesInView.floor()) /
+              _tilesInView,
+        );
+        return SingleChildScrollView(
+          scrollDirection: .horizontal,
+          padding: const .symmetric(horizontal: _padding),
+          child: Row(
+            spacing: _spacing,
+            children: [
+              for (final style in AudioVisualizerLook.values)
+                SizedBox(
+                  key: style == _initialStyle ? _initialTile : null,
+                  width: tileWidth,
+                  child: _StyleTile(
+                    data: widget.data.copyWith(style: style),
+                    selected: style == widget.data.style,
+                    onTap: () => widget.onSelected(style),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// A style to pick: a still of the style in the picked color, and its name.
 class _StyleTile extends StatelessWidget {
   const _StyleTile({
@@ -253,6 +311,9 @@ class _StyleTile extends StatelessWidget {
       .mirroredBars => context.l10n.videoEditorAudioVisualizerStyleMirrored,
       .wave => context.l10n.videoEditorAudioVisualizerStyleWave,
       .circle => context.l10n.videoEditorAudioVisualizerStyleCircle,
+      .voice => context.l10n.videoEditorAudioVisualizerStyleVoice,
+      .blocks => context.l10n.videoEditorAudioVisualizerStyleBlocks,
+      .blob => context.l10n.videoEditorAudioVisualizerStyleBlob,
     };
     return Semantics(
       label: label,
@@ -286,9 +347,11 @@ class _StyleTile extends StatelessWidget {
                       aspectRatio: data.aspectRatio,
                       child: CustomPaint(
                         painter: AudioVisualizerPainter(
-                          style: data.style,
+                          style: data.style.painted,
                           color: data.color,
-                          levels: _sampleLevels(data.bandCount),
+                          levels: data.style.showsTimeline
+                              ? _sampleTimelineLevels(data.bandCount)
+                              : _sampleLevels(data.bandCount),
                           barFill: data.effectiveBarFill,
                         ),
                       ),
@@ -331,3 +394,18 @@ double _sampleLevel(double position) =>
       0.1,
       1.0,
     );
+
+/// Levels that read as speech in a still: a few words with pauses between
+/// them, each a handful of syllables.
+Float32List _sampleTimelineLevels(int barCount) => Float32List.fromList([
+  for (var bar = 0; bar < barCount; bar++)
+    _sampleTimelineLevel((bar + 0.5) / barCount),
+]);
+
+/// The level of [_sampleTimelineLevels] at [position], from 0 to 1 along the
+/// bars.
+double _sampleTimelineLevel(double position) {
+  final word = math.sin(position * 3 * math.pi).abs();
+  final syllable = 0.6 + 0.4 * math.sin(position * 26 * math.pi);
+  return word * syllable;
+}

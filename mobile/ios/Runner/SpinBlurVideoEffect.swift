@@ -20,6 +20,7 @@ import pro_video_editor
 /// each hit and fade out over half a second; see ``BlurHits``. `fadeInUs`,
 /// `fadeOutUs` and `durationUs` lengthen the streaks from none at the start of
 /// the effect's window and shorten them back at its end; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class SpinBlurVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.spinBlur"
@@ -27,11 +28,11 @@ final class SpinBlurVideoEffect: ShaderVideoEffect {
   private let intensity: Double
   private let beatsUs: [Int64]?
   private let fade: EffectFade
-  private let center: [Double]
+  private let center: EffectCenter
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
-    center = Self.readCenter(params)
+    center = EffectCenter.read(params)
     beatsUs = BlurHits.beats(params)
     fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
@@ -49,7 +50,7 @@ final class SpinBlurVideoEffect: ShaderVideoEffect {
     let strength =
       BlurHits.strength(intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
       * fade.at(effectTimeUs)
-    return strength > 0 ? [strength] + center : nil
+    return strength > 0 ? [strength] + center.at(effectTimeUs) : nil
   }
 
   static let function = "divineSpinBlur"

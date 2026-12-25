@@ -37,6 +37,8 @@ class VideoEditorTimelineControls extends StatelessWidget {
     this.hasKeyframes = false,
     this.isOnKeyframe = false,
     this.onTrack,
+    this.hasTrack = false,
+    this.trackSemanticLabel,
     this.onStyles,
     this.onSpeed,
     this.hasSpeed = false,
@@ -192,9 +194,19 @@ class VideoEditorTimelineControls extends StatelessWidget {
   /// action's diamond in, as the keyframe's own diamond on the timeline is.
   final bool isOnKeyframe;
 
-  /// Frames the object the selected layer should follow and tracks it.
-  /// Layer overlays that keyframes can move only.
+  /// Frames the object the selected layer, or the centre of the selected
+  /// effect, should follow and tracks it. Layer overlays that keyframes can
+  /// move, and effects whose centre can be moved, only.
   final VoidCallback? onTrack;
+
+  /// Whether the item already follows a tracked object, which highlights
+  /// the action the way [hasKeyframes] does. Effect overlays only: a tracked
+  /// layer shows its path as keyframes.
+  final bool hasTrack;
+
+  /// Overrides the track button's accessibility label. Defaults to the
+  /// layer-oriented copy; effect overlays pass an effect-specific label.
+  final String? trackSemanticLabel;
 
   /// Opens the saved title styles sheet. Text overlays only.
   final VoidCallback? onStyles;
@@ -488,8 +500,11 @@ class VideoEditorTimelineControls extends StatelessWidget {
             key: const ValueKey('track'),
             icon: .crosshair,
             label: context.l10n.videoEditorTrackLabel,
-            semanticLabel: context.l10n.videoEditorTrackButtonSemanticLabel,
+            semanticLabel:
+                trackSemanticLabel ??
+                context.l10n.videoEditorTrackButtonSemanticLabel,
             onPressed: onTrack,
+            type: hasTrack ? .primary : .secondary,
           ),
         if (onStyles != null)
           TimelineActionButton(

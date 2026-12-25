@@ -10,24 +10,30 @@ import 'package:characters/characters.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -38,6 +44,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -45,22 +52,30 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
+import 'package:openvine/services/c2pa_trust_anchor_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show CompleteParameters, WidgetLayer, WidgetLayerExportConfigs;
+    show
+        CompleteParameters,
+        ExportedLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../packages/challenges_repository/test/synthetic.dart';
+import '../helpers/animated_sticker_fixture.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
@@ -156,6 +171,26 @@ class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
   }
 }
 
+/// Answers flash checks with [pending], or as given up without one, and
+/// records what it was asked to measure.
+class _FakeFlashCheckService extends FlashCheckService {
+  _FakeFlashCheckService() : super(readFrames: (_) => const Stream.empty());
+
+  final List<EditorVideo> measured = [];
+  final List<bool Function()> cancellations = [];
+  Completer<ClipFlashCheck?>? pending;
+
+  @override
+  Future<ClipFlashCheck?> check(
+    EditorVideo video, {
+    bool Function()? isCancelled,
+  }) {
+    measured.add(video);
+    cancellations.add(isCancelled ?? () => false);
+    return pending?.future ?? Future.value();
+  }
+}
+
 /// Records the drafts it is asked to publish instead of publishing them.
 class _RecordingVideoPublishNotifier extends VideoPublishNotifier {
   final List<DivineVideoDraft> published = [];
@@ -174,14 +209,17 @@ void main() {
   group('VideoEditorProvider', () {
     late ProviderContainer container;
     late _RecordingPerformanceMonitor performanceMonitor;
+    late _FakeFlashCheckService flashChecks;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       performanceMonitor = _RecordingPerformanceMonitor();
+      flashChecks = _FakeFlashCheckService();
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          flashCheckServiceProvider.overrideWithValue(flashChecks),
           performanceMonitoringServiceProvider.overrideWithValue(
             performanceMonitor,
           ),
@@ -681,6 +719,153 @@ void main() {
       });
     });
 
+    group('pickSeries', () {
+      final kitchen = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(1)}:kitchen',
+      );
+      final travel = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(1)}:travel',
+      );
+      final tagsBySeries = {
+        kitchen.coordinate: ['cooking', 'mine'],
+        travel.coordinate: ['travel'],
+      };
+      late SeriesTagsForPost readTags;
+
+      setUp(() async {
+        readTags = (series) async =>
+            tagsBySeries[series.coordinate] ?? const [];
+        container.dispose();
+        container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(
+              await SharedPreferences.getInstance(),
+            ),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+            performanceMonitoringServiceProvider.overrideWithValue(
+              performanceMonitor,
+            ),
+            seriesTagsForPostProvider.overrideWithValue(
+              (series) => readTags(series),
+            ),
+          ],
+        );
+      });
+
+      test(
+        "fills in the series' tags beside the creator's own",
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..updateMetadata(tags: {'mine'});
+
+          await notifier.pickSeries(kitchen);
+
+          expect(container.read(videoEditorProvider).seriesSelection, kitchen);
+          expect(container.read(videoEditorProvider).tags, {'mine', 'cooking'});
+          expect(
+            notifier.getActiveDraft().hashtags,
+            containsAll(['mine', 'cooking']),
+          );
+        },
+      );
+
+      test(
+        "takes the previous series' tags off when another is picked",
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..updateMetadata(tags: {'mine'});
+
+          await notifier.pickSeries(kitchen);
+          await notifier.pickSeries(travel);
+
+          expect(container.read(videoEditorProvider).tags, {'mine', 'travel'});
+
+          await notifier.pickSeries(null);
+
+          expect(container.read(videoEditorProvider).tags, {'mine'});
+        },
+      );
+
+      test(
+        'keeps a tag the creator typed after the series filled it in',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+
+          await notifier.pickSeries(kitchen);
+          expect(container.read(videoEditorProvider).tags, contains('cooking'));
+          notifier.updateMetadata(description: 'Dinner #cooking');
+          await notifier.pickSeries(travel);
+
+          expect(container.read(videoEditorProvider).tags, {
+            'cooking',
+            'travel',
+          });
+        },
+      );
+
+      test(
+        'counts caption tags as the creator’s after an untagged pick',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          await notifier.pickSeries(kitchen);
+          expect(
+            container.read(videoEditorProvider).seriesTags,
+            contains('cooking'),
+          );
+          notifier.updateMetadata(description: 'Dinner #cooking');
+
+          await notifier.pickSeries(const NewVideoSeries(name: 'Meals'));
+
+          final editor = container.read(videoEditorProvider);
+          expect(editor.tags, {'cooking'});
+          expect(editor.seriesTags, isEmpty);
+        },
+      );
+
+      test('fills in the tags a new series gives its episodes', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        await notifier.pickSeries(
+          const NewVideoSeries(name: 'Road trip', tags: ['travel']),
+        );
+
+        expect(container.read(videoEditorProvider).tags, {'travel'});
+      });
+
+      test('drops tags that arrive after another pick', () async {
+        final slowRead = Completer<List<String>>();
+        readTags = (_) => slowRead.future;
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        final picking = notifier.pickSeries(kitchen);
+        await notifier.pickSeries(null);
+        slowRead.complete(['cooking']);
+        await picking;
+
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+      });
+
+      test('drops a first read when the same series is picked again', () async {
+        final reads = [Completer<List<String>>(), Completer<List<String>>()];
+        final pending = reads.iterator;
+        readTags = (_) => (pending..moveNext()).current.future;
+        final notifier = container.read(videoEditorProvider.notifier);
+
+        final firstPick = notifier.pickSeries(kitchen);
+        await notifier.pickSeries(null);
+        final secondPick = notifier.pickSeries(kitchen);
+        reads.first.complete(['cooking']);
+        await firstPick;
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+        reads.last.complete(['cooking']);
+        await secondPick;
+        expect(container.read(videoEditorProvider).tags, {'cooking'});
+
+        await notifier.pickSeries(null);
+        expect(container.read(videoEditorProvider).tags, isEmpty);
+      });
+    });
+
     group('setDraftId', () {
       test('should set the draft ID', () {
         const id = 'test-draft-id';
@@ -948,6 +1133,160 @@ void main() {
           identical(container.read(videoEditorProvider), stateBefore),
           isTrue,
         );
+      });
+    });
+
+    group('flash check', () {
+      const flagged = ClipFlashCheck(kind: FlashKind.general);
+
+      DivineVideoClip renderedClip([ClipFlashCheck? check]) => DivineVideoClip(
+        id: 'rendered',
+        video: EditorVideo.file('/docs/rendered.mp4'),
+        duration: const Duration(seconds: 2),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+        flashCheck: check,
+      );
+
+      tearDown(() {
+        VideoEditorRenderService.renderVideoToClipOverride = null;
+      });
+
+      test('measures a finished render and keeps the result on it', () async {
+        final rendered = renderedClip();
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        VideoEditorRenderService.renderVideoToClipOverride = ({
+          required clips,
+          required editorStateHistory,
+          parameters,
+          taskId,
+        }) async => (rendered, null);
+        final pending = flashChecks.pending = Completer();
+
+        await container.read(videoEditorProvider.notifier).startRenderVideo();
+
+        expect(flashChecks.measured, [same(rendered.video)]);
+        expect(
+          container.read(videoEditorProvider).requiredContentWarnings,
+          isEmpty,
+        );
+
+        pending.complete(flagged);
+        await pumpEventQueue();
+
+        final state = container.read(videoEditorProvider);
+        expect(state.finalRenderedClip?.flashCheck, flagged);
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('measures a restored render once Post details opens it', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        final restored = renderedClip();
+        notifier.state = notifier.state.copyWith(finalRenderedClip: restored);
+
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, [same(restored.video)]);
+      });
+
+      test('leaves a render with a current check alone', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(flagged),
+        );
+
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, isEmpty);
+      });
+
+      test('measures a render once while its check runs', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(),
+        );
+        flashChecks.pending = Completer();
+
+        await notifier.startRenderVideo();
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, hasLength(1));
+      });
+
+      test('drops the result once the render is thrown away', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(),
+        );
+        final pending = flashChecks.pending = Completer();
+        await notifier.startRenderVideo();
+        expect(flashChecks.cancellations.single(), isFalse);
+
+        notifier.state = notifier.state.copyWith(clearFinalRenderedClip: true);
+        expect(flashChecks.cancellations.single(), isTrue);
+
+        pending.complete(flagged);
+        await pumpEventQueue();
+        expect(container.read(videoEditorProvider).finalRenderedClip, isNull);
+      });
+
+      test(
+        'keeps the result off a render that replaced the measured one',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          notifier.state = notifier.state.copyWith(
+            finalRenderedClip: renderedClip(),
+          );
+          final pending = flashChecks.pending = Completer();
+          await notifier.startRenderVideo();
+
+          final replacement = renderedClip();
+          notifier.state = notifier.state.copyWith(
+            finalRenderedClip: replacement,
+          );
+          pending.complete(flagged);
+          await pumpEventQueue();
+
+          final render = container.read(videoEditorProvider).finalRenderedClip;
+          expect(render?.video, same(replacement.video));
+          expect(render?.flashCheck, isNull);
+        },
+      );
+
+      test('keeps the effect warning when the check fails', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          editorEditingParameters:
+              CompleteParameters.fromMap(
+                const <String, dynamic>{},
+              ).copyWith(
+                meta: {
+                  VideoEditorConstants.effectsStateHistoryKey: [
+                    const VideoEffect.strobe().toMap(),
+                  ],
+                },
+              ),
+          finalRenderedClip: renderedClip(),
+        );
+        final pending = flashChecks.pending = Completer();
+        await notifier.startRenderVideo();
+
+        pending.completeError(PlatformException(code: 'DECODE'));
+        await pumpEventQueue();
+
+        final state = container.read(videoEditorProvider);
+        expect(state.finalRenderedClip, isNotNull);
+        expect(state.finalRenderedClip?.flashCheck, isNull);
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
       });
     });
 
@@ -1254,6 +1593,116 @@ void main() {
         expect(retried.renderFailed, isTrue);
         expect(retried.renderFailureReason, isNull);
       });
+
+      test('keeps a still fallback for the current export only', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        final renderedClip = DivineVideoClip(
+          id: 'rendered-with-still-sticker',
+          video: EditorVideo.file('/docs/rendered.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        const proof = '{"manifest":"rendered-with-still-sticker"}';
+        var renders = 0;
+        VideoEditorRenderService.renderVideoToClipOverride =
+            ({
+              required clips,
+              required editorStateHistory,
+              parameters,
+              taskId,
+            }) async {
+              if (renders++ == 0) {
+                throw const StickersUnavailableException([animatedTestSticker]);
+              }
+              return (renderedClip, proof);
+            };
+
+        await notifier.startRenderVideo();
+        expect(container.read(videoEditorProvider).unavailableStickers, [
+          animatedTestSticker,
+        ]);
+
+        await notifier.renderWithStillStickers();
+        expect(container.read(videoEditorProvider).stillStickers, {
+          animatedTestSticker.assetPath,
+        });
+        expect(
+          container.read(videoEditorProvider).finalRenderedClip,
+          renderedClip,
+        );
+        expect(notifier.getActiveDraft().finalRenderedClip, isNull);
+        expect(notifier.getActiveDraft().proofManifestJson, isNull);
+        expect(
+          notifier.getActiveDraft(isAutosave: true).finalRenderedClip,
+          isNull,
+        );
+        final publishDraft = notifier.getActiveDraft(forPublish: true);
+        expect(publishDraft.finalRenderedClip, renderedClip);
+        expect(publishDraft.proofManifestJson, proof);
+
+        notifier.updateEditorEditingParameters(CompleteParameters.fromMap({}));
+        expect(container.read(videoEditorProvider).stillStickers, isEmpty);
+      });
+
+      test(
+        'canceling a still fallback before encoding keeps it from starting',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          container
+              .read(clipManagerProvider.notifier)
+              .addClip(
+                limitClipDuration: false,
+                video: EditorVideo.file('/docs/clip.mp4'),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+                duration: const Duration(seconds: 2),
+              );
+          notifier.updateEditorEditingParameters(
+            CompleteParameters.fromMap({}).copyWith(
+              capturedLayers: [
+                ExportedLayer(
+                  layer: WidgetLayer(
+                    widget: const SizedBox(),
+                    meta: animatedTestSticker.toJson(),
+                  ),
+                  bytes: stillTestStickerBytes,
+                  logicalSize: const Size(2, 1),
+                ),
+              ],
+            ),
+          );
+          var renders = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renders++;
+                throw const StickersUnavailableException([animatedTestSticker]);
+              };
+
+          await notifier.startRenderVideo();
+          final retry = notifier.renderWithStillStickers();
+          await notifier.cancelRenderVideo();
+          await retry;
+
+          expect(renders, 1);
+          expect(container.read(videoEditorProvider).isProcessing, isFalse);
+        },
+      );
 
       test('flags renderFailed and clears isProcessing when render throws, '
           'then a retry re-renders (#6058)', () async {
@@ -1907,6 +2356,57 @@ void main() {
             reason:
                 'the rendered clip is kept — only the credential is missing',
           );
+        },
+      );
+
+      test(
+        'clears a failed trust-anchor fetch even when no rendered clip exists '
+        'yet so the replacement render fetches fresh anchors',
+        () async {
+          const pem =
+              '-----BEGIN CERTIFICATE-----\n'
+              'MIIB\n'
+              '-----END CERTIFICATE-----\n';
+          var now = DateTime.utc(2026, 12, 19, 12);
+          var requests = 0;
+          final httpClient = MockClient((_) async {
+            requests++;
+            if (requests == 1) {
+              return http.Response('unavailable', 503);
+            }
+            return http.Response(pem, 200);
+          });
+          addTearDown(httpClient.close);
+
+          final anchors = C2paTrustAnchorService(
+            httpClient: httpClient,
+            now: () => now,
+          );
+          C2paSigningService.defaultSourceVerifierOverride =
+              ClipProvenanceVerifier(trustAnchors: anchors);
+          addTearDown(
+            () => C2paSigningService.defaultSourceVerifierOverride = null,
+          );
+
+          // Initial failed anchor fetch memoizes the failure for refetchInterval.
+          expect(await anchors.load(forceRefresh: true), isNull);
+          expect(requests, 1);
+
+          // Simulate a late clip proof having cleared finalRenderedClip before
+          // the user taps Regenerate on the still-open prompt.
+          final notifier = container.read(videoEditorProvider.notifier);
+          expect(container.read(videoEditorProvider).finalRenderedClip, isNull);
+
+          await notifier.retryC2paSigning();
+
+          // Still well inside refetchInterval: without forgetting the failed
+          // memo before the clip == null fallback, this would reuse null
+          // without issuing a second request.
+          now = now.add(const Duration(seconds: 5));
+          final loaded = await anchors.load(forceRefresh: true);
+          expect(requests, 2);
+          expect(loaded?.pem, pem);
+          expect(loaded?.isFresh, isTrue);
         },
       );
     });
@@ -3167,6 +3667,132 @@ void main() {
 
       expect(container.read(videoEditorProvider).description, isEmpty);
     });
+
+    test('seeds published video metadata and requires flash check when '
+        'flashing-lights warning is present', () {
+      final video = buildVideo().copyWith(
+        contentWarningLabels: const ['flashing-lights'],
+      );
+      container
+          .read(videoEditorProvider.notifier)
+          .initFromPublishedVideo(video);
+
+      final state = container.read(videoEditorProvider);
+      expect(state.publishedVideoId, video.id);
+      expect(state.publishedVideoUrl, video.videoUrl);
+      expect(state.publishedHadFlashingLightsWarning, isTrue);
+      expect(state.requiresFlashCheckToRemoveWarning, isTrue);
+    });
+
+    test(
+      'checkPublishedVideoFlashes stores result on state and caches it',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final flashChecks = _FakeFlashCheckService()
+          ..pending = (Completer<ClipFlashCheck?>()
+            ..complete(const ClipFlashCheck(kind: FlashKind.general)));
+        final scoped = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+          ],
+        );
+        addTearDown(scoped.dispose);
+
+        final video = buildVideo().copyWith(
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final notifier = scoped.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(video);
+
+        final first = await notifier.checkPublishedVideoFlashes();
+        final second = await notifier.checkPublishedVideoFlashes();
+
+        expect(first, const ClipFlashCheck(kind: FlashKind.general));
+        expect(second, first);
+        expect(flashChecks.measured, hasLength(1));
+        expect(flashChecks.measured.single.networkUrl, video.videoUrl);
+        final state = scoped.read(videoEditorProvider);
+        expect(state.publishedFlashCheck, first);
+        expect(state.measuredContentWarnings, {ContentLabel.flashingLights});
+        expect(state.requiresFlashCheckToRemoveWarning, isFalse);
+      },
+    );
+
+    test(
+      'checkPublishedVideoFlashes discards stale result when a different '
+      'published video is loaded mid-check',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final gate = Completer<ClipFlashCheck?>();
+        final flashChecks = _FakeFlashCheckService()..pending = gate;
+        final scoped = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+          ],
+        );
+        addTearDown(scoped.dispose);
+
+        final firstVideo = buildVideo().copyWith(
+          id: 'a' * 64,
+          videoUrl: 'https://cdn.example.com/first.mp4',
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final secondVideo = buildVideo().copyWith(
+          id: 'b' * 64,
+          videoUrl: 'https://cdn.example.com/second.mp4',
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final notifier = scoped.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(firstVideo);
+
+        final checkFuture = notifier.checkPublishedVideoFlashes();
+        notifier.initFromPublishedVideo(secondVideo);
+        gate.complete(const ClipFlashCheck());
+
+        expect(await checkFuture, isNull);
+        final state = scoped.read(videoEditorProvider);
+        expect(state.publishedVideoId, secondVideo.id);
+        expect(state.publishedFlashCheck, isNull);
+        expect(state.requiresFlashCheckToRemoveWarning, isTrue);
+      },
+    );
+
+    test(
+      'checkPublishedVideoFlashes discards stale result when editor resets '
+      'mid-check',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final gate = Completer<ClipFlashCheck?>();
+        final flashChecks = _FakeFlashCheckService()..pending = gate;
+        final scoped = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
+          ],
+        );
+        addTearDown(scoped.dispose);
+
+        final video = buildVideo().copyWith(
+          contentWarningLabels: const ['flashing-lights'],
+        );
+        final notifier = scoped.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(video);
+
+        final checkFuture = notifier.checkPublishedVideoFlashes();
+        await notifier.reset();
+        gate.complete(const ClipFlashCheck(kind: FlashKind.general));
+
+        expect(await checkFuture, isNull);
+        final state = scoped.read(videoEditorProvider);
+        expect(state.publishedFlashCheck, isNull);
+        expect(state.measuredContentWarnings, isEmpty);
+      },
+    );
   });
 
   group('VideoEditorProviderState', () {
@@ -5840,6 +6466,7 @@ void main() {
       VideoEditorNotifier Function()? editor,
       VideoPublishNotifier Function()? publish,
       bool seriesEnabled = true,
+      FlashCheckService? flashChecks,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -5858,6 +6485,8 @@ void main() {
             ).overrideWithValue(false),
           if (editor != null) videoEditorProvider.overrideWith(editor),
           if (publish != null) videoPublishProvider.overrideWith(publish),
+          if (flashChecks != null)
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
         ],
       );
       addTearDown(container.dispose);
@@ -5962,51 +6591,32 @@ void main() {
     group('with a post time', () {
       final postTime = DateTime.utc(2030, 1, 1, 9);
 
-      test('refuses a new series before creating it', () async {
+      test('creates a new series for a scheduled episode', () async {
         final container = await containerFor();
         final notifier = container.read(videoEditorProvider.notifier)
           ..setSeriesSelection(requested)
           ..setScheduledAt(postTime);
-        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
 
-        await expectLater(
-          notifier.createRequestedSeries(),
-          throwsA(isA<VideoSeriesScheduledException>()),
-        );
-        expect(requests, isEmpty);
-        expect(container.read(videoEditorProvider).seriesSelection, requested);
+        final creating = notifier.createRequestedSeries();
+        creation.complete(created);
+        await creating;
+
+        expect(requests, [requested]);
+        final state = container.read(videoEditorProvider);
+        expect(state.seriesSelection, created);
+        expect(state.scheduledAt, postTime);
       });
 
-      test('refuses an existing series', () async {
-        final container = await containerFor();
-        final notifier = container.read(videoEditorProvider.notifier)
-          ..setSeriesSelection(created)
-          ..setScheduledAt(postTime);
-        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
-
-        await expectLater(
-          notifier.createRequestedSeries(),
-          throwsA(isA<VideoSeriesScheduledException>()),
-        );
-      });
-
-      test('lets a post with no series through', () async {
-        final container = await containerFor();
-        final notifier = container.read(videoEditorProvider.notifier)
-          ..setScheduledAt(postTime);
-        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
-
-        await expectLater(notifier.createRequestedSeries(), completes);
-      });
-
-      test('lets a kept series through while series are off', () async {
+      test('creates nothing for a kept series while series are off', () async {
         final container = await containerFor(seriesEnabled: false);
         final notifier = container.read(videoEditorProvider.notifier)
-          ..setSeriesSelection(created)
+          ..setSeriesSelection(requested)
           ..setScheduledAt(postTime);
-        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
 
-        await expectLater(notifier.createRequestedSeries(), completes);
+        await notifier.createRequestedSeries();
+
+        expect(requests, isEmpty);
+        expect(container.read(videoEditorProvider).seriesSelection, requested);
       });
     });
 
@@ -6073,6 +6683,43 @@ void main() {
       });
 
       expect(publish.published, isEmpty);
+    });
+
+    testWidgets('postVideo waits for a running flash check and posts its '
+        'result', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final publish = _RecordingVideoPublishNotifier();
+      const flagged = ClipFlashCheck(kind: FlashKind.red);
+
+      await tester.runAsync(() async {
+        // Made here, not in the test's fake-async zone, so completing it
+        // resumes the post that waits on it.
+        final flashChecks = _FakeFlashCheckService();
+        final pending = flashChecks.pending = Completer();
+        final container = await containerFor(
+          editor: () => _ReadyToPostEditorNotifier(requested),
+          publish: () => publish,
+          seriesEnabled: false,
+          flashChecks: flashChecks,
+        );
+        final notifier = container.read(videoEditorProvider.notifier);
+        await notifier.startRenderVideo();
+        final posting = notifier.postVideo(context);
+        await pumpEventQueue();
+
+        expect(publish.published, isEmpty);
+
+        pending.complete(flagged);
+        await posting;
+      });
+
+      final draft = publish.published.single;
+      expect(draft.finalRenderedClip?.flashCheck, flagged);
+      expect(
+        draft.effectiveContentWarnings,
+        contains(ContentLabel.flashingLights),
+      );
     });
 
     testWidgets(
@@ -6321,8 +6968,8 @@ void main() {
         () => clipsDao.referencedFilenames(any()),
       ).thenAnswer((_) async => const {});
       when(
-        () => draftsDao.isDraftFileReferenced(any()),
-      ).thenAnswer((_) async => false);
+        () => draftsDao.referencedDraftFilenames(any()),
+      ).thenAnswer((_) async => const {});
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -6584,25 +7231,25 @@ void main() {
       expect(orphan.existsSync(), isTrue);
     });
 
-    test('partial failure retains only the unprocessed path', () async {
+    test('a failed draft lookup keeps the whole batch queued', () async {
       useMockCleanupDatabase();
-      final failing = File(p.join(tempDir.path, 'failing.mp4'))
+      final first = File(p.join(tempDir.path, 'first.mp4'))
         ..writeAsBytesSync(const [0, 1, 2, 3]);
-      final deletable = File(p.join(tempDir.path, 'deletable.mp4'))
+      final second = File(p.join(tempDir.path, 'second.mp4'))
         ..writeAsBytesSync(const [0, 1, 2, 3]);
       final notifier = container.read(videoEditorProvider.notifier);
-      notifier.deferFileCleanup([failing.path, deletable.path]);
+      notifier.deferFileCleanup([first.path, second.path]);
       expect(notifier.deferredFileCleanupForTest, isNotEmpty);
       when(
-        () => draftsDao.isDraftFileReferenced('failing.mp4'),
+        () => draftsDao.referencedDraftFilenames(any()),
       ).thenThrow(StateError('database closed'));
 
       await notifier.reset(keepAutosavedDraft: true);
       await settleBackgroundWork();
 
-      expect(notifier.deferredFileCleanupForTest, {failing.path});
-      expect(failing.existsSync(), isTrue);
-      expect(deletable.existsSync(), isFalse);
+      expect(notifier.deferredFileCleanupForTest, {first.path, second.path});
+      expect(first.existsSync(), isTrue);
+      expect(second.existsSync(), isTrue);
     });
 
     test('a retained cleanup path is retried successfully', () async {

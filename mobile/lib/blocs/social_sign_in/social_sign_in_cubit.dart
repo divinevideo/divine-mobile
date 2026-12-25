@@ -5,6 +5,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -38,9 +40,11 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     required SocialSignInRepository repository,
     required AuthService authService,
     required List<SocialProvider> displayOrder,
+    required AuthAnalyticsTracker analyticsTracker,
   }) : _repository = repository,
        _authService = authService,
        _displayOrder = displayOrder,
+       _analyticsTracker = analyticsTracker,
        super(
          SocialSignInState(
            availableProviders: _offeredBy(repository, displayOrder),
@@ -74,6 +78,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final List<SocialProvider> _displayOrder;
   final SocialSignInRepository _repository;
   final AuthService _authService;
+  final AuthAnalyticsTracker _analyticsTracker;
+
+  static AuthAnalyticsMethod _methodFor(SocialProvider provider) =>
+      switch (provider) {
+        SocialProvider.google => AuthAnalyticsMethod.google,
+        SocialProvider.apple => AuthAnalyticsMethod.apple,
+      };
 
   /// Digits in the code Keycast emails.
   static const mailboxCodeLength = 6;
@@ -92,6 +103,10 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
 
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
+    _analyticsTracker.recordStarted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+    );
     emit(
       state.copyWith(
         status: SocialSignInStatus.inProgress,
@@ -103,20 +118,30 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     // other sign-in while it, the emailed code or the Keycast exchange runs
     // retires it.
     final attempt = _authService.capturePendingAuthAttempt();
-    await _guard(provider, () async {
+    var stage = AuthAnalyticsFailureStage.terms;
+    await _guard(provider, () => stage, () async {
       await _authService.acceptTerms();
       if (isClosed) return;
+      stage = AuthAnalyticsFailureStage.provider;
       final SocialSignInResult result;
       try {
         result = await _repository.signIn(
           provider,
           // Keycast may create or link an account, so neither a closed
           // screen nor a retired attempt may reach it.
-          ensureCurrent: () => _ensureCurrent(attempt),
+          ensureCurrent: () {
+            _ensureCurrent(attempt);
+            stage = AuthAnalyticsFailureStage.keycast;
+          },
         );
       } on SocialMailboxCodeRequired catch (e) {
         // A newer auth action during the request makes the code useless.
         _ensureCurrent(attempt);
+        _analyticsTracker.recordCompleted(
+          method: _methodFor(provider),
+          flow: AuthAnalyticsFlow.social,
+          outcome: AuthAnalyticsOutcome.verificationRequired,
+        );
         emitIfOpen(
           state.copyWith(
             status: SocialSignInStatus.awaitingMailboxCode,
@@ -128,6 +153,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         );
         return;
       }
+      stage = AuthAnalyticsFailureStage.sessionActivation;
       await _activate(provider, result, attempt);
     });
   }
@@ -163,7 +189,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         mailboxStep: step,
       ),
     );
-    await _guard(provider, () async {
+    var stage = AuthAnalyticsFailureStage.mailboxCode;
+    await _guard(provider, () => stage, () async {
       final SocialSignInResult result;
       try {
         result = await _repository.confirmMailboxCode(
@@ -171,10 +198,20 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
           normalized,
           ensureCurrent: () => _ensureCurrent(step.attempt),
         );
-      } on SocialSignInException catch (e) {
-        if (!_isConfirming(step)) return;
+      } on SocialSignInException catch (e, stackTrace) {
+        if (!_isConfirming(step)) {
+          _reportTokenExchangeError(e, stackTrace);
+          return;
+        }
         if (e.failure != SocialLoginFailure.invalidMailboxCode) rethrow;
         _ensureCurrent(step.attempt);
+        _analyticsTracker.recordCompleted(
+          method: _methodFor(provider),
+          flow: AuthAnalyticsFlow.social,
+          outcome: AuthAnalyticsOutcome.verificationRejected,
+          failureReason: SocialLoginFailure.invalidMailboxCode,
+          failureStage: AuthAnalyticsFailureStage.mailboxCode,
+        );
         Log.info(
           'Sign in with ${provider.name}: mailbox code rejected',
           name: 'SocialSignInCubit',
@@ -197,6 +234,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       }
       // The person left the code step while the code was checked.
       if (!_isConfirming(step)) return;
+      stage = AuthAnalyticsFailureStage.sessionActivation;
       await _activate(provider, result, step.attempt);
     });
   }
@@ -205,6 +243,14 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// including the answer to a code still being checked.
   void cancelMailboxCode() {
     if (!state.needsMailboxCode) return;
+    final provider = state.mailboxStep?.challenge.provider;
+    if (provider != null) {
+      _analyticsTracker.recordCompleted(
+        method: _methodFor(provider),
+        flow: AuthAnalyticsFlow.social,
+        outcome: AuthAnalyticsOutcome.cancelled,
+      );
+    }
     emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
   }
 
@@ -233,15 +279,27 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     // signInWithDivineOAuth reports most failures through the auth state
     // instead of throwing.
     if (!_authService.isAuthenticated) {
-      _fail(provider, SocialSignInFailureReason.failed, 'not authenticated');
+      _fail(
+        provider,
+        SocialSignInFailureReason.failed,
+        'not authenticated',
+        AuthAnalyticsFailureStage.sessionActivation,
+      );
       return;
     }
+    _analyticsTracker.recordCompleted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+      outcome: AuthAnalyticsOutcome.success,
+      newlyRegistered: result.created,
+    );
     emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
   }
 
   /// Runs one Keycast step and turns its failures into state.
   Future<void> _guard(
     SocialProvider provider,
+    AuthAnalyticsFailureStage Function() readStage,
     Future<void> Function() step,
   ) async {
     try {
@@ -256,17 +314,45 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
             name: 'SocialSignInCubit',
             category: LogCategory.auth,
           );
+          _analyticsTracker.recordCompleted(
+            method: _methodFor(provider),
+            flow: AuthAnalyticsFlow.social,
+            outcome: AuthAnalyticsOutcome.cancelled,
+          );
           emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
         case SocialIdentityFailure.unavailable:
-          _fail(provider, SocialSignInFailureReason.unavailable, e);
+          _fail(
+            provider,
+            SocialSignInFailureReason.unavailable,
+            e,
+            AuthAnalyticsFailureStage.provider,
+          );
         case SocialIdentityFailure.failed:
-          _fail(provider, SocialSignInFailureReason.failed, e);
+          _fail(
+            provider,
+            SocialSignInFailureReason.failed,
+            e,
+            AuthAnalyticsFailureStage.provider,
+          );
       }
-    } on SocialSignInException catch (e) {
-      _fail(provider, _reasonFor(e.failure), e);
+    } on SocialSignInException catch (e, stackTrace) {
+      _reportTokenExchangeError(e, stackTrace);
+      _fail(
+        provider,
+        _reasonFor(e.failure),
+        e,
+        e.duringTokenExchange
+            ? AuthAnalyticsFailureStage.tokenExchange
+            : readStage(),
+      );
     } on UserDataCleanupException catch (e, stackTrace) {
       addError(e, stackTrace);
-      _fail(provider, SocialSignInFailureReason.accountCleanupFailed, e);
+      _fail(
+        provider,
+        SocialSignInFailureReason.accountCleanupFailed,
+        e,
+        readStage(),
+      );
     } on AccountActivationRetiredException {
       // A newer sign-in, sign-out or account switch took over; it reports
       // its own outcome.
@@ -280,20 +366,52 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         stackTrace,
       );
       // A thrown string would otherwise be logged verbatim.
-      _fail(provider, SocialSignInFailureReason.failed, '${e.runtimeType}');
+      _fail(
+        provider,
+        SocialSignInFailureReason.failed,
+        '${e.runtimeType}',
+        readStage(),
+      );
     }
+  }
+
+  void _reportTokenExchangeError(
+    SocialSignInException error,
+    StackTrace stackTrace,
+  ) {
+    final cause = error.cause;
+    if (!error.duringTokenExchange || cause is! Error) return;
+
+    const context = 'SocialSignInCubit.tokenExchange';
+    final sanitized = UnexpectedSocialSignInFailure(cause.runtimeType);
+    // Preserve the crash-reporting classification and stack without sending
+    // the original exception's message, which may contain response data.
+    addError(
+      asReportableError(cause, context: context) == null
+          ? sanitized
+          : Reportable(sanitized, context: context),
+      stackTrace,
+    );
   }
 
   void _fail(
     SocialProvider provider,
     SocialSignInFailureReason reason,
     Object cause,
+    AuthAnalyticsFailureStage stage,
   ) {
     Log.warning(
       'Sign in with ${provider.name} failed: ${reason.name} '
       '(${_describe(cause)})',
       name: 'SocialSignInCubit',
       category: LogCategory.auth,
+    );
+    _analyticsTracker.recordCompleted(
+      method: _methodFor(provider),
+      flow: AuthAnalyticsFlow.social,
+      outcome: AuthAnalyticsOutcome.failure,
+      failureReason: reason,
+      failureStage: stage,
     );
     emitIfOpen(
       state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),

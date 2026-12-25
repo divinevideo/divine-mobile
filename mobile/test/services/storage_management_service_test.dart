@@ -37,6 +37,7 @@ void main() {
   group(StorageManagementService, () {
     late _MockCache videoCache;
     late _MockCache imageCache;
+    late _MockCache stickerCache;
     late _MockClipLibrary clipLibrary;
     late AppDatabase db;
     late Directory temp;
@@ -59,6 +60,7 @@ void main() {
     }) => StorageManagementService(
       videoCache: videoCache,
       imageCache: imageCache,
+      stickerCache: stickerCache,
       clipLibrary: clipLibrary,
       clipsDao: db.clipsDao,
       draftsDao: db.draftsDao,
@@ -78,6 +80,7 @@ void main() {
     setUp(() async {
       videoCache = _MockCache();
       imageCache = _MockCache();
+      stickerCache = _MockCache();
       clipLibrary = _MockClipLibrary();
       db = AppDatabase.test(NativeDatabase.memory());
       temp = Directory.systemTemp.createTempSync('storage_temp_');
@@ -88,6 +91,7 @@ void main() {
       budgetRefreshes = 0;
       when(() => videoCache.clearCache()).thenAnswer((_) async {});
       when(() => imageCache.clearCache()).thenAnswer((_) async {});
+      when(() => stickerCache.clearCache()).thenAnswer((_) async {});
       when(() => imageCache.maxCacheSizeBytes).thenReturn(256 * 1024 * 1024);
       service = buildService();
     });
@@ -159,12 +163,13 @@ void main() {
         writeFile('${temp.path}/openvine_video_cache/a.mp4', 100);
         writeFile('${caches.path}/divine_video_cache/1/2.0.3.v3.exo', 70);
         writeFile('${temp.path}/openvine_image_cache/b.jpg', 50);
+        writeFile('${temp.path}/openvine_sticker_cache/c.webp', 25);
         writeFile('${docs.path}/transition_seams/s.mp4', 30);
         writeFile('${temp.path}/merged_2.mp4', 10);
 
         final usage = await service.cacheUsage();
 
-        expect(usage.totalBytes, 260);
+        expect(usage.totalBytes, 285);
         expect(
           usage.video,
           const CacheUsageCategory(usedBytes: 100, limitBytes: 3 * 1024),
@@ -178,11 +183,12 @@ void main() {
             limitBytes: kDefaultCacheMaxSizeBytes,
           ),
         );
+        // Images and animated stickers together.
         expect(
           usage.images,
           const CacheUsageCategory(
-            usedBytes: 50,
-            limitBytes: 256 * 1024 * 1024,
+            usedBytes: 75,
+            limitBytes: 256 * 1024 * 1024 + kStickerCacheMaxSizeBytes,
           ),
         );
         expect(
@@ -331,6 +337,7 @@ void main() {
 
         verify(() => videoCache.clearCache()).called(1);
         verify(() => imageCache.clearCache()).called(1);
+        verify(() => stickerCache.clearCache()).called(1);
         expect(watermark.existsSync(), isFalse);
         expect(merged.existsSync(), isFalse);
         expect(audio.existsSync(), isFalse);
@@ -355,10 +362,16 @@ void main() {
           50,
         );
 
+        final orphanSticker = writeFile(
+          '${temp.path}/openvine_sticker_cache/leaked.webp',
+          25,
+        );
+
         await service.clearCaches();
 
         expect(orphanVideo.existsSync(), isFalse);
         expect(orphanImage.existsSync(), isFalse);
+        expect(orphanSticker.existsSync(), isFalse);
         expect(await service.cacheSizeBytes(), 0);
       });
 
@@ -410,6 +423,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -910,6 +924,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -936,6 +951,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -977,6 +993,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,
@@ -1015,6 +1032,7 @@ void main() {
         service = StorageManagementService(
           videoCache: videoCache,
           imageCache: imageCache,
+          stickerCache: stickerCache,
           clipLibrary: clipLibrary,
           clipsDao: db.clipsDao,
           draftsDao: db.draftsDao,

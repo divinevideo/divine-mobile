@@ -12,13 +12,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' hide AspectRatio;
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/avatar_failure_cache.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -26,9 +34,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _Labels extends Mock implements CommunityContentLabelRepository {}
+
+class _Filters extends Mock implements ContentFilterService {}
 
 void main() {
   setUp(AvatarFailureCache.instance.clear);
@@ -140,11 +153,14 @@ void main() {
       Widget buildSubject({
         required CuratedList curatedList,
         VoidCallback? onTap,
+        int? videoCount,
+        ThemeData? theme,
         List<Override> overrides = const [],
       }) {
         return ProviderScope(
           overrides: overrides,
           child: MaterialApp(
+            theme: theme,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
@@ -156,6 +172,7 @@ void main() {
                   child: SingleChildScrollView(
                     child: DivineListThumbnail.videos(
                       curatedList: curatedList,
+                      videoCount: videoCount,
                       onTap: onTap ?? () {},
                     ),
                   ),
@@ -165,6 +182,81 @@ void main() {
           ),
         );
       }
+
+      // The first colour of each cloud's tint, in tree order.
+      List<Color> cloudTints(WidgetTester tester) => [
+        for (final clouds in find.byType(ThumbnailColorClouds).evaluate())
+          ((tester
+                          .widget<DecoratedBox>(
+                            find
+                                .descendant(
+                                  of: find.byWidget(clouds.widget),
+                                  matching: find.byType(DecoratedBox),
+                                )
+                                .first,
+                          )
+                          .decoration
+                      as BoxDecoration)
+                  .gradient!)
+              .colors
+              .first,
+      ];
+
+      testWidgets('keeps a gallery candidate hidden until its warning check', (
+        tester,
+      ) async {
+        final video = VideoEvent(
+          id: videoIdFor(1),
+          pubkey: testPubkeyFromSeed(2),
+          createdAt: 1750000000,
+          timestamp: now,
+          content: '',
+          thumbnailUrl: 'https://example.com/preview.jpg',
+        );
+        final reply = Completer<Set<String>>();
+        final source = _Labels();
+        final filters = _Filters();
+        when(() => source.communityLabelsForVideo(video))
+            .thenAnswer((_) => reply.future);
+        when(() => filters.getPreferenceForLabels(video.contentWarningLabels))
+            .thenReturn(ContentFilterPreference.show);
+        when(() => filters.getPreference(ContentLabel.gambling))
+            .thenReturn(ContentFilterPreference.warn);
+        final labels = CommunityContentLabelService(
+          repository: source,
+          contentFilterService: filters,
+          now: tester.binding.clock.now,
+        );
+        final card = createList(videoEventIds: [video.id])
+            .copyWith(thumbnailVideos: [video]);
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: card,
+            overrides: [
+              ...getStandardTestOverrides(),
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(true),
+              communityContentLabelServiceProvider.overrideWith((_) => labels),
+              contentFilterServiceProvider.overrideWithValue(filters),
+            ],
+          ),
+        );
+
+        final thumbnail = find.byType(PassiveAuthThumbnailImage);
+        expect(thumbnail, findsNothing);
+        await tester.pump(const Duration(seconds: 4));
+        expect(thumbnail, findsNothing);
+        reply.complete(<String>{});
+        await tester.pump();
+        await tester.pump();
+        expect(thumbnail, findsOneWidget);
+
+        when(() => source.communityLabelsForVideo(video))
+            .thenAnswer((_) async => {'gambling'});
+        await tester.pump(const Duration(minutes: 5));
+        await tester.pump();
+        expect(thumbnail, findsNothing);
+      });
 
       testWidgets('renders title', (tester) async {
         await tester.pumpWidget(
@@ -355,6 +447,7 @@ void main() {
               body: SizedBox(
                 width: 177,
                 child: DivineListMedia.videos(
+                  placeholderSeed: 'test-list',
                   thumbnailUrls: const [],
                   videoCount: 3,
                   showCount: showCount,
@@ -432,8 +525,218 @@ void main() {
         // All 5 slots stay regardless of how many thumbnails arrive: 5 slot
         // clips plus the outer media-block clip, same count as the
         // no-thumbnails case above. `findsAtLeastN` on DecoratedBox could
-        // not catch a drop to 3 slots — each slot builds two of them.
+        // not catch a drop to 3 slots — each slot builds at least two of them.
         expect(find.byType(ClipRRect), findsNWidgets(6));
+      });
+
+      testWidgets('draws colour clouds for each video without a picture and '
+          'leaves the slots past the last video flat', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: [''],
+              videoEventIds: [videoIdFor(1), videoIdFor(2), videoIdFor(3)],
+            ),
+          ),
+        );
+
+        // The empty URL is how the badges tab says a video has no picture.
+        expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+        expect(find.byType(ThumbnailColorClouds), findsNWidgets(3));
+      });
+
+      testWidgets('draws colour clouds in light mode too', (tester) async {
+        // Unlike the video grid, a list fan has no BlurHash to show instead.
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(videoEventIds: [videoIdFor(1)]),
+            theme: VineTheme.lightTheme,
+          ),
+        );
+
+        expect(find.byType(ThumbnailColorClouds), findsOneWidget);
+      });
+
+      testWidgets('keeps the place of a video without a picture', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['', 'https://example.com/thumb2.jpg'],
+              videoEventIds: [videoIdFor(1), videoIdFor(2)],
+            ),
+          ),
+        );
+
+        final pictureSlot = tester.widget<Positioned>(
+          find
+              .ancestor(
+                of: find.byType(PassiveAuthThumbnailImage),
+                matching: find.byType(Positioned),
+              )
+              .first,
+        );
+        expect(
+          pictureSlot.left,
+          greaterThan(0),
+          reason: "the second video's picture belongs in the second slot",
+        );
+      });
+
+      testWidgets('draws a video picture over its colour clouds', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['https://example.com/thumb1.jpg'],
+              videoEventIds: [videoIdFor(1)],
+            ),
+          ),
+        );
+
+        final slot = find.ancestor(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byType(Stack),
+        );
+        // A Stack paints its last child on top.
+        expect(
+          tester.widget<Stack>(slot.first).children,
+          equals([
+            isA<ThumbnailColorClouds>(),
+            isA<PassiveAuthThumbnailImage>(),
+          ]),
+        );
+      });
+
+      testWidgets('keeps colour clouds under a picture past a stale video '
+          'count', (tester) async {
+        // Explore and search pass the search index's count, which can lag
+        // behind the thumbnails a list resolved.
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['https://example.com/thumb1.jpg'],
+            ),
+            videoCount: 0,
+          ),
+        );
+
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+        expect(find.byType(ThumbnailColorClouds), findsOneWidget);
+      });
+
+      testWidgets('keeps the colour clouds uncovered while a picture loads '
+          'and after it fails', (tester) async {
+        final picture = find.descendant(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byType(RawImage),
+        );
+        // The clouds sit under the picture, so anything the picture paints
+        // before it has loaded would cover them.
+        final cover = find.descendant(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byWidgetPredicate(
+            (widget) => switch (widget) {
+              ColoredBox(:final color) => color.a > 0,
+              // A gradient paints even when the box's colour is transparent.
+              DecoratedBox(
+                decoration: BoxDecoration(:final color, :final gradient),
+              ) =>
+                (color?.a ?? 0) > 0 || (gradient?.colors.isNotEmpty ?? false),
+              _ => false,
+            },
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: createList(
+              thumbnailUrls: ['https://cdn.divine.video/gone.jpg'],
+              videoEventIds: [videoIdFor(1)],
+            ),
+            overrides: getStandardTestOverrides(),
+          ),
+        );
+
+        expect(picture, findsOneWidget, reason: 'the picture is loading');
+        expect(
+          cover,
+          findsNothing,
+          reason: 'nothing may cover the colour clouds while it loads',
+        );
+
+        // The test binding answers every request with a 400. A
+        // *.divine.video picture loads through Image, which drops its
+        // RawImage on failure; other hosts go through VineCachedImage.
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+
+        final slot = find.ancestor(
+          of: find.byType(PassiveAuthThumbnailImage),
+          matching: find.byType(Stack),
+        );
+        expect(
+          find.descendant(
+            of: slot.first,
+            matching: find.byType(ThumbnailColorClouds),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          picture,
+          findsNothing,
+          reason: 'the picture must have failed, not be loading still',
+        );
+        expect(
+          cover,
+          findsNothing,
+          reason:
+              'no coloured or decorated box left by the failed picture may '
+              'cover the colour clouds',
+        );
+      });
+
+      testWidgets('gives neighbouring clouds different colours, the same on '
+          'every build', (tester) async {
+        Future<List<Color>> tints() async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            buildSubject(
+              curatedList: createList(
+                videoEventIds: [videoIdFor(1), videoIdFor(2), videoIdFor(3)],
+              ),
+            ),
+          );
+          return cloudTints(tester);
+        }
+
+        final first = await tints();
+        expect(first.toSet(), hasLength(3));
+        expect(await tints(), equals(first));
+      });
+
+      testWidgets('gives different lists different cloud colours', (
+        tester,
+      ) async {
+        Future<Color> tintOf(String listId) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpWidget(
+            buildSubject(
+              curatedList: createList(
+                id: listId,
+                videoEventIds: [videoIdFor(1)],
+              ),
+            ),
+          );
+          return cloudTints(tester).single;
+        }
+
+        expect(
+          await tintOf('list-a'),
+          isNot(equals(await tintOf('list-b'))),
+        );
       });
 
       testWidgets('announces each card as a button', (tester) async {
@@ -1317,8 +1620,8 @@ void main() {
     // found by predicate rather than by type.
     Finder skeletonizer() => find.byWidgetPredicate((w) => w is Skeletonizer);
 
-    // A flat placeholder slot clips its image; a bone has no clip. The
-    // frame itself adds one clip around the whole fan.
+    // Every slot that is not a bone clips its content. The frame
+    // itself adds one clip around the whole fan.
     Finder slotClips() => find.descendant(
       of: find.byType(DivineListThumbnail),
       matching: find.byType(ClipRRect),
@@ -1344,7 +1647,7 @@ void main() {
         isTrue,
       );
       // Three of five slots are bones; the two the list can never fill
-      // keep their flat placeholder.
+      // stay flat.
       expect(slotClips(), findsNWidgets(1 + 2));
     });
 
@@ -1369,7 +1672,7 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('keeps every slot flat once thumbnails are resolved', (
+    testWidgets('shimmers no slot once thumbnails are resolved', (
       tester,
     ) async {
       await tester.pumpWidget(

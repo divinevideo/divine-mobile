@@ -90,6 +90,30 @@ void main() {
     );
 
     blocTest<ExploreTabsCubit, ExploreTabsState>(
+      'adds Series right after Lists when series are available',
+      build: _buildCubit,
+      act: (cubit) => cubit.updateAvailability(
+        classicsAvailable: false,
+        newCreatorsAvailable: false,
+        forYouAvailable: false,
+        appsAvailable: false,
+        seriesAvailable: true,
+      ),
+      expect: () => [
+        isA<ExploreTabsState>()
+            .having((s) => s.seriesAvailable, 'seriesAvailable', isTrue)
+            .having((s) => s.tabNames, 'tabNames', const [
+              'latest',
+              'popular',
+              'categories',
+              'lists',
+              exploreSeriesTabName,
+              'badges',
+            ]),
+      ],
+    );
+
+    blocTest<ExploreTabsCubit, ExploreTabsState>(
       'does not emit when availability is unchanged',
       build: _buildCubit,
       act: (cubit) => cubit.updateAvailability(
@@ -105,14 +129,14 @@ void main() {
       test('shifts indices when an earlier optional tab appears', () {
         const withoutClassics = ExploreTabsState();
         expect(withoutClassics.indexForName('popular'), 1);
-        expect(withoutClassics.latestIndex, 0);
-        expect(withoutClassics.trendingIndex, 1);
+        expect(withoutClassics.indexForName(exploreLatestTabName), 0);
+        expect(withoutClassics.indexForName(explorePopularTabName), 1);
 
         const withClassics = ExploreTabsState(classicsAvailable: true);
         expect(withClassics.indexForName('classics'), 0);
         expect(withClassics.indexForName('popular'), 2);
-        expect(withClassics.latestIndex, 1);
-        expect(withClassics.trendingIndex, 2);
+        expect(withClassics.indexForName(exploreLatestTabName), 1);
+        expect(withClassics.indexForName(explorePopularTabName), 2);
       });
 
       test('places New right after Latest only when it is available', () {
@@ -123,7 +147,7 @@ void main() {
         const withNew = ExploreTabsState(newCreatorsAvailable: true);
         expect(withNew.indexForName(exploreLatestTabName), 0);
         expect(withNew.indexForName(exploreNewTabName), 1);
-        expect(withNew.trendingIndex, 2);
+        expect(withNew.indexForName(explorePopularTabName), 2);
       });
 
       test('defaults to the Latest tab', () {

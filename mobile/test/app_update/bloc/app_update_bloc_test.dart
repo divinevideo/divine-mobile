@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app_update_repository/app_update_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +102,25 @@ void main() {
             UpdateUrgency.urgent,
           ),
         ],
+      );
+    });
+
+    group('AppUpdateStartRequested', () {
+      blocTest<AppUpdateBloc, AppUpdateState>(
+        'starts the update once while the first start is still running',
+        build: buildBloc,
+        setUp: () {
+          when(
+            () => repository.startUpdate(),
+          ).thenAnswer((_) => Completer<void>().future);
+        },
+        act: (bloc) => bloc
+          ..add(const AppUpdateStartRequested())
+          ..add(const AppUpdateStartRequested()),
+        expect: () => <AppUpdateState>[],
+        verify: (_) {
+          verify(() => repository.startUpdate()).called(1);
+        },
       );
     });
 

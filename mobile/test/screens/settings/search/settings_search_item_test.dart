@@ -70,6 +70,62 @@ void main() {
       },
     );
 
+    test('search finds the typing indicators switch under Privacy', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final cubit = SettingsSearchCubit();
+      addTearDown(cubit.close);
+      cubit
+        ..updateEntries([
+          SettingsSearchItem.privacySettingsTypingIndicators.entry(l10n),
+          SettingsSearchItem.privacySettingsShareUsage.entry(l10n),
+        ])
+        ..search(l10n.privacySettingsTypingIndicators);
+
+      final result = cubit.state.results.single;
+      expect(
+        result.id,
+        SettingsSearchItem.privacySettingsTypingIndicators.name,
+      );
+      expect(result.title, l10n.privacySettingsTypingIndicators);
+      expect(result.breadcrumb, l10n.settingsPrivacySafetyTitle);
+      expect(
+        SettingsSearchItem.privacySettingsTypingIndicators.location,
+        contains(
+          'setting=${SettingsSearchItem.privacySettingsTypingIndicators.name}',
+        ),
+      );
+    });
+
+    test('search finds the delivery choice by either mode name', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final cubit = SettingsSearchCubit();
+      addTearDown(cubit.close);
+      cubit.updateEntries([
+        SettingsSearchItem.notificationSettingsDelivery.entry(l10n),
+        SettingsSearchItem.notificationSettingsLikes.entry(l10n),
+      ]);
+
+      for (final mode in [
+        l10n.notificationSettingsDeliveryInstant,
+        l10n.notificationSettingsDeliverySummarized,
+      ]) {
+        cubit.search(mode);
+        final result = cubit.state.results.single;
+        expect(
+          result.id,
+          SettingsSearchItem.notificationSettingsDelivery.name,
+          reason: mode,
+        );
+        expect(result.breadcrumb, l10n.settingsNotifications, reason: mode);
+      }
+      expect(
+        SettingsSearchItem.notificationSettingsDelivery.location,
+        contains(
+          'setting=${SettingsSearchItem.notificationSettingsDelivery.name}',
+        ),
+      );
+    });
+
     test('settings tiles cannot add an independent title outside the catalog', () {
       // These screens compose the primary Settings categories and their inline
       // controls. Dynamic account/content rows and deeper editors are excluded.

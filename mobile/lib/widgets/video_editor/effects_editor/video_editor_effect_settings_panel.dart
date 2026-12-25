@@ -15,10 +15,10 @@ import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_panel.dart';
 
-/// The settings of the picked effect: whether it fires on the beat, then one
-/// card per [EffectSettingGroup] of the settings [effectSettingsOf] lists for
-/// it, each only for an effect it applies to, and last which part of the sound
-/// it follows.
+/// The settings of the picked effect: whether it fires on the beat, whether
+/// its centre follows an object, then one card per [EffectSettingGroup] of
+/// the settings [effectSettingsOf] lists for it, each only for an effect it
+/// applies to, and last which part of the sound it follows.
 ///
 /// It fills the bottom bar of the effects editor, under a row with a button
 /// back to the effects picker, and scrolls on under the system navigation
@@ -40,6 +40,7 @@ class VideoEditorEffectSettingsPanel extends StatelessWidget {
           context.read<VideoEditorEffectsCubit>().setSettingsOpen(open: false),
       children: [
         if (type.supportsOnBeat) const _OnBeatTile(),
+        const _FollowsObjectTile(),
         for (final group in EffectSettingGroup.values)
           _SettingsGroup(group: group),
         if (type.canFollowSound) const _FollowSoundTile(),
@@ -99,6 +100,47 @@ class _OnBeatTile extends StatelessWidget {
           value: onBeat,
           onChanged: (value) =>
               context.read<VideoEditorEffectsCubit>().setOnBeat(onBeat: value),
+        ),
+      ),
+    );
+  }
+}
+
+/// Says the centre of the picked effect follows the object the user framed,
+/// in place of the sliders that would move it, with a button that stops it
+/// following; nothing while it follows none.
+class _FollowsObjectTile extends StatelessWidget {
+  const _FollowsObjectTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final follows = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectionCenterPath != null,
+    );
+    if (!follows) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    return VideoEditorSettingsCard(
+      child: Padding(
+        padding: const .all(16),
+        child: Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: Text(
+                l10n.videoEditorEffectFollowsFramed,
+                style: VineTheme.titleMediumFont(
+                  color: context.vineColors.primaryText,
+                ),
+              ),
+            ),
+            DivineButton(
+              label: l10n.videoEditorEffectStopFollowing,
+              type: .secondary,
+              size: .small,
+              onPressed: () =>
+                  context.read<VideoEditorEffectsCubit>().stopFollowing(),
+            ),
+          ],
         ),
       ),
     );
@@ -199,8 +241,17 @@ class _FollowSoundTile extends StatelessWidget {
   }
 }
 
+/// The settings that place an effect's centre, which a centre following an
+/// object leaves out.
+const Set<String> _centerKeys = {
+  EffectSettingKeys.centerX,
+  EffectSettingKeys.centerY,
+};
+
 /// The settings of the picked effect in [group], on one card under its
-/// title, with a button that puts them back to their defaults.
+/// title, with a button that puts them back to their defaults. While the
+/// effect's centre follows an object, the ones that would place it are left
+/// out.
 class _SettingsGroup extends StatelessWidget {
   const _SettingsGroup({required this.group});
 
@@ -225,6 +276,10 @@ class _SettingsGroup extends StatelessWidget {
     final emojiImages = context.select(
       (VideoEditorEffectsCubit c) => c.state.emojiImages,
     );
+    // While the centre follows an object, its sliders would not move it.
+    final followsObject = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectionCenterPath != null,
+    );
     if (type == null) return const SizedBox.shrink();
     final values = effectSettingValuesOf(
       type,
@@ -239,7 +294,9 @@ class _SettingsGroup extends StatelessWidget {
     );
     final settings = [
       for (final setting in effectSettingsOf(type))
-        if (setting.group == group) setting,
+        if (setting.group == group &&
+            !(followsObject && _centerKeys.contains(setting.key)))
+          setting,
     ];
     final visible = [
       for (final setting in settings)

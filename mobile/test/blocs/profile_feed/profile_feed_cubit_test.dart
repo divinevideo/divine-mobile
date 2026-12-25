@@ -13,6 +13,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
@@ -22,10 +23,12 @@ import 'package:openvine/repositories/profile_pins_repository.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/screen_load_recorder.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -38,6 +41,24 @@ class _MockContentBlocklistRepository extends Mock
 
 class _MockProfilePinsRepository extends Mock
     implements ProfilePinsRepository {}
+
+class _ExpiringPinnedVideo extends VideoEvent {
+  _ExpiringPinnedVideo(this._hasExpired)
+    : super(
+        id: 'expiring',
+        pubkey: _author,
+        createdAt: 2000,
+        content: '',
+        timestamp: DateTime.fromMillisecondsSinceEpoch(2000000),
+        videoUrl: 'https://example.com/expiring.mp4',
+        addressableDTag: 'expiring',
+      );
+
+  final bool Function() _hasExpired;
+
+  @override
+  bool get isExpired => _hasExpired();
+}
 
 /// In-memory [CacheDao] so the cubit's [CacheSync] reads/writes are isolated
 /// per test without touching disk.
@@ -91,6 +112,7 @@ VideoEvent _video(
   String? dTag,
   String? dimensions,
   int? eventKind,
+  int? signedAt,
 }) {
   return VideoEvent(
     id: id,
@@ -104,6 +126,7 @@ VideoEvent _video(
     addressableDTag: dTag,
     dimensions: dimensions,
     eventKind: eventKind,
+    eventCreatedAt: signedAt,
   );
 }
 
@@ -141,7 +164,7 @@ class _Harness {
     when(() => ves.unsubscribeFromUserVideos(any())).thenAnswer((_) async {});
     when(
       () => ves.queryHistoricalUserVideos(any(), until: any(named: 'until')),
-    ).thenAnswer((_) async {});
+    ).thenAnswer((_) async => true);
     when(() => ves.addListener(any())).thenAnswer((i) {
       onChanged = i.positionalArguments[0] as void Function();
     });
@@ -155,12 +178,13 @@ class _Harness {
     when(() => pins.fetch(any())).thenAnswer((_) async => const []);
     when(() => pins.releaseDeleted(any())).thenAnswer((_) async => null);
     when(
-      () => repo.getVideosByAddressableIds(
+      () => repo.resolveVideosByAddressableIds(
         any(),
         cacheResults: any(named: 'cacheResults'),
         includeFeedShape: false,
       ),
-    ).thenAnswer((_) async => const []);
+    ).thenAnswer((_) async => (videos: const <VideoEvent>[], complete: true));
+    when(() => repo.getPinnedVideos(any())).thenAnswer((_) async => null);
   }
 
   final repo = _MockVideosRepository();
@@ -374,15 +398,18 @@ void main() {
           ).thenAnswer((_) async => [_coordinate('portrait')]);
           // The repository applies the same preference unless asked not to.
           when(
-            () => h.repo.getVideosByAddressableIds(
+            () => h.repo.resolveVideosByAddressableIds(
               any(),
               cacheResults: true,
               includeFeedShape: any(named: 'includeFeedShape'),
             ),
           ).thenAnswer(
-            (i) async => i.namedArguments[#includeFeedShape] == false
-                ? [portrait]
-                : const <VideoEvent>[],
+            (i) async => (
+              videos: i.namedArguments[#includeFeedShape] == false
+                  ? [portrait]
+                  : const <VideoEvent>[],
+              complete: true,
+            ),
           );
         }
         final cubit = h.build();
@@ -480,6 +507,58 @@ void main() {
             skipCache: true,
           ),
         ).called(1);
+      });
+
+      test('reopen keeps an archived Vine when only camera-verified videos '
+          'show', () async {
+        SharedPreferences.setMockInitialValues({});
+        final provenance = VideoProvenanceFilterService(
+          await SharedPreferences.getInstance(),
+        );
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn('');
+        final service = VideoEventService(
+          client,
+          crashReporter: const SilentCrashReporter(),
+        )..setProvenanceFilterService(provenance);
+        addTearDown(service.dispose);
+        addTearDown(provenance.dispose);
+        when(
+          () => h.ves.filterVideoList(any(), includeFeedShape: false),
+        ).thenAnswer(
+          (i) => service.filterVideoList(
+            i.positionalArguments[0] as List<VideoEvent>,
+            includeFeedShape: false,
+          ),
+        );
+        // Only the API marks an archived Vine; its relay copy is held first.
+        final fromRelay = _video('vine', dTag: 'vine');
+        final fromApi = fromRelay.copyWith(isVerifiedArchive: true);
+        final upload = _video('upload', dTag: 'upload', createdAt: 900);
+        when(() => h.ves.authorVideos(_author)).thenReturn([fromRelay]);
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: [fromApi, upload],
+            nextOffset: null,
+            totalVideoCount: 2,
+            hasMoreContent: false,
+          ),
+        );
+        h.stubAuthorFeed(
+          _result([fromApi, upload], totalCount: 2, hasMore: false),
+        );
+
+        final before = h.build();
+        await pumpEventQueue();
+        expect(before.state.videos.map((v) => v.id), ['vine', 'upload']);
+        await before.close();
+
+        await provenance.setShowVerifiedOnly(true);
+        final reopened = h.build();
+        addTearDown(reopened.close);
+        await pumpEventQueue();
+
+        expect(reopened.state.videos.map((v) => v.id), ['vine']);
       });
 
       test('shows a stale snapshot while revalidating', () async {
@@ -630,6 +709,45 @@ void main() {
         expect(persisted, isNotNull);
         expect(persisted!.videos.map((v) => v.id), containsAll(['a', 'b']));
         expect(persisted.nextOffset, isNull);
+      });
+
+      test('Nostr-fallback loadMore adds to a restored window instead of '
+          'replacing it', () async {
+        // Saved before the API answered: relay copies and no REST cursor.
+        final fromRelay = _video('vine', createdAt: 3000, dTag: 'vine');
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: [
+              fromRelay,
+              _video('upload', createdAt: 2000, dTag: 'upload'),
+            ],
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+        );
+        h.stubAuthorFeed(
+          _result([fromRelay.copyWith(isVerifiedArchive: true)], hasMore: true),
+        );
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, isNull);
+        expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
+
+        when(() => h.ves.authorVideos(_author)).thenReturn([
+          fromRelay,
+          _video('older', dTag: 'older'),
+        ]);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos.map((v) => v.id), [
+          'vine',
+          'upload',
+          'older',
+        ]);
+        expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
       });
     });
 
@@ -876,6 +994,23 @@ void main() {
       },
     );
 
+    test('loadMore REST: a page that names its own offset as the next one ends '
+        'the list', () async {
+      final cubit = await buildReady(
+        _result([_video('a', createdAt: 3000)], nextOffset: 50, hasMore: true),
+      );
+      addTearDown(cubit.close);
+
+      h.stubAuthorFeed(
+        _result([_video('b', createdAt: 2000)], nextOffset: 50, hasMore: true),
+      );
+      cubit.add(const ProfileFeedLoadMoreRequested());
+      await pumpEventQueue();
+
+      expect(cubit.state.videos.map((v) => v.id), ['a', 'b']);
+      expect(cubit.state.hasMoreContent, isFalse);
+    });
+
     test('loadMore failure: hasLoadMoreError set, videos retained, no error '
         'string in state', () async {
       final cubit = await buildReady(
@@ -1037,6 +1172,602 @@ void main() {
       await pumpEventQueue();
 
       expect(cubit.state.videos.map((v) => v.id), ['a']);
+    });
+
+    group('relay pages', () {
+      List<VideoEvent> videos(int count, {int newest = 5000}) => [
+        for (var i = 0; i < count; i++)
+          _video('v$i', createdAt: newest - i, dTag: 'v$i'),
+      ];
+
+      /// Holds each relay page open until the returned completer finishes it.
+      Completer<bool> holdRelayPage() {
+        final page = Completer<bool>();
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) => page.future);
+        return page;
+      }
+
+      /// Opens a profile whose relays already sent [seed] and whose API has
+      /// not answered yet, then starts a relay page.
+      Future<(ProfileFeedCubit, Completer<AuthorFeedResult>)>
+      startRelayPageBeforeApi(List<VideoEvent> seed) async {
+        final api = Completer<AuthorFeedResult>();
+        when(() => h.ves.authorVideos(_author)).thenReturn(seed);
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => api.future);
+        final cubit = h.build();
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.isLoadingMore, isTrue);
+        return (cubit, api);
+      }
+
+      test('an API page that arrives meanwhile decides what comes '
+          'next', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+        relayPage.complete(true);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(50));
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        final saved = await readSnapshot();
+        expect(saved!.hasMoreContent, isTrue);
+        expect(saved.nextOffset, 50);
+      });
+
+      test('stays loading until it ends when an API page arrives '
+          'meanwhile', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(cubit.state.nextOffset, 50);
+        expect(cubit.state.isLoadingMore, isTrue);
+        relayPage.complete(true);
+        await pumpEventQueue();
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
+
+      test('an API page clears the failure of the relay page before '
+          'it', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+        relayPage.complete(false);
+        await pumpEventQueue();
+        expect(cubit.state.hasLoadMoreError, isTrue);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(cubit.state.hasLoadMoreError, isFalse);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('its read is ended once the API answers', () async {
+        var ended = false;
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) {
+          final page = Completer<bool>();
+          ReadScope.current?.onEnd(() {
+            ended = true;
+            page.complete(false);
+          });
+          return page.future;
+        });
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+        expect(ended, isFalse);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(ended, isTrue);
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('its read is ended when the profile closes', () async {
+        var ended = false;
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) {
+          final page = Completer<bool>();
+          ReadScope.current?.onEnd(() {
+            ended = true;
+            page.complete(false);
+          });
+          return page.future;
+        });
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(ended, isFalse);
+
+        await cubit.close();
+
+        expect(ended, isTrue);
+      });
+
+      test('a relay that does not answer in time is not the end of the '
+          'list', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        relayPage.complete(false);
+        await pumpEventQueue();
+
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isTrue);
+        expect((await readSnapshot())!.hasMoreContent, isTrue);
+      });
+
+      test('an unfinished page that brought older videos is not a '
+          'failure', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        when(() => h.ves.authorVideos(_author)).thenReturn(videos(20));
+        relayPage.complete(false);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(20));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('the list ends once every relay finished without an older '
+          'video', () async {
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('older videos count even when the app already held them, as after '
+          'a failed API request took them off the list', () async {
+        final everything = videos(112);
+        var received = videos(12);
+        when(() => h.ves.authorVideos(_author)).thenAnswer((_) => received);
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((i) async {
+          final until = i.namedArguments[#until] as int;
+          final ids = received.map((v) => v.id).toSet();
+          received = [
+            ...received,
+            ...everything
+                .where((v) => v.nostrCreatedAt <= until)
+                .take(50)
+                .where((v) => !ids.contains(v.id)),
+          ];
+          return true;
+        });
+        final api = Completer<AuthorFeedResult>();
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => api.future);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.length, greaterThan(12));
+
+        // What the repository returns when the API is down: the first relay
+        // videos alone.
+        api.complete(_result(videos(12), hasMore: true));
+        await pumpEventQueue();
+        expect(cubit.state.videos, hasLength(12));
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos.length, greaterThan(12));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect((await readSnapshot())!.hasMoreContent, isTrue);
+      });
+
+      test('a video posted meanwhile does not count as an older one', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        when(() => h.ves.authorVideos(_author)).thenReturn([
+          _video('posted', createdAt: 6000, dTag: 'posted'),
+          ...videos(12),
+        ]);
+        relayPage.complete(true);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(13));
+        expect(cubit.state.hasMoreContent, isFalse);
+      });
+
+      test('an old video edited recently does not move the next page past '
+          'the videos between', () async {
+        final cubit = await buildReady(
+          _result([
+            _video('new', createdAt: 5000, signedAt: 5000, dTag: 'new'),
+            _video('middle', createdAt: 4000, signedAt: 4000, dTag: 'middle'),
+            _video('edited', createdAt: 100, signedAt: 4900, dTag: 'edited'),
+          ], hasMore: true),
+        );
+        addTearDown(cubit.close);
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        verify(
+          () => h.ves.queryHistoricalUserVideos(_author, until: 4000),
+        ).called(1);
+      });
+    });
+
+    group('restoring a saved list', () {
+      List<VideoEvent> videos(int count) => [
+        for (var i = 0; i < count; i++)
+          _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
+      ];
+
+      Future<ProfileFeedCubit> reopen({
+        required ProfileVideoOffsetSnapshot saved,
+        required AuthorFeedResult head,
+      }) async {
+        await seedSnapshot(saved);
+        h.stubAuthorFeed(head);
+        final cubit = h.build();
+        await pumpEventQueue();
+        return cubit;
+      }
+
+      test('saved as finished too early goes on from where it '
+          'stopped', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(50),
+            nextOffset: 50,
+            totalVideoCount: 1524,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 1524,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('saved without an API position takes the one the API '
+          'gives', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(63),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 120,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(63));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('saved complete stays complete', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(80),
+            nextOffset: null,
+            totalVideoCount: 80,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 80,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(80));
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.nextOffset, isNull);
+      });
+
+      test('paged from the relays, it ends where the API ends', () async {
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) async => false);
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: videos(63),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+        );
+        h.stubAuthorFeedSequence([
+          _result(videos(50), totalCount: 63, nextOffset: 50, hasMore: true),
+          _result(videos(63).sublist(50), totalCount: 63, hasMore: false),
+        ]);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(63));
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('ends at once when the API lists every video on its first '
+          'page', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(12),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+          head: _result(videos(12), totalCount: 12, hasMore: false),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(12));
+        expect(cubit.state.hasMoreContent, isFalse);
+      });
+
+      test('keeps paging from the relays while the API is down', () async {
+        // The repository serves the relay videos alone, with no position.
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(50),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+          head: _result(videos(5), hasMore: false),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, isNull);
+      });
+    });
+
+    group('a page of the list as it was before a refresh', () {
+      late List<VideoEvent> everything;
+
+      setUp(() {
+        everything = [
+          for (var i = 0; i < 400; i++)
+            _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
+        ];
+      });
+
+      AuthorFeedResult page(int offset) => _result(
+        everything.skip(offset).take(50).toList(),
+        totalCount: 400,
+        nextOffset: offset + 50 < 400 ? offset + 50 : null,
+        hasMore: offset + 50 < 400,
+      );
+
+      /// Serves [page]s, holding the first one at [heldOffset] until completed.
+      Completer<AuthorFeedResult> holdPageAt(int heldOffset) {
+        final held = Completer<AuthorFeedResult>();
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((i) async {
+          final offset = i.namedArguments[#offset] as int? ?? 0;
+          return offset == heldOffset && !held.isCompleted
+              ? held.future
+              : page(offset);
+        });
+        return held;
+      }
+
+      Future<ProfileFeedCubit> refreshWhileLoadingPageAt100() async {
+        final cubit = h.build();
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 100);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedVideoUpdated());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 50);
+        return cubit;
+      }
+
+      test('leaves no gap in the refreshed list', () async {
+        final held = holdPageAt(100);
+        final cubit = await refreshWhileLoadingPageAt100();
+        addTearDown(cubit.close);
+
+        held.complete(page(100));
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, everything.take(50));
+        expect(cubit.state.nextOffset, 50);
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
+
+      test('leaves no gap when it was filling the first page', () async {
+        // So few videos show that the first page is filled from later ones.
+        when(
+          () => h.ves.filterVideoList(any(), includeFeedShape: false),
+        ).thenAnswer(
+          (i) => (i.positionalArguments[0] as List<VideoEvent>)
+              .where((v) => (5000 - v.createdAt) % 10 == 0)
+              .toList(),
+        );
+        final held = holdPageAt(100);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 100);
+        cubit.add(const ProfileFeedVideoUpdated());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 50);
+
+        held.complete(page(100));
+        await pumpEventQueue(times: 200);
+
+        expect(cubit.state.videos.take(20).map((v) => v.id), [
+          for (var i = 0; i < 200; i += 10) 'v$i',
+        ]);
+      });
+
+      group('when both go on at the same offset', () {
+        /// Refreshes after a new video moved each older one on by a place, and
+        /// answers with [stalePage] only then.
+        Future<void> refreshBefore(
+          ProfileFeedCubit cubit,
+          Completer<AuthorFeedResult> held,
+          AuthorFeedResult stalePage,
+        ) async {
+          everything.insert(0, _video('new', createdAt: 5007, dTag: 'new'));
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(cubit.state.videos.first.id, 'new');
+          expect(cubit.state.nextOffset, 50);
+          held.complete(stalePage);
+          await pumpEventQueue(times: 200);
+        }
+
+        test('leaves no gap in the refreshed list', () async {
+          final held = holdPageAt(50);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          await refreshBefore(cubit, held, page(50));
+          expect(cubit.state.isLoadingMore, isFalse);
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, everything.take(100));
+        });
+
+        test('leaves no gap when it was filling the first page', () async {
+          // So few videos show that the first page is filled from later ones.
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => (5000 - v.createdAt) % 7 == 0)
+                .toList(),
+          );
+          final held = holdPageAt(50);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+
+          await refreshBefore(cubit, held, page(50));
+
+          expect(cubit.state.videos.take(20).map((v) => v.id), [
+            'new',
+            for (var i = 0; i < 133; i += 7) 'v$i',
+          ]);
+        });
+      });
+
+      test('does not end the refreshed list when it is empty', () async {
+        final held = holdPageAt(100);
+        final cubit = await refreshWhileLoadingPageAt100();
+        addTearDown(cubit.close);
+
+        held.complete(_result(const [], totalCount: 400, hasMore: false));
+        await pumpEventQueue();
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
     });
 
     test(
@@ -1574,14 +2305,14 @@ void main() {
           () => h.pins.fetch(_author),
         ).thenAnswer((_) async => [_coordinate('old')]);
         when(
-          () => h.repo.getVideosByAddressableIds(
+          () => h.repo.resolveVideosByAddressableIds(
             [
               _coordinate('old'),
             ],
             cacheResults: true,
             includeFeedShape: false,
           ),
-        ).thenAnswer((_) async => [old]);
+        ).thenAnswer((_) async => (videos: [old], complete: true));
         h.stubAuthorFeed(
           _result([
             _video('a', createdAt: 3000, dTag: 'a'),
@@ -1625,7 +2356,7 @@ void main() {
         ]);
         expect(cubit.state.unavailablePinnedCoordinates, [_coordinate('gone')]);
         verify(
-          () => h.repo.getVideosByAddressableIds(
+          () => h.repo.resolveVideosByAddressableIds(
             [
               _coordinate('gone'),
             ],
@@ -1673,14 +2404,14 @@ void main() {
           () => h.pins.fetch(_author),
         ).thenAnswer((_) async => [_coordinate('gone')]);
         when(
-          () => h.repo.getVideosByAddressableIds(
+          () => h.repo.resolveVideosByAddressableIds(
             [
               _coordinate('gone'),
             ],
             cacheResults: true,
             includeFeedShape: false,
           ),
-        ).thenAnswer((_) async => [stale]);
+        ).thenAnswer((_) async => (videos: [stale], complete: true));
         when(
           () => h.pins.releaseDeleted([_coordinate('gone')]),
         ).thenAnswer((_) async => const []);
@@ -1718,6 +2449,904 @@ void main() {
         ).called(1);
         expect(cubit.state.pinnedCoordinates, [_coordinate('gone')]);
         expect(cubit.state.videos.map((v) => v.id), ['a']);
+      });
+
+      group('pinned videos from the API', () {
+        final old = _video('old', createdAt: 10, dTag: 'old');
+        final feed = _result([
+          _video('a', createdAt: 3000, dTag: 'a'),
+        ], hasMore: false);
+
+        void stubApi(
+          List<({List<String> coordinates, List<VideoEvent> videos})?> answers,
+        ) {
+          var call = 0;
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) async => answers[call++]);
+        }
+
+        /// Leaves the relays' answer about the pinned videos to the test.
+        Completer<({List<VideoEvent> videos, bool complete})>
+        stubPendingRelayLookup() {
+          final lookup =
+              Completer<({List<VideoEvent> videos, bool complete})>();
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          return lookup;
+        }
+
+        /// Stands in for turning on "Only show camera-verified videos".
+        Future<void> showOnlyCameraVerified(ProfileFeedCubit cubit) async {
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => v.isVerifiedArchive)
+                .toList(),
+          );
+          cubit.add(const ProfileFeedFiltersChanged());
+          await pumpEventQueue();
+        }
+
+        test('show at once while the relays have not answered', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final relayList = Completer<List<String>?>();
+          when(() => h.pins.fetch(_author)).thenAnswer((_) => relayList.future);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          // Nobody has read the list yet, so the check is not finished.
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+          verifyNever(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+              includeFeedShape: false,
+            ),
+          );
+        });
+
+        test('give way to the list the relays send', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final relayList = Completer<List<String>?>();
+          when(() => h.pins.fetch(_author)).thenAnswer((_) => relayList.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+
+          relayList.complete([_coordinate('a')]);
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('a')]);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('do not replace a list the relays already sent', () async {
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('do not replace a cached list', () async {
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => [_coordinate('a')]);
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) => Completer<List<String>?>().future);
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('a')]);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+        });
+
+        test('fill a pin the relays have not resolved', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer(
+            (_) async => (videos: const <VideoEvent>[], complete: false),
+          );
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('keep the archive mark when the relays answer after the '
+            'API', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ),
+          ]);
+          final fromRelays = stubPendingRelayLookup();
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+
+          fromRelays.complete((
+            videos: [old.copyWith(altText: 'only in the relay copy')],
+            complete: true,
+          ));
+          await pumpEventQueue();
+          await showOnlyCameraVerified(cubit);
+
+          expect(cubit.state.videos.map((v) => v.id), ['old']);
+          expect(cubit.state.videos.single.altText, 'only in the relay copy');
+        });
+
+        test(
+          'keep the archive mark next to a relay copy in the list',
+          () async {
+            await seedSnapshot(
+              ProfileVideoOffsetSnapshot(
+                videos: [...feed.videos, old],
+                nextOffset: null,
+                totalVideoCount: null,
+                hasMoreContent: false,
+              ),
+            );
+            when(
+              () => h.pins.fetch(_author),
+            ).thenAnswer((_) async => [_coordinate('old')]);
+            final apiAnswer =
+                Completer<
+                  ({List<String> coordinates, List<VideoEvent> videos})?
+                >();
+            when(
+              () => h.repo.getPinnedVideos(_author),
+            ).thenAnswer((_) => apiAnswer.future);
+            final cubit = await buildReady(feed);
+            addTearDown(cubit.close);
+            expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+            expect(cubit.state.videos.first.isVerifiedArchive, isFalse);
+
+            apiAnswer.complete((
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ));
+            await pumpEventQueue();
+            expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
+
+            // The refreshed page no longer has the pinned video.
+            cubit.add(const ProfileFeedRefreshRequested());
+            await pumpEventQueue();
+            await showOnlyCameraVerified(cubit);
+
+            expect(cubit.state.videos.map((v) => v.id), ['old']);
+          },
+        );
+
+        test('lose the archive mark when the API takes it back', () async {
+          // The second pin has no video, so a refresh asks the API again.
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('gone')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ),
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          await showOnlyCameraVerified(cubit);
+          expect(cubit.state.videos.map((v) => v.id), ['old']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, isEmpty);
+        });
+
+        test('lose a content warning that an edit removed', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [
+                old.copyWith(contentWarningLabels: ['nudity']),
+              ],
+            ),
+          ]);
+          final fromRelays = stubPendingRelayLookup();
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.videos.first.contentWarningLabels, ['nudity']);
+
+          final edit = _video(
+            'old-v2',
+            createdAt: 10,
+            dTag: 'old',
+          ).copyWith(eventCreatedAt: 20);
+          fromRelays.complete((videos: [edit], complete: true));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.first.id, 'old-v2');
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
+        });
+
+        test('lose a removed content warning on a refresh', () async {
+          // Merging an edit into the list can leave the old warning on it.
+          await seedSnapshot(
+            ProfileVideoOffsetSnapshot(
+              videos: [
+                ...feed.videos,
+                old.copyWith(contentWarningLabels: ['nudity']),
+              ],
+              nextOffset: null,
+              totalVideoCount: null,
+              hasMoreContent: false,
+            ),
+          );
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          h.stubAuthorFeedSequence([
+            feed,
+            _result([...feed.videos, old], hasMore: false),
+            feed,
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.videos.first.contentWarningLabels, ['nudity']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
+
+          // The next page no longer has the pinned video.
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
+        });
+
+        test('clear a pin an earlier check reported unavailable', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            null,
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+          ]);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+        });
+
+        test('leave the pins to the relays when the request fails', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenThrow(StateError('unexpected'));
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) async => (videos: [old], complete: true));
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('stand in only until a retry signal reads the list when the '
+            'relays could not', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+            null,
+          ]);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('a')]);
+          h.retryTriggers.add(null);
+          await pumpEventQueue();
+
+          verify(() => h.pins.fetch(_author)).called(2);
+          expect(cubit.state.pinnedCoordinates, [
+            _coordinate('old'),
+            _coordinate('a'),
+          ]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('do not replace an empty list the relays sent when a failed '
+            'feed is retried', () async {
+          h.stubAuthorFeedThrows(Exception('unreachable'));
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.status, ProfileFeedStatus.failure);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          h.stubAuthorFeed(feed);
+          cubit.add(const ProfileFeedRetryRequested());
+          await pumpEventQueue();
+
+          // Once on the cold load, once on the retry.
+          verify(() => h.repo.getPinnedVideos(_author)).called(2);
+          expect(cubit.state.pinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('ignore a coordinate of another author', () async {
+          final foreign = _coordinate('theirs', pubkey: testPubkeyFromSeed(7));
+          stubApi([
+            (coordinates: [foreign, _coordinate('old')], videos: [old]),
+          ]);
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) => Completer<List<String>?>().future);
+
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          verifyNever(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(that: contains(foreign)),
+              cacheResults: any(named: 'cacheResults'),
+              includeFeedShape: false,
+            ),
+          );
+        });
+
+        test('keep a newer revision when an older one comes from the relays '
+            'later', () async {
+          // An edit keeps its published_at, so only the signed timestamp
+          // tells the revisions apart.
+          final newer = _video(
+            'old-v2',
+            createdAt: 10,
+            dTag: 'old',
+          ).copyWith(eventCreatedAt: 20);
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          final lookup =
+              Completer<({List<VideoEvent> videos, bool complete})>();
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old')],
+            videos: [newer],
+          ));
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old-v2', 'a']);
+
+          lookup.complete((videos: [old], complete: true));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.map((v) => v.id), ['old-v2', 'a']);
+        });
+
+        test('clear a pin whose video arrives while a release is in '
+            'flight', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('gone')]);
+          final release = Completer<List<String>?>();
+          when(
+            () => h.pins.releaseDeleted(any()),
+          ).thenAnswer((_) => release.future);
+          final apiAnswer =
+              Completer<
+                ({List<String> coordinates, List<VideoEvent> videos})?
+              >();
+          when(
+            () => h.repo.getPinnedVideos(_author),
+          ).thenAnswer((_) => apiAnswer.future);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+            _coordinate('gone'),
+          ]);
+
+          apiAnswer.complete((
+            coordinates: [_coordinate('old'), _coordinate('gone')],
+            videos: [old],
+          ));
+          await pumpEventQueue();
+          release.complete([_coordinate('old')]);
+          await pumpEventQueue();
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+        });
+
+        test(
+          'look up a pin the release brought back from the relays',
+          () async {
+            final b = _video('b', createdAt: 10, dTag: 'b');
+            when(
+              () => h.pins.fetch(_author),
+            ).thenAnswer((_) async => [_coordinate('gone')]);
+            when(
+              () => h.pins.releaseDeleted([_coordinate('gone')]),
+            ).thenAnswer((_) async => [_coordinate('b')]);
+            when(
+              () => h.repo.resolveVideosByAddressableIds(
+                [_coordinate('b')],
+                cacheResults: true,
+                includeFeedShape: false,
+              ),
+            ).thenAnswer((_) async => (videos: [b], complete: true));
+
+            final cubit = await buildReady(feed);
+            addTearDown(cubit.close);
+
+            expect(cubit.state.pinnedCoordinates, [_coordinate('b')]);
+            expect(cubit.state.videos.map((v) => v.id), ['b', 'a']);
+            expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+            expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          },
+        );
+
+        test('count a cached list matching the one from the API as read on a '
+            'pins reload', () async {
+          stubApi([
+            (coordinates: [_coordinate('old')], videos: const <VideoEvent>[]),
+          ]);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.pinnedCoordinates, [_coordinate('old')]);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+          // The recovery page read the same list from the relays.
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.unavailablePinnedCoordinates, [
+            _coordinate('old'),
+          ]);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+      });
+
+      group('a pin check that did not reach every relay', () {
+        final slow = _video('slow', createdAt: 10, dTag: 'slow');
+        const notFound = (videos: <VideoEvent>[], complete: false);
+        final found = (videos: [slow], complete: true);
+
+        void stubLookups(
+          List<({List<VideoEvent> videos, bool complete})> answers,
+        ) {
+          var call = 0;
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) async => answers[call++]);
+        }
+
+        setUp(() {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('slow')]);
+        });
+
+        test('does not report the pin unavailable', () async {
+          stubLookups([notFound]);
+
+          final cubit = await buildReady(
+            _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+          );
+          addTearDown(cubit.close);
+
+          expect(cubit.state.pinnedCoordinates, [_coordinate('slow')]);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+        });
+
+        test('checks again on a retry signal and shows the pin once it '
+            'resolves', () async {
+          stubLookups([notFound, found]);
+          final cubit = await buildReady(
+            _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+          );
+          addTearDown(cubit.close);
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+
+          // A relay connects, the network comes back, or the app resumes.
+          h.retryTriggers.add(null);
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.map((v) => v.id), ['slow', 'a']);
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test(
+          'keeps a pin an earlier complete check confirmed missing',
+          () async {
+            stubLookups([
+              (videos: const <VideoEvent>[], complete: true),
+              notFound,
+            ]);
+            final cubit = await buildReady(
+              _result([
+                _video('a', createdAt: 3000, dTag: 'a'),
+              ], hasMore: false),
+            );
+            addTearDown(cubit.close);
+            expect(cubit.state.unavailablePinnedCoordinates, [
+              _coordinate('slow'),
+            ]);
+
+            // Pulling to refresh asks after the missing pin again.
+            cubit.add(const ProfileFeedRefreshRequested());
+            await pumpEventQueue();
+
+            verify(
+              () => h.repo.resolveVideosByAddressableIds(
+                any(),
+                cacheResults: true,
+                includeFeedShape: false,
+              ),
+            ).called(2);
+            expect(cubit.state.unavailablePinnedCoordinates, [
+              _coordinate('slow'),
+            ]);
+            expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          },
+        );
+
+        test('reports the check incomplete when the lookup fails', () async {
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenThrow(Exception('relay'));
+
+          final cubit = await buildReady(
+            _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+          );
+          addTearDown(cubit.close);
+
+          expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+        });
+      });
+
+      test('a refresh that drops a pinned video from the loaded window keeps '
+          'it showing instead of reporting it unavailable', () async {
+        final x = _video('x', createdAt: 2000, dTag: 'x');
+        final a = _video('a', createdAt: 3000, dTag: 'a');
+        when(
+          () => h.pins.fetch(_author),
+        ).thenAnswer((_) async => [_coordinate('x'), _coordinate('slow')]);
+        final refreshPage = Completer<AuthorFeedResult>();
+        var feedCalls = 0;
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer(
+          (_) => feedCalls++ == 0
+              ? Future<AuthorFeedResult>.value(_result([a, x], hasMore: false))
+              : refreshPage.future,
+        );
+        final asked = <List<String>>[];
+        final recheck = Completer<({List<VideoEvent> videos, bool complete})>();
+        when(
+          () => h.repo.resolveVideosByAddressableIds(
+            any(),
+            cacheResults: true,
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((i) {
+          asked.add(List.of(i.positionalArguments[0] as List<String>));
+          return asked.length == 1
+              ? Future<({List<VideoEvent> videos, bool complete})>.value((
+                  videos: const <VideoEvent>[],
+                  complete: false,
+                ))
+              : recheck.future;
+        });
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+        // The recheck looks up `slow` only, because `x` is in the window,
+        // while the refreshed page that lands meanwhile no longer holds `x`.
+        cubit.add(const ProfileFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(asked.last, [_coordinate('slow')]);
+        refreshPage.complete(_result([a], hasMore: false));
+        await pumpEventQueue();
+        recheck.complete((videos: const <VideoEvent>[], complete: true));
+        await pumpEventQueue();
+
+        expect(cubit.state.unavailablePinnedCoordinates, [_coordinate('slow')]);
+        expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+      });
+
+      test(
+        'a refresh that drops an edited pin keeps the latest revision',
+        () async {
+          final original = _video('x', createdAt: 2000, dTag: 'x');
+          final edited = original.copyWith(id: 'x-v2', eventCreatedAt: 2500);
+          final a = _video('a', createdAt: 3000, dTag: 'a');
+          final pins = [_coordinate('x')];
+          when(() => h.pins.readCached(_author)).thenAnswer((_) async => pins);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+          h.stubAuthorFeedSequence([
+            _result([a, original], hasMore: false),
+            _result([a, edited], hasMore: false),
+            _result([a], hasMore: false),
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+          expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+        },
+      );
+
+      test('a refresh drops a held pin once the video expires', () async {
+        var hasExpired = false;
+        final expiring = _ExpiringPinnedVideo(() => hasExpired);
+        final a = _video('a', createdAt: 3000, dTag: 'a');
+        final pins = [_coordinate('expiring')];
+        when(() => h.pins.readCached(_author)).thenAnswer((_) async => pins);
+        when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+        h.stubAuthorFeedSequence([
+          _result([a, expiring], hasMore: false),
+          _result([a], hasMore: false),
+          _result([a], hasMore: false),
+        ]);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['expiring', 'a']);
+
+        cubit.add(const ProfileFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['expiring', 'a']);
+
+        hasExpired = true;
+        cubit.add(const ProfileFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['a']);
+      });
+
+      test(
+        'reloading a removed then restored pin looks up its new revision',
+        () async {
+          final original = _video('x', createdAt: 2000, dTag: 'x');
+          final edited = original.copyWith(id: 'x-v2', eventCreatedAt: 2500);
+          final a = _video('a', createdAt: 3000, dTag: 'a');
+          final pins = [_coordinate('x')];
+          var cachedPins = pins;
+          when(
+            () => h.pins.readCached(_author),
+          ).thenAnswer((_) async => cachedPins);
+          when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+          h.stubAuthorFeedSequence([
+            _result([a, original], hasMore: false),
+            _result([a], hasMore: false),
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x', 'a']);
+
+          cachedPins = [];
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['a']);
+
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              pins,
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) async => (videos: [edited], complete: true));
+          cachedPins = pins;
+          cubit.add(const ProfileFeedPinsReloadRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
+        },
+      );
+
+      test('the pin check stays pending until the lookup answers', () async {
+        final lookup = Completer<({List<VideoEvent> videos, bool complete})>();
+        when(
+          () => h.pins.fetch(_author),
+        ).thenAnswer((_) async => [_coordinate('gone')]);
+        when(
+          () => h.repo.resolveVideosByAddressableIds(
+            any(),
+            cacheResults: true,
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) => lookup.future);
+
+        final cubit = await buildReady(
+          _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+        );
+        addTearDown(cubit.close);
+        expect(cubit.state.status, ProfileFeedStatus.ready);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.pending);
+
+        lookup.complete((videos: const <VideoEvent>[], complete: true));
+        await pumpEventQueue();
+
+        expect(cubit.state.unavailablePinnedCoordinates, [_coordinate('gone')]);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+      });
+
+      test('a retry signal leaves a completely checked pin alone', () async {
+        when(
+          () => h.pins.fetch(_author),
+        ).thenAnswer((_) async => [_coordinate('gone')]);
+        final cubit = await buildReady(
+          _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+        );
+        addTearDown(cubit.close);
+        expect(cubit.state.unavailablePinnedCoordinates, [_coordinate('gone')]);
+        clearInteractions(h.repo);
+
+        h.retryTriggers.add(null);
+        await pumpEventQueue();
+
+        verifyNever(
+          () => h.repo.resolveVideosByAddressableIds(
+            any(),
+            cacheResults: any(named: 'cacheResults'),
+            includeFeedShape: false,
+          ),
+        );
+      });
+
+      test('an unreadable pin list leaves the check incomplete until a retry '
+          'reads it', () async {
+        when(() => h.pins.fetch(_author)).thenAnswer((_) async => null);
+        final cubit = await buildReady(
+          _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: false),
+        );
+        addTearDown(cubit.close);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.incomplete);
+
+        when(() => h.pins.fetch(_author)).thenAnswer((_) async => const []);
+        h.retryTriggers.add(null);
+        await pumpEventQueue();
+
+        expect(cubit.state.pinnedCoordinates, isEmpty);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
       });
 
       test('pins survive every re-derivation: filter change, relay '
@@ -1764,12 +3393,12 @@ void main() {
           () => h.pins.fetch(_author),
         ).thenAnswer((_) async => [_coordinate('old')]);
         when(
-          () => h.repo.getVideosByAddressableIds(
+          () => h.repo.resolveVideosByAddressableIds(
             any(),
             cacheResults: true,
             includeFeedShape: false,
           ),
-        ).thenAnswer((_) async => [old]);
+        ).thenAnswer((_) async => (videos: [old], complete: true));
         final cubit = await buildReady(
           _result([_video('a', createdAt: 3000, dTag: 'a')], hasMore: true),
         );
@@ -1853,14 +3482,19 @@ void main() {
           () => h.pins.fetch(_author),
         ).thenAnswer((_) async => [_coordinate('old')]);
         when(
-          () => h.repo.getVideosByAddressableIds(
+          () => h.repo.resolveVideosByAddressableIds(
             [
               _coordinate('old'),
             ],
             cacheResults: true,
             includeFeedShape: false,
           ),
-        ).thenAnswer((_) async => [if (resolveCount++ == 0) oldV1 else oldV2]);
+        ).thenAnswer(
+          (_) async => (
+            videos: [if (resolveCount++ == 0) oldV1 else oldV2],
+            complete: true,
+          ),
+        );
         when(
           () => h.pins.unpin(_coordinate('old')),
         ).thenAnswer((_) async => const ProfilePinMutation.succeeded([]));
@@ -1957,6 +3591,43 @@ void main() {
         expect(cubit.state.pinnedCoordinates, [_coordinate('b')]);
         expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
         verifyNever(() => h.pins.unpin(any()));
+      });
+
+      test('a pins reload checks again a pin the recovery page may have '
+          'found', () async {
+        final old = _video('old', createdAt: 10, dTag: 'old');
+        var call = 0;
+        when(
+          () => h.pins.fetch(_author),
+        ).thenAnswer((_) async => [_coordinate('old'), _coordinate('b')]);
+        when(
+          () => h.repo.resolveVideosByAddressableIds(
+            any(),
+            cacheResults: true,
+            includeFeedShape: false,
+          ),
+        ).thenAnswer(
+          (_) async => (
+            videos: [if (call++ > 0) old],
+            complete: true,
+          ),
+        );
+        final cubit = await buildReady(
+          _result([_video('b', dTag: 'b')], hasMore: false),
+        );
+        addTearDown(cubit.close);
+        expect(cubit.state.unavailablePinnedCoordinates, [_coordinate('old')]);
+
+        // The recovery page found it and cached it; the list is unchanged.
+        when(
+          () => h.pins.readCached(_author),
+        ).thenAnswer((_) async => [_coordinate('old'), _coordinate('b')]);
+        cubit.add(const ProfileFeedPinsReloadRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos.map((v) => v.id), ['old', 'b']);
+        expect(cubit.state.unavailablePinnedCoordinates, isEmpty);
+        expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
       });
 
       test(
@@ -2521,6 +4192,38 @@ void main() {
 
         expect(recorder.results, [SurfaceLoadResult.dismissed]);
       });
+    });
+  });
+
+  group('ProfileFeedState.newestVideos', () {
+    VideoEvent posted(int createdAt) => VideoEvent(
+      id: '$createdAt',
+      pubkey: testPubkeyFromSeed(1),
+      createdAt: createdAt,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
+    );
+
+    test('puts a pinned old video back in its place by date', () {
+      final state = ProfileFeedState(
+        videos: [posted(100), posted(400), posted(300), posted(200)],
+        pinnedCoordinates: const ['34236:author:oldest'],
+      );
+
+      expect(
+        state.newestVideos(3).map((video) => video.createdAt),
+        equals([400, 300, 200]),
+      );
+      expect(state.videos.first.createdAt, equals(100));
+    });
+
+    test("keeps the feed's order when nothing is pinned", () {
+      final state = ProfileFeedState(videos: [posted(300), posted(400)]);
+
+      expect(
+        state.newestVideos(6).map((video) => video.createdAt),
+        equals([300, 400]),
+      );
     });
   });
 

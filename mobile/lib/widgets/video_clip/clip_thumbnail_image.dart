@@ -45,9 +45,8 @@ class ClipThumbnailImage extends StatelessWidget {
   final bool gaplessPlayback;
   final bool excludeFromSemantics;
 
-  /// Rendered when the file is missing or undecodable. Defaults to a
-  /// neutral card-background tile with a film-slate icon (same fallback
-  /// the drafts list uses for a clip with no thumbnail).
+  /// Rendered when the file is missing or undecodable. Defaults to
+  /// [MissingClipThumbnail].
   final Widget? placeholder;
 
   /// Wraps the decoded image, e.g. to fade it in once the first frame

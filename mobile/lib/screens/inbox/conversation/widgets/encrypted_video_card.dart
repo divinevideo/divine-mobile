@@ -57,7 +57,6 @@ class EncryptedVideoCard extends StatefulWidget {
   const EncryptedVideoCard({
     required this.fileMetadata,
     required this.isSent,
-    this.isClip = false,
     this.framePath,
     this.hold,
     this.frameBlurhash,
@@ -71,11 +70,6 @@ class EncryptedVideoCard extends StatefulWidget {
 
   /// Whether the enclosing bubble is the current user's own message.
   final bool isSent;
-
-  /// Whether the sender shared this as a raw clip from their library rather
-  /// than a finished video. Labels the card so the recipient knows it can go
-  /// into their clips.
-  final bool isClip;
 
   /// Path of the frame this device read from the video it keeps, shown in
   /// place of the blurhash. Null until the video is kept and read.
@@ -121,21 +115,9 @@ class _EncryptedVideoCardState extends State<EncryptedVideoCard> {
       DmVideoHold.blurred => context.l10n.dmVideoCardTapToWatch,
       DmVideoHold.markedSensitive => context.l10n.dmVideoCardMarkedSensitive,
     };
-    final preview = framePath == null && blurhash == null
+    final card = framePath == null && blurhash == null
         ? _EncryptedVideoPlaceholderCard(hint: hint)
         : _PreviewSurface(blurhash: blurhash, framePath: framePath, hint: hint);
-    final card = widget.isClip
-        ? Stack(
-            children: [
-              preview,
-              const PositionedDirectional(
-                top: 12,
-                start: 12,
-                child: _ClipBadge(),
-              ),
-            ],
-          )
-        : preview;
 
     final onTap = widget.onTap;
     if (onTap == null) return card;
@@ -250,6 +232,16 @@ class _Blurhash extends StatelessWidget {
   }
 }
 
+/// The image of a kept frame at [path] as a card decodes it, so a frame
+/// decoded ahead of its card shows from the card's first frame.
+ImageProvider encryptedVideoFrameImage(BuildContext context, String path) =>
+    ResizeImage.resizeIfNeeded(
+      (encryptedVideoCardWidth * MediaQuery.devicePixelRatioOf(context))
+          .round(),
+      null,
+      FileImage(File(path)),
+    );
+
 /// The frame this device kept, decoded at the card's size. Draws nothing
 /// until it decodes, or when the file is gone (the system can clear the cache
 /// it lives in), so the layer under it shows.
@@ -260,12 +252,9 @@ class _KeptFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Image.file(
-      File(path),
+    return Image(
+      image: encryptedVideoFrameImage(context, path),
       fit: BoxFit.cover,
-      cacheWidth:
-          (encryptedVideoCardWidth * MediaQuery.devicePixelRatioOf(context))
-              .round(),
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
@@ -327,44 +316,6 @@ class _HoldHint extends StatelessWidget {
                 style: VineTheme.labelSmallFont(color: VineTheme.whiteText),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Label on a clip card. Sits over the preview, so it carries its own scrim
-/// and keeps a fixed size rather than growing with the text scale.
-class _ClipBadge extends StatelessWidget {
-  const _ClipBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return MediaQuery.withNoTextScaling(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: VineTheme.scrim65,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 4,
-            children: [
-              const ExcludeSemantics(
-                child: DivineIcon(
-                  icon: DivineIconName.filmSlate,
-                  color: VineTheme.whiteText,
-                  size: 14,
-                ),
-              ),
-              Text(
-                context.l10n.dmClipBadge,
-                style: VineTheme.labelSmallFont(color: VineTheme.whiteText),
-              ),
-            ],
           ),
         ),
       ),

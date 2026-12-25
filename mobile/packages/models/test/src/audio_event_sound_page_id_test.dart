@@ -21,6 +21,12 @@ void main() {
         _sound('bundled_sound_2_copy_1793117068786123').soundPageId,
         equals('bundled_sound_2'),
       );
+      expect(
+        _sound(
+          'bundled_potato_flew-1793117068786_fx1793117070000000_copy_2',
+        ).soundPageId,
+        equals('bundled_potato_flew'),
+      );
     });
 
     test('opens a Nostr sound by its event id', () {

@@ -12,7 +12,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show UserProfile;
 import 'package:openvine/blocs/profile_comments/profile_comments_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/dm_sticker.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
@@ -240,6 +242,29 @@ void main() {
         expect(find.text('Text comment t2'), findsOneWidget);
       });
 
+      testWidgets('a sticker comment as its sticker', (tester) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: [
+              _createTextComment(
+                id: 't1',
+                content: ':balloon_dog:',
+              ).copyWith(
+                emojiTags: [
+                  DmSticker.emojiTagFor(DivineStickerName.balloonDog),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        expect(find.byType(DmStickerImage), findsOneWidget);
+        expect(find.text(':balloon_dog:'), findsNothing);
+      });
+
       testWidgets('linkifies Nostr profile references in text comments', (
         tester,
       ) async {
@@ -362,6 +387,84 @@ void main() {
     });
 
     group('interactions', () {
+      group('at the end of the list', () {
+        late StreamController<ProfileCommentsState> states;
+
+        setUp(() {
+          states = StreamController<ProfileCommentsState>();
+          addTearDown(states.close);
+          whenListen(
+            mockBloc,
+            states.stream,
+            initialState: ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [_createTextComment(id: 't1')],
+              isLoadingMore: true,
+              paginationCursor: DateTime(2026, 2),
+            ),
+          );
+        });
+
+        testWidgets('asks for the next page once one arrived', (tester) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [
+                _createTextComment(id: 't1'),
+                _createTextComment(id: 't2'),
+              ],
+              paginationCursor: DateTime(2026),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing after a page that failed', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [_createTextComment(id: 't1')],
+              paginationCursor: DateTime(2026, 2),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          verifyNever(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          );
+        });
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: [_createTextComment(id: 't1')],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        verify(
+          () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('dispatches load more when scrolled near bottom', (
         tester,
       ) async {

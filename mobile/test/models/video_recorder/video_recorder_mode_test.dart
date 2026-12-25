@@ -244,6 +244,18 @@ void main() {
       });
     });
 
+    group('supportsSlowMotion', () {
+      test('is true only for capture', () {
+        for (final mode in VideoRecorderMode.values) {
+          expect(
+            mode.supportsSlowMotion,
+            mode == VideoRecorderMode.capture,
+            reason: mode.name,
+          );
+        }
+      });
+    });
+
     group('fromName', () {
       test('reopens the former lip sync and chroma key modes in capture', () {
         expect(

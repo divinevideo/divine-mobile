@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 class AppConfig {
   /// Public discovery policy supplied by release configuration as a JSON array.
   /// A missing or malformed input is reported by the repository provider.
@@ -51,6 +53,28 @@ class AppConfig {
     'CROSSPOSTER_URL',
     defaultValue: 'https://crossposter.divine.video',
   );
+
+  /// The Meta app id that names Divine to Instagram when a video is handed
+  /// to its story composer, set per build with `META_APP_ID`.
+  ///
+  /// Instagram refuses a story share that carries no app id, so sharing to
+  /// Instagram Stories is offered only in builds that set one.
+  static const String metaAppId = String.fromEnvironment('META_APP_ID');
+
+  /// The folder the animated stickers are downloaded from. It has to be an
+  /// `https` address without a slash at the end: the media cache turns any
+  /// other scheme away.
+  ///
+  /// The files in it never change and are cached for a year, so a new version
+  /// of them goes into a new folder. Empty on web, where the full-size file of
+  /// a placed sticker cannot be kept on the device; the sticker picker offers
+  /// its Animated mode only where this is set.
+  static const String animatedStickersUrl = kIsWeb
+      ? ''
+      : String.fromEnvironment(
+          'ANIMATED_STICKERS_URL',
+          defaultValue: 'https://static.divine.video/stickers/v1',
+        );
 
   // App configuration
   static const String appName = 'Divine';

@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -22,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:path/path.dart' as path;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
@@ -68,14 +72,19 @@ DmFileMetadata _videoMetadata() => DmFileMetadata(
   fileHash: 'ab' * 32,
 );
 
-DmMessage _videoMessage() => DmMessage(
+DmMessage _videoMessage({String? sender, bool isRecap = false}) => DmMessage(
   id: 'a' * 64,
   conversationId: 'conversation',
-  senderPubkey: 'b' * 64,
+  senderPubkey: sender ?? 'b' * 64,
   content: 'https://blossom.example/encrypted',
   createdAt: 1757385263,
   giftWrapId: 'c' * 64,
   messageKind: 15,
+  tags: isRecap
+      ? const [
+          ['t', 'yearinreview'],
+        ]
+      : const [],
   fileMetadata: _videoMetadata(),
 );
 
@@ -132,20 +141,21 @@ void main() {
     ).thenAnswer((_) async => File(await answer()));
   }
 
-  Widget host({bool canAddToClips = false}) => ProviderScope(
-    overrides: [
-      dmVideoStoreProvider.overrideWithValue(store),
-      gallerySaveServiceProvider.overrideWithValue(gallerySaveService),
-    ],
-    child: MaterialApp(
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: DmVideoPlayPage(
-        message: _videoMessage(),
-        canAddToClips: canAddToClips,
-      ),
-    ),
-  );
+  Widget host({bool canAddToClips = false, DmMessage? message}) =>
+      ProviderScope(
+        overrides: [
+          dmVideoStoreProvider.overrideWithValue(store),
+          gallerySaveServiceProvider.overrideWithValue(gallerySaveService),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: DmVideoPlayPage(
+            message: message ?? _videoMessage(),
+            canAddToClips: canAddToClips,
+          ),
+        ),
+      );
 
   group(DmVideoPlayPage, () {
     group('open', () {
@@ -276,6 +286,39 @@ void main() {
         expect(find.byType(DivineVideoPlayer), findsOneWidget);
       }
 
+      testWidgets('plays as soon as it opens', (tester) async {
+        await openPlayer(tester);
+
+        expect(playerCalls.map((call) => call.method), contains('play'));
+      });
+
+      testWidgets(
+        'on a Mac host, autoplays while foregrounded and offers Play after '
+        'a native pause',
+        (tester) async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('divine_video_player'),
+                (call) async => call.method == 'create'
+                    ? <String, Object?>{
+                        'textureId': 1,
+                        'requiresExplicitPlayback': true,
+                      }
+                    : null,
+              );
+          await openPlayer(tester);
+          expect(playerCalls.where((c) => c.method == 'play'), hasLength(1));
+
+          events.emit(const {'status': 'paused', 'isFirstFrameRendered': true});
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.bySemanticsLabel(l10n.videoPlayerPlayVideo));
+          await tester.pump();
+          expect(playerCalls.where((c) => c.method == 'play'), hasLength(2));
+        },
+      );
+
       testWidgets('loops the clip, as every Divine video does', (tester) async {
         await openPlayer(tester);
 
@@ -322,6 +365,34 @@ void main() {
           expect(size.width / size.height, closeTo(9 / 16, 0.01));
         },
       );
+
+      testWidgets('keeps the clip above the system navigation bar', (
+        tester,
+      ) async {
+        // A 360 × 720 phone with a 48 px navigation bar along the bottom.
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(360, 720)
+          ..padding = const FakeViewPadding(top: 36, bottom: 48)
+          ..viewPadding = const FakeViewPadding(top: 36, bottom: 48);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.view.resetViewPadding);
+        await openPlayer(tester);
+
+        events.emit(const {
+          'status': 'playing',
+          'isFirstFrameRendered': true,
+          'videoWidth': 1080,
+          'videoHeight': 1920,
+        });
+        await tester.pump();
+
+        final rect = tester.getRect(find.byType(DivineVideoPlayer));
+        expect(rect.width, equals(360));
+        expect(rect.bottom, lessThanOrEqualTo(720 - 48));
+      });
 
       testWidgets('allows for non-square pixels', (tester) async {
         await openPlayer(tester);
@@ -610,6 +681,100 @@ void main() {
             find.text(AppLocalizationsEn().dmVideoUnavailable),
             findsNothing,
           );
+        },
+      );
+    });
+
+    group('share', () {
+      final l10n = AppLocalizationsEn();
+
+      testWidgets('shares the decrypted recap from Divine HQ as a video file', (
+        tester,
+      ) async {
+        final recap = _videoMessage(sender: kHqPubkeyHex, isRecap: true);
+        final original = File(expectedClipPath())
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([1, 2, 3]);
+        stubKeptVideo(() async => original.path);
+        installMockDivineVideoPlayer();
+        late Completer<MethodCall> sharedFile;
+        const channel = MethodChannel('dev.fluttercommunity.plus/share');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          sharedFile.complete(call);
+          return 'test-share-target';
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+        await tester.pumpWidget(host(message: recap));
+        await tester.pumpAndSettle();
+        final sharedPaths = <String>[];
+        for (var share = 0; share < 2; share++) {
+          final call = await tester.runAsync(() async {
+            sharedFile = Completer<MethodCall>();
+            await tester.tap(find.bySemanticsLabel(l10n.shareVideoLabel));
+            return sharedFile.future.timeout(const Duration(seconds: 5));
+          });
+          await tester.pumpAndSettle();
+
+          expect(call?.method, 'share');
+          final arguments = call!.arguments as Map<Object?, Object?>;
+          expect(arguments, containsPair('mimeTypes', ['video/mp4']));
+          expect(arguments.toString(), isNot(contains(recap.content)));
+          final sharedPath =
+              (arguments['paths']! as List<Object?>).single! as String;
+          expect(path.basename(sharedPath), startsWith('Divine-recap-export-'));
+          expect(File(sharedPath).readAsBytesSync(), [1, 2, 3]);
+          sharedPaths.add(sharedPath);
+        }
+        expect(sharedPaths.map(path.basename).toSet(), hasLength(2));
+      });
+
+      testWidgets(
+        'keeps save available when Linux cannot share a recap file',
+        (tester) async {
+          final recap = _videoMessage(sender: kHqPubkeyHex, isRecap: true);
+          stubKeptVideo(() async => expectedClipPath());
+          installMockDivineVideoPlayer();
+          await tester.pumpWidget(host(message: recap));
+          await tester.pumpAndSettle();
+
+          expect(find.bySemanticsLabel(l10n.shareVideoLabel), findsOneWidget);
+
+          // Keep the initialized test player while rebuilding the toolbar for
+          // Linux. The Linux video backend needs native libraries.
+          debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+          try {
+            tester.element(find.byType(DmVideoPlayView)).markNeedsBuild();
+            await tester.pump();
+
+            expect(
+              find.bySemanticsLabel(l10n.shareSheetSaveVideo),
+              findsOneWidget,
+            );
+            expect(find.bySemanticsLabel(l10n.shareVideoLabel), findsNothing);
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
+
+      testWidgets(
+        'does not offer sharing for a recap tag from another sender',
+        (
+          tester,
+        ) async {
+          stubKeptVideo(() async => expectedClipPath());
+          installMockDivineVideoPlayer();
+          await tester.pumpWidget(host(message: _videoMessage(isRecap: true)));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.bySemanticsLabel(l10n.shareSheetSaveVideo),
+            findsOneWidget,
+          );
+          expect(find.bySemanticsLabel(l10n.shareVideoLabel), findsNothing);
         },
       );
     });

@@ -1,8 +1,9 @@
 # Flutter and Dart lens
 
 Facts here come from the SDK source pinned at the time (Flutter 3.47.2,
-Dart 3.13.2; `mobile/mise.toml` now pins 3.47.9 with Dart 3.13.7, on which
-the §3 and §4 recipes were re-run against an iOS 27.2 simulator on 2026-11-11),
+Dart 3.13.2; the §3 and §4 recipes were re-run on Flutter 3.47.9 with
+Dart 3.13.7 against an iOS 27.2 simulator on 2026-11-11, and not since
+`mobile/mise.toml` moved to 3.50.3),
 `origin/main`, runs on a developer Mac in October 2026, and on 2026-11-02 a
 headless `flutter-tester`, an iOS 27.0 simulator and a USB iPhone on iOS 27.0.1.
 iOS build traps are
@@ -21,12 +22,14 @@ with other agent sessions on the same Mac.
 - `mise run e2e_test` and `local_stack/profile.sh` pick their own Android device: `ANDROID_SERIAL` if set, else the first emulator, else the first device `adb devices` lists. They then clear its logcat and install the app, and a patrol suite uninstalls it afterwards unless `PATROL_NO_UNINSTALL=true`. `mise run local_install` runs `adb install` with no serial at all. So with a phone attached, start an emulator first unless the phone is yours to use: `mise run emulator` in its own terminal (it does not return), then set `ANDROID_SERIAL` to the `emulator-<port>` serial `adb devices` shows.
 - **Delegated agents** (reviewers, helpers) run only commands that stay on the host: analyze, format, `pub get`, code generation, the guards, `flutter devices`, `flutter test` or `dart test` on files under `test/` outside `test/manual/` and not tagged `integration`, the stubbed `mise run test_local_stack_scripts`, and read-only views of the stack: `mise run local_status`, `docker compose -f local_stack/docker-compose.yml ps` or `logs --tail=<n>`.
 - **They never run** anything that selects, installs on, launches on, boots, erases or attaches to a device, simulator or emulator, or that starts, stops, resets or attaches to the local stack or a running app:
-  - `integration_test/` suites, the acceptance tests in `test/manual/`, every `flutter` command that targets a device, and this skill's `scripts/flutter-machine.sh` (§3);
-  - the dart MCP `vm_service`, `dtd`, `get_runtime_errors`, `hot_reload`, `hot_restart`, `widget_inspector` and `flutter_driver_command` tools, and `websocat` on a VM service;
+  - `integration_test/` suites (except through the command below), the acceptance tests in `test/manual/`, every `flutter` command that targets a device, and this skill's `scripts/flutter-machine.sh` (§3);
+  - the dart MCP `vm_service`, `dtd`, `get_runtime_errors`, `hot_reload`, `hot_restart`, `widget_inspector`, `flutter_driver_command`, `launch_app` and `stop_app` tools, and `websocat` on a VM service;
   - `patrol`, `maestro`, `idb`, `xcodebuild test`, the `mise run e2e_test` and `emulator*` tasks, and every `local_*` task except `local_status` and `local_build`;
   - `test_local_name_server` (it starts its own Compose project), `local_stack/` scripts other than its stubbed `test_*_scripts.sh` checks, and `docker compose up` and `down`;
-  - any `adb`, `devicectl` or `simctl` command other than listing devices.
-- State this in every brief you write, and run device work yourself. Host commands can still lower the generated iOS Swift package floor (`.claude/rules/ios_build_troubleshooting.md`, Cause 3), so check it before your next device build.
+  - any `adb`, `devicectl` or `simctl` command other than listing devices, the Gradle `install*` and `connected*` tasks, the fastlane screenshot lanes, and `mobile/clear_cache.sh`, which deletes Divine's data from every simulator.
+- **The one exception:** `mobile/scripts/agent_sim_test.sh integration_test/<suite>`, run from the delegate's own worktree, in the background. The delegate waits for the result before it reports: a build takes minutes, and it may have to queue. The command clones an iOS simulator for that run, lets one build at a time through, runs the suite and deletes the clone. It refuses Patrol suites, suites that need the local stack, a video server or a link opened by hand, and suites that start the real app against production; those stay with the main session. It needs a `divine-agent-template` simulator, which the main session makes once per Mac with `--make-template <udid>`, from a shut-down simulator that has finished its first-boot downloads and that nobody has signed in on.
+- In Claude Code, `.claude/hooks/agent-device-guard.sh` denies the usual forms of these commands to subagents. It is no sandbox: a form it misses is still forbidden. Codex has no such hook, so there the brief is the only guard.
+- Put both lists and the exception in every brief you write, and run other device work yourself. Host commands can still lower the generated iOS Swift package floor (`.claude/rules/ios_build_troubleshooting.md`, Cause 3), so check it before your next device build.
 - A debug run replaces the installed Divine Staging build, and its data may not survive. That is an ask-the-user item. On the iPhone the Keychain account survived and the app came back signed in as the existing account. Afterwards the phone holds a debug build, which Flutter says does not launch from the home screen on iOS 14 and later, so reinstall the TestFlight build to use the app on its own again.
 - One simulator per session, named by UDID in every note.
 

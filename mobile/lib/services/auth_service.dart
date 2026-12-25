@@ -22,6 +22,7 @@ import 'package:nostr_key_manager/nostr_key_manager.dart'
         SecureKeyStorage,
         SecureKeyStorageException;
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/terms_acceptance_keys.dart';
 import 'package:openvine/models/account_restore_failed_exception.dart';
@@ -114,8 +115,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     FlutterSecureStorage? flutterSecureStorage,
     OAuthConfig? oauthConfig,
     PreFetchFollowingCallback? preFetchFollowing,
+    ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     AuthUrlLauncher? launchAuthUrl,
     String? profileCheckIndexerUrl,
+    WebSocketChannelFactory? profileCheckChannelFactory,
     List<String>? indexerRelays,
     String? primaryRelayUrl,
     RelayDiscoveryService? relayDiscoveryService,
@@ -130,9 +133,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
        _oauthClient = oauthClient,
        _flutterSecureStorage = flutterSecureStorage,
        _preFetchFollowing = preFetchFollowing,
+       _onExistingProfileDiscovered = onExistingProfileDiscovered,
        _launchAuthUrl = launchAuthUrl,
        _backgroundActivityManager = backgroundActivityManager,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
+       _profileCheckChannelFactory = profileCheckChannelFactory,
        _primaryRelayUrl = primaryRelayUrl ?? AppConstants.defaultRelayUrl,
        _relayDiscoveryService =
            relayDiscoveryService ??
@@ -174,10 +179,12 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         relayDiscoveryService: _relayDiscoveryService,
         primaryRelayUrl: _primaryRelayUrl,
         profileCheckIndexerUrl: _profileCheckIndexerUrl,
+        profileCheckChannelFactory: _profileCheckChannelFactory,
         isSessionCurrent: _isRelayDiscoveryCurrent,
         currentIdentity: () => _currentIdentity,
         onUserRelays: (relays) => _userRelays = relays,
         onHasExistingProfile: (hasProfile) => _hasExistingProfile = hasProfile,
+        onExistingProfileDiscovered: _onExistingProfileDiscovered,
         userRelaysDiscoveredCallback: () => _onUserRelaysDiscovered,
         bootstrapRelayListCallback: () => _onBootstrapRelayListRequested,
       );
@@ -223,12 +230,17 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     reportError: _reportAuthError,
   );
   final PreFetchFollowingCallback? _preFetchFollowing;
+  final ExistingProfileDiscoveredCallback? _onExistingProfileDiscovered;
   final AuthUrlLauncher? _launchAuthUrl;
   final BackgroundActivityManager _backgroundActivityManager;
   final CrashReporter _crashReporter;
   @visibleForTesting
   CrashReporter get crashReporterForTesting => _crashReporter;
   final String? _profileCheckIndexerUrl;
+
+  /// Test seam: the WebSocket transport for the profile check. Null in
+  /// production, where the platform socket is used.
+  final WebSocketChannelFactory? _profileCheckChannelFactory;
   final RemoteSignerFactory _remoteSignerFactory;
   final Duration _startupNetworkOperationTimeout;
 
@@ -268,6 +280,12 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   bool _isRpcUpgradeInProgress = false;
   bool _registeredWithBackgroundActivity = false;
   KeycastRpc? _keycastSigner;
+  ({
+    String owner,
+    int generation,
+    Future<String?> token,
+  })?
+  _pendingActiveKeycastToken;
 
   // RPC capability state — separate from AuthState so the router doesn't
   // need to know about remote signer warmup.
@@ -522,9 +540,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     var session = await KeycastSession.load(_flutterSecureStorage);
     SecureKeyContainer? localKey;
     try {
-      if (await _keyStorage.hasKeys()) {
-        localKey = await _keyStorage.getKeyContainer();
-      }
+      // A presence check reads the same encrypted record on Android.
+      // Read storage once, bypassing any previous session's cached signer.
+      _keyStorage.clearCache();
+      localKey = await _keyStorage.getKeyContainer();
     } catch (e, stack) {
       _reportStorageError(e, stack, 'divineOAuth local key load');
     }
@@ -593,7 +612,9 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
             name: 'AuthService',
             category: LogCategory.auth,
           );
-          await _clearKeycastSessionAndTokens();
+          await _signerStore.discardForeignKeycastSession(
+            localKey.publicKeyHex,
+          );
           session = null;
         } else {
           // Ambiguous: neither (or both, impossible since diverged)
@@ -607,7 +628,9 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
             name: 'AuthService',
             category: LogCategory.auth,
           );
-          await _clearKeycastSessionAndTokens();
+          await _signerStore.discardForeignKeycastSession(
+            localKey.publicKeyHex,
+          );
           session = null;
         }
       }
@@ -1062,12 +1085,16 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   Future<String?> _refreshAccessToken() =>
       _oauthCoordinator.refreshAccessToken();
 
-  KeycastRpc _newKeycastSigner(KeycastSession session) =>
-      KeycastRpc.fromSession(
-        _oauthConfig,
-        session,
-        onTokenRefresh: _refreshAccessToken,
-      );
+  /// A refresh reads the shared token slot, which is only [session]'s own once
+  /// it has been saved under its owner. Until then a refused call just fails.
+  KeycastRpc _newKeycastSigner(KeycastSession session) {
+    final hasOwner = session.userPubkey?.isNotEmpty ?? false;
+    return KeycastRpc.fromSession(
+      _oauthConfig,
+      session,
+      onTokenRefresh: hasOwner ? _refreshAccessToken : null,
+    );
+  }
 
   void _setKeycastSigner(KeycastRpc? signer, {bool closePrevious = true}) {
     if (identical(_keycastSigner, signer)) return;
@@ -1585,18 +1612,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Archives the active signer keys under the currently signed-in account.
   ///
   /// The in-place account switch swaps the container instead of signing out,
-  /// so sign-out archival never runs for the leaving account. Signing
-  /// the incoming account in then overwrites the shared signer slots — for a
-  /// local-key account [SignerSecureStore.restoreActiveKeys] even clears the
-  /// OAuth session outright — and the leaving account is left with no session
-  /// and no refresh token to recover from. Call this before the incoming
-  /// account's sign-in.
+  /// so sign-out archival never runs for the leaving account. The incoming
+  /// account's sign-in files a login that names its owner, but it overwrites
+  /// one of unknown owner, and only this call knows whose that is. Call this
+  /// before that sign-in.
   ///
   /// Throws when the archive write fails. The swap has no second chance:
-  /// the incoming sign-in wipes the
-  /// shared slots this copies from, so carrying on after a failed write
-  /// destroys the leaving account's session for a log line. Aborting is safe
-  /// because this runs before the swap mutates anything.
+  /// carrying on after a failed write could destroy the leaving account's
+  /// login for a log line. Aborting is safe because that login is still in the
+  /// shared slots.
   Future<void> archiveCurrentSignerInfo() async {
     final pubkeyHex = currentPublicKeyHex;
     if (pubkeyHex == null) {
@@ -1607,7 +1631,25 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       );
       return;
     }
-    await _signerStore.archive(pubkeyHex, throwOnFailure: true);
+    final generation = _activation.generation;
+    void ensureCurrent() {
+      if (_activation.disposed ||
+          _activation.generation != generation ||
+          _activation.frameIsCurrent?.call() == false ||
+          currentPublicKeyHex != pubkeyHex) {
+        throw const AccountActivationRetiredException();
+      }
+    }
+
+    // The store does this in one native transaction. A refresh already in
+    // flight finishes first, including its rotated token.
+    await _signerStore.archive(
+      pubkeyHex,
+      _authSource,
+      throwOnFailure: true,
+      ensureCurrent: ensureCurrent,
+    );
+    ensureCurrent();
   }
 
   /// Restores the currently signed-in account's archived signer keys back into
@@ -1810,8 +1852,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         final session = await KeycastSession.load(_flutterSecureStorage);
         activationEntry.ensureCurrent();
         // Verify the loaded session belongs to the requested account.
-        // After sign-out, the global slot may still hold a different
-        // account's session if _restoreSignerInfo found no archive.
+        // Without an archive to restore, the global slot may still hold one
+        // that names nobody or comes with another session's tokens.
         final sessionMatchesAccount =
             session != null &&
             session.hasRpcAccess &&
@@ -2020,9 +2062,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   Future<NostrRemoteSignerInfo?> _loadBunkerInfo() => _signerStore.loadBunker();
 
   /// Clears the global Keycast session, refresh token, and auth handle.
-  ///
-  /// Used when a stale or ambiguous OAuth session must be discarded
-  /// (e.g., during initialization tiebreaker branches).
   Future<void> _clearKeycastSessionAndTokens() =>
       _signerStore.clearKeycastSessionAndTokens();
 
@@ -2223,8 +2262,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         );
       }
 
-      // Create the signer and get public key
-      final signer = AndroidNostrSigner();
+      // Create the signer and get public key (D3a: include wallet kinds only
+      // on builds compiled with ENABLE_ZAP_WALLET=true).
+      final signer = AndroidNostrSigner(
+        extraSignEventKinds: configuredWalletSignInPermissionKinds(),
+      );
       _amberSigner = signer;
       final pubkey = await signer.getPublicKey();
       ensureAttempt();
@@ -3047,7 +3089,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       }
 
       // Commit the exact bound input after older native writes have drained.
-      // A caller's earlier save may have preceded an outgoing rollback.
+      // A refresh's earlier save may have preceded an outgoing rollback.
       ensureAttempt();
       final mutation = await _mutateAccountNative<void>(
         publicKeyHex,
@@ -3289,44 +3331,76 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Throws [OAuthNetworkException] when the refresh cannot reach Keycast.
   Future<String?> activeAccountKeycastToken({String? forAccount}) async {
     final client = _oauthClient;
-    if (client == null) return null;
-
     final ownerPubkey = currentPublicKeyHex;
-    if (ownerPubkey == null ||
+    if (client == null ||
+        !isAuthenticated ||
+        ownerPubkey == null ||
         (forAccount != null && forAccount != ownerPubkey)) {
       return null;
     }
 
-    // getSession() answers null for an expired session, so this refreshes on
-    // exactly the same condition getSessionOrRefresh() would.
-    var session = await client.getSession();
-    if (session == null && currentPublicKeyHex == ownerPubkey) {
-      // The refresh token lives in the same global slot, and a refresh
-      // stamps the expected owner onto whatever it mints, so the stored
-      // session's owner has to be checked before the refresh, not after.
-      session = await _oauthCoordinator.refreshSession(
-        expectedOwnerPubkey: ownerPubkey,
-        storedSessionReader: () => KeycastSession.load(_flutterSecureStorage),
-        caller: 'activeAccountKeycastToken',
-      );
+    final generation = _activation.generation;
+    final pending = _pendingActiveKeycastToken;
+    if (pending != null &&
+        pending.owner == ownerPubkey &&
+        pending.generation == generation) {
+      return pending.token;
     }
-    if (session == null || currentPublicKeyHex != ownerPubkey) return null;
 
-    // Strict equality also rejects a session that never carried an owner:
-    // it cannot be attributed to this account, and a token whose account we
-    // cannot name must not be spent on that account's behalf.
-    if (session.userPubkey != ownerPubkey) {
-      Log.warning(
-        'Refusing a Keycast session that is not bound to the signed-in '
-        'account: session owner ${pubkeyForLogs(session.userPubkey, whenNull: "unbound")}, '
-        'signed-in account ${pubkeyForLogs(ownerPubkey)}',
-        name: 'AuthService',
-        category: LogCategory.auth,
-      );
+    // Share the lookup between overlapping account status checks. The
+    // completed result is released so later calls see credential changes.
+    final token = _readActiveKeycastToken(client, ownerPubkey, generation);
+    _pendingActiveKeycastToken = (
+      owner: ownerPubkey,
+      generation: generation,
+      token: token,
+    );
+    try {
+      return await token;
+    } finally {
+      if (identical(_pendingActiveKeycastToken?.token, token)) {
+        _pendingActiveKeycastToken = null;
+      }
+    }
+  }
+
+  Future<String?> _readActiveKeycastToken(
+    KeycastOAuth client,
+    String ownerPubkey,
+    int generation,
+  ) async {
+    bool isCurrent() =>
+        isAuthenticated &&
+        currentPublicKeyHex == ownerPubkey &&
+        _activation.generation == generation;
+
+    final session = await client.getStoredSession();
+    if (!isCurrent()) return null;
+    if (session != null) {
+      if (session.userPubkey != ownerPubkey) {
+        Log.warning(
+          'Refusing a Keycast session that is not bound to the signed-in '
+          'account: session owner ${pubkeyForLogs(session.userPubkey, whenNull: "unbound")}, '
+          'signed-in account ${pubkeyForLogs(ownerPubkey)}',
+          name: 'AuthService',
+          category: LogCategory.auth,
+        );
+        return null;
+      }
+      if (!session.isExpired) return session.accessToken;
+    } else if (_authSource != AuthenticationSource.divineOAuth) {
+      // A standalone refresh token has no owner metadata. Only a restored
+      // Divine OAuth account should try recovery without a session record.
       return null;
     }
 
-    return session.accessToken;
+    // Native refresh rechecks ownership inside its credential transaction.
+    final refreshed = await _oauthCoordinator.refreshSession(
+      expectedOwnerPubkey: ownerPubkey,
+    );
+    return isCurrent() && refreshed?.userPubkey == ownerPubkey
+        ? refreshed?.accessToken
+        : null;
   }
 
   /// Fetch the signing key Keycast holds for the signed-in Divine Login
@@ -3679,6 +3753,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           final restored = await _mutateAccountPrimary(
             cachedPrimaryIdentity.publicKeyHex,
             () async => cachedPrimaryIdentity,
+            primaryReadBeforeFence: true,
           );
           restored.entry.ensureCurrent();
           await _setupUserSession(
@@ -3703,6 +3778,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           await _setupUserSession(
             restored.value,
             source,
+            restoredFromArchive: true,
             continuingSession: null,
           );
           restored.entry.ensureCurrent();
@@ -3810,6 +3886,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           await _setupUserSession(
             restored.value,
             account.authSource,
+            restoredFromArchive: true,
             continuingSession: null,
           );
           restored.entry.ensureCurrent();
@@ -3839,14 +3916,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Fast path: reuse the PRIMARY key when it matches the last-used npub,
   /// avoiding a redundant per-identity storage read.
   ///
-  /// Reads the primary container from [SecureKeyStorage] — a cache hit when it
-  /// was already loaded during init, otherwise a single platform read. The
+  /// Reads PRIMARY from storage, bypassing the cache, so the activation can
+  /// check this read instead of reading PRIMARY a second time (#11993). The
   /// npub guard keeps the reuse correct.
   Future<SecureKeyContainer?> _restoreFromLoadedPrimaryIdentity(
     String lastNpub,
   ) async {
     final SecureKeyContainer? primary;
     try {
+      _keyStorage.clearCache();
       primary = await _keyStorage.getKeyContainer();
     } catch (e) {
       Log.warning(
@@ -4071,7 +4149,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// For returning users, this runs in background via unawaited().
   ///
   /// Delegates to [RelayDiscoveryOrchestrator]; results land back in
-  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks.
+  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks, and a
+  /// verified kind-0 goes to [_onExistingProfileDiscovered].
   Future<void> _performDiscovery() async {
     if (_currentKeyContainer == null) return;
 

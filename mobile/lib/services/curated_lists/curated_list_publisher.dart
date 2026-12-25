@@ -33,6 +33,7 @@ class CuratedListPublisher {
     required bool Function() isCurrentSession,
     required CuratedListPublicationAuthorization isPublicationAuthorized,
     void Function(CuratedList target, Event event)? onPublicationAccepted,
+    void Function(String eventId)? onRevisionReplaced,
     Future<bool> Function(Event event)? persistSignedDefault,
   }) : _client = client,
        _gateway = gateway,
@@ -43,6 +44,7 @@ class CuratedListPublisher {
        _isCurrentSession = isCurrentSession,
        _isPublicationAuthorized = isPublicationAuthorized,
        _onPublicationAccepted = onPublicationAccepted,
+       _onRevisionReplaced = onRevisionReplaced,
        _persistSignedDefault = persistSignedDefault;
 
   final NostrClient _client;
@@ -55,16 +57,23 @@ class CuratedListPublisher {
   final bool Function() _isCurrentSession;
   final CuratedListPublicationAuthorization _isPublicationAuthorized;
   final void Function(CuratedList target, Event event)? _onPublicationAccepted;
+  final void Function(String eventId)? _onRevisionReplaced;
 
   final Future<bool> Function(Event event)? _persistSignedDefault;
 
   bool _owns(String owner) =>
       _isCurrentSession() && _gateway.currentAuthenticatedPubkey() == owner;
 
+  /// Signs and sends [source], and returns whether it was sent, or with
+  /// [confirmed] whether a relay accepted it.
+  ///
+  /// The attempt is saved first, so a sync can send it again. With
+  /// [saveBeforeSend] false the list is saved only after that success.
   Future<bool> publish(
     CuratedList source, {
     Event? signedRetry,
     bool confirmed = false,
+    bool saveBeforeSend = true,
     void Function()? onPublicationUnconfirmed,
   }) async {
     var attemptedConfirmedSend = false;
@@ -121,7 +130,7 @@ class CuratedListPublisher {
           ? current.pendingVisibility
           : null;
       final signedAt = event.createdAtDateTime;
-      final sending = target
+      final attempt = target
           .stageVisibilityFrom(current)
           .copyWith(
             nostrEventId: current.nostrEventId,
@@ -135,7 +144,8 @@ class CuratedListPublisher {
           );
       // Persist the attempted revision, but never a new unconfirmed proposal.
       // If this write fails, the cache callback restores only this candidate.
-      if (!await _persistList(current, sending) ||
+      final sending = saveBeforeSend ? attempt : current;
+      if ((saveBeforeSend && !await _persistList(current, sending)) ||
           !_owns(owner) ||
           !_isPublicationAuthorized(target)) {
         return false;
@@ -234,7 +244,9 @@ class CuratedListPublisher {
       if (current != sending) {
         // A newer durable relay revision wins; retain only advisory evidence.
         await _recovery.visibilityCommitted(owner, current.id, current);
-        return false;
+        // Without a saved attempt, a read during the send can store this very
+        // revision before its acceptance is handled here.
+        return !saveBeforeSend && current.nostrEventId == event.id;
       }
       final commitsPermissions =
           CuratedListVisibility.fromList(current) !=
@@ -273,7 +285,7 @@ class CuratedListPublisher {
           current.nostrEventId != null) {
         plaintextIds.add(current.nostrEventId!);
       }
-      final committed = current.copyWith(
+      final committed = (saveBeforeSend ? current : attempt).copyWith(
         nostrEventId: event.id,
         updatedAt: signedAt.isAfter(current.updatedAt)
             ? signedAt
@@ -304,6 +316,14 @@ class CuratedListPublisher {
       }
       // Failure of advisory redaction does not undo an accepted replacement.
       // Its IDs remain stored for a later sync, without claiming erasure.
+      // The sent revision is now the one held here, so a relay still serving
+      // the revisions it replaced is behind.
+      for (final id in {
+        current.nostrEventId,
+        current.localEditDraft?.baseline.nostrEventId,
+      }) {
+        if (id != null && id != event.id) _onRevisionReplaced?.call(id);
+      }
       if (relayAccepted) _onPublicationAccepted?.call(target, event);
       await retryPlaintextRedactions(target.authorScopedId);
       return true;

@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/challenges/challenge_link.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -27,6 +28,7 @@ import 'package:openvine/services/notification_service.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_pill_palette.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
@@ -96,6 +98,18 @@ const _playlist = VideoStickerRegion(
   label: 'All my recipes',
 );
 
+/// A challenge someone other than the video's author organizes.
+const _challenge = VideoStickerRegion(
+  kind: VideoStickerKind.challenge,
+  target: '31923:$_otherListAuthor:loop:2026',
+  centerX: 0.5,
+  centerY: 0.7,
+  width: 0.4,
+  height: 0.05,
+  style: 'light',
+  label: 'Loop challenge',
+);
+
 /// A countdown to [end] across the middle of the frame, in a solid look.
 VideoStickerRegion _countdown(DateTime end) => VideoStickerRegion(
   kind: VideoStickerKind.countdown,
@@ -139,13 +153,26 @@ void main() {
     });
 
     test('contains a square video, and any video the feed does not expand', () {
+      // A quarter of the way up from center, where the feed letterboxes it.
       expect(
         videoFrameRect(1, box, shouldPortraitExpand: true),
-        equals(const Rect.fromLTWH(0, 140, 360, 360)),
+        equals(const Rect.fromLTWH(0, 105, 360, 360)),
       );
       expect(
-        videoFrameRect(16 / 9, box, shouldPortraitExpand: false).width,
-        equals(360),
+        videoFrameRect(16 / 9, box, shouldPortraitExpand: false),
+        equals(const Rect.fromLTWH(0, 164.0625, 360, 202.5)),
+      );
+    });
+
+    test('contains a video where its feed letterboxes it', () {
+      expect(
+        videoFrameRect(
+          1,
+          box,
+          shouldPortraitExpand: true,
+          letterboxAlignment: Alignment.center,
+        ),
+        equals(const Rect.fromLTWH(0, 140, 360, 360)),
       );
     });
   });
@@ -223,6 +250,50 @@ void main() {
       expect(
         opened,
         equals({'pubkey': _listAuthor, 'listId': 'all:recipes'}),
+      );
+    });
+
+    testWidgets('opens the challenge a challenge sticker points to', (
+      tester,
+    ) async {
+      String? opened;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => TextButton(
+              onPressed: () =>
+                  openVideoSticker(context, _challenge, _video(const [])),
+              child: const Text('tap'),
+            ),
+          ),
+          GoRoute(
+            path: RoutePaths.challenge,
+            builder: (_, state) {
+              opened = state.pathParameters['naddr'];
+              return const SizedBox();
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('tap'));
+      await tester.pumpAndSettle();
+
+      expect(opened, isNotNull);
+      expect(
+        ChallengeLink.parse(opened!)?.coordinate,
+        equals('31923:$_otherListAuthor:loop:2026'),
       );
     });
 
@@ -350,7 +421,18 @@ void main() {
       bool canSetReminders = true,
       bool isActive = true,
       bool isAddYoursSeries = false,
+      Alignment? letterboxAlignment,
+      bool opensChallenges = true,
     }) async {
+      final areas = VideoStickerTapAreas(
+        video: _video(regions, audioEventId: audioEventId),
+        controller: controller,
+        onOpen: (_, region, _) => opened.add(region),
+        canSetReminders: canSetReminders,
+        isActive: isActive,
+        isAddYoursSeries: isAddYoursSeries,
+        opensChallenges: opensChallenges,
+      );
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -389,14 +471,12 @@ void main() {
                   ),
                 ),
                 Positioned.fill(
-                  child: VideoStickerTapAreas(
-                    video: _video(regions, audioEventId: audioEventId),
-                    controller: controller,
-                    onOpen: (_, region, _) => opened.add(region),
-                    canSetReminders: canSetReminders,
-                    isActive: isActive,
-                    isAddYoursSeries: isAddYoursSeries,
-                  ),
+                  child: letterboxAlignment == null
+                      ? areas
+                      : FeedLetterboxAlignment(
+                          alignment: letterboxAlignment,
+                          child: areas,
+                        ),
                 ),
               ],
             ),
@@ -513,8 +593,9 @@ void main() {
       testWidgets('leaves the bars beside a contained video to the player', (
         tester,
       ) async {
-        // A square video fills the middle 360 points of the 640-point box;
-        // the sticker reaches 18 points above it, into the bar.
+        // A square video fills 360 points of the 640-point box, from 105
+        // down, where the feed letterboxes it; the sticker reaches 18 points
+        // above it, into the bar.
         when(
           () => controller.state,
         ).thenReturn(_playing(Duration.zero, videoHeight: 1080));
@@ -528,7 +609,30 @@ void main() {
         );
         await pump(tester, [onEdge]);
 
-        await tapAt(tester, const Offset(180, 140 - 10));
+        await tapAt(tester, const Offset(180, 105 - 10));
+        expect(opened, isEmpty);
+        expect(playerTaps, equals(1));
+
+        await tapAt(tester, const Offset(180, 105 + 10));
+        expect(opened, equals([onEdge]));
+      });
+
+      testWidgets('follows a feed that centers its videos', (tester) async {
+        // Centered, the square video starts at 140, not at 105.
+        when(
+          () => controller.state,
+        ).thenReturn(_playing(Duration.zero, videoHeight: 1080));
+        const onEdge = VideoStickerRegion(
+          kind: VideoStickerKind.hashtag,
+          target: 'summer',
+          centerX: 0.5,
+          centerY: 0,
+          width: 0.4,
+          height: 0.1,
+        );
+        await pump(tester, [onEdge], letterboxAlignment: Alignment.center);
+
+        await tapAt(tester, const Offset(180, 105 + 10));
         expect(opened, isEmpty);
         expect(playerTaps, equals(1));
 
@@ -976,6 +1080,69 @@ void main() {
           ),
           findsNothing,
         );
+      });
+
+      testWidgets('names the challenge a challenge button opens', (
+        tester,
+      ) async {
+        await pump(tester, [_challenge]);
+
+        // Drawn again over the frames, sharp, as a pill with its title.
+        expect(find.byType(SocialStickerView), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoStickerChallengeSemanticLabel('Loop challenge'),
+          ),
+          findsOneWidget,
+        );
+        await tapAt(tester, const Offset(180, 448));
+        expect(opened, equals([_challenge]));
+      });
+
+      testWidgets('no button for a challenge in a build without challenges', (
+        tester,
+      ) async {
+        await pump(tester, [_challenge], opensChallenges: false);
+
+        expect(find.byType(SocialStickerView), findsNothing);
+        expect(
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoStickerChallengeSemanticLabel('Loop challenge'),
+          ),
+          findsNothing,
+        );
+        await tapAt(tester, const Offset(180, 448));
+        expect(opened, isEmpty);
+      });
+
+      testWidgets('no button for a challenge no link can name', (
+        tester,
+      ) async {
+        // 128 characters, but 256 bytes: one more than an naddr field holds.
+        final unlinkable = VideoStickerRegion(
+          kind: VideoStickerKind.challenge,
+          target: '31923:$_otherListAuthor:${'é' * 128}',
+          centerX: 0.5,
+          centerY: 0.7,
+          width: 0.4,
+          height: 0.05,
+          style: 'light',
+          label: 'Loop challenge',
+        );
+        expect(
+          VideoStickerRegion.fromTag(unlinkable.toTag()),
+          equals(unlinkable),
+        );
+
+        await pump(tester, [unlinkable]);
+
+        expect(find.byType(SocialStickerView), findsNothing);
+        await tapAt(tester, const Offset(180, 448));
+        expect(opened, isEmpty);
       });
 
       testWidgets('names the list a playlist button opens', (tester) async {

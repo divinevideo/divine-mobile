@@ -146,6 +146,9 @@ Future<bool> encryptedDatabaseOpensWithKey({
 /// The web app does not access native Mac database paths.
 Future<bool> hasAlternateMacOsSharedDatabase() async => false;
 
+/// The fresh Android database startup path is native-only.
+Future<bool> hasAndroidDatabaseDirectory() async => false;
+
 /// Startup skips native database encryption on web.
 Future<bool> encryptedDatabaseKeyDecrypts({
   required String rawKeyHex,

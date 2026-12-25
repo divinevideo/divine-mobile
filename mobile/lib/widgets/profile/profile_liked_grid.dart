@@ -86,6 +86,11 @@ class _ProfileLikedGridState extends State<ProfileLikedGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open. Without a video there is no list to continue.
+      if (context.read<ProfileLikedVideosBloc>().state.videos.isNotEmpty) {
+        continuePagination();
+      }
     }
   }
 
@@ -97,7 +102,14 @@ class _ProfileLikedGridState extends State<ProfileLikedGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+    return BlocConsumer<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+      // Only after a page that added videos: one that could not look its
+      // videos up moves on all the same, and offline that would run through
+      // the whole list.
+      listenWhen: (previous, current) =>
+          !current.isLoadingMore &&
+          current.videos.length > previous.videos.length,
+      listener: (_, _) => continuePagination(),
       builder: (context, state) {
         final likedVideos = state.videos;
 

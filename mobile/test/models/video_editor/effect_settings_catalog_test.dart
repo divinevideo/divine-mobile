@@ -29,6 +29,19 @@ void main() {
       }
     });
 
+    test('gives the black light one glow slider, from none to twice the '
+        'default, stored under the key the native renderers read', () {
+      final settings = effectSettingsOf(EditorEffectType.blackLight);
+      expect(settings, hasLength(1));
+      final glow = settings.single as EffectSliderSetting;
+      expect(glow.key, 'glow');
+      expect(glow.label, EffectSettingLabel.glow);
+      expect(glow.defaultValue, 1);
+      expect(glow.min, 0);
+      expect(glow.max, 2);
+      expect(glow.read(3), 2);
+    });
+
     test('starts the effects that hit at their own timing, within the '
         'range the hits are planned with', () {
       for (final type in EditorEffectType.values) {
@@ -58,6 +71,31 @@ void main() {
           HitTimingSettings.maxInterval.inMicroseconds,
         );
       }
+    });
+
+    test('gives the heartbeat its timing and how far it pumps, and nothing '
+        'that would swell its vignette further', () {
+      expect(
+        [
+          for (final setting in effectSettingsOf(EditorEffectType.heartbeat))
+            setting.key,
+        ],
+        [
+          HitTimingSettings.hitParam,
+          HitTimingSettings.repeatParam,
+          HitTimingSettings.intervalParam,
+          EffectSettingKeys.punch,
+        ],
+      );
+      expect(
+        effectSettingValuesOf(EditorEffectType.heartbeat, const {}),
+        {
+          HitTimingSettings.hitParam: 700000,
+          HitTimingSettings.repeatParam: true,
+          HitTimingSettings.intervalParam: 700000,
+          EffectSettingKeys.punch: 1,
+        },
+      );
     });
 
     test('starts the pinch smaller than the fisheye, so it stays inside the '
@@ -90,6 +128,58 @@ void main() {
       });
     });
 
+    test('frosts the frosted glass from 0.3 to 3 times the default, the range '
+        'the native renderers clamp it to, under the Reach label rather than '
+        'one that translates to the effect name', () {
+      final frost =
+          effectSettingsOf(EditorEffectType.frostedGlass).single
+              as EffectSliderSetting;
+
+      expect(frost.key, 'frost');
+      expect(frost.label, EffectSettingLabel.reach);
+      expect(frost.defaultValue, 1);
+      expect(frost.min, 0.3);
+      expect(frost.max, 3);
+    });
+
+    test('starts the tiny planet upright and still, in the ranges the native '
+        'renderers clamp it to, spinning whole turns only', () {
+      expect(effectSettingValuesOf(EditorEffectType.tinyPlanet, const {}), {
+        EffectSettingKeys.size: 1.0,
+        EffectSettingKeys.angle: 0.0,
+        EffectSettingKeys.spin: 0,
+        EffectSettingKeys.direction: 1,
+      });
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.tinyPlanet))
+          setting.key: setting,
+      };
+      final size = settings[EffectSettingKeys.size]! as EffectSliderSetting;
+      expect((size.min, size.max), (0.5, 2.0));
+      final angle = settings[EffectSettingKeys.angle]! as EffectSliderSetting;
+      expect((angle.min, angle.max), (-180.0, 180.0));
+      expect(angle.unit, EffectSliderUnit.degrees);
+      final spin = settings[EffectSettingKeys.spin]! as EffectSliderSetting;
+      expect((spin.min, spin.max, spin.divisions), (0.0, 3.0, 3));
+      expect(spin.read(1.6), 2);
+    });
+
+    test('offers the way the tiny planet spins only once it spins', () {
+      final direction = effectSettingOf(
+        EditorEffectType.tinyPlanet,
+        EffectSettingKeys.direction,
+      )!;
+
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 0}, onBeat: false),
+        isFalse,
+      );
+      expect(
+        direction.isShown(const {EffectSettingKeys.spin: 1}, onBeat: false),
+        isTrue,
+      );
+    });
+
     test('starts the handheld sway at its default roll and speed, and the '
         'speed lines white, from the middle, at their default look', () {
       expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {
@@ -105,6 +195,27 @@ void main() {
         EffectSettingKeys.reach: 0.55,
         EffectSettingKeys.speed: 1,
       });
+    });
+
+    // The native SlowZoomVideoEffect reads a negative direction as zooming
+    // out, and the point it zooms towards from 0 to 1; how far it zooms is its
+    // intensity.
+    test('starts the slow zoom zooming in towards the middle, and lets it '
+        'zoom out instead', () {
+      const type = EditorEffectType.slowZoom;
+      final direction =
+          effectSettingOf(type, EffectSettingKeys.direction)!
+              as EffectChoiceSetting;
+
+      expect(effectSettingValuesOf(type, const {}), {
+        EffectSettingKeys.direction: 1,
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+      });
+      expect(direction.choices, [
+        (value: 1, label: EffectSettingLabel.zoomIn),
+        (value: -1, label: EffectSettingLabel.zoomOut),
+      ]);
     });
 
     test('keeps the speed lines between 16 and 96, whole', () {
@@ -209,15 +320,31 @@ void main() {
       expect(deadEnds, isEmpty);
     });
 
-    test('never lets the strobe flash faster than twice a second', () {
-      final tempo =
-          effectSettingOf(
-                const EditorEffectType.builtIn(VideoEffectType.strobe),
-                VideoEffectParams.tempo,
-              )!
-              as EffectSliderSetting;
+    test('lets the strobe flash up to eight times a second', () {
+      final tempo = effectSettingsOf(
+        const EditorEffectType.builtIn(VideoEffectType.strobe),
+      ).whereType<EffectSliderSetting>().single;
+      final strobe = VideoEffect.strobe(
+        params: {
+          for (final MapEntry(:key, :value) in effectSettingValuesOf(
+            const EditorEffectType.builtIn(VideoEffectType.strobe),
+            {tempo.key: tempo.max},
+          ).entries)
+            key: (value as num).toDouble(),
+        },
+      );
 
-      expect(tempo.max, lessThanOrEqualTo(1));
+      // One second, sampled in the middle of each of the plugin's 24 frames.
+      var flashes = 0;
+      var wasOn = false;
+      for (var frame = 0; frame < 24; frame++) {
+        final at = Duration(microseconds: (frame + 0.5) * 1e6 ~/ 24);
+        final on = strobe.frameAt(at).flash >= 0.5;
+        if (on && !wasOn) flashes++;
+        wasOn = on;
+      }
+
+      expect(flashes, 8);
     });
 
     // The native PixelSortVideoEffect clamps the length to 0.3–2 and reads
@@ -294,12 +421,22 @@ void main() {
   });
 
   group('particles', () {
-    test("give the fireworks, the fog and the butterflies the particles' "
-        'size, speed and wind', () {
+    test('give the fireworks, the fog, the butterflies, the flames, the '
+        'shooting stars, the paper planes, the streamers, the dandelions, the '
+        "bats, the star flight and the colour powder the particles' size, speed "
+        'and wind', () {
       for (final type in [
         EditorEffectType.fireworks,
         EditorEffectType.fog,
         EditorEffectType.butterflies,
+        EditorEffectType.flames,
+        EditorEffectType.shootingStars,
+        EditorEffectType.paperPlanes,
+        EditorEffectType.streamers,
+        EditorEffectType.dandelions,
+        EditorEffectType.bats,
+        EditorEffectType.starFlight,
+        EditorEffectType.colorPowder,
       ]) {
         expect(
           effectSettingsOf(type),
@@ -403,6 +540,37 @@ void main() {
       expect(starts[EffectSettingKeys.grain], 1.0);
     });
 
+    test("starts a security cam's timestamp at the day and time of day the "
+        "video was recorded, written the creator's way", () {
+      final starts = effectSettingStartsOf(
+        EditorEffectType.cctv,
+        dateStamp: const DateStampDefaults(
+          day: 19981224,
+          layout: DateStampLayout.yearMonthDayDashes,
+          secondOfDay: 51785,
+        ),
+      );
+
+      expect(starts[EffectSettingKeys.date], 19981224);
+      expect(starts[EffectSettingKeys.time], 51785);
+      expect(
+        starts[EffectSettingKeys.dateFormat],
+        DateStampLayout.yearMonthDayDashes.index,
+      );
+      expect(starts[EffectSettingKeys.stamp], isTrue);
+    });
+
+    test('starts the clock at midnight while the editor does not know the '
+        'time of day', () {
+      final starts = effectSettingStartsOf(
+        EditorEffectType.cctv,
+        dateStamp: dateStamp,
+      );
+
+      expect(starts[EffectSettingKeys.date], 19981224);
+      expect(starts[EffectSettingKeys.time], 0);
+    });
+
     test('starts every other setting at its default', () {
       for (final type in EditorEffectType.values) {
         final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
@@ -480,6 +648,170 @@ void main() {
     });
   });
 
+  group('film burn, LED wall and security cam settings', () {
+    test('let the film burn shuffle where its holes open', () {
+      final settings = effectSettingsOf(EditorEffectType.filmBurn);
+
+      expect(settings.single, isA<EffectShuffleSetting>());
+      expect(settings.single.key, DropsEffectSettings.seedParam);
+    });
+
+    test("keep the LED wall's lights between half and two and a half times "
+        'their default size', () {
+      final size = effectSettingsOf(EditorEffectType.ledWall).single;
+
+      expect(size.key, EffectSettingKeys.size);
+      expect(size.defaultParam, 1.0);
+      expect(size.read(0.1), 0.5);
+      expect(size.read(4), 2.5);
+    });
+
+    test("show the security cam's day, time and format only while its "
+        'timestamp shows, and its tint and noise always', () {
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.cctv))
+          setting.key: setting,
+      };
+      final shown = effectSettingValuesOf(EditorEffectType.cctv, const {});
+      final noStamp = effectSettingValuesOf(EditorEffectType.cctv, const {
+        EffectSettingKeys.stamp: false,
+      });
+
+      for (final key in [
+        EffectSettingKeys.date,
+        EffectSettingKeys.time,
+        EffectSettingKeys.dateFormat,
+      ]) {
+        expect(settings[key]!.isShown(shown, onBeat: false), isTrue);
+        expect(settings[key]!.isShown(noStamp, onBeat: false), isFalse);
+      }
+      for (final key in [EffectSettingKeys.tint, EffectSettingKeys.grain]) {
+        expect(settings[key]!.isShown(noStamp, onBeat: false), isTrue);
+      }
+    });
+
+    test('start the security cam faintly green, at its default noise', () {
+      final starts = effectSettingStartsOf(EditorEffectType.cctv);
+
+      expect(starts[EffectSettingKeys.tint], 0.35);
+      expect(starts[EffectSettingKeys.grain], 1.0);
+    });
+  });
+
+  group('instant photo, webcam, broken screen and scene settings', () {
+    // Each slider's default, smallest and largest value; the native renderers
+    // clamp to the same range.
+    final sliders = {
+      EditorEffectType.instantPhoto: {
+        EffectSettingKeys.develop: (2.0, 0.0, 5.0),
+      },
+      EditorEffectType.webcam: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.grain: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.brokenScreen: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.density: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.digitalRain: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.5),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.chalkboard: {
+        EffectSettingKeys.outline: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.underwater: {
+        EffectSettingKeys.depth: (1.0, 0.0, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.blackHole: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.insectEye: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.starGlint: {
+        EffectSettingKeys.length: (1.0, 0.3, 2.0),
+        EffectSettingKeys.sensitivity: (0.5, 0.0, 1.0),
+        EffectSettingKeys.angle: (20.0, -45.0, 45.0),
+      },
+      EditorEffectType.tilt3d: {
+        EffectSettingKeys.angle: (16.0, 5.0, 30.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.frozenWindow: {
+        EffectSettingKeys.length: (1.0, 0.3, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.pixelDust: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.robotVision: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.knitted: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.lineRelief: {
+        EffectSettingKeys.spacing: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.funhouseMirror: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.mirrorLake: {
+        EffectSettingKeys.position: (0.42, 0.15, 0.8),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.frost: {
+        EffectSettingKeys.develop: (2.0, 0.0, 5.0),
+      },
+      EditorEffectType.neonFrame: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.passingCar: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.timeMirror: {
+        EffectSettingKeys.delay: (1.0, 0.34, 3.0),
+      },
+    };
+
+    test('start at their defaults, in the ranges the native renderers clamp '
+        'them to', () {
+      for (final MapEntry(key: type, value: expected) in sliders.entries) {
+        final settings = effectSettingsOf(
+          type,
+        ).whereType<EffectSliderSetting>();
+        expect(
+          {
+            for (final setting in settings)
+              if (setting.key != EffectSettingKeys.centerX &&
+                  setting.key != EffectSettingKeys.centerY)
+                setting.key: (setting.defaultValue, setting.min, setting.max),
+          },
+          expected,
+          reason: type.name,
+        );
+      }
+    });
+
+    test('place the broken screen, the black hole and the robot vision in the '
+        'middle', () {
+      for (final type in [
+        EditorEffectType.brokenScreen,
+        EditorEffectType.blackHole,
+        EditorEffectType.robotVision,
+      ]) {
+        final values = effectSettingValuesOf(type, const {});
+        expect(values[EffectSettingKeys.centerX], 0.5, reason: type.name);
+        expect(values[EffectSettingKeys.centerY], 0.5, reason: type.name);
+      }
+    });
+  });
+
   group('colour splash settings', () {
     test('start on red, with a range that keeps the reds but not the '
         'oranges', () {
@@ -518,6 +850,31 @@ void main() {
 
       expect(values[EffectSettingKeys.range], 90.0);
       expect(values[EffectSettingKeys.softness], 0.0);
+    });
+  });
+
+  group('stylized look and rainbow cycle settings', () {
+    test('leave cyberpunk and vaporwave with their intensity alone, as the '
+        'other looks are', () {
+      expect(effectSettingsOf(EditorEffectType.cyberpunk), isEmpty);
+      expect(effectSettingsOf(EditorEffectType.vaporwave), isEmpty);
+    });
+
+    test('turn the rainbow cycle at its own pace unless the creator speeds '
+        'it up or slows it down, but never stop it', () {
+      expect(effectSettingStartsOf(EditorEffectType.rainbowCycle), {
+        EffectSettingKeys.speed: 1.0,
+      });
+      final values = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 0,
+      });
+      expect(values[EffectSettingKeys.speed], 0.25);
+      final fastest = effectSettingValuesOf(EditorEffectType.rainbowCycle, {
+        EffectSettingKeys.speed: 10,
+      });
+      // The native RainbowCycle caps its pace at three times the default,
+      // which keeps a red picture from flashing; see rainbow_cycle_test.dart.
+      expect(fastest[EffectSettingKeys.speed], 3.0);
     });
   });
 

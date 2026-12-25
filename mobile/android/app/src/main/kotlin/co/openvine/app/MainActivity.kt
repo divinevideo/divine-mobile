@@ -15,58 +15,95 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import android.window.OnBackInvokedCallback
-import co.openvine.app.proofmode.HardwareAttestationNotarizationProvider
+import co.openvine.app.proofmode.HardwareAttestation
 import co.openvine.app.videoeffects.AdjustVideoEffect
 import co.openvine.app.videoeffects.AnaglyphVideoEffect
 import co.openvine.app.videoeffects.AnamorphicVideoEffect
 import co.openvine.app.videoeffects.AsciiVideoEffect
+import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
+import co.openvine.app.videoeffects.BlackHoleVideoEffect
+import co.openvine.app.videoeffects.BlackLightVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
+import co.openvine.app.videoeffects.BlueprintVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
+import co.openvine.app.videoeffects.BrokenScreenVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
+import co.openvine.app.videoeffects.CctvVideoEffect
+import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
+import co.openvine.app.videoeffects.DeepFriedVideoEffect
+import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
+import co.openvine.app.videoeffects.EmbossVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
+import co.openvine.app.videoeffects.FilmBurnVideoEffect
+import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.FrostVideoEffect
+import co.openvine.app.videoeffects.FrostedGlassVideoEffect
+import co.openvine.app.videoeffects.FrozenWindowVideoEffect
+import co.openvine.app.videoeffects.FunhouseMirrorVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
+import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
+import co.openvine.app.videoeffects.HologramVideoEffect
+import co.openvine.app.videoeffects.InsectEyeVideoEffect
+import co.openvine.app.videoeffects.InstantPhotoVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
+import co.openvine.app.videoeffects.KnittedVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
+import co.openvine.app.videoeffects.LedWallVideoEffect
 import co.openvine.app.videoeffects.LensFlareVideoEffect
 import co.openvine.app.videoeffects.LightLeakVideoEffect
 import co.openvine.app.videoeffects.LightRaysVideoEffect
 import co.openvine.app.videoeffects.LightningVideoEffect
+import co.openvine.app.videoeffects.LineReliefVideoEffect
 import co.openvine.app.videoeffects.LookVideoEffect
+import co.openvine.app.videoeffects.MirrorLakeVideoEffect
 import co.openvine.app.videoeffects.NeonEdgesVideoEffect
+import co.openvine.app.videoeffects.NeonFrameVideoEffect
 import co.openvine.app.videoeffects.NightVisionVideoEffect
 import co.openvine.app.videoeffects.PaintVideoEffect
 import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
+import co.openvine.app.videoeffects.PassingCarVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PixelDustVideoEffect
 import co.openvine.app.videoeffects.PixelSortVideoEffect
+import co.openvine.app.videoeffects.PixelStretchVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
+import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
+import co.openvine.app.videoeffects.RobotVisionVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
+import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
+import co.openvine.app.videoeffects.StarGlintVideoEffect
+import co.openvine.app.videoeffects.StylizedLookVideoEffect
 import co.openvine.app.videoeffects.SwirlVideoEffect
 import co.openvine.app.videoeffects.ThermalVideoEffect
+import co.openvine.app.videoeffects.Tilt3dVideoEffect
 import co.openvine.app.videoeffects.TiltShiftVideoEffect
 import co.openvine.app.videoeffects.TimeVideoEffects
+import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
+import co.openvine.app.videoeffects.UnderwaterVideoEffect
+import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
 import co.openvine.app.videoeffects.ZoomBlurVideoEffect
@@ -96,9 +133,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
-import org.witness.proofmode.notarization.NotarizationProvider
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.cert.X509Certificate
 
 class MainActivity : FlutterFragmentActivity() {
@@ -109,15 +146,9 @@ class MainActivity : FlutterFragmentActivity() {
         private const val INSTALL_SOURCE_TAG = "OpenVineInstallSource"
         private const val DEVICE_MEMORY_CHANNEL = "divine/device_memory"
         private const val DEVICE_STORAGE_CHANNEL = "divine/device_storage"
-        private const val LARGE_SCREEN_LAYOUT_CHANNEL = "divine/large_screen_layout"
 
         // AdaptiveBreakpoints.large in lib/ui/adaptive_layout.dart.
         private const val LARGE_SCREEN_MIN_SMALLEST_WIDTH_DP = 600
-
-        // Where shared_preferences keeps FeatureFlagService's override of
-        // FeatureFlag.largeScreenLayout ('ff_largeScreenLayout').
-        private const val FLUTTER_PREFERENCES = "FlutterSharedPreferences"
-        private const val LARGE_SCREEN_LAYOUT_PREFERENCE = "flutter.ff_largeScreenLayout"
     }
 
     private var navigationChannel: MethodChannel? = null
@@ -137,27 +168,25 @@ class MainActivity : FlutterFragmentActivity() {
     // Nostr bridge per-frame origin attestation plugin (#4105)
     private var nostrBridgeAttestationPlugin: NostrBridgeAttestationPlugin? = null
 
+    // Google Play in-app updates, resumed in onResume.
+    private var playAppUpdatePlugin: PlayAppUpdatePlugin? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         allowRotationForLargeScreenLayout()
         super.onCreate(savedInstanceState)
     }
 
     /**
-     * Lets a large screen rotate from the first frame while the large-screen
-     * layouts are on, as they are by default (#11472).
+     * Lets a large screen rotate from the first frame (#11472).
      *
      * The manifest keeps the activity in portrait, which phones need. Left to
      * Dart, a tablet held in landscape started in portrait and turned once
-     * AdaptiveLayoutScope allowed rotation. Only someone who turned the
-     * layouts off keeps the manifest's portrait here; a build that turns them
-     * off by default turns to portrait once Dart applies it.
+     * AdaptiveLayoutScope allowed rotation.
      */
     private fun allowRotationForLargeScreenLayout() {
         if (resources.configuration.smallestScreenWidthDp < LARGE_SCREEN_MIN_SMALLEST_WIDTH_DP) {
             return
         }
-        val preferences = getSharedPreferences(FLUTTER_PREFERENCES, Context.MODE_PRIVATE)
-        if (!preferences.getBoolean(LARGE_SCREEN_LAYOUT_PREFERENCE, true)) return
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER
     }
 
@@ -184,10 +213,6 @@ class MainActivity : FlutterFragmentActivity() {
         // Disk capacity and free space, which size the media caches.
         setupDeviceStorageChannel(flutterEngine)
 
-        // Whether the system ignores the portrait lock on large displays,
-        // which turns on the large-screen layouts there (#11471).
-        setupLargeScreenLayoutChannel(flutterEngine)
-
         // Set up NIP-55 Android Signer plugin
         nostrSignerPlugin = NostrSignerPlugin(this, flutterEngine)
 
@@ -197,6 +222,12 @@ class MainActivity : FlutterFragmentActivity() {
         // Library backups, streamed to and from the document the user picks (#11841).
         flutterEngine.plugins.add(LibraryBackupFilesPlugin())
 
+        // Hands a video to Instagram's story composer.
+        flutterEngine.plugins.add(InstagramStorySharePlugin())
+
+        // Installs an update from Google Play without leaving the app.
+        playAppUpdatePlugin = PlayAppUpdatePlugin().also { flutterEngine.plugins.add(it) }
+
         // Divine's own video effects, for the editor preview and the export (#9708).
         // An effect limited to a shape draws it in the preview as the export
         // does (#11692).
@@ -204,6 +235,8 @@ class MainActivity : FlutterFragmentActivity() {
         EchoVideoEffect.register()
         TimeVideoEffects.register()
         PixelSortVideoEffect.register()
+        DeepFriedVideoEffect.register()
+        PixelStretchVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()
@@ -217,26 +250,36 @@ class MainActivity : FlutterFragmentActivity() {
         LightningVideoEffect.register()
         LensFlareVideoEffect.register()
         PoliceLightsVideoEffect.register()
+        AuroraVideoEffect.register()
+        FirelightVideoEffect.register()
+        BlackLightVideoEffect.register()
         ParticlesVideoEffect.register()
         EmojiRainVideoEffect.register()
         TiltShiftVideoEffect.register()
         SwirlVideoEffect.register()
         RippleVideoEffect.register()
         FlutedGlassVideoEffect.register()
+        FrostedGlassVideoEffect.register()
         TunnelVideoEffect.register()
         HeatHazeVideoEffect.register()
         ShatteredGlassVideoEffect.register()
+        TinyPlanetVideoEffect.register()
         HandheldSwayVideoEffect.register()
         ZoomBlurVideoEffect.register()
         SpinBlurVideoEffect.register()
         SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
+        HeartbeatVideoEffect.register()
+        SlowZoomVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()
         EightBitVideoEffect.register()
         AnaglyphVideoEffect.register()
         CamcorderVideoEffect.register(applicationContext.assets)
         HandheldVideoEffect.register()
+        FilmBurnVideoEffect.register()
+        LedWallVideoEffect.register()
+        CctvVideoEffect.register(applicationContext.assets)
         RisoVideoEffect.register()
         PaintVideoEffect.register()
         PencilSketchVideoEffect.register()
@@ -246,6 +289,9 @@ class MainActivity : FlutterFragmentActivity() {
         ThermalVideoEffect.register()
         NightVisionVideoEffect.register()
         XRayVideoEffect.register()
+        HologramVideoEffect.register()
+        EmbossVideoEffect.register()
+        BlueprintVideoEffect.register()
         PopArtVideoEffect.register()
         PaperCutVideoEffect.register()
         CrossStitchVideoEffect.register()
@@ -253,7 +299,29 @@ class MainActivity : FlutterFragmentActivity() {
         IntroOutroVideoEffect.register()
         LookVideoEffect.register(applicationContext.assets)
         ColorSplashVideoEffect.register()
+        StylizedLookVideoEffect.register()
+        RainbowCycleVideoEffect.register()
         AdjustVideoEffect.register()
+        InstantPhotoVideoEffect.register()
+        WebcamVideoEffect.register()
+        BrokenScreenVideoEffect.register()
+        DigitalRainVideoEffect.register()
+        ChalkboardVideoEffect.register()
+        UnderwaterVideoEffect.register()
+        BlackHoleVideoEffect.register()
+        InsectEyeVideoEffect.register()
+        StarGlintVideoEffect.register()
+        Tilt3dVideoEffect.register()
+        FrozenWindowVideoEffect.register()
+        PixelDustVideoEffect.register()
+        RobotVisionVideoEffect.register()
+        KnittedVideoEffect.register()
+        LineReliefVideoEffect.register()
+        FunhouseMirrorVideoEffect.register()
+        MirrorLakeVideoEffect.register()
+        FrostVideoEffect.register()
+        NeonFrameVideoEffect.register()
+        PassingCarVideoEffect.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after
         // super.configureFlutterEngine (which registers WebViewFlutterPlugin via
@@ -262,13 +330,20 @@ class MainActivity : FlutterFragmentActivity() {
         nostrBridgeAttestationPlugin = NostrBridgeAttestationPlugin(flutterEngine)
     }
 
+    override fun onResume() {
+        super.onResume()
+        playAppUpdatePlugin?.resumeInterruptedUpdate()
+    }
+
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         // Forward activity result to NIP-55 signer plugin
         if (nostrSignerPlugin?.onActivityResult(requestCode, resultCode, data) == true) {
             return
         }
-        super.onActivityResult(requestCode, resultCode, data)
+        AppleSignInResultGuard.deliver(requestCode) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onBackPressed() {
@@ -324,7 +399,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * Resolves the installer package name (e.g. "com.android.vending" for Play
-     * Store, "com.zapstore.app" for Zapstore) so the Dart side can classify
+     * Store, "dev.zapstore.app" for Zapstore) so the Dart side can classify
      * the install source. Returns null for sideloaded APKs or on older Android
      * versions where the installer cannot be determined.
      */
@@ -348,6 +423,26 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * SHA-256 of the certificate this app is signed with, in lower case hex.
+     * Google Play signs with another key than the APKs on GitHub and Zapstore,
+     * and Android refuses to install one over the other.
+     */
+    private fun resolveSigningCertificateSha256(): String? {
+        return try {
+            packageManager
+                .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo
+                ?.apkContentsSigners
+                ?.firstOrNull()
+                ?.let { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()) }
+                ?.joinToString("") { "%02x".format(it) }
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.d(INSTALL_SOURCE_TAG, "Signing certificate lookup failed", e)
+            null
+        }
+    }
+
     private fun setupInstallSourceChannel(flutterEngine: FlutterEngine) {
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -355,30 +450,11 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getInstallerPackageName" -> result.success(resolveInstallerPackageName())
+                "getSigningCertificateSha256" -> result.success(resolveSigningCertificateSha256())
                 else -> result.notImplemented()
             }
         }
         Log.d(INSTALL_SOURCE_TAG, "Install source channel registered")
-    }
-
-    private fun setupLargeScreenLayoutChannel(flutterEngine: FlutterEngine) {
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            LARGE_SCREEN_LAYOUT_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            when (call.method) {
-                // Android 16 ignores the orientation, resizability and
-                // aspect-ratio restrictions of apps that target API 36 on
-                // displays at least 600 dp across, so the manifest's
-                // portrait lock no longer holds there. Dart checks the
-                // display size, which changes as a foldable folds.
-                "ignoresOrientationLockOnLargeScreens" -> result.success(
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
-                        applicationInfo.targetSdkVersion >= Build.VERSION_CODES.BAKLAVA,
-                )
-                else -> result.notImplemented()
-            }
-        }
     }
 
     private fun setupDeviceMemoryChannel(flutterEngine: FlutterEngine) {
@@ -433,6 +509,7 @@ class MainActivity : FlutterFragmentActivity() {
         navigationChannel = null
         nostrSignerPlugin = null
         nostrBridgeAttestationPlugin = null
+        playAppUpdatePlugin = null
         // Unregister callback when activity is destroyed
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback!!)
@@ -441,10 +518,6 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun setupProofModeChannel(flutterEngine: FlutterEngine) {
-
-        //add custom notarization for Android Hardware Attestation
-        ProofMode.addNotarizationProvider(this, HardwareAttestationNotarizationProvider(this))
-
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROOFMODE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "generateProof" -> {
@@ -491,6 +564,38 @@ class MainActivity : FlutterFragmentActivity() {
                                     return@post
                                 }
                                 result.error("PROOF_GENERATION_FAILED", e.message, null)
+                            }
+                        }
+                    }.start()
+                }
+
+                "attestProof" -> {
+                    val proofHash = call.argument<String>("proofHash")
+                    if (proofHash == null) {
+                        result.error("INVALID_ARGUMENT", "Proof hash is required", null)
+                        return@setMethodCallHandler
+                    }
+
+                    // The keystore can take seconds to attest a key.
+                    val mainHandler = Handler(Looper.getMainLooper())
+                    val context = this
+                    Thread {
+                        val failure = try {
+                            HardwareAttestation().attestIfMissing(
+                                ProofMode.getProofDir(context, proofHash),
+                                proofHash
+                            )
+                            null
+                        } catch (e: Exception) {
+                            Log.w(PROOFMODE_TAG, "Device attestation failed", e)
+                            e
+                        }
+                        mainHandler.post {
+                            if (isActivityDestroyed || isFinishing) return@post
+                            if (failure == null) {
+                                result.success(null)
+                            } else {
+                                result.error("ATTESTATION_FAILED", failure.toString(), null)
                             }
                         }
                     }.start()

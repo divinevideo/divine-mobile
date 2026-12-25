@@ -1,14 +1,12 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/extensions/animation_curve_easing.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AnimationCurve, ClipTransition, ClipTransitionType, EditorVideo;
+    show ClipTransition, ClipTransitionType, EditorVideo;
 
 void main() {
   const dissolve = ClipTransition(type: ClipTransitionType.dissolve);
@@ -509,6 +507,23 @@ void main() {
         expect(long.loopPoint, VideoEditorConstants.maxDuration);
       });
 
+      test('loops where the clips end through all clips, placing time '
+          'alike', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', const Duration(seconds: 5), transition: overlap500),
+          clip('b', const Duration(seconds: 5)),
+        ]);
+        final throughAll = long.throughAllClips;
+
+        expect(throughAll.loopPoint, const Duration(milliseconds: 9500));
+        expect(throughAll.exportEnd, VideoEditorConstants.maxDuration);
+        expect(
+          throughAll.editorToOutput(const Duration(seconds: 8)),
+          long.editorToOutput(const Duration(seconds: 8)),
+        );
+        expect(throughAll, isNot(long));
+      });
+
       test('is equal for clips that place time alike', () {
         final map = TransitionTimelineMap.fromClips([
           clip('a', const Duration(seconds: 1), transition: overlap500),
@@ -839,8 +854,11 @@ void main() {
       type: ClipTransitionType.flash,
       duration: Duration(milliseconds: 200),
     );
+    const lightLeak = ClipTransition(
+      type: ClipTransitionType.lightLeak,
+      duration: Duration(milliseconds: 200),
+    );
     Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
-    Duration us(int microseconds) => Duration(microseconds: microseconds);
 
     DivineVideoClip clip(
       String id,
@@ -856,253 +874,157 @@ void main() {
       transition: transition,
     );
 
-    test('plays a flash within a second of the one before as a dissolve of '
-        'the same length', () {
-      // Flashes start 70.7 ms into their blends, at 1.07 s and 1.87 s of the
-      // exported video, where they reach a quarter of white.
+    test('keeps flash transitions however close together they are', () {
+      // The two flash under a second apart on the exported video.
       final clips = [
         clip('a', ms(1200), transition: flash),
-        clip('b', ms(1000), transition: flash),
+        clip('b', ms(1000), transition: lightLeak),
         clip('c', ms(1200)),
       ];
 
-      final clamped = clampTransitions(clips);
-
-      expect(clamped['a'], flash);
-      expect(
-        clamped['b'],
-        flash.copyWith(type: ClipTransitionType.dissolve),
-      );
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [us(1070711)]);
+      expect(clampTransitions(clips), {
+        'a': flash,
+        'b': lightLeak,
+        'c': null,
+      });
       expect(renderedOutputDuration(clips), ms(3000));
     });
 
-    test('keeps flashes a second or more apart', () {
-      // Flashes start at 1.07 s and 2.87 s of the 4 s video.
-      final clips = [
-        clip('a', ms(1200), transition: flash),
-        clip('b', ms(2000), transition: flash),
-        clip('c', ms(1200)),
-      ];
-
-      final clamped = clampTransitions(clips);
-
-      expect(clamped['a'], flash);
-      expect(clamped['b'], flash);
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [
-        us(1070711),
-        us(2870711),
-      ]);
-    });
-
-    test('times a flash by its curve', () {
-      // The renderers ease the progress and brighten by (1 - |2p - 1|)^4 of
-      // it: an ease-in 200 ms blend from 1.0 s reaches a quarter of white
-      // 0.59 of the way in, where a linear one would be 0.35 in.
-      final clips = [
-        clip(
-          'a',
-          ms(1200),
-          transition: flash.copyWith(curve: AnimationCurve.easeIn),
-        ),
-        clip('b', ms(1200)),
-      ];
-
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [
-        us(1118921),
-      ]);
-    });
-
-    test('spaces flashes by where their curves first reach quarter white', () {
-      // Their midpoints are 1 s apart, but the ease-in one flashes late and
-      // the ease-out one early, 0.92 s apart.
-      final clips = [
-        clip(
-          'a',
-          ms(1200),
-          transition: flash.copyWith(curve: AnimationCurve.easeIn),
-        ),
-        clip(
-          'b',
-          ms(1200),
-          transition: flash.copyWith(curve: AnimationCurve.easeOut),
-        ),
-        clip('c', ms(1200)),
-      ];
-
-      final clamped = clampTransitions(clips);
-
-      expect(clamped['a']?.type, ClipTransitionType.flash);
-      expect(clamped['b']?.type, ClipTransitionType.dissolve);
-    });
-
-    test('locates the first flash onset on every native easing curve', () {
-      for (final curve in AnimationCurve.values) {
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', ms(3000), transition: flash.copyWith(curve: curve)),
-          clip('b', ms(3000)),
-        ]);
-        final offset = map.flashes.single - ms(2800);
-        final share = offset.inMicroseconds / flash.duration.inMicroseconds;
-        final progress = curve.ease(share);
-        final rise = 2 * progress;
-
+    group('showsFlashTransition', () {
+      test('is true for a flash between two clips', () {
         expect(
-          rise * rise * rise * rise,
-          closeTo(flashOnsetStrength, 0.0001),
-          reason: curve.name,
+          showsFlashTransition([
+            clip('a', ms(1200), transition: flash),
+            clip('b', ms(1200)),
+          ]),
+          isTrue,
         );
-        // Bounce/elastic easing can turn back elsewhere. No earlier sample
-        // may already have reached the onset we claim is the first one.
-        for (var step = 0; step < 1000; step++) {
-          final earlier = share * step / 1000;
-          expect(curve.ease(earlier), lessThan(progress), reason: curve.name);
-        }
-      }
-    });
+      });
 
-    test('counts a light leak as a flash from where its light reaches a '
-        'quarter of its peak', () {
-      // The renderers light it by sin²(πp): a linear 300 ms blend from 0.9 s
-      // reaches a quarter a sixth of the way in.
-      final clips = [
-        clip(
-          'a',
-          ms(1200),
-          transition: const ClipTransition(
-            type: ClipTransitionType.lightLeak,
-            duration: Duration(milliseconds: 300),
-          ),
-        ),
-        clip('b', ms(1200)),
-      ];
-
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [us(950000)]);
-    });
-
-    test('spaces a light leak and a flash like two flashes', () {
-      // The light leak starts at 1.03 s, the flash at 1.87 s.
-      final clips = [
-        clip(
-          'a',
-          ms(1200),
-          transition: flash.copyWith(type: ClipTransitionType.lightLeak),
-        ),
-        clip('b', ms(1000), transition: flash),
-        clip('c', ms(1200)),
-      ];
-
-      final clamped = clampTransitions(clips);
-
-      expect(clamped['a']?.type, ClipTransitionType.lightLeak);
-      expect(clamped['b']?.type, ClipTransitionType.dissolve);
-    });
-
-    test('locates the first light leak onset on every native easing curve', () {
-      for (final curve in AnimationCurve.values) {
-        final leak = flash.copyWith(
-          type: ClipTransitionType.lightLeak,
-          curve: curve,
-        );
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', ms(3000), transition: leak),
-          clip('b', ms(3000)),
-        ]);
-        final share =
-            (map.flashes.single - ms(2800)).inMicroseconds /
-            leak.duration.inMicroseconds;
-        final light = math.sin(math.pi * curve.ease(share));
-
+      test('is true for a light leak wrapping the loop', () {
         expect(
-          light * light,
-          closeTo(flashOnsetStrength, 0.001),
-          reason: curve.name,
+          showsFlashTransition([clip('a', ms(2000), transition: lightLeak)]),
+          isTrue,
         );
-      }
+      });
+
+      test('is false for transitions that do not flash', () {
+        expect(
+          showsFlashTransition([
+            clip('a', ms(1200), transition: dissolve),
+            clip('b', ms(1200), transition: fadeToBlack),
+          ]),
+          isFalse,
+        );
+      });
+
+      test('is false for a flash with no room', () {
+        expect(
+          showsFlashTransition([
+            clip('a', Duration.zero, transition: flash),
+            clip('b', ms(1200)),
+          ]),
+          isFalse,
+        );
+      });
+
+      test('is false for a flash past where the export stops', () {
+        // Its blend starts at 6.8 s, after the export loops at its cap.
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(2000)),
+        ];
+
+        expect(clampTransitions(clips)['a'], flash);
+        expect(showsFlashTransition(clips), isFalse);
+      });
+
+      test('is true for a flash the loop blend moves before the cap', () {
+        // The dissolve back into the first clip shortens the start by 600 ms,
+        // so the flash's blend starts at 6.2 s, before the export loops.
+        const wrap = ClipTransition(
+          type: ClipTransitionType.dissolve,
+          duration: Duration(milliseconds: 600),
+        );
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(2000), transition: wrap),
+        ];
+
+        expect(clampTransitions(clips)['b'], wrap);
+        expect(showsFlashTransition(clips), isTrue);
+      });
     });
+  });
 
-    test('times an eased wrap flash from the start of its final blend', () {
-      final map = TransitionTimelineMap.fromClips([
-        clip('a', ms(1600), transition: flash.copyWith(curve: .easeOut)),
-      ]);
-      final offset = map.flashes.single - ms(1200);
+  group('clipsShownInExport', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
 
-      expect(map.outputDuration, ms(1400));
-      // easeOut(t) = t(2-t), with the onset at p = fourthRoot(0.25) / 2.
-      expect(offset.inMicroseconds, closeTo(39196, 1));
-    });
+    DivineVideoClip clip(
+      String id,
+      Duration duration, {
+      ClipTransition? transition,
+    }) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: duration,
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+      transition: transition,
+    );
 
-    test('counts an onset before the export cap even if its peak is later', () {
-      final clips = [
-        clip('a', ms(6800), transition: flash.copyWith(duration: ms(1000))),
-        clip('b', ms(3000)),
-      ];
+    List<String> shownIds(List<DivineVideoClip> clips) => [
+      for (final shown in clipsShownInExport(clips)) shown.id,
+    ];
 
-      expect(clampTransitions(clips)['a']?.type, ClipTransitionType.flash);
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [us(6153553)]);
-      expect(TransitionTimelineMap.fromClips(clips).loopPoint, ms(6300));
-    });
-
-    test('plays the loop-restart flash as a dissolve when the first flash of '
-        'the next pass follows within a second', () {
-      // The wrap moves 200 ms of a's head to the end: a's flash starts at
-      // 0.67 s, the wrap's at 1.47 s of the 1.6 s video, 0.8 s before the
-      // next pass's first flash.
-      final clips = [
-        clip('a', ms(1000), transition: flash),
-        clip('b', ms(1000), transition: flash),
-      ];
-
-      final clamped = clampTransitions(clips);
-
-      expect(clamped['a'], flash);
+    test('keeps every clip of a video shorter than the cap', () {
       expect(
-        clamped['b'],
-        flash.copyWith(type: ClipTransitionType.dissolve),
+        shownIds([clip('a', ms(2000)), clip('b', ms(2000))]),
+        equals(['a', 'b']),
       );
-      expect(TransitionTimelineMap.fromClips(clips).flashes, [us(670711)]);
     });
 
-    test('keeps a lone flash on a video that loops every second or slower, '
-        'but not on a shorter one', () {
-      final long = [clip('a', ms(1600), transition: flash)];
-      final short = [
-        clip(
-          'a',
-          ms(900),
-          transition: flash.copyWith(duration: ms(100)),
-        ),
-      ];
-
-      expect(clampTransitions(long)['a']?.type, ClipTransitionType.flash);
-      expect(TransitionTimelineMap.fromClips(long).flashes, [us(1270711)]);
-      expect(clampTransitions(short)['a']?.type, ClipTransitionType.dissolve);
-      expect(TransitionTimelineMap.fromClips(short).flashes, isEmpty);
+    test('leaves out the clips that start after the export stops', () {
+      // b starts at 4 s, c at 8 s; the export stops at 6.3 s.
+      expect(
+        shownIds([
+          clip('a', ms(4000)),
+          clip('b', ms(4000)),
+          clip('c', ms(4000)),
+        ]),
+        equals(['a', 'b']),
+      );
     });
 
-    test('leaves a flash past the end of the export alone', () {
-      // The export stops at 6.3 s; this flash would start at 6.87 s.
-      final clips = [
-        clip('a', ms(7000), transition: flash),
-        clip('b', ms(1200)),
-      ];
+    test('counts a clip from where a transition blends it in', () {
+      const blend = ClipTransition(
+        type: ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 400),
+      );
 
-      expect(clampTransitions(clips)['a'], flash);
-      expect(TransitionTimelineMap.fromClips(clips).flashes, isEmpty);
+      // Without the blend b starts at 6.5 s, with it at 6.1 s.
+      expect(
+        shownIds([clip('a', ms(6500)), clip('b', ms(2000))]),
+        equals(['a']),
+      );
+      expect(
+        shownIds([clip('a', ms(6500), transition: blend), clip('b', ms(2000))]),
+        equals(['a', 'b']),
+      );
     });
 
-    test('tells maps apart by their flashes alone', () {
-      final dissolving = TransitionTimelineMap.fromClips([
-        clip('a', ms(1200), transition: dissolve.copyWith(duration: ms(200))),
-        clip('b', ms(1200)),
-      ]);
-      final flashing = TransitionTimelineMap.fromClips([
-        clip('a', ms(1200), transition: flash),
-        clip('b', ms(1200)),
-      ]);
+    test('counts a clip the loop blend moves before the cap', () {
+      // The dissolve back into the first clip moves b from 6.8 s to 6.2 s.
+      const wrap = ClipTransition(
+        type: ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 600),
+      );
 
-      expect(flashing.outputDuration, dissolving.outputDuration);
-      expect(flashing, isNot(dissolving));
+      expect(
+        shownIds([clip('a', ms(6800)), clip('b', ms(2000), transition: wrap)]),
+        equals(['a', 'b']),
+      );
     });
   });
 }

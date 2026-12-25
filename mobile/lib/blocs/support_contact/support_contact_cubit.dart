@@ -79,10 +79,10 @@ class SupportContactCubit extends Cubit<SupportContactState>
     }
     if (isClosed) return;
 
-    // Zendesk initializes in the deferred startup phase, and the opener
-    // waits for that to settle before answering. Reading availability only
-    // now, rather than at construction, keeps a screen built during that
-    // window from skipping messaging that is about to become available.
+    // Zendesk credentials are configured at startup and the native SDK
+    // initializes lazily inside `_openSupportMessages()`. Reading availability
+    // only after the open attempt lets the fallback distinguish "SDK
+    // unavailable/not configured" from "SDK initialized but failed to present".
     final fallbackNote = _supportMessagesAvailable()
         ? emailRequest.messagingFailedNote
         : emailRequest.messagingUnavailableNote;

@@ -101,14 +101,10 @@ class AuthorVideoBuckets {
   ///
   /// An existing entry is overwritten only by a newer
   /// [VideoEvent.nostrCreatedAt]; `createdAt` prefers `published_at`, which
-  /// every edit of a video re-emits. New videos go to the front unless
-  /// [isHistorical]. Creates the bucket when it is missing. Returns whether
-  /// this added a video rather than updating one.
-  bool addOrUpdateByVine(
-    VideoEvent video, {
-    required String authorPubkey,
-    required bool isHistorical,
-  }) {
+  /// every edit of a video re-emits. New videos go to the front. Creates the
+  /// bucket when it is missing. Returns whether this added a video rather than
+  /// updating one.
+  bool addOrUpdateByVine(VideoEvent video, {required String authorPubkey}) {
     final bucket = _buckets.putIfAbsent(authorPubkey, () => []);
     final existingIndex = bucket.indexWhere(
       (existing) =>
@@ -125,11 +121,7 @@ class AuthorVideoBuckets {
       return false;
     }
 
-    if (isHistorical) {
-      bucket.add(video);
-    } else {
-      bucket.insert(0, video);
-    }
+    bucket.insert(0, video);
     _invalidate(authorPubkey);
     return true;
   }

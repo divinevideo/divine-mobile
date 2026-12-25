@@ -91,20 +91,20 @@ class _TestableFollowRepository extends FollowRepository {
   // The cached watchers fetch a whole snapshot rather than a pubkey list, so
   // the list overrides above are routed through here to keep feeding them.
   @override
-  Future<FollowersSnapshot> fetchMyFollowersSnapshot() async {
+  Stream<FollowersSnapshot> watchMyFollowersSnapshots() async* {
     final pubkeys = await getMyFollowers();
     final countFromService = await getMyFollowerCount();
-    return FollowersSnapshot(
+    yield FollowersSnapshot(
       pubkeys: pubkeys,
       count: max(pubkeys.length, countFromService),
     );
   }
 
   @override
-  Future<FollowersSnapshot> fetchFollowersSnapshot(String pubkey) async {
+  Stream<FollowersSnapshot> watchFollowersSnapshots(String pubkey) async* {
     final pubkeys = await getFollowers(pubkey);
     final countFromService = await getFollowerCount(pubkey);
-    return FollowersSnapshot(
+    yield FollowersSnapshot(
       pubkeys: pubkeys,
       count: max(pubkeys.length, countFromService),
     );

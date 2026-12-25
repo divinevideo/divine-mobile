@@ -3,6 +3,7 @@
 // ABOUTME: mapping videos to their source curated lists.
 
 import 'package:equatable/equatable.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 
 /// {@template home_feed_result}
@@ -29,6 +30,8 @@ class HomeFeedResult extends Equatable {
     this.hasMore,
     this.recommendationPageCount = 0,
     this.followingPageCount = 0,
+    this.seenVideosHidden = false,
+    this.removedKeys = const {},
   });
 
   /// All videos (following + list), sorted by createdAt descending.
@@ -67,6 +70,17 @@ class HomeFeedResult extends Equatable {
   /// Following-feed pages fetched across REST or relay fallback.
   final int followingPageCount;
 
+  /// Whether videos the viewer has already seen were left out of [videos].
+  ///
+  /// An empty first page with this set means every video the read reached
+  /// had been seen, not that the feed has nothing.
+  final bool seenVideosHidden;
+
+  /// Lowercase event IDs and canonical feed keys refused by this page (for
+  /// example by moderation or unplayable-row filtering) so callers can remove
+  /// previously cached copies from an active feed.
+  final Set<String> removedKeys;
+
   /// Replaces the visible videos while retaining upstream pagination metadata.
   HomeFeedResult withVideos(List<VideoEvent> videos) => HomeFeedResult(
     videos: videos,
@@ -78,6 +92,8 @@ class HomeFeedResult extends Equatable {
     hasMore: hasMore,
     recommendationPageCount: recommendationPageCount,
     followingPageCount: followingPageCount,
+    seenVideosHidden: seenVideosHidden,
+    removedKeys: removedKeys,
   );
 
   @override
@@ -91,5 +107,21 @@ class HomeFeedResult extends Equatable {
     hasMore,
     recommendationPageCount,
     followingPageCount,
+    seenVideosHidden,
+    removedKeys,
   ];
+}
+
+/// Thrown when a relay fallback pagination retry stalls without yielding
+/// displayable rows, while optionally carrying [removedKeys] discovered during
+/// the attempt so callers can prune refused or superseded items before
+/// surfacing the retryable error.
+class RelayPaginationStalledException extends FunnelcakeException {
+  /// Creates a stalled relay pagination exception.
+  const RelayPaginationStalledException({this.removedKeys = const {}})
+    : super('Relay pagination stalled');
+
+  /// Lowercase event IDs and canonical feed keys invalidated during the
+  /// stalled attempt.
+  final Set<String> removedKeys;
 }

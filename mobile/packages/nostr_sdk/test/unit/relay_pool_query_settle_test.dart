@@ -108,10 +108,10 @@ void main() {
       final relay = _SilentRelay('wss://auth-gated.example');
       expect(await nostr.relayPool.add(relay), isTrue);
 
-      // The relay challenged us at some earlier point in the session, so
-      // alwaysAuth is latched on. Nothing ever completed NIP-42 — signing was
-      // unavailable, or the challenge was never answered — so no AUTH event is
-      // in flight and the gate will never open on its own.
+      // The relay challenged this socket earlier, so alwaysAuth is set.
+      // Nothing ever completed NIP-42 — signing was unavailable, or the
+      // challenge was never answered — so no AUTH event is in flight and the
+      // gate will never open on its own.
       relay.relayStatus.alwaysAuth = true;
 
       final stopwatch = Stopwatch()..start();
@@ -367,10 +367,10 @@ void main() {
       expect(await nostr.relayPool.add(answering), isTrue);
       expect(await nostr.relayPool.add(gated), isTrue);
 
-      // `alwaysAuth` latches for the session, so a relay that has just
-      // reconnected sits in this state for the round trip before its challenge
-      // arrives. Writing it off there would drop every read-gated relay's
-      // results on cold start.
+      // The socket is known to gate — it refused a write with
+      // `auth-required` — but no handshake is under way and it has not
+      // refused this read. Writing it off there would drop the read-gated
+      // relay's results.
       gated.relayStatus.alwaysAuth = true;
 
       final stopwatch = Stopwatch()..start();

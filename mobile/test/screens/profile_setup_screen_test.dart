@@ -1209,6 +1209,28 @@ void main() {
       expect(find.text('Banner updated'), findsNothing);
     });
 
+    group('with the keyboard up', () {
+      const keyboardHeight = 300.0;
+
+      testWidgets('keeps $SaveButton above the keyboard', (tester) async {
+        await pumpScreen(tester);
+        await tester.pumpAndSettle();
+
+        tester.view.viewInsets = FakeViewPadding(
+          bottom: keyboardHeight * tester.view.devicePixelRatio,
+        );
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+
+        final screenHeight =
+            tester.view.physicalSize.height / tester.view.devicePixelRatio;
+        expect(
+          tester.getRect(find.byType(SaveButton)).bottom,
+          lessThanOrEqualTo(screenHeight - keyboardHeight),
+        );
+      });
+    });
+
     group('unsaved edit guard', () {
       const dirtyState = ProfileEditorState(
         displayName: 'Edited',

@@ -13,6 +13,7 @@ class StickerData extends Equatable {
     required this.packData,
     this.networkUrl,
     this.assetPath,
+    this.animation,
   });
 
   /// Creates a [StickerData] from a network URL.
@@ -36,6 +37,8 @@ class StickerData extends Equatable {
   /// Expected keys:
   /// - `networkUrl` (String, optional): The URL of a network image.
   /// - `assetPath` (String, optional): The path to a local asset image.
+  /// - `animation` (Map, optional): The sticker's moving version, when it
+  ///   shows that instead of its still image.
   /// - `description` (String): A human-readable description.
   /// - `tags` (List): Keywords for search functionality.
   /// - `packData` (Map, optional): Sticker pack metadata. Absent in older
@@ -45,6 +48,7 @@ class StickerData extends Equatable {
     return StickerData(
       networkUrl: json['networkUrl'] as String?,
       assetPath: json['assetPath'] as String?,
+      animation: StickerAnimation.tryFromJson(json['animation']),
       description: LocalizedText.fromJson(json['description']),
       tags: (json['tags'] as List<dynamic>).cast<String>(),
       packData: json['packData'] != null
@@ -78,6 +82,23 @@ class StickerData extends Equatable {
   /// If provided, the sticker image will be loaded from the app's assets.
   final String? assetPath;
 
+  /// The moving version this sticker shows, or `null` when it holds still.
+  ///
+  /// [assetPath] stays the still image, which stands in while the moving one
+  /// loads and in versions of the app that cannot play it.
+  final StickerAnimation? animation;
+
+  /// This sticker holding still: itself without its [animation].
+  StickerData get still => animation == null
+      ? this
+      : StickerData(
+          networkUrl: networkUrl,
+          assetPath: assetPath,
+          description: description,
+          tags: tags,
+          packData: packData,
+        );
+
   /// A human-readable, localized description of the sticker.
   ///
   /// Used for accessibility and semantic labels (e.g., screen readers) and as
@@ -101,6 +122,7 @@ class StickerData extends Equatable {
   StickerData copyWith({
     String? networkUrl,
     String? assetPath,
+    StickerAnimation? animation,
     LocalizedText? description,
     List<String>? tags,
     StickerPackData? packData,
@@ -108,6 +130,7 @@ class StickerData extends Equatable {
     return StickerData(
       networkUrl: networkUrl ?? this.networkUrl,
       assetPath: assetPath ?? this.assetPath,
+      animation: animation ?? this.animation,
       description: description ?? this.description,
       tags: tags ?? this.tags,
       packData: packData ?? this.packData,
@@ -119,6 +142,7 @@ class StickerData extends Equatable {
     return {
       if (networkUrl != null) 'networkUrl': networkUrl,
       if (assetPath != null) 'assetPath': assetPath,
+      if (animation case final animation?) 'animation': animation.toJson(),
       'description': description.toJson(),
       'tags': tags,
       'packData': packData.toJson(),
@@ -129,10 +153,57 @@ class StickerData extends Equatable {
   List<Object> get props => [
     ?networkUrl,
     ?assetPath,
+    ?animation,
     description,
     tags,
     packData,
   ];
+}
+
+/// The moving version of a sticker.
+///
+/// Holds only its size, not where it is loaded from: that depends on the
+/// build, and a saved draft has to keep working when it changes.
+class StickerAnimation extends Equatable {
+  /// Creates a new [StickerAnimation] instance.
+  const StickerAnimation({required this.width, required this.height});
+
+  /// Creates a [StickerAnimation] from a JSON map.
+  ///
+  /// Expected keys:
+  /// - `width` (int): The width of every frame, in pixels.
+  /// - `height` (int): The height of every frame, in pixels.
+  factory StickerAnimation.fromJson(Map<String, dynamic> json) {
+    return tryFromJson(json) ??
+        (throw const FormatException('Invalid sticker animation dimensions'));
+  }
+
+  /// Reads the optional animation on a sticker from a saved or imported draft.
+  /// Each side must fit the 512-pixel canvas used by the animated catalog.
+  static StickerAnimation? tryFromJson(Object? json) {
+    if (json case {
+      'width': final int width,
+      'height': final int height,
+    } when width > 0 && width <= 512 && height > 0 && height <= 512) {
+      return StickerAnimation(width: width, height: height);
+    }
+    return null;
+  }
+
+  /// The width of every frame, in pixels.
+  ///
+  /// The moving version can need more room than the still image, so its
+  /// proportions are its own.
+  final int width;
+
+  /// The height of every frame, in pixels.
+  final int height;
+
+  /// Converts this [StickerAnimation] to a JSON map.
+  Map<String, dynamic> toJson() => {'width': width, 'height': height};
+
+  @override
+  List<Object> get props => [width, height];
 }
 
 /// Metadata about the sticker pack a [StickerData] belongs to.

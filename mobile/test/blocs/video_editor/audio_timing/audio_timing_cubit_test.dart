@@ -19,7 +19,16 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
 
-class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
+class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {
+  final buffering = StreamController<bool>.broadcast();
+  final failures = StreamController<Object>.broadcast();
+
+  @override
+  Stream<bool> get bufferingStream => buffering.stream;
+
+  @override
+  Stream<Object> get failureStream => failures.stream;
+}
 
 /// Emits [rhythms], then [error] when there is one, for every sound, once
 /// [until] completes when it is given.
@@ -62,10 +71,14 @@ class _MockProVideoEditor extends ProVideoEditor {
   _MockProVideoEditor({
     this.metadataDuration = const Duration(seconds: 30),
     this.throwOnGetMetadata = false,
+    this.lookup,
   });
 
   final Duration metadataDuration;
   final bool throwOnGetMetadata;
+
+  /// Holds the metadata back until it completes.
+  final Future<void>? lookup;
 
   int getMetadataCallCount = 0;
   EditorVideo? lastMetadataSource;
@@ -83,6 +96,7 @@ class _MockProVideoEditor extends ProVideoEditor {
   }) async {
     getMetadataCallCount++;
     lastMetadataSource = value;
+    await lookup;
     if (throwOnGetMetadata) {
       throw Exception('mock failure');
     }
@@ -159,6 +173,16 @@ void main() {
       when(() => mockClipPlayer.dispose()).thenAnswer((_) async {});
     });
 
+    final isLoading = isA<AudioTimingState>()
+        .having((s) => s.previewStatus, 'status', AudioPreviewStatus.loading)
+        .having((s) => s.isPlaying, 'isPlaying', isFalse);
+    final isHeard = isA<AudioTimingState>()
+        .having((s) => s.previewStatus, 'status', AudioPreviewStatus.ready)
+        .having((s) => s.isPlaying, 'isPlaying', isTrue);
+    final hasFailed = isA<AudioTimingState>()
+        .having((s) => s.previewStatus, 'status', AudioPreviewStatus.failed)
+        .having((s) => s.isPlaying, 'isPlaying', isFalse);
+
     AudioTimingCubit buildCubit({
       AudioEvent? sound,
       ProVideoEditor? proVideoEditor,
@@ -189,11 +213,8 @@ void main() {
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 20)
               .having((s) => s.startOffset, 'startOffset', 0),
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isLoading,
+          isHeard,
         ],
         verify: (_) {
           verify(() => mockClipPlayer.setClip(any())).called(1);
@@ -215,11 +236,8 @@ void main() {
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 20)
               .having((s) => s.startOffset, 'startOffset', closeTo(0.5, 0.01)),
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isLoading,
+          isHeard,
         ],
       );
 
@@ -233,16 +251,13 @@ void main() {
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 0.3)
               .having((s) => s.startOffset, 'startOffset', 0),
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isLoading,
+          isHeard,
         ],
       );
 
       blocTest<AudioTimingCubit, AudioTimingState>(
-        'handles null duration gracefully',
+        'plays nothing and says so when the length stays unknown',
         build: () => buildCubit(
           sound: _createTestSound(duration: null),
           // Force resolution to fail so audioDuration stays at 0.
@@ -250,17 +265,13 @@ void main() {
         ),
         act: (cubit) => cubit.initialize(),
         expect: () => [
+          isLoading,
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 0)
               .having((s) => s.startOffset, 'startOffset', 0),
-          // Still emits isPlaying since play() is called even though
-          // setClippedAudioSource bails early for zero duration
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          hasFailed,
         ],
+        verify: (_) => verifyNever(() => mockClipPlayer.play()),
       );
 
       blocTest<AudioTimingCubit, AudioTimingState>(
@@ -273,14 +284,11 @@ void main() {
         ),
         act: (cubit) => cubit.initialize(),
         expect: () => [
+          isLoading,
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 25)
               .having((s) => s.startOffset, 'startOffset', 0),
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isHeard,
         ],
       );
 
@@ -292,17 +300,13 @@ void main() {
         ),
         act: (cubit) => cubit.initialize(),
         expect: () => [
+          isLoading,
           isA<AudioTimingState>()
               .having((s) => s.audioDuration, 'audioDuration', 0)
               .having((s) => s.startOffset, 'startOffset', 0),
-          // Still emits isPlaying since play() is called even though
-          // setClippedAudioSource bails early for zero duration
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          hasFailed,
         ],
+        verify: (_) => verifyNever(() => mockClipPlayer.play()),
       );
 
       test(
@@ -365,11 +369,8 @@ void main() {
             'audioDuration',
             20,
           ),
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isLoading,
+          isHeard,
         ],
         verify: (_) {
           verify(() => mockClipPlayer.setClip(any())).called(1);
@@ -537,11 +538,8 @@ void main() {
         seed: () => const AudioTimingState(audioDuration: 20, startOffset: 0.5),
         act: (cubit) => cubit.resumePlayback(),
         expect: () => [
-          isA<AudioTimingState>().having(
-            (s) => s.isPlaying,
-            'isPlaying',
-            isTrue,
-          ),
+          isLoading,
+          isHeard,
         ],
         verify: (_) {
           verify(() => mockClipPlayer.setClip(any())).called(1);
@@ -619,7 +617,7 @@ void main() {
       );
 
       blocTest<AudioTimingCubit, AudioTimingState>(
-        'swallows a clip the platform cannot open',
+        'reports a clip the platform cannot open as failed',
         build: () {
           // `(-11828) Cannot Open` is what AVFoundation answers for a clip
           // it cannot read. It reaches `resumePlayback` through
@@ -633,13 +631,180 @@ void main() {
         },
         seed: () => const AudioTimingState(audioDuration: 20, startOffset: 0.5),
         act: (cubit) => cubit.resumePlayback(),
-        expect: () => const <AudioTimingState>[],
+        expect: () => [isLoading, hasFailed],
         errors: () => const <Object>[],
         verify: (_) {
           verify(() => mockClipPlayer.setClip(any())).called(1);
           verifyNever(() => mockClipPlayer.play());
         },
       );
+    });
+
+    group('a song still downloading', () {
+      late Completer<void> download;
+
+      setUp(() {
+        download = Completer<void>();
+        when(
+          () => mockClipPlayer.setClip(any()),
+        ).thenAnswer((_) => download.future);
+      });
+
+      test('is shown as loading, then plays', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final initialized = cubit.initialize();
+        await pumpEventQueue();
+        expect(cubit.state, isLoading);
+        verifyNever(() => mockClipPlayer.play());
+
+        download.complete();
+        await initialized;
+
+        expect(cubit.state, isHeard);
+        verify(() => mockClipPlayer.play()).called(1);
+      });
+
+      test('is shown as loading while its length is looked up, also after a '
+          'drag', () async {
+        final lookup = Completer<void>();
+        final cubit = buildCubit(
+          sound: _createTestSound(duration: null),
+          proVideoEditor: _MockProVideoEditor(lookup: lookup.future),
+        );
+        addTearDown(cubit.close);
+
+        final initialized = cubit.initialize();
+        await cubit.pausePlayback();
+        await cubit.resumePlayback();
+        expect(cubit.state, isLoading);
+
+        lookup.complete();
+        download.complete();
+        await initialized;
+        expect(cubit.state, isHeard);
+      });
+
+      test('is heard before the player reports that it stopped', () async {
+        // just_audio's play returns only once the player is paused.
+        final paused = Completer<void>();
+        when(() => mockClipPlayer.play()).thenAnswer((_) => paused.future);
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final initialized = cubit.initialize();
+        download.complete();
+        await pumpEventQueue();
+
+        expect(cubit.state, isHeard);
+        paused.complete();
+        await initialized;
+      });
+
+      test('does not start under a finger that paused it', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        final initialized = cubit.initialize();
+        await pumpEventQueue();
+
+        await cubit.pausePlayback();
+        download.complete();
+        await initialized;
+
+        verify(() => mockClipPlayer.setClip(any())).called(1);
+        verifyNever(() => mockClipPlayer.play());
+      });
+
+      test('plays once, for the last selection, after a drag', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        final initialized = cubit.initialize();
+        await pumpEventQueue();
+
+        await cubit.pausePlayback();
+        cubit.updateOffset(0.5);
+        final resumed = cubit.resumePlayback();
+        download.complete();
+        await Future.wait([initialized, resumed]);
+
+        final clips = verify(
+          () => mockClipPlayer.setClip(captureAny()),
+        ).captured.cast<AudioSourceConfig>();
+        expect(clips, hasLength(2));
+        expect(clips.last.start, cubit.calculateStartOffset());
+        expect(clips.last.start, greaterThan(Duration.zero));
+        verify(() => mockClipPlayer.play()).called(1);
+        expect(cubit.state, isHeard);
+      });
+
+      test('keeps loading when only the replaced load failed', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        final initialized = cubit.initialize();
+        await pumpEventQueue();
+
+        final second = Completer<void>();
+        when(
+          () => mockClipPlayer.setClip(any()),
+        ).thenAnswer((_) => second.future);
+        final resumed = cubit.resumePlayback();
+        download.completeError(Exception('Loading interrupted'));
+        await initialized;
+        expect(cubit.state, isLoading);
+
+        second.complete();
+        await resumed;
+        expect(cubit.state, isHeard);
+      });
+
+      test('does not play after the screen closed', () async {
+        final cubit = buildCubit();
+        final initialized = cubit.initialize();
+        await pumpEventQueue();
+
+        await cubit.close();
+        download.complete();
+        await initialized;
+
+        verify(() => mockClipPlayer.setClip(any())).called(1);
+        verifyNever(() => mockClipPlayer.play());
+      });
+    });
+
+    group('a streamed song that waits for data', () {
+      test('is shown as loading until it plays on', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.initialize();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.ready);
+
+        mockClipPlayer.buffering.add(true);
+        await pumpEventQueue();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.loading);
+
+        mockClipPlayer.buffering.add(false);
+        await pumpEventQueue();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.ready);
+      });
+
+      test('is shown as failed once it fails, also after the player '
+          'recovers', () async {
+        // The player's play returns at once when it is already playing, so a
+        // failure can come long after it.
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.initialize();
+        expect(cubit.state, isHeard);
+
+        mockClipPlayer.failures.add(Exception('Source error'));
+        await pumpEventQueue();
+        expect(cubit.state, hasFailed);
+
+        mockClipPlayer.buffering.add(false);
+        await pumpEventQueue();
+        expect(cubit.state, hasFailed);
+      });
     });
 
     group('stopPlayback', () {
@@ -1189,6 +1354,7 @@ void main() {
           0.0,
           null,
           false,
+          AudioPreviewStatus.initial,
           null,
           null,
           false,
@@ -1223,6 +1389,17 @@ void main() {
         expect(
           state.copyWith(audioDuration: 15),
           equals(const AudioTimingState(audioDuration: 15)),
+        );
+      });
+
+      test('replaces previewStatus', () {
+        expect(
+          const AudioTimingState().copyWith(
+            previewStatus: AudioPreviewStatus.failed,
+          ),
+          equals(
+            const AudioTimingState(previewStatus: AudioPreviewStatus.failed),
+          ),
         );
       });
 

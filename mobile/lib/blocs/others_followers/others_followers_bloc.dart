@@ -49,6 +49,10 @@ class OthersFollowersBloc
   /// The signed-in account, or `null` when nobody is signed in.
   final String? _currentUserPubkey;
 
+  /// Whether the current read's count included the viewer before their
+  /// first local edit. The early and merged lists share one count request.
+  bool? _viewerCountedBeforeEdit;
+
   /// Whether we follow [targetPubkey], as the follow graph presents it.
   ///
   /// Blocking leaves the local follow in place and drops it only from the
@@ -64,17 +68,22 @@ class OthersFollowersBloc
   ///
   /// Delegates to [FollowRepository.watchOthersFollowersCached] for
   /// stale-while-revalidate: cached pubkeys are served immediately
-  /// ([isRefreshing] = true) while the live fetch runs.
+  /// ([isRefreshing] = true) while the live fetch runs. A cache entry still
+  /// within its TTL ends the stream without a fetch, so [isRefreshing] is
+  /// cleared once the stream is done. Pull to refresh keeps the visible list
+  /// and shows progress until the merged result arrives.
   Future<void> _onLoadRequested(
     OthersFollowersListLoadRequested event,
     Emitter<OthersFollowersState> emit,
   ) async {
+    _viewerCountedBeforeEdit = null;
     if (state.status != .success || state.targetPubkey != event.targetPubkey) {
       final isSameTarget = state.targetPubkey == event.targetPubkey;
       emit(
         state.copyWith(
           status: .loading,
           targetPubkey: event.targetPubkey,
+          isFollowingTarget: isSameTarget && state.isFollowingTarget,
           followersPubkeys: isSameTarget ? state.followersPubkeys : const [],
           // Must clear alongside followersPubkeys: the visible count derives
           // from the gap between the raw and filtered lists, so carrying the
@@ -87,6 +96,8 @@ class OthersFollowersBloc
               : 0,
         ),
       );
+    } else if (event.forceRefresh) {
+      emit(state.copyWith(isRefreshing: true));
     }
 
     try {
@@ -96,9 +107,28 @@ class OthersFollowersBloc
           forceRefresh: event.forceRefresh,
         ),
         onData: (result) {
-          final isFollowingTarget = _isFollowingTarget(event.targetPubkey);
+          var raw = result.data.pubkeys;
+          var count = result.data.count;
+          final viewer = _currentUserPubkey;
+          final counted = _viewerCountedBeforeEdit;
+          final isFollowingTarget = counted == null
+              ? _isFollowingTarget(event.targetPubkey)
+              : state.isFollowingTarget && _viewerShowsAsFollower;
+          if (viewer != null && counted != null) {
+            // The merge can name the viewer even though its count predates
+            // the edit, or omit them from a partial list. Apply the net
+            // change to that count and reconcile the row independently.
+            if (counted != isFollowingTarget) {
+              count = max(0, count + (isFollowingTarget ? 1 : -1));
+            }
+            if (!isFollowingTarget) {
+              raw = raw.where((key) => key != viewer).toList();
+            } else if (!raw.contains(viewer)) {
+              raw = [...raw, viewer];
+            }
+          }
           final visiblePubkeys = filterOtherFollowerPubkeys(
-            pubkeys: result.data.pubkeys,
+            pubkeys: raw,
             blocklistRepository: _blocklistRepository,
             isFollowingTarget: isFollowingTarget,
             currentUserPubkey: _currentUserPubkey,
@@ -106,9 +136,9 @@ class OthersFollowersBloc
           return state.copyWith(
             status: .success,
             targetPubkey: event.targetPubkey,
-            rawFollowersPubkeys: result.data.pubkeys,
+            rawFollowersPubkeys: raw,
             followersPubkeys: visiblePubkeys,
-            authoritativeFollowerCount: result.data.count,
+            authoritativeFollowerCount: count,
             isRefreshing: result.isStale,
             isFollowingTarget: isFollowingTarget,
           );
@@ -126,6 +156,9 @@ class OthersFollowersBloc
           return state.copyWith(status: .failure, isRefreshing: false);
         },
       );
+      if (!emit.isDone && state.isRefreshing) {
+        emit(state.copyWith(isRefreshing: false));
+      }
     } catch (e, stackTrace) {
       Log.error(
         'Unexpected error loading followers list for ${pubkeyForLogs(event.targetPubkey)}: $e',
@@ -141,71 +174,104 @@ class OthersFollowersBloc
     }
   }
 
-  /// Optimistically add a follower to the list
+  /// Whether the viewer shows among the target's followers once they follow
+  /// them: not while the target is blocked (see [_isFollowingTarget]).
+  bool get _viewerShowsAsFollower {
+    final target = state.targetPubkey;
+    return target == null || !_blocklistRepository.isBlocked(target);
+  }
+
+  /// Optimistically add a follower to the list.
+  ///
+  /// For the viewer this is their own follow: they stop being hidden from
+  /// the list, so the count shown rises by one whether or not the fetched
+  /// list already named them. Nothing happens when the bloc already has
+  /// them following.
   void _onIncrementRequested(
     OthersFollowersIncrementRequested event,
     Emitter<OthersFollowersState> emit,
   ) {
     final rawPubkeys = state.rawFollowersPubkeys;
+    final isViewer = event.followerPubkey == _currentUserPubkey;
+    final isListed = rawPubkeys.contains(event.followerPubkey);
+    if (isViewer ? state.isFollowingTarget : isListed) return;
 
-    // Only increment if not already in the list
-    if (!rawPubkeys.contains(event.followerPubkey)) {
-      final newRaw = [...rawPubkeys, event.followerPubkey];
-      final visiblePubkeys = filterOtherFollowerPubkeys(
-        pubkeys: newRaw,
-        blocklistRepository: _blocklistRepository,
-        isFollowingTarget: state.isFollowingTarget,
-        currentUserPubkey: _currentUserPubkey,
-      );
-      emit(
-        state.copyWith(
-          rawFollowersPubkeys: newRaw,
-          followersPubkeys: visiblePubkeys,
-          authoritativeFollowerCount: state.authoritativeFollowerCount + 1,
-        ),
-      );
-      Log.debug(
-        'Optimistically added follower: ${pubkeyForLogs(event.followerPubkey)}',
-        name: 'OthersFollowersBloc',
-        category: LogCategory.system,
-      );
-    }
+    final isFollowingTarget = isViewer
+        ? _viewerShowsAsFollower
+        : state.isFollowingTarget;
+    if (isViewer && isFollowingTarget) _viewerCountedBeforeEdit ??= isListed;
+    final newRaw = isListed
+        ? rawPubkeys
+        : [...rawPubkeys, event.followerPubkey];
+    final visiblePubkeys = filterOtherFollowerPubkeys(
+      pubkeys: newRaw,
+      blocklistRepository: _blocklistRepository,
+      isFollowingTarget: isFollowingTarget,
+      currentUserPubkey: _currentUserPubkey,
+    );
+    emit(
+      state.copyWith(
+        rawFollowersPubkeys: newRaw,
+        followersPubkeys: visiblePubkeys,
+        authoritativeFollowerCount:
+            state.authoritativeFollowerCount + (isListed ? 0 : 1),
+        isFollowingTarget: isFollowingTarget,
+      ),
+    );
+    Log.debug(
+      'Optimistically added follower: ${pubkeyForLogs(event.followerPubkey)}',
+      name: 'OthersFollowersBloc',
+      category: LogCategory.system,
+    );
   }
 
-  /// Optimistically remove a follower from the list
+  /// Optimistically remove a follower from the list.
+  ///
+  /// For the viewer this is their own unfollow, or the undoing of a follow
+  /// that failed: the count shown falls by one, also when the fetched list
+  /// did not name them, since the count they are leaving included them.
   void _onDecrementRequested(
     OthersFollowersDecrementRequested event,
     Emitter<OthersFollowersState> emit,
   ) {
     final rawPubkeys = state.rawFollowersPubkeys;
-
-    // Only decrement if in the list
-    if (rawPubkeys.contains(event.followerPubkey)) {
-      final newRaw = rawPubkeys
-          .where((pubkey) => pubkey != event.followerPubkey)
-          .toList();
-      final visiblePubkeys = filterOtherFollowerPubkeys(
-        pubkeys: newRaw,
-        blocklistRepository: _blocklistRepository,
-        isFollowingTarget: state.isFollowingTarget,
-        currentUserPubkey: _currentUserPubkey,
-      );
-      emit(
-        state.copyWith(
-          rawFollowersPubkeys: newRaw,
-          followersPubkeys: visiblePubkeys,
-          authoritativeFollowerCount: max(
-            0,
-            state.authoritativeFollowerCount - 1,
-          ),
-        ),
-      );
-      Log.debug(
-        'Optimistically removed follower: ${pubkeyForLogs(event.followerPubkey)}',
-        name: 'OthersFollowersBloc',
-        category: LogCategory.system,
-      );
+    final isViewer = event.followerPubkey == _currentUserPubkey;
+    final isListed = rawPubkeys.contains(event.followerPubkey);
+    // The follow button can be used before the first snapshot. An unfollow
+    // tells us that the pending count included the viewer even when we have
+    // no rows to remove yet. A rollback then restores the original count.
+    if (isViewer && state.status == OthersFollowersStatus.loading) {
+      _viewerCountedBeforeEdit ??= true;
     }
+    if (!isListed && !(isViewer && state.isFollowingTarget)) return;
+
+    if (isViewer) _viewerCountedBeforeEdit ??= true;
+    final isFollowingTarget = !isViewer && state.isFollowingTarget;
+    final newRaw = isListed
+        ? rawPubkeys.where((pubkey) => pubkey != event.followerPubkey).toList()
+        : rawPubkeys;
+    final visiblePubkeys = filterOtherFollowerPubkeys(
+      pubkeys: newRaw,
+      blocklistRepository: _blocklistRepository,
+      isFollowingTarget: isFollowingTarget,
+      currentUserPubkey: _currentUserPubkey,
+    );
+    emit(
+      state.copyWith(
+        rawFollowersPubkeys: newRaw,
+        followersPubkeys: visiblePubkeys,
+        authoritativeFollowerCount: max(
+          0,
+          state.authoritativeFollowerCount - 1,
+        ),
+        isFollowingTarget: isFollowingTarget,
+      ),
+    );
+    Log.debug(
+      'Optimistically removed follower: ${pubkeyForLogs(event.followerPubkey)}',
+      name: 'OthersFollowersBloc',
+      category: LogCategory.system,
+    );
   }
 
   /// Re-filter followers when blocklist changes.

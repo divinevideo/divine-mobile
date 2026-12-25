@@ -126,11 +126,13 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   }
 
   /// Applies exposure compensation, the exposure, focus and white balance
-  /// locks, and the white balance mode as one set.
+  /// locks, the white balance mode and the manual values as one set.
   ///
   /// The platform clamps values the active camera cannot do (an exposure
-  /// offset outside its range, an unsupported lock or white balance mode) and
-  /// keeps the set for later binds. Returns the camera state with the applied
+  /// offset outside its range, an unsupported lock, white balance mode or
+  /// manual control, an ISO or shutter speed out of range), fills in unset
+  /// manual values with what the camera metered, and keeps the set for later
+  /// binds. Returns the camera state with the applied
   /// [CameraState.pictureSettings], or `null` when nothing could be applied.
   Future<CameraState?> setPictureSettings(CameraPictureSettings settings) {
     throw UnimplementedError('setPictureSettings() has not been implemented.');
@@ -177,6 +179,19 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   Future<CameraState> setDualCameraEnabled({required bool enabled}) {
     throw UnimplementedError(
       'setDualCameraEnabled() has not been implemented.',
+    );
+  }
+
+  /// Turns slow motion on at [frameRate], or off when it is null.
+  ///
+  /// [frameRate] must be one of [CameraState.slowMotionFrameRates]. While on,
+  /// every take records at that frame rate without sound and is saved slowed
+  /// to 30 fps, so it plays `frameRate / 30` times slower.
+  ///
+  /// Returns the new camera state.
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) {
+    throw UnimplementedError(
+      'setSlowMotionFrameRate() has not been implemented.',
     );
   }
 

@@ -3,8 +3,72 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
+
+typedef _C2paSweepRequest = ({
+  String directoryPath,
+  int cutoffEpochMs,
+});
+
+typedef _C2paSweepResult = ({
+  int deletedCount,
+  int freedBytes,
+  List<String> failedPaths,
+  String? listError,
+});
+
+_C2paSweepResult _sweepC2paDirectory(_C2paSweepRequest request) {
+  final directory = Directory(request.directoryPath);
+  final cutoff = DateTime.fromMillisecondsSinceEpoch(request.cutoffEpochMs);
+  var deletedCount = 0;
+  var freedBytes = 0;
+  final failedPaths = <String>[];
+
+  try {
+    for (final entity in directory.listSync(followLinks: false)) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      final isFailedOutput = C2paDebrisJanitor._debrisName.hasMatch(name);
+      if (!isFailedOutput &&
+          !C2paDebrisJanitor._unsignedOriginalName.hasMatch(name)) {
+        continue;
+      }
+
+      try {
+        final stat = entity.statSync();
+        if (stat.type != FileSystemEntityType.file) continue;
+        if (isFailedOutput && stat.size != 0) continue;
+        if (!stat.modified.isBefore(cutoff)) continue;
+        if (!isFailedOutput &&
+            !C2paDebrisJanitor.isRedundantUnsignedOriginal(entity)) {
+          continue;
+        }
+
+        entity.deleteSync();
+        deletedCount++;
+        freedBytes += stat.size;
+      } on Object {
+        failedPaths.add(entity.path);
+      }
+    }
+  } on Object catch (error) {
+    return (
+      deletedCount: deletedCount,
+      freedBytes: freedBytes,
+      failedPaths: failedPaths,
+      listError: '$error',
+    );
+  }
+
+  return (
+    deletedCount: deletedCount,
+    freedBytes: freedBytes,
+    failedPaths: failedPaths,
+    listError: null,
+  );
+}
 
 /// Best-effort cleanup for files C2PA signing left behind.
 abstract final class C2paDebrisJanitor {
@@ -52,52 +116,51 @@ abstract final class C2paDebrisJanitor {
     Duration staleAge = staleDebrisAge,
   }) {
     final cutoff = (now ?? DateTime.now()).subtract(staleAge);
-    var deletedCount = 0;
-    var freedBytes = 0;
+    final result = _sweepC2paDirectory((
+      directoryPath: directory.path,
+      cutoffEpochMs: cutoff.millisecondsSinceEpoch,
+    ));
+    _logSweepResult(directory.path, result);
+  }
 
-    try {
-      for (final entity in directory.listSync(followLinks: false)) {
-        if (entity is! File) continue;
-        final name = p.basename(entity.path);
-        final isFailedOutput = _debrisName.hasMatch(name);
-        if (!isFailedOutput && !_unsignedOriginalName.hasMatch(name)) continue;
+  /// Runs [deleteStaleDebris] on a background isolate so scanning Documents
+  /// and Temporary directories during startup never blocks UI frames.
+  static Future<void> deleteStaleDebrisInBackground(
+    Directory directory, {
+    DateTime? now,
+    Duration staleAge = staleDebrisAge,
+  }) async {
+    final cutoff = (now ?? DateTime.now()).subtract(staleAge);
+    final request = (
+      directoryPath: directory.path,
+      cutoffEpochMs: cutoff.millisecondsSinceEpoch,
+    );
+    final result = !kIsWeb && IOOverrides.current == null
+        ? await compute(_sweepC2paDirectory, request)
+        : _sweepC2paDirectory(request);
+    _logSweepResult(directory.path, result);
+  }
 
-        try {
-          final stat = entity.statSync();
-          if (stat.type != FileSystemEntityType.file) continue;
-          if (isFailedOutput && stat.size != 0) continue;
-          if (!stat.modified.isBefore(cutoff)) continue;
-          if (!isFailedOutput && !isRedundantUnsignedOriginal(entity)) continue;
-
-          entity.deleteSync();
-          deletedCount++;
-          freedBytes += stat.size;
-        } on Object {
-          // Best-effort; a file we cannot delete is retried next launch.
-          Log.debug(
-            'Could not remove C2PA signing debris at ${entity.path}',
-            name: 'C2paDebrisJanitor',
-            category: LogCategory.video,
-          );
-        }
-      }
-    } on Object catch (error, stackTrace) {
-      // Best-effort; a listing failure must not block startup, but a janitor
-      // that can never list its directory should be visible in logs rather
-      // than indistinguishable from a clean device.
-      Log.warning(
-        'Could not list ${directory.path} while sweeping C2PA signing debris',
+  static void _logSweepResult(String directoryPath, _C2paSweepResult result) {
+    for (final failedPath in result.failedPaths) {
+      Log.debug(
+        'Could not remove C2PA signing debris at $failedPath',
         name: 'C2paDebrisJanitor',
         category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
       );
     }
-
-    if (deletedCount > 0) {
+    if (result.listError != null) {
+      Log.warning(
+        'Could not list $directoryPath while sweeping C2PA signing debris: '
+        '${result.listError}',
+        name: 'C2paDebrisJanitor',
+        category: LogCategory.video,
+      );
+    }
+    if (result.deletedCount > 0) {
       Log.info(
-        'Removed $deletedCount stale C2PA signing file(s), $freedBytes bytes, '
-        'from ${directory.path}',
+        'Removed ${result.deletedCount} stale C2PA signing file(s), '
+        '${result.freedBytes} bytes, from $directoryPath',
         name: 'C2paDebrisJanitor',
         category: LogCategory.video,
       );

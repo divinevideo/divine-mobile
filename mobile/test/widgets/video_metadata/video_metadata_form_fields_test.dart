@@ -58,6 +58,7 @@ void main() {
       bool enableIdeas = false,
       bool publishingIdeasEnabled = false,
       bool videoSeriesEnabled = false,
+      bool seriesPlayerEnabled = true,
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
@@ -82,6 +83,9 @@ void main() {
           isFeatureEnabledProvider(
             FeatureFlag.videoSeries,
           ).overrideWithValue(videoSeriesEnabled),
+          isFeatureEnabledProvider(
+            FeatureFlag.seriesPlayer,
+          ).overrideWithValue(seriesPlayerEnabled),
           curatedListsStateProvider.overrideWith(_NoListsState.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
@@ -295,6 +299,17 @@ void main() {
         expect(find.text(l10n.videoMetadataSeriesLabel), findsOneWidget);
       });
 
+      testWidgets('stays hidden while series playback is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, seriesPlayerEnabled: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
       testWidgets('hides when enableSeries is false', (tester) async {
         await tester.pumpWidget(
           buildWidget(videoSeriesEnabled: true, enableSeries: false),
@@ -322,7 +337,9 @@ void main() {
         expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
       });
 
-      testWidgets('hides while the post has a post time', (tester) async {
+      testWidgets('still offers a series once the post has a post time', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           buildWidget(
             videoSeriesEnabled: true,
@@ -333,11 +350,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
         expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
       });
 
-      testWidgets('hides the post time while the post is in a series', (
+      testWidgets('still offers a post time once the post is in a series', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -348,26 +365,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
-        expect(
-          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('shows both for a draft that holds both, so either can be '
-          'cleared', (tester) async {
-        await tester.pumpWidget(
-          buildWidget(
-            videoSeriesEnabled: true,
-            state: VideoEditorProviderState(
-              seriesSelection: series,
-              scheduledAt: DateTime.utc(2030, 1, 1, 9),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
         expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
@@ -375,7 +372,7 @@ void main() {
         );
       });
 
-      testWidgets('keeps the post time for a series kept while the feature is '
+      testWidgets('shows the post time but no series while series are '
           'off', (tester) async {
         await tester.pumpWidget(
           buildWidget(state: VideoEditorProviderState(seriesSelection: series)),
@@ -525,9 +522,7 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: VideoMetadataFormFields(
-                    enableCaptionMentionAutocomplete: false,
-                  ),
+                  child: VideoMetadataFormFields(),
                 ),
               ),
             ),
@@ -657,9 +652,7 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: VideoMetadataFormFields(
-                    enableCaptionMentionAutocomplete: false,
-                  ),
+                  child: VideoMetadataFormFields(),
                 ),
                 bottomNavigationBar: VideoMetadataClassicBottomBar(),
               ),

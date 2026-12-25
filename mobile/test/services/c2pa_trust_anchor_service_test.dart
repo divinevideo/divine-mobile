@@ -247,5 +247,37 @@ void main() {
         expect(anchors, isNull);
       });
     });
+
+    group('forgetFailedRequest', () {
+      test('asks again at once after a failed request', () async {
+        var fail = true;
+        final service = createService(
+          respond: () => fail
+              ? http.Response('unavailable', 503)
+              : http.Response(_bundle, 200),
+        );
+        expect(await service.load(), isNull);
+        fail = false;
+        now = now.add(const Duration(seconds: 10));
+
+        service.forgetFailedRequest();
+        final anchors = await service.load();
+
+        expect(requests, equals(2));
+        expect(anchors!.isFresh, isTrue);
+      });
+
+      test('keeps a bundle fetched moments ago', () async {
+        final service = createService();
+        await service.load(forceRefresh: true);
+        now = now.add(const Duration(seconds: 10));
+
+        service.forgetFailedRequest();
+        final anchors = await service.load(forceRefresh: true);
+
+        expect(requests, equals(1));
+        expect(anchors!.isFresh, isTrue);
+      });
+    });
   });
 }

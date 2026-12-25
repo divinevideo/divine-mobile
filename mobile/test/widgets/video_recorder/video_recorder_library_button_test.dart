@@ -13,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -412,6 +413,27 @@ void main() {
         await tester.pump();
 
         expect(find.byKey(const ValueKey('/frames/c.jpg')), findsOneWidget);
+      });
+
+      testWidgets('shows the last frame through the session look', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            recorderState: stopMotionState.copyWith(
+              captureLook: const CaptureLook(filter: 'Clarendon'),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.ancestor(
+            of: find.byKey(const ValueKey('/frames/c.jpg')),
+            matching: find.byType(ColorFiltered),
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('semantic label counts captured frames, not clips', (

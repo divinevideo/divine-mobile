@@ -81,6 +81,7 @@ while IFS= read -r path; do
     mobile/packages/nostr_sdk/*|\
     mobile/packages/text_sanitizer/*|\
     mobile/packages/unified_logger/*|\
+    mobile/lib/models/environment_config.dart|\
     mobile/lib/observability/crash_reporter.dart|\
     mobile/lib/services/outgoing_dm_retry_service.dart|\
     mobile/lib/services/outgoing_dm_retry_service_reportable_sites.dart|\

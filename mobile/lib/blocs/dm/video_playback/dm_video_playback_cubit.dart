@@ -7,6 +7,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_store.dart';
@@ -96,6 +97,28 @@ class DmVideoPlaybackCubit extends Cubit<DmVideoPlaybackState>
   /// on the web, which has no folder for them.
   final DmVideoStore? _store;
   final GallerySaveService _gallerySaveService;
+
+  /// Divine HQ sends recaps that the creator can export from the player.
+  bool get isCreatorRecap =>
+      _message.senderPubkey == kHqPubkeyHex &&
+      _message.fileMetadata?.fileType == 'video/mp4' &&
+      _message.tags.any(
+        (tag) => tag.length >= 2 && tag[0] == 't' && tag[1] == 'yearinreview',
+      );
+
+  /// Holds the recap while the share sheet uses it. Reacquiring the file
+  /// through the store checks that the message is still available.
+  Future<void> withRecapFile(Future<void> Function(File video) share) async {
+    final store = _store;
+    if (!isCreatorRecap || store == null || state.clipPath == null) return;
+
+    final video = await store.videoFor(_message);
+    try {
+      if (!isClosed) await share(video);
+    } finally {
+      store.releaseVideo(video);
+    }
+  }
 
   /// The kept video this page plays: a store hold to let go of, not UI state.
   File? _heldVideo;

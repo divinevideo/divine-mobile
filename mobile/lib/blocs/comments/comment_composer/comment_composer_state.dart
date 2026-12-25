@@ -79,6 +79,20 @@ final class ComposerOutboxReplaceComment extends ComposerOutbox {
   List<Object?> get props => [oldId, newComment.id];
 }
 
+/// A sticker picked to comment with, waiting in the field to be sent.
+final class PendingCommentSticker extends Equatable {
+  const PendingCommentSticker({required this.content, required this.emojiTag});
+
+  /// The sticker's `:shortcode:`.
+  final String content;
+
+  /// The NIP-30 `emoji` tag pointing at the sticker's image.
+  final List<String> emojiTag;
+
+  @override
+  List<Object?> get props => [content, emojiTag];
+}
+
 /// State for the [CommentComposerBloc].
 final class CommentComposerState extends Equatable {
   const CommentComposerState({
@@ -97,6 +111,8 @@ final class CommentComposerState extends Equatable {
     this.activeMentionBindings = const [],
     this.error,
     this.outbox,
+    this.mainPendingSticker,
+    this.replyPendingSticker,
   });
 
   /// Text content of the main comment input.
@@ -164,6 +180,18 @@ final class CommentComposerState extends Equatable {
   /// back to null.
   final ComposerOutbox? outbox;
 
+  /// Stickers belong to their respective draft, just like the text buffers.
+  final PendingCommentSticker? mainPendingSticker;
+  final PendingCommentSticker? replyPendingSticker;
+
+  /// The sticker in the visible composer. Editing never offers stickers.
+  PendingCommentSticker? get pendingSticker {
+    if (activeEditCommentId != null) return null;
+    return activeReplyCommentId == null
+        ? mainPendingSticker
+        : replyPendingSticker;
+  }
+
   /// Returns a copy with input/reply/edit state and outbox optionally updated.
   ///
   /// Pass `replaceDraft: true` when the bloc rewrites a draft itself, so the
@@ -185,9 +213,13 @@ final class CommentComposerState extends Equatable {
     List<MentionBinding>? activeMentionBindings,
     ComposerError? error,
     ComposerOutbox? outbox,
+    PendingCommentSticker? mainPendingSticker,
+    PendingCommentSticker? replyPendingSticker,
     bool replaceDraft = false,
     bool clearError = false,
     bool clearOutbox = false,
+    bool clearMainSticker = false,
+    bool clearReplySticker = false,
   }) {
     return CommentComposerState(
       mainInputText: mainInputText ?? this.mainInputText,
@@ -211,13 +243,19 @@ final class CommentComposerState extends Equatable {
           activeMentionBindings ?? this.activeMentionBindings,
       error: clearError ? null : (error ?? this.error),
       outbox: clearOutbox ? null : (outbox ?? this.outbox),
+      mainPendingSticker: clearMainSticker
+          ? null
+          : (mainPendingSticker ?? this.mainPendingSticker),
+      replyPendingSticker: clearReplySticker
+          ? null
+          : (replyPendingSticker ?? this.replyPendingSticker),
     );
   }
 
   /// Clears the active reply: drops [activeReplyCommentId],
-  /// [replyInputText], the mention overlay state, AND the reply's selected
-  /// mentions. Matches the pre-split CommentsState.clearActiveReply behavior
-  /// so the autocomplete overlay collapses with the reply input.
+  /// [replyInputText], the reply sticker, the mention overlay state, and the
+  /// reply's selected mentions. The autocomplete overlay collapses with the
+  /// reply input.
   CommentComposerState clearActiveReply() {
     return CommentComposerState(
       mainInputText: mainInputText,
@@ -230,6 +268,7 @@ final class CommentComposerState extends Equatable {
       draftRevision: draftRevision,
       error: error,
       outbox: outbox,
+      mainPendingSticker: mainPendingSticker,
     );
   }
 
@@ -245,6 +284,8 @@ final class CommentComposerState extends Equatable {
       draftRevision: draftRevision,
       error: error,
       outbox: outbox,
+      mainPendingSticker: mainPendingSticker,
+      replyPendingSticker: replyPendingSticker,
     );
   }
 
@@ -265,5 +306,7 @@ final class CommentComposerState extends Equatable {
     activeMentionBindings,
     error,
     outbox,
+    mainPendingSticker,
+    replyPendingSticker,
   ];
 }

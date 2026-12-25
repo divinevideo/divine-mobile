@@ -27,6 +27,7 @@ import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -41,6 +42,7 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/services/audio_reuse_consent_resolver.dart';
@@ -50,6 +52,7 @@ import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
+import 'package:openvine/services/dm_audio_fetcher.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
@@ -59,6 +62,7 @@ import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/event_api_client.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_unavailability_gate.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -80,6 +84,7 @@ import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/utils/video_update_stream.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -162,6 +167,7 @@ SeenVideosService seenVideosService(Ref ref) {
     db = null;
   }
   final service = SeenVideosService(
+    saveDebounceDuration: SeenVideosService.productionSaveDebounceDuration,
     database: db,
     performanceMonitor: ref.watch(performanceMonitoringServiceProvider),
   );
@@ -360,6 +366,7 @@ VideoEventPublisher videoEventPublisher(Ref ref) {
     // ref.read at call time, not watch, for the same reason as
     // soundSyncRepositoryGetter: this keepAlive provider must not rebuild.
     rsvpRepositoryGetter: () => ref.read(rsvpRepositoryProvider),
+    appVersion: ref.watch(appVersionProvider),
   );
 }
 
@@ -573,6 +580,13 @@ final videoDmOutboxProvider = Provider<VideoDmOutbox>((ref) {
   final outbox = VideoDmOutbox(
     sendService: () => ref.read(dmVideoSendServiceProvider),
     isAccountCurrent: ownsSession,
+    onGroupVideoSent: () => ref.read(reportQuestActionProvider)(
+      QuestAppAction.videoSharedToGroup,
+    ),
+    keepSentPreview: (messageId, frame) async {
+      if (!ownsSession()) return null;
+      return ref.read(dmVideoStoreProvider)?.keepSentPreview(messageId, frame);
+    },
     waitUntilReady: waitUntilReady,
     clipVerifier: () => ref.read(clipProvenanceVerifierProvider),
     signOwnRecordings: NativeProofModeService.signOwnRecordings,
@@ -619,9 +633,11 @@ final dmVideoStoreProvider = Provider<DmVideoStore?>((ref) {
   final owner = ref.watch(currentAccountIdProvider);
   if (owner == null || owner.isEmpty) return null;
   final db = ref.watch(databaseProvider);
+  final decryptor = ref.watch(dmVideoDecryptorProvider);
   final store = DmVideoStore(
     ownerPubkey: owner,
-    fetchVideo: ref.watch(dmVideoDecryptorProvider).decrypt,
+    fetchVideo: decryptor.decrypt,
+    fetchAudio: dmAudioFetcherFor(decryptor),
     isMessageGone: dmVideoMessageGone(db, owner),
     isConversationRemoved: dmVideoConversationRemoved(db, owner),
     findMessageLocation: (messageId) async {
@@ -877,6 +893,8 @@ VideoEventResolver videoEventResolver(Ref ref) {
 @riverpod
 VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
+  final flashCheckService = ref.watch(flashCheckServiceProvider);
+  final profileRepository = ref.watch(profileRepositoryProvider);
   return VideoMetadataUpdateService(
     authService: ref.watch(authServiceProvider),
     blossomService: ref.watch(blossomUploadServiceProvider),
@@ -893,6 +911,17 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
+    mentionResolutionService: profileRepository == null
+        ? null
+        : MentionResolutionService(profileRepository: profileRepository),
+    checkPublishedVideoFlashes: (video) async {
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return null;
+      return flashCheckService.checkPublishedVideo(
+        videoUrl: videoUrl,
+        cacheKey: video.id,
+      );
+    },
   );
 }
 
@@ -1007,9 +1036,10 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, Divine-host, or seen-video filter preferences change. Version and
-/// flag-state providers trigger rebuilds because the underlying services are
-/// long-lived ChangeNotifiers that keep their identity when preferences change.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1020,11 +1050,12 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
 @Riverpod(keepAlive: true)
 VideosRepository videosRepository(Ref ref) {
   // Watch version providers to trigger rebuild on preference changes.
-  // These increment when ContentFilterService or FeedAspectRatioPreference
+  // These increment when a filter service or FeedAspectRatioPreference
   // notifies, ensuring a fresh repository (with empty InMemoryFeedCache)
   // is created after any filter toggle.
   ref.watch(contentFilterVersionProvider);
   ref.watch(divineHostFilterVersionProvider);
+  ref.watch(videoProvenanceFilterVersionProvider);
 
   final nostrClient = ref.watch(nostrServiceProvider);
   final authService = ref.watch(authServiceProvider);
@@ -1108,6 +1139,7 @@ VideosRepository videosRepository(Ref ref) {
         ? SeenVideoLookup(
             wasSeenRecently: seenVideosService.wasSeenRecently,
             initialize: seenVideosService.initializeForFeed,
+            initializePage: seenVideosService.initializeForFeed,
           )
         : null,
   );

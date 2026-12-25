@@ -103,11 +103,11 @@ void main() {
       expect(FeatureFlag.concordChat.audience, FeatureFlagAudience.internal);
     });
 
-    test('videoSeries is internal and off by default', () {
+    test('videoSeries is internal and on by default', () {
       expect(FeatureFlag.videoSeries.audience, FeatureFlagAudience.internal);
       expect(
         const BuildConfiguration().getDefault(FeatureFlag.videoSeries),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(FeatureFlag.videoSeries),
@@ -115,15 +115,35 @@ void main() {
       );
     });
 
-    test('libraryBackup is internal and off by default', () {
-      expect(FeatureFlag.libraryBackup.audience, FeatureFlagAudience.internal);
+    test('thirtyDaysOfDivine is internal and off by default', () {
+      // The quest service is not deployed yet (#11627), so the quest reads
+      // and reports nothing until it is switched on.
+      expect(FeatureFlag.thirtyDaysOfDivine.isInternal, isTrue);
       expect(
-        const BuildConfiguration().getDefault(FeatureFlag.libraryBackup),
+        const BuildConfiguration().getDefault(FeatureFlag.thirtyDaysOfDivine),
         isFalse,
       );
       expect(
-        const BuildConfiguration().getEnvironmentKey(FeatureFlag.libraryBackup),
-        'FF_LIBRARY_BACKUP',
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.thirtyDaysOfDivine,
+        ),
+        'FF_THIRTY_DAYS_OF_DIVINE',
+      );
+    });
+
+    test('desktopLayout is internal and off by default', () {
+      // The desktop layout covers a few screens only, so nobody gets it
+      // until every screen has one.
+      expect(FeatureFlag.desktopLayout.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.desktopLayout),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.desktopLayout,
+        ),
+        'FF_DESKTOP_LAYOUT',
       );
     });
 
@@ -138,6 +158,20 @@ void main() {
       expect(
         const BuildConfiguration().getEnvironmentKey(FeatureFlag.dmPushNotify),
         'FF_DM_PUSH_NOTIFY',
+      );
+    });
+
+    test('dmTypingSend is internal and off by default', () {
+      // Sending typing signals waits on a relay that serves them only to the
+      // person they are for, so no build sends one unless it asks to.
+      expect(FeatureFlag.dmTypingSend.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmTypingSend),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.dmTypingSend),
+        'FF_DM_TYPING_SEND',
       );
     });
 
@@ -190,11 +224,11 @@ void main() {
       );
     });
 
-    test('seriesPlayer is internal and off by default', () {
+    test('seriesPlayer is internal and on by default', () {
       expect(FeatureFlag.seriesPlayer.audience, FeatureFlagAudience.internal);
       expect(
         const BuildConfiguration().getDefault(FeatureFlag.seriesPlayer),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(FeatureFlag.seriesPlayer),
@@ -202,14 +236,27 @@ void main() {
       );
     });
 
+    test('seriesContinuousPlayback is internal and on by default', () {
+      expect(
+        FeatureFlag.seriesContinuousPlayback.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(
+          FeatureFlag.seriesContinuousPlayback,
+        ),
+        isTrue,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.seriesContinuousPlayback,
+        ),
+        'FF_SERIES_CONTINUOUS_PLAYBACK',
+      );
+    });
+
     test('should leave user-facing flags visible to users', () {
       expect(FeatureFlag.blueskyPublishing.audience, FeatureFlagAudience.user);
-      // Parents opt in to Greenlight recording from the user-facing list;
-      // the toggle must not be developer-mode-only.
-      expect(
-        FeatureFlag.minorConsentInAppRecording.audience,
-        FeatureFlagAudience.user,
-      );
     });
   });
 }

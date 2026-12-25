@@ -18,9 +18,9 @@ class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 const _pubkeyA =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _pubkeyB =
-    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const _signerPubkey =
-    'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
 NostrRemoteSignerInfo _bunkerInfo({String? userPubkey}) =>
     NostrRemoteSignerInfo(
@@ -183,39 +183,91 @@ void main() {
         expect(values.containsKey('keycast_auth_handle'), isFalse);
         expect(values.containsKey('keycast_refresh_token'), isFalse);
       });
-      for (final kind in ['amber', 'bunker', 'oauth']) {
-        for (final defect in ['foreign', 'unreadable']) {
-          test('$kind archive $defect is preserved byte-for-byte', () async {
-            final key = switch (kind) {
-              'amber' => 'amber_pubkey_$_pubkeyA',
-              'bunker' => 'bunker_info_$_pubkeyA',
-              _ => 'keycast_session_$_pubkeyA',
-            };
-            final raw = defect == 'unreadable'
-                ? '{unreadable'
-                : switch (kind) {
-                    'amber' => _pubkeyB,
-                    'bunker' => _bunkerInfo(userPubkey: _pubkeyB).toString(),
-                    _ => jsonEncode(
-                      const KeycastSession(
-                        bunkerUrl: 'https://keycast.example.com',
-                        userPubkey: _pubkeyB,
-                      ).toJson(),
-                    ),
-                  };
-            mocks.secureStorage[key] = raw;
-            await store.saveAmber(_pubkeyB, 'com.example.bob');
-            final before = Map<String, String>.of(mocks.secureStorage);
+      for (final (description, key, raw) in [
+        ('unreadable amber', 'amber_pubkey_$_pubkeyA', '{unreadable'),
+        ('unreadable bunker', 'bunker_info_$_pubkeyA', '{unreadable'),
+        ('unreadable oauth', 'keycast_session_$_pubkeyA', '{unreadable'),
+        (
+          'foreign oauth',
+          'keycast_session_$_pubkeyA',
+          jsonEncode(
+            const KeycastSession(
+              bunkerUrl: 'https://keycast.example.com',
+              userPubkey: _pubkeyB,
+            ).toJson(),
+          ),
+        ),
+      ]) {
+        test('$description archive is preserved byte-for-byte', () async {
+          mocks.secureStorage[key] = raw;
+          await store.saveAmber(_pubkeyB, 'com.example.bob');
+          final before = Map<String, String>.of(mocks.secureStorage);
 
-            await expectLater(
-              store.clearAccount(_pubkeyA),
-              throwsA(isA<AccountStorageException>()),
-            );
+          await expectLater(
+            store.clearAccount(_pubkeyA),
+            throwsA(isA<AccountStorageException>()),
+          );
 
-            expect(mocks.secureStorage, before);
-          });
-        }
+          expect(mocks.secureStorage, before);
+        });
       }
+
+      for (final (slot, raw) in [
+        ('amber_pubkey', _pubkeyB),
+        ('bunker_info', _bunkerInfo(userPubkey: _pubkeyB).toString()),
+      ]) {
+        test("another account's $slot in the archive goes to its "
+            'owner', () async {
+          mocks.secureStorage['${slot}_$_pubkeyA'] = raw;
+
+          await store.clearAccount(_pubkeyA);
+
+          expect(mocks.secureStorage, {'${slot}_$_pubkeyB': raw});
+        });
+      }
+
+      for (final (slot, raw) in [
+        ('amber_pubkey', _pubkeyA),
+        ('bunker_info', _bunkerInfo(userPubkey: _pubkeyA).toString()),
+      ]) {
+        test("deletes the account's $slot in another account's "
+            'archive', () async {
+          mocks.secureStorage['${slot}_$_pubkeyB'] = raw;
+
+          await store.clearAccount(_pubkeyA, knownAccounts: [_pubkeyB]);
+
+          expect(mocks.secureStorage, isEmpty);
+        });
+      }
+
+      test("removes the account's own logins and stays incomplete while "
+          "another account's login cannot be filed", () async {
+        final foreign = _bunkerInfo(userPubkey: _pubkeyB).toString();
+        final stored = {
+          'bunker_info_$_pubkeyA': foreign,
+          'amber_pubkey_$_pubkeyA': _pubkeyA,
+        };
+        final storage = _MockSecureStorage();
+        when(
+          () => storage.read(key: any(named: 'key')),
+        ).thenAnswer((call) async => stored[call.namedArguments[#key]]);
+        when(
+          () => storage.delete(key: any(named: 'key')),
+        ).thenAnswer((call) async => stored.remove(call.namedArguments[#key]));
+        when(
+          () => storage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenThrow(Exception('keychain unavailable'));
+
+        await expectLater(
+          SignerSecureStore(storage).clearAccount(_pubkeyA),
+          throwsA(isA<AccountStorageException>()),
+        );
+
+        expect(stored, {'bunker_info_$_pubkeyA': foreign});
+      });
 
       test(
         'unreadable globals and orphan tokens never imply absence',

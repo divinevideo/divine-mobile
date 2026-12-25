@@ -334,7 +334,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Choisis les données d\'usage que tu partages';
 
   @override
-  String get privacySettingsAnalyticsSection => 'STATISTIQUES';
+  String get privacySettingsAnalyticsSection => 'Statistiques';
 
   @override
   String get privacySettingsShareUsage => 'Partager les données d\'usage';
@@ -348,16 +348,30 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous n\'avons pas pu enregistrer ça. Les données d\'usage restent désactivées pour l\'instant.';
 
   @override
-  String get generalSettingsSectionIntegrations => 'INTÉGRATIONS';
+  String get privacySettingsMessagesSection => 'Messages';
 
   @override
-  String get generalSettingsSectionViewing => 'VISIONNAGE';
+  String get privacySettingsTypingIndicators => 'Indicateurs de saisie';
 
   @override
-  String get generalSettingsSectionCreating => 'CRÉATION';
+  String get privacySettingsTypingIndicatorsSubtitle =>
+      'Vois quand quelqu\'un t\'écrit. Quand une mise à jour permettra à Divine de le partager, les autres verront aussi quand tu écris.';
 
   @override
-  String get generalSettingsSectionApp => 'APPLICATION';
+  String get privacySettingsTypingSaveFailed =>
+      'Nous n\'avons pas pu enregistrer ça. Les indicateurs de saisie restent comme avant.';
+
+  @override
+  String get generalSettingsSectionIntegrations => 'Intégrations';
+
+  @override
+  String get generalSettingsSectionViewing => 'Visionnage';
+
+  @override
+  String get generalSettingsSectionCreating => 'Création';
+
+  @override
+  String get generalSettingsSectionApp => 'Application';
 
   @override
   String get appearanceSettingsTitle => 'Apparence';
@@ -509,20 +523,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get contentFiltersAdultContent => 'CONTENU POUR ADULTES';
+  String get contentFiltersAdultContent => 'Contenu pour adultes';
 
   @override
   String get contentFiltersViolenceGore => 'VIOLENCE ET HORREUR';
 
   @override
-  String get contentFiltersSubstances => 'SUBSTANCES';
+  String get contentFiltersSubstances => 'Substances';
 
   @override
-  String get contentFiltersOther => 'AUTRE';
-
-  @override
-  String get contentFiltersAgeGateMessage =>
-      'Vérifie ton âge dans Sécurité et confidentialité pour débloquer les filtres de contenu pour adultes';
+  String get contentFiltersOther => 'Autre';
 
   @override
   String get contentFiltersShow => 'Afficher';
@@ -532,6 +542,27 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get contentFiltersFilterOut => 'Filtrer';
+
+  @override
+  String get contentFiltersShowDescription => 'Se lance normalement';
+
+  @override
+  String get contentFiltersWarnDescription => 'Te demande d\'abord';
+
+  @override
+  String get contentFiltersFilterOutDescription => 'N\'apparaît jamais';
+
+  @override
+  String get contentFiltersAgeGateTitle => 'Confirme que tu as au moins 18 ans';
+
+  @override
+  String get contentFiltersAgeGateBody =>
+      'Ça débloque les filtres marqués d\'un cadenas.';
+
+  @override
+  String contentFiltersAgeGateOpenSettings(String settingsPage) {
+    return 'Ouvrir $settingsPage';
+  }
 
   @override
   String get profileBlockedAccountNotAvailable =>
@@ -636,6 +667,20 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profileCollaboratorInviteRetryingAction => 'Nouvel essai';
+
+  @override
+  String get profileSaveFailedTitle =>
+      'Les modifications de ton profil n\'ont pas été envoyées';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'On les a gardées. Réessaie pour les envoyer maintenant.';
+
+  @override
+  String get profileSaveRetryAction => 'Réessayer';
+
+  @override
+  String get profileSaveRetryingAction => 'Nouvel essai';
 
   @override
   String get profileCollaboratorInviteRetryUnavailable =>
@@ -752,6 +797,22 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get profileCardAwardBadge => 'Décerner un badge';
+
+  @override
+  String profileCardSinceLastVisit(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Depuis ta dernière visite, il y a $days jours',
+      many: 'Depuis ta dernière visite, il y a $days de jours',
+      one: 'Depuis ta dernière visite, hier',
+      zero: 'Depuis ta dernière visite, plus tôt aujourd’hui',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String profileAwardBadgeDisplayName(String displayName) {
     return 'Décerner un badge à $displayName';
   }
@@ -851,6 +912,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'Pas encore de vidéos';
+
+  @override
+  String get profileVideoSearchLabel => 'Rechercher des vidéos';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Rechercher dans tes vidéos';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Rechercher dans les vidéos de $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Trouve n\'importe quelle vidéo par son titre, sa description ou ses hashtags.';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1493,17 +1569,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'nouvelles vidéos',
-      one: 'nouvelle vidéo',
-    );
-    return 'Charger $count $_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Lire la vidéo';
 
   @override
@@ -1730,9 +1795,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get communitySuggestAlready => 'Tu l\'as suggéré';
-
-  @override
-  String get communitySuggestActionLabel => 'Classifier';
 
   @override
   String get videoErrorNotFound => 'Vidéo introuvable';
@@ -1975,9 +2037,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoActionLikeLabel => 'J\'aime';
 
   @override
-  String get videoActionReplyLabel => 'Répondre';
-
-  @override
   String get videoActionRepostLabel => 'Reposter';
 
   @override
@@ -1990,7 +2049,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoActionReport => 'Signaler la vidéo';
 
   @override
-  String get videoActionEditLabel => 'Modifier';
+  String get videoActionSave => 'Enregistrer la vidéo';
 
   @override
   String get videoActionEdit => 'Modifier la vidéo';
@@ -2091,6 +2150,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Sticker playlist, ouvre $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Sticker défi, ouvre $title';
   }
 
   @override
@@ -2338,6 +2402,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesSheetPlaying => 'En lecture';
 
   @override
+  String get seriesSheetNew => 'Nouveau';
+
+  @override
   String get seriesStripShowAllEpisodes => 'Voir tous les épisodes';
 
   @override
@@ -2356,6 +2423,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'On te préviendra quand de nouveaux épisodes sortiront.';
+
+  @override
   String get seriesShelfTitle => 'Séries';
 
   @override
@@ -2370,12 +2441,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get seriesShelfEmpty => 'Pas encore de séries';
 
   @override
-  String get videoSeriesNotCreated =>
-      'Impossible de créer ta série. Vérifie ta connexion et réessaie.';
+  String get exploreTabSeries => 'Séries';
 
   @override
-  String get videoSeriesScheduled =>
-      'Les épisodes sont publiés tout de suite, donc celui-ci ne peut pas avoir d\'heure de publication. Publie-le maintenant ou retire-le de la série.';
+  String get seriesDiscoveryEmptyTitle => 'Pas encore de séries';
+
+  @override
+  String get seriesDiscoveryEmptyBody =>
+      'Quand les créateurs commenceront à publier des épisodes, leurs séries apparaîtront ici.';
+
+  @override
+  String get seriesDiscoveryErrorTitle => 'Impossible de charger les séries';
+
+  @override
+  String get seriesDiscoveryErrorBody => 'Vérifie ta connexion et réessaie.';
+
+  @override
+  String get seriesDiscoveryRetry => 'Réessayer';
+
+  @override
+  String get seriesDiscoveryLoadingLabel => 'Chargement des séries';
+
+  @override
+  String seriesDiscoveryEpisodeUpNext(String episode) {
+    return 'Épisode $episode, à suivre';
+  }
+
+  @override
+  String seriesDiscoveryEpisodeWithTitle(String status, String title) {
+    return '$status : $title';
+  }
+
+  @override
+  String get videoSeriesNotCreated =>
+      'Impossible de créer ta série. Vérifie ta connexion et réessaie.';
 
   @override
   String get videoMetadataSeriesLabel => 'Série';
@@ -2423,10 +2522,132 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoSeriesPickerNoSeries => 'Aucune série';
 
   @override
+  String get seriesAddEpisodesAction => 'Ajouter des épisodes';
+
+  @override
+  String get seriesAddEpisodesHint =>
+      'Touche les vidéos dans l’ordre où elles doivent être lues.';
+
+  @override
+  String seriesAddEpisodesButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ajouter $count épisodes',
+      many: 'Ajouter $count d’épisodes',
+      one: 'Ajouter $count épisode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesSuccess(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count épisodes ajoutés',
+      many: '$count d’épisodes ajoutés',
+      one: '$count épisode ajouté',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesAddEpisodesFailure(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Impossible d’ajouter $count vidéos. Réessaie.',
+      many: 'Impossible d’ajouter $count de vidéos. Réessaie.',
+      one: 'Impossible d’ajouter $count vidéo. Réessaie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesAddEpisodesEmpty => 'Aucune autre vidéo à ajouter';
+
+  @override
+  String get seriesCreateNext => 'Suivant';
+
+  @override
+  String get seriesCreateSkip => 'Passer';
+
+  @override
+  String get seriesCreateEmptyTitle => 'Ajouter des épisodes plus tard ?';
+
+  @override
+  String get seriesCreateEmptyBody =>
+      'Les séries vides n’apparaissent ni dans Explorer ni sur ton profil public. Toute personne qui a le lien peut les ouvrir.';
+
+  @override
+  String get seriesManageEpisodesTitle => 'Gérer les épisodes';
+
+  @override
+  String get seriesManageEpisodesEmpty => 'Plus aucun épisode';
+
+  @override
+  String get seriesManageEpisodesSuccess => 'Épisodes mis à jour';
+
+  @override
+  String get seriesManageEpisodesFailure =>
+      'Impossible d’enregistrer tes modifications. Réessaie.';
+
+  @override
+  String seriesEpisodePosted(String date) {
+    return 'Publié le $date';
+  }
+
+  @override
+  String seriesRemoveEpisodeSemanticLabel(String episode) {
+    return 'Retirer l’épisode $episode';
+  }
+
+  @override
+  String seriesRemoveEpisodeConfirmTitle(String episode) {
+    return 'Retirer l’épisode $episode ?';
+  }
+
+  @override
+  String get seriesRemoveEpisodeConfirmBody =>
+      'Il quittera la série quand tu enregistreras. La vidéo ne sera pas supprimée.';
+
+  @override
+  String get seriesRemoveEpisodeConfirmButton => 'Retirer';
+
+  @override
+  String get seriesMoveEpisodesTitle => 'Déplacer vers cette série ?';
+
+  @override
+  String seriesMoveEpisodesBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count vidéos sont des épisodes d’une autre série. Elles en seront retirées.',
+      many:
+          '$count de vidéos sont des épisodes d’une autre série. Elles en seront retirées.',
+      one:
+          '$count vidéo est un épisode d’une autre série. Elle en sera retirée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get seriesMoveEpisodesAction => 'Déplacer';
+
+  @override
   String get videoSeriesNewSeries => 'Nouvelle série';
 
   @override
   String get videoSeriesNameLabel => 'Nom de la série';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Tags des épisodes';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Les nouveaux épisodes commencent avec ces tags. Tu peux encore les modifier à chaque publication.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2602,15 +2823,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Ces signaux proviennent de la caméra et du fichier vidéo lui-même. Plus une vidéo en réunit, plus nous pouvons prouver son origine.';
+      'Les coches indiquent quelles preuves sont disponibles. Une coche seule ne signifie pas qu’une preuve a été vérifiée.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Le système d\'exploitation du téléphone s\'est porté garant de l\'app qui a filmé. Une bonne preuve que ça vient d\'une caméra, pas d\'un fichier importé.';
+      'Une attestation valide de l’appareil peut montrer que c’est bien la vraie app Divine qui a traité ce fichier. Ça ne montre pas comment les images ont été filmées.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'La vidéo a été signée cryptographiquement au moment de la prise. Changez une seule image ensuite et la signature se brise.';
+      'Une signature PGP valide permet de vérifier que la vidéo terminée n’a pas changé depuis sa signature.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2618,11 +2839,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'L\'enregistrement ProofMode complet : empreinte du fichier, horodatage et contexte de prise de vue, joints à la vidéo.';
+      'L\'enregistrement ProofMode publié avec la vidéo : l\'empreinte du fichier et les preuves qui l\'accompagnent.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Une vérification manquante ne rend pas une vidéo fausse. Les clips anciens et les imports n\'en ont jamais eu — cela veut seulement dire que nous ne pouvons pas prouver cette partie.';
+      'L’absence d’une vérification ne rend pas une vidéo fausse. Ça signifie que cette preuve manque.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -3146,7 +3367,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Ajoute un tag client Divine aux événements que tu publies pour que les autres apps Nostr puissent les attribuer correctement. Sans lui, les signalements que tu envoies pèsent moins lourd quand nos modérateurs les examinent.';
+      'Ajoute un tag client Divine aux événements que tu publies pour que les autres apps Nostr puissent les attribuer correctement. Sans lui, les signalements que tu envoies pèsent moins lourd quand nos modérateurs les examinent. Les listes que tu enregistres sans lui n\'apparaissent pas dans Explorer.';
 
   @override
   String get nostrSettingsMoveAccount => 'Déplacer ton compte';
@@ -3353,6 +3574,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notificationSettingsResetTooltip => 'Réinitialiser par défaut';
 
   @override
+  String get notificationSettingsDelivery => 'Distribution';
+
+  @override
+  String get notificationSettingsDeliveryInstant => 'Instantanée';
+
+  @override
+  String get notificationSettingsDeliveryInstantSubtitle =>
+      'Chaque notification, dès que ça se passe';
+
+  @override
+  String get notificationSettingsDeliverySummarized => 'Résumée';
+
+  @override
+  String get notificationSettingsDeliverySummarizedSubtitle =>
+      'Moins d\'alertes : on regroupe les j\'aime et les reposts, et on reste discret la nuit';
+
+  @override
   String get notificationSettingsTypes => 'Types de notifications';
 
   @override
@@ -3440,13 +3678,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Masquer les vidéos servies par d\'autres hébergeurs média';
 
   @override
-  String get safetySettingsModeration => 'MODÉRATION';
+  String get safetySettingsModeration => 'Modération';
 
   @override
-  String get safetySettingsBlockedUsers => 'UTILISATEURS BLOQUÉS';
+  String get safetySettingsBlockedUsers => 'Utilisateurs bloqués';
 
   @override
-  String get safetySettingsAgeVerification => 'VÉRIFICATION D\'ÂGE';
+  String get safetySettingsAgeVerification => 'Vérification d\'âge';
 
   @override
   String get safetySettingsAgeConfirmation =>
@@ -3457,7 +3695,25 @@ class AppLocalizationsFr extends AppLocalizations {
       'Requis pour voir du contenu pour adultes';
 
   @override
+  String get safetySettingsAgeRequiredWebNsfw =>
+      'Débloque les filtres pour l’alcool, le tabac, les drogues, le langage vulgaire et les jeux d’argent. Les paramètres de contenu NSFW sont gérés sur divine.video.';
+
+  @override
   String get safetySettingsAgeLockedForMinor => 'Verrouillé pour ton compte';
+
+  @override
+  String get safetySettingsAgeAccountNotConfirmed =>
+      'Ton compte n\'est pas encore confirmé, ce réglage est donc en attente.';
+
+  @override
+  String get safetySettingsAgeCheckTryAgain => 'Réessayer';
+
+  @override
+  String get safetySettingsAgeCheckInProgress => 'Vérification...';
+
+  @override
+  String get safetySettingsAgeCheckFailed =>
+      'Impossible de vérifier ton compte pour l\'instant. Réessaie dans un moment.';
 
   @override
   String get safetySettingsDivine => 'Divine';
@@ -3547,6 +3803,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'Données de vues';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'Seules tes vidéos les plus récentes sont comptées ici. Les plus anciennes n’ont pas pu être chargées.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -3781,6 +4041,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get authSignInDifferentAccount => 'Se connecter avec un autre compte';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Cette clé est déjà liée à un compte Divine. Connecte-toi avec ton adresse e-mail pour le récupérer.';
+
+  @override
   String get authUseAnotherAccount => 'Utiliser un autre compte';
 
   @override
@@ -3801,14 +4065,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Regarder les classiques en tant qu’invité';
 
   @override
-  String get authTermsPrefix =>
-      'En choisissant une option ci-dessous, tu confirmes avoir au moins 16 ans (ou avoir effectué l\'';
-
-  @override
-  String get authTermsAgeAuthorizationCta => 'autorisation d\'âge Divine';
-
-  @override
-  String get authTermsAfterAgeAuthorization => ') et tu acceptes les ';
+  String get authTermsAgeConfirmation =>
+      'By selecting an option below, you confirm you are at least 16 years old and agree to the ';
 
   @override
   String get authTermsOfService => 'Conditions d\'utilisation';
@@ -3944,6 +4202,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get authContinueWithGoogle => 'Continuer avec Google';
+
+  @override
+  String get authContinueWithNostr => 'Continuer avec Nostr';
 
   @override
   String get authSocialSignInUnavailable =>
@@ -4317,9 +4578,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Enregistrer avec filigrane';
 
   @override
-  String get dmAttachVideo => 'Joindre une vidéo';
-
-  @override
   String get dmVideoUnavailable => 'Impossible d\'ouvrir cette vidéo';
 
   @override
@@ -4327,6 +4585,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dmVideoSendFailed => 'Impossible d\'envoyer la vidéo';
+
+  @override
+  String get dmVideoSendConnectionLost =>
+      'Ta connexion a été coupée pendant l’envoi. Réessaie.';
+
+  @override
+  String get dmDraftSendConnectionLost =>
+      'Ta connexion a été coupée pendant l’envoi du brouillon. Réessaie.';
+
+  @override
+  String get dmVideoSendServerError =>
+      'Notre serveur a eu un souci. Réessaie dans un instant.';
+
+  @override
+  String get dmDraftSendServerError =>
+      'Notre serveur a eu un souci pendant l’envoi du brouillon. Réessaie dans un instant.';
 
   @override
   String dmVideoTooLarge(String maxMegabytes) {
@@ -4338,6 +4612,41 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Vidéo de ta galerie';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Brouillon de ta bibliothèque';
+
+  @override
+  String get dmDraftPickerTitle => 'Ajouter un brouillon';
+
+  @override
+  String get dmComposerShowEmoji => 'Afficher les emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Afficher le clavier';
+
+  @override
+  String get dmAttachRecordVideo => 'Filmer une vidéo';
+
+  @override
+  String get dmComposerAttachmentVideo => 'Vidéo';
+
+  @override
+  String get dmComposerAttachmentDraft => 'Brouillon';
+
+  @override
+  String get dmAttachSticker => 'Ajouter un sticker';
+
+  @override
+  String get dmSticker => 'Sticker';
+
+  @override
+  String dmStickerLabel(String name) {
+    return 'Sticker: $name';
+  }
+
+  @override
+  String get dmShareNoticeTitle => 'Ce que tu envoies peut être réutilisé';
 
   @override
   String get dmClipBadge => 'Clip';
@@ -4396,8 +4705,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'La vidéo n’a pas pu être envoyée';
 
   @override
-  String get dmClipSendNotVerified =>
-      'Impossible de confirmer que ce clip a été filmé avec la caméra Divine, donc il ne peut pas être envoyé comme clip.';
+  String get dmClipNotVerifiedWarning =>
+      'Impossible de confirmer que ce clip a été filmé avec la caméra Divine, la personne ne pourra donc pas l’ajouter à ses clips.';
+
+  @override
+  String get dmClipSendAnyway => 'Envoyer quand même';
+
+  @override
+  String get dmClipNotVerifiedOutcome =>
+      'Un clip n’a pas pu être vérifié. Ouvre la discussion pour l’envoyer quand même.';
+
+  @override
+  String get dmPendingClipNotVerifiedSemantics => 'Clip pas encore envoyé';
 
   @override
   String get dmAttachReuseNotice =>
@@ -4457,6 +4776,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get remixStartFailed => 'Impossible de lancer le remix. Réessaie.';
 
   @override
+  String get remixNoCameraProofTitle => 'Preuve de la caméra manquante';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'On n\'a pas trouvé de preuve C2PA que cette vidéo a été filmée avec la caméra Divine. Sans cette preuve, tu ne peux ni remixer la vidéo ni l\'ajouter à tes clips.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'On n\'a pas trouvé de preuve C2PA que ce clip a été filmé avec la caméra Divine. Sans cette preuve, tu ne peux pas l\'utiliser. Il reste dans ta bibliothèque.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'On n\'a pas trouvé de preuve C2PA que certains de ces clips ont été filmés avec la caméra Divine. On les a retirés de ta sélection. Ils restent dans ta bibliothèque.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Impossible de mettre à jour ton réglage de remix. Réessaie.';
 
@@ -4496,6 +4830,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shareSheetShareVia => 'Partager via';
+
+  @override
+  String get shareSheetInstagramStories => 'Instagram Stories';
 
   @override
   String get shareSheetEventJson => 'JSON de l\'événement';
@@ -4639,6 +4976,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get watermarkDownloadStageSavingDesc =>
       'Enregistrement de la vidéo avec filigrane dans ta pellicule...';
+
+  @override
+  String get instagramStoryShareOpening => 'Ouverture d\'Instagram';
+
+  @override
+  String get instagramStoryShareFailed => 'Partage sur Instagram échoué';
 
   @override
   String get shareMenuBookmarks => 'Favoris';
@@ -5276,6 +5619,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Rien de nouveau des personnes que tu suis.\nTrouve d\'autres créateurs que tu aimes et abonne-toi à eux.';
 
   @override
+  String get feedFollowingAllSeen =>
+      'Tu es à jour.\nTu as vu toutes les vidéos des personnes que tu suis.';
+
+  @override
+  String get feedFollowingShowSeen => 'Les revoir';
+
+  @override
   String get feedLatestEmpty =>
       'Aucune nouvelle vidéo pour le moment.\nReviens bientôt.';
 
@@ -5834,6 +6184,45 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pas encore de liste. Crée-en une pour les loops que tu veux garder ensemble.';
 
   @override
+  String get seriesCoverLabel => 'Couverture';
+
+  @override
+  String get seriesCoverPickerTitle => 'Choisir une couverture';
+
+  @override
+  String get seriesEditInfoAction => 'Modifier les infos de la série';
+
+  @override
+  String get seriesNameLabel => 'Nom de la série';
+
+  @override
+  String get seriesMakePublicSubtitle => 'Les autres peuvent voir cette série';
+
+  @override
+  String get seriesDeleteAction => 'Supprimer la série';
+
+  @override
+  String get seriesDeleteConfirmTitle => 'Supprimer la série ?';
+
+  @override
+  String get seriesDeleteConfirmBody =>
+      'Ça retire la série des relays. Les vidéos de la série ne seront pas supprimées.';
+
+  @override
+  String get seriesDeleteFailed => 'Impossible de supprimer la série';
+
+  @override
+  String get seriesPrivateDropsCoverSubtitle =>
+      'La couverture que vous avez choisie sera retirée à l’enregistrement. Vous seul pouvez voir la liste des épisodes. Le nom, la description et les tags restent visibles.';
+
+  @override
+  String get seriesMakePrivateDropsCoverWarning =>
+      'La couverture que vous avez choisie sera retirée à l’enregistrement. La liste des épisodes est chiffrée pour que vous seul puissiez la voir. Le nom, la description et les tags restent visibles, et les copies déjà partagées peuvent subsister.';
+
+  @override
+  String get seriesEditTitle => 'Modifier la série';
+
+  @override
   String get listEditTitle => 'Modifier la liste';
 
   @override
@@ -6189,9 +6578,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get soundCloseTooltip => 'Fermer';
-
-  @override
-  String get exploreNotExploreRoute => 'Pas une route d\'exploration';
 
   @override
   String get legalTitle => 'Mentions légales';
@@ -6774,6 +7160,49 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A partagé une vidéo';
 
   @override
+  String get inboxFilePreviewFile => 'A envoyé un fichier';
+
+  @override
+  String get inboxFilePreviewPhoto => 'A envoyé une photo';
+
+  @override
+  String get inboxFilePreviewVideo => 'A envoyé une vidéo';
+
+  @override
+  String get inboxFilePreviewAudio => 'A envoyé un message audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Message vocal';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Lire le message vocal';
+
+  @override
+  String get inboxVoiceMessagePause => 'Mettre le message vocal en pause';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Chargement du message vocal';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position dans le message vocal';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position sur $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Impossible de charger ce message vocal. Touche lecture pour réessayer.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Ce message vocal n’est plus disponible.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Ce message vocal ne peut pas être lu ici.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitation à collaborer';
 
   @override
@@ -6813,9 +7242,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get dmSendBlockedRetiredMessage =>
       'Personne ne lit cette conversation. Écris plutôt à Divine Moderation.';
-
-  @override
-  String get dmDeletePendingLabel => 'Deleting for everyone';
 
   @override
   String get dmDeleteRefusedMessage =>
@@ -6868,6 +7294,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dmConversationLoadError => 'Impossible de charger les messages';
+
+  @override
+  String get dmConversationTyping => 'En train d\'écrire…';
 
   @override
   String get dmMessageInputHint => 'Dis quelque chose…';
@@ -7017,6 +7446,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dmStatusNotSentToEveryone => 'Non envoyé à tout le monde';
 
   @override
+  String get dmStatusNotSent => 'Non envoyé';
+
+  @override
   String get inboxConversationActionsSheetLabel => 'Actions de la conversation';
 
   @override
@@ -7030,34 +7462,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count autres personnes',
-      one: '$count autre personne',
-    );
-    return '$name et $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint =>
       'Afficher les actions de la conversation';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID : $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Titre : $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Vidéo $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Rechercher...';
@@ -7195,6 +7601,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Installe Divine depuis l’App Store pour ajouter les Content Credentials.';
 
   @override
+  String get videoMetadataAnimatedStickersMissingTitle =>
+      'Animation non téléchargée';
+
+  @override
+  String videoMetadataAnimatedStickersMissingBody(String names) {
+    return 'Nous n’avons pas pu télécharger l’animation de $names. Réessaie ou continue avec la version fixe.';
+  }
+
+  @override
+  String get videoMetadataAnimatedStickersMissingUseStill =>
+      'Utiliser la version fixe';
+
+  @override
   String get videoMetadataGenerationFailed => 'Échec de la génération';
 
   @override
@@ -7240,6 +7659,46 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryWebUnavailableDescription =>
       'Les brouillons et clips sont enregistrés sur ton appareil : ouvre Divine sur ton téléphone pour les gérer.';
+
+  @override
+  String get librarySeriesGuideTitle => 'Comment fonctionnent les séries';
+
+  @override
+  String get librarySeriesIntro =>
+      'Une série regroupe tes vidéos pour qu’on puisse les regarder dans l’ordre.';
+
+  @override
+  String get librarySeriesVisibility =>
+      'Le nom et la description de ta série sont publics, même avant que tu ajoutes le premier épisode.';
+
+  @override
+  String get librarySeriesAddHelp =>
+      'Choisis les vidéos que tu as déjà publiées dans l’ordre où tu veux qu’elles soient lues. Si tu déplaces une vidéo vers une autre série, elle quitte la première.';
+
+  @override
+  String get librarySeriesPostHelp =>
+      'Choisis une série dans « Détails de la publication ». Un brouillon ne devient un épisode que lorsque tu le publies.';
+
+  @override
+  String get librarySeriesManageHelp =>
+      'Touche une série pour modifier ses détails. Si tu retires un épisode d’une série, la vidéo reste sur ton profil.';
+
+  @override
+  String get librarySeriesOrderHelp =>
+      'Fais glisser les six points à côté d’un épisode pour le déplacer, puis touche la coche pour enregistrer les modifications. La première vidéo est l’épisode 1.';
+
+  @override
+  String get librarySeriesSignIn =>
+      'Connecte-toi pour créer et gérer des séries.';
+
+  @override
+  String get librarySeriesEdit => 'Modifier la série';
+
+  @override
+  String get libraryNoDraftsForSeries => 'Aucun brouillon à ajouter';
+
+  @override
+  String get librarySeriesAddDrafts => 'Ajouter des brouillons';
 
   @override
   String get libraryTabDrafts => 'Brouillons';
@@ -8449,7 +8908,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Ça envoie des demandes de suppression pour ton compte et ton contenu, supprime ton compte Divine quand c\'est possible et te déconnecte sur cet appareil. Certains relays, clients et index de recherche peuvent garder des copies. Les autres appareils connectés restent actifs jusqu\'à ce que tu y retires les clés.';
+      'Ça envoie des demandes de suppression pour ton compte et ton contenu, supprime ton compte Divine quand c\'est possible et te déconnecte sur cet appareil. Certains relays, clients et index de recherche peuvent garder des copies. Les autres appareils connectés restent actifs jusqu\'à ce que tu y retires les clés. Les brouillons et clips enregistrés sur cet appareil pour ce compte seront supprimés.';
 
   @override
   String get findPeopleNoContacts =>
@@ -9333,9 +9792,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commentReplyToPrefix => 'Re :';
 
   @override
-  String get commentHideKeyboard => 'Masquer le clavier';
-
-  @override
   String get commentsErrorLoadFailed =>
       'Impossible de charger les commentaires';
 
@@ -9510,6 +9966,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cameraCouldNotStart => 'Impossible de démarrer la caméra';
 
   @override
+  String get cameraNotAllowedOnMac =>
+      'Divine filme uniquement avec la caméra de ton Mac ou ton iPhone.\nSi tu as un MacBook, ouvre-le. Sinon, approche ton iPhone et réessaie.';
+
+  @override
   String get cameraUnsupportedPlatform =>
       'La caméra n\'est pas encore disponible sur cette plateforme.\nTu peux quand même parcourir et regarder des vidéos.';
 
@@ -9620,10 +10080,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGridLabel => 'Afficher/masquer la grille';
-
-  @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Afficher/masquer le cadre fantôme';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -9757,6 +10213,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoRecorderRailGhostFrameLabel => 'Cadre fantôme';
 
   @override
+  String get videoRecorderGhostFrameOff => 'Désactivé';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Dernière prise';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Vois où ta dernière prise s\'est arrêtée et reprends pile là.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Début de la boucle';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Vois la première image de ta vidéo et termine dessus pour une boucle sans accroc.';
+
+  @override
   String get videoRecorderRailGridLabel => 'Grille';
 
   @override
@@ -9812,6 +10285,59 @@ class AppLocalizationsFr extends AppLocalizations {
       'Éclaircit les scènes sombres, mais la vidéo peut y être saccadée';
 
   @override
+  String get videoRecorderCameraSettingsSlowMotionSection => 'Ralenti';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionNormal => 'Vitesse normale';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionHalf => 'Demi-vitesse';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionQuarter => 'Quart de vitesse';
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionEighth =>
+      'Huitième de vitesse';
+
+  @override
+  String videoRecorderCameraSettingsSlowMotionRateHint(
+    String speed,
+    String fps,
+  ) {
+    return '$speed à $fps i/s, sans son';
+  }
+
+  @override
+  String get videoRecorderCameraSettingsSlowMotionSoundHint =>
+      'Indisponible tant que de l\'audio est ajouté';
+
+  @override
+  String get videoRecorderCameraSettingsModeAuto => 'Auto';
+
+  @override
+  String get videoRecorderCameraSettingsModeManual => 'Manuel';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Exposition manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Règle toi-même l\'ISO et la vitesse d\'obturation. La luminosité, le boost basse lumière et le flash auto se désactivent.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Vitesse d\'obturation';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator de seconde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Mise au point';
 
   @override
@@ -9821,6 +10347,23 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Garde la mise au point à la distance actuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel =>
+      'Mise au point manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Règle toi-même la mise au point. Les contours nets s\'allument en rouge pendant que tu fais glisser.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distance';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Proche';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Loin';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9857,11 +10400,45 @@ class AppLocalizationsFr extends AppLocalizations {
       'Uniquement en Auto';
 
   @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Balance des blancs manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Règle toi-même la température de couleur et la nuance.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
+
+  @override
   String get videoRecorderCameraSettingsLookSection => 'Style';
 
   @override
   String get videoRecorderCameraSettingsSharpenHint =>
       'Visible dans l’éditeur, pas dans le viseur';
+
+  @override
+  String get videoRecorderFilterOriginal => 'Original';
+
+  @override
+  String get videoRecorderCameraSettingsFiltersLabel => 'Afficher les filtres';
+
+  @override
+  String get videoRecorderCameraSettingsFilterHint =>
+      'Choisis un filtre à côté du bouton d\'enregistrement, ou glisse sur le viseur';
+
+  @override
+  String get videoRecorderNextFilterAction => 'Filtre suivant';
+
+  @override
+  String get videoRecorderPreviousFilterAction => 'Filtre précédent';
+
+  @override
+  String videoRecorderFilterChangedAnnouncement(String name) {
+    return 'Filtre : $name';
+  }
 
   @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Micro';
@@ -10089,6 +10666,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Décalage temporel';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Miroir temporel';
+
+  @override
   String get videoEditorEffectLongExposure => 'Pose longue';
 
   @override
@@ -10111,6 +10691,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPixelSort => 'Tri de pixels';
+
+  @override
+  String get videoEditorEffectDeepFried => 'Deep Fried';
+
+  @override
+  String get videoEditorEffectPixelStretch => 'Étirement de pixels';
 
   @override
   String get videoEditorEffectFisheye => 'Fish-eye';
@@ -10153,6 +10739,75 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPoliceLights => 'Gyrophares';
+
+  @override
+  String get videoEditorEffectAurora => 'Aurore boréale';
+
+  @override
+  String get videoEditorEffectFirelight => 'Lueur du feu';
+
+  @override
+  String get videoEditorEffectBlackLight => 'Lumière noire';
+
+  @override
+  String get videoEditorEffectInstantPhoto => 'Photo instantanée';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Écran cassé';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Pluie numérique';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Tableau noir';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Sous l\'eau';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Trou noir';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Œil d\'insecte';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Éclat d\'étoile';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Inclinaison 3D';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'Fenêtre figée';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Poussière de pixels';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Vision de robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Tricot';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relief de lignes';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Miroir déformant';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Lac miroir';
+
+  @override
+  String get videoEditorEffectFrost => 'Givre';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Cadre néon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Voiture qui passe';
 
   @override
   String get videoEditorEffectSnow => 'Neige';
@@ -10212,6 +10867,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectButterflies => 'Papillons';
 
   @override
+  String get videoEditorEffectFlames => 'Flammes';
+
+  @override
+  String get videoEditorEffectShootingStars => 'Étoiles filantes';
+
+  @override
+  String get videoEditorEffectPaperPlanes => 'Avions en papier';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentins';
+
+  @override
+  String get videoEditorEffectDandelions => 'Pissenlits';
+
+  @override
+  String get videoEditorEffectBats => 'Chauves-souris';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Vol stellaire';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Poudre colorée';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10231,6 +10910,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSubwoofer => 'Caisson de basses';
+
+  @override
+  String get videoEditorEffectHeartbeat => 'Battement de cœur';
+
+  @override
+  String get videoEditorEffectSlowZoom => 'Zoom lent';
 
   @override
   String get videoEditorEffectPlasma => 'Plasma';
@@ -10254,6 +10939,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectFlutedGlass => 'Verre cannelé';
 
   @override
+  String get videoEditorEffectFrostedGlass => 'Verre dépoli';
+
+  @override
   String get videoEditorEffectTunnel => 'Tunnel';
 
   @override
@@ -10266,6 +10954,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectShatteredGlass => 'Verre brisé';
 
   @override
+  String get videoEditorEffectTinyPlanet => 'Petite planète';
+
+  @override
   String get videoEditorEffectEightBit => '8 bits';
 
   @override
@@ -10276,6 +10967,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectHandheld => 'Écran de console portable';
+
+  @override
+  String get videoEditorEffectFilmBurn => 'Pellicule brûlée';
+
+  @override
+  String get videoEditorEffectLedWall => 'Mur LED';
+
+  @override
+  String get videoEditorEffectCctv => 'Caméra de surveillance';
 
   @override
   String get videoEditorEffectRiso => 'Risographie';
@@ -10320,6 +11020,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectXRay => 'Rayons X';
 
   @override
+  String get videoEditorEffectHologram => 'Hologramme';
+
+  @override
+  String get videoEditorEffectEmboss => 'Estampage';
+
+  @override
+  String get videoEditorEffectBlueprint => 'Plan d\'architecte';
+
+  @override
   String get videoEditorEffectTealOrange => 'Teal & Orange';
 
   @override
@@ -10350,7 +11059,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectSilver => 'Argentique';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrarouge';
+
+  @override
+  String get videoEditorEffectHorror => 'Horreur';
+
+  @override
   String get videoEditorEffectColorSplash => 'Couleur sélective';
+
+  @override
+  String get videoEditorEffectCyberpunk => 'Cyberpunk';
+
+  @override
+  String get videoEditorEffectVaporwave => 'Vaporwave';
+
+  @override
+  String get videoEditorEffectRainbowCycle => 'Cycle arc-en-ciel';
 
   @override
   String get videoEditorEffectCategoryRetro => 'Rétro';
@@ -10445,6 +11169,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectShapePixelateSize => 'Taille des pixels';
 
   @override
+  String get videoEditorEffectShapeShutterBlades => 'Nombre de lamelles';
+
+  @override
+  String get videoEditorEffectShapeBlindsSlats => 'Nombre de lames';
+
+  @override
+  String get videoEditorEffectShapeInkDrops => 'Nombre de gouttes d\'encre';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'Taille des dents';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fondu d\'ouverture';
 
   @override
@@ -10496,6 +11232,42 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectPixelateOut => 'Pixelisation de fermeture';
 
   @override
+  String get videoEditorEffectShutterOpen => 'Ouverture du diaphragme';
+
+  @override
+  String get videoEditorEffectShutterClose => 'Fermeture du diaphragme';
+
+  @override
+  String get videoEditorEffectBlindsOpen => 'Ouverture du store';
+
+  @override
+  String get videoEditorEffectBlindsClose => 'Fermeture du store';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Yeux qui s\'ouvrent';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Yeux qui se ferment';
+
+  @override
+  String get videoEditorEffectInkIn => 'Encre d\'ouverture';
+
+  @override
+  String get videoEditorEffectInkOut => 'Encre de fermeture';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Ouverture éclair';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Fermeture éclair';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Brûlure d\'ouverture';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Brûlure de fermeture';
+
+  @override
   String get videoEditorFilterCategoryNatural => 'Naturel';
 
   @override
@@ -10515,6 +11287,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorFilterCategoryTints => 'Teintes';
+
+  @override
+  String get videoEditorEffectSearchHint => 'Rechercher des effets';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Aucun effet trouvé. Essaie un autre mot.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Rechercher des filtres';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Aucun filtre trouvé. Essaie un autre mot.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Fermer la recherche';
 
   @override
   String get videoEditorFilterSettingsOpen => 'Réglages du filtre';
@@ -10570,14 +11359,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Mélanger';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles, alors on a remplacé l\'autre ici.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -10740,6 +11521,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectSettingOutline => 'Contour';
 
   @override
+  String get videoEditorEffectSettingDepth => 'Profondeur';
+
+  @override
   String get videoEditorEffectSettingLevels => 'Niveaux';
 
   @override
@@ -10821,6 +11605,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectSettingFlicker => 'Scintillement';
 
   @override
+  String get videoEditorEffectSettingGlow => 'Lueur';
+
+  @override
   String get videoEditorEffectSettingVignette => 'Vignettage';
 
   @override
@@ -10840,6 +11627,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingTime => 'Heure';
 
   @override
   String get videoEditorEffectSettingLightShade => 'Teinte claire';
@@ -10980,7 +11770,28 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ouvrir l\'éditeur de sous-titres';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Incruster dans la vidéo';
+  String get videoEditorCaptionsStyleTab => 'Style';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC seulement';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Les spectateurs peuvent activer ou désactiver les sous-titres.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Les sous-titres font partie de la vidéo et sont toujours visibles.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Début';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Fin';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel =>
+      'Position dans la vidéo';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Perso';
@@ -11036,20 +11847,36 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous transformons votre audio en suggestions de sous-titres.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Nous n\'avons entendu aucune voix. Vous pouvez quand même écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Nous n\'avons entendu aucune voix';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'La reconnaissance vocale n\'est pas disponible sur cet appareil. Vous pouvez écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Vous pouvez quand même écrire les sous-titres vous-même.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'La reconnaissance vocale n\'est pas autorisée. Activez-la dans les Réglages ou écrivez les sous-titres vous-même.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'La reconnaissance vocale n\'est pas disponible sur cet appareil';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'La transcription n\'a pas fonctionné cette fois. Vous pouvez écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Vous pouvez écrire les sous-titres vous-même.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'La reconnaissance vocale n\'est pas autorisée';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Activez-la dans les Réglages ou écrivez les sous-titres vous-même.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'La transcription n\'a pas fonctionné cette fois';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Vous pouvez écrire les sous-titres vous-même.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11060,10 +11887,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Texte du sous-titre';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'Supprimer le sous-titre';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Supprimer tous les sous-titres';
@@ -11169,6 +11992,30 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les textes qui utilisent déjà ce style gardent leur look.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Styles d\'effets enregistrés';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Enregistrer les effets de cette vidéo';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Appliquer un style remplace les effets de cette vidéo. Annuler les ramène.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Ajoute d\'abord un effet à cette vidéo, puis enregistre le look ici.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Rien d\'enregistré pour l\'instant. Enregistre ici ton mix d\'effets et donne le même look à ta prochaine vidéo en un seul geste.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Les vidéos qui utilisent déjà ce style gardent leurs effets.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Classique';
 
   @override
@@ -11262,6 +12109,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Cinéma';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Mot encadré';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Mot pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'À chanter';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Téléprompteur';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Un mot';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Frappe';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Cinéma jaune';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Ouvrir l\'éditeur de texte';
 
   @override
@@ -11300,6 +12171,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Cercle';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Voix';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blocs';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Bulle';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Ajouter un visualiseur';
@@ -11428,6 +12308,117 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorTextShadowColor => 'Couleur de l\'ombre';
 
   @override
+  String get videoEditorTextLook => 'Effet';
+
+  @override
+  String get videoEditorTextLookBlock => '3D';
+
+  @override
+  String get videoEditorTextLookShine => 'Reflet';
+
+  @override
+  String get videoEditorTextLookHollow => 'Évidé';
+
+  @override
+  String get videoEditorTextLookChrome => 'Chrome';
+
+  @override
+  String get videoEditorTextLookBreathe => 'Respiration';
+
+  @override
+  String get videoEditorTextLookEclipse => 'Éclipse';
+
+  @override
+  String get videoEditorTextLookOnFire => 'En feu';
+
+  @override
+  String get videoEditorTextLookGold => 'Or';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Remplissage';
+
+  @override
+  String get videoEditorTextLookDrip => 'Coulures';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelée';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Traînée';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Enneigé';
+
+  @override
+  String get videoEditorTextLookDancing => 'Danse';
+
+  @override
+  String get videoEditorTextLookScramble => 'Décodage';
+
+  @override
+  String get videoEditorTextLookLava => 'Lave';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Code';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Volets';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Séisme';
+
+  @override
+  String get videoEditorTextLookShatter => 'Éclats';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Pièce';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Suspendu';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Découpages';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Loupe';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Léopard';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Boule disco';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Aérosol';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Culbute';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Envolé';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Yeux mobiles';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Petites jambes';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Caviardé';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensité de l\'effet';
+
+  @override
   String get videoEditorTextLineHeight => 'Hauteur de ligne';
 
   @override
@@ -11450,6 +12441,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorTextCurve => 'Courbure';
+
+  @override
+  String get videoEditorTextStyleFormat => 'Format';
+
+  @override
+  String get videoEditorTextThickness => 'Épaisseur';
+
+  @override
+  String get videoEditorTextStrength => 'Intensité';
+
+  @override
+  String get videoEditorTextStyleInUse => 'Utilisé';
 
   @override
   String get videoEditorTextFillSolid => 'Uni';
@@ -12528,10 +13531,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorTransitionCube => 'Cube';
 
   @override
-  String get videoEditorTransitionFlashTooClose =>
-      'À moins d\'une seconde d\'un autre flash, il s\'affiche donc ici en fondu enchaîné. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
-
-  @override
   String get videoEditorTransitionButtonSemanticLabel =>
       'Modifier la transition';
 
@@ -12660,6 +13659,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorTrackLostPartway =>
       'Perdu de vue en cours de route. Le calque reste immobile à partir de là.';
+
+  @override
+  String get videoEditorTrackEffectButtonSemanticLabel =>
+      'Faire suivre à l\'effet un élément en mouvement';
+
+  @override
+  String get videoEditorTrackEffectLostPartway =>
+      'Perdu de vue en cours de route. L\'effet reste immobile à partir de là.';
+
+  @override
+  String get videoEditorEffectFollowsFramed => 'Suit ce que tu as cadré';
+
+  @override
+  String get videoEditorEffectStopFollowing => 'Arrêter le suivi';
 
   @override
   String get videoEditorLoopLabel => 'Aligner la boucle';
@@ -12855,6 +13868,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorStickersDivineOriginals => 'Divine Originaux';
 
   @override
+  String videoEditorAnimatedStickerDownloadFailed(String names) {
+    return 'Nous n’avons pas pu télécharger l’animation de $names.';
+  }
+
+  @override
+  String get videoEditorStickersStill => 'Fixes';
+
+  @override
+  String get videoEditorStickersAnimated => 'Animés';
+
+  @override
+  String get videoEditorStickersModeSemanticLabel => 'Stickers fixes ou animés';
+
+  @override
   String get videoEditorStickerSearchHint => 'Rechercher des stickers...';
 
   @override
@@ -12984,6 +14011,13 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerPlaylistPrivateNote =>
       'Les autres ne voient pas tes listes privées. Rends-en une publique sur ton profil pour la choisir ici.';
+
+  @override
+  String get videoEditorSocialStickerChallenge => 'Défi';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'En le touchant, on ouvre le défi et on peut y participer.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactifs';
@@ -13862,6 +14896,26 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reste activé : ta vidéo a un effet clignotant';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Reste activé : ta vidéo clignote rapidement';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Vérification des clignotements de ta vidéo…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Reste activé : impossible de vérifier ta vidéo';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'On a ajouté un avertissement de lumières clignotantes';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Ta vidéo clignote assez vite pour affecter les personnes sensibles à la lumière clignotante.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Permets aux autres de sauvegarder et réutiliser l\'audio de cette vidéo.';
 
@@ -14190,6 +15244,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String get badgeEditorSaveError => 'Impossible de publier le badge';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays n\'ont pas répondu, donc publier pourrait remplacer un badge qu\'on ne voit pas. Rien n\'a été publié. Réessaie ou retire ces relays.',
+      many:
+          '$relays n\'ont pas répondu, donc publier pourrait remplacer un badge qu\'on ne voit pas. Rien n\'a été publié. Réessaie ou retire ces relays.',
+      one:
+          '$relays n\'a pas répondu, donc publier pourrait remplacer un badge qu\'on ne voit pas. Rien n\'a été publié. Réessaie ou retire ce relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Le relay de Divine n\'a pas répondu, donc publier pourrait remplacer un badge qu\'on ne voit pas. Rien n\'a été publié. Réessaie dans un instant.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'On n\'a pu joindre aucun de tes relays, donc rien n\'a été publié. Vérifie ta connexion et réessaie.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Ce badge n\'est plus sur tes relays, donc il n\'y a rien à mettre à jour. Il a peut-être été supprimé dans une autre app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gérer les relays';
+
+  @override
   String get badgeEditorLoadError => 'Impossible de charger ce badge';
 
   @override
@@ -14378,8 +15462,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pas encore 16 ans ? Aucun souci.';
 
   @override
-  String get minorAccountReviewWelcomeBody =>
-      'Le fait que tu sois venu jusqu\'à cette page au lieu de simplement cocher la réponse qui te faisait entrer, ça compte. Ça montre de l\'honnêteté, du caractère et une vraie attention aux gens autour de toi.\n\nLes règles pour les moins de 16 ans varient selon l\'endroit où tu vis. Chez Divine, on veut que les familles en discutent ensemble et décident à quoi ressemble un usage sain des réseaux sociaux.';
+  String get minorAccountReviewFamilyGuideBody =>
+      'You need to be 16 or older to have your own Divine account. A parent or guardian can hold their own account and use it with your family.\n\nWhen you turn 16, you\'re welcome to make your own.';
 
   @override
   String get minorAccountReviewModerationTitle => 'Il nous manque une étape';
@@ -14410,16 +15494,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get minorAccountReviewKidsPolicyCta =>
       'Lire la politique enfants de Divine';
-
-  @override
-  String get minorAccountReviewChooseAgeBandTitle =>
-      'Choisis la voie qui correspond';
-
-  @override
-  String get minorAccountReviewUnder13Cta => 'Moins de 13 ans';
-
-  @override
-  String get minorAccountReviewTeenCta => '13-15 ans';
 
   @override
   String get minorAccountReviewFamilyResourcesBody =>
@@ -14487,6 +15561,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Your videos are hidden while this review is open. If your account is cleared, they come back. If the review closes without a response, your account is closed and your videos are deleted.';
 
   @override
+  String get minorAccountReviewContentReviewBody =>
+      'We\'ve hidden your videos while this review is open. If your account is cleared, they come back.';
+
+  @override
   String get minorAccountReviewResponseClockRunningTitle => 'Time to respond';
 
   @override
@@ -14543,15 +15621,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'We can\'t show your response deadline right now. Contact support if you need help.';
 
   @override
-  String get minorAccountReviewAppealTitle => 'Think we got this wrong?';
-
-  @override
-  String get minorAccountReviewAppealTeenBody =>
-      'Contact support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
-
-  @override
   String get minorAccountReviewAppealUnder13Body =>
-      'Your parent or guardian can email support and tell us what happened. We’ll take another look, but we can’t promise the decision will change.';
+      'Your parent or guardian can email support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get minorAccountReviewOpenModerationMessage =>
@@ -14579,6 +15650,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get minorAccountReviewInProgressBody =>
       'On a ce qu\'il faut pour l\'instant. Notre équipe examine ce dossier avant de rétablir l\'accès normal au compte.';
+
+  @override
+  String get minorAccountReviewFollowUpTitle =>
+      'Our team is reviewing this account';
+
+  @override
+  String get minorAccountReviewFollowUpBody =>
+      'This account stays restricted while our team reviews it. We haven\'t closed it or deleted your videos. Use Check Again to see the latest.';
+
+  @override
+  String get minorAccountReviewSupportReviewBody =>
+      'Contact Divine support so our team can review this account.';
 
   @override
   String get minorAccountReviewUnder13Title => 'Comptes de moins de 13 ans';
@@ -14624,154 +15707,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'On essaie d\'aider les jeunes à utiliser Divine d\'une manière saine et positive pour eux et pour leur entourage. On doit aussi respecter des lois qui diffèrent selon les endroits. Donc, si tu as moins de 13 ans, la réponse est que tu ne peux pas avoir ton propre compte aujourd\'hui.';
 
   @override
-  String get minorAccountReviewTeenBody =>
-      'Si ce compte appartient à une personne de 13 à 15 ans, utilise le message de modération ou le support pour suivre les instructions sur l\'accord parental.';
-
-  @override
-  String get minorAccountReviewParentConsentTitle =>
-      'Si le compte sera celui d\'une personne de 13 à 15 ans';
-
-  @override
-  String get minorAccountReviewParentConsentBody =>
-      'Un parent ou tuteur doit écrire au support Divine avec une courte vidéo privée. Notre équipe l\'examinera et t\'aidera pour les étapes suivantes.\n\nSi contacter un parent ou tuteur n\'est pas possible ou mettrait quelqu\'un en danger, écris au support Divine et dis-le-nous.';
-
-  @override
-  String get minorAccountReviewParentConsentPauseNote =>
-      'C\'est une pause le temps que l\'équipe du support Divine examine la vidéo. Si elle est approuvée, elle te guidera pour créer le nouveau compte.';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyTitle =>
-      'Pourquoi on demande qu\'un parent ou tuteur soit impliqué';
-
-  @override
-  String get minorAccountReviewParentConsentHonestyBody =>
-      'Divine doit respecter les lois liées à l\'âge partout dans le monde. On sait aussi que la plupart des contrôles d\'âge techniques sont imparfaits. Plutôt que de faire comme si les règles n\'existaient pas ou que c\'est cool de mentir sur son âge, on veut que les ados et les familles prennent des décisions réfléchies sur la meilleure façon d\'utiliser Divine. C\'est pourquoi, pour les 13-15 ans, on demande aux parents de faire partie du processus de création du compte.';
-
-  @override
-  String get minorAccountReviewParentConsentLegalBody =>
-      'On doit aussi respecter la loi, et ces règles diffèrent selon l\'endroit où quelqu\'un vit. Donc, au lieu de faire comme si les règles n\'existaient pas, on demande qu\'un parent ou tuteur fasse partie du processus.';
-
-  @override
-  String get minorAccountReviewParentConsentChecklist =>
-      'Ce que la vidéo doit montrer';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistKid =>
-      'L\'ado dans la vidéo';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistPermission =>
-      'Un parent ou tuteur qui parle face caméra';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistAgeBand =>
-      'Une déclaration claire indiquant que l\'ado a entre 13 et 15 ans et a l\'autorisation d\'utiliser Divine';
-
-  @override
-  String get minorAccountReviewParentConsentChecklistSupervision =>
-      'Une déclaration claire indiquant que le parent ou tuteur connaît le compte et en surveillera l\'usage';
-
-  @override
-  String get minorAccountReviewParentConsentPrivacy => 'Comment l\'envoyer';
-
-  @override
-  String get minorAccountReviewParentConsentNeverPost =>
-      'Joins la vidéo à ton e-mail au support Divine';
-
-  @override
-  String get minorAccountReviewParentConsentDoNotSave =>
-      'Garde la vidéo privée et ne la publie pas dans l\'app';
-
-  @override
-  String get minorAccountReviewParentConsentOneMove =>
-      'Notre équipe l\'examinera et répondra avec les étapes suivantes';
-
-  @override
-  String get minorAccountReviewParentConsentEmailCta =>
-      'Écrire au support Divine';
-
-  @override
-  String get minorAccountReviewParentConsentRecordCta => 'Record consent video';
-
-  @override
-  String get minorAccountReviewParentConsentEmailSubject =>
-      'Aide pour l\'examen Divine Greenlight (13-15 ans)';
-
-  @override
-  String get minorAccountReviewParentConsentEmailBody =>
-      'Bonjour l\'équipe support Divine,\n\nje vous écris au sujet de Divine Greenlight pour un ado de 13 à 15 ans.\n\nJ\'ai joint une courte vidéo privée qui montre :\n- l\'ado\n- un parent ou tuteur qui parle face caméra\n- que l\'ado a l\'autorisation d\'utiliser Divine\n- que le parent ou tuteur connaît le compte et en surveillera l\'usage\n\nPays de résidence :\n\nContexte utile :\n\nMerci.';
-
-  @override
-  String get minorAccountReviewRecordConsentTitle => 'Record consent video';
-
-  @override
-  String get minorAccountReviewRecordConsentBody =>
-      'Record a short private video with the teen and a parent or guardian on camera. It stays on this device until you submit it.';
-
-  @override
-  String get minorAccountReviewRecordConsentPromptTitle => 'Say this on camera';
-
-  @override
-  String get minorAccountReviewRecordConsentRecordCta => 'Record';
-
-  @override
-  String get minorAccountReviewRecordConsentStopCta => 'Stop';
-
-  @override
-  String get minorAccountReviewRecordConsentPreviewLabel => 'Camera preview';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewTitle => 'Review your video';
-
-  @override
-  String get minorAccountReviewRecordConsentReviewBody =>
-      'Watch it back. Retake if anything is missing, or use it if it shows everything above.';
-
-  @override
-  String get minorAccountReviewRecordConsentRetakeCta => 'Retake';
-
-  @override
-  String get minorAccountReviewRecordConsentUseVideoCta => 'Use this video';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedTitle =>
-      'We can\'t use the camera';
-
-  @override
-  String get minorAccountReviewRecordConsentDeniedBody =>
-      'Divine could not start the camera. You can still email a private video to Divine support instead.';
-
-  @override
-  String get minorAccountReviewRecordConsentEmailInsteadCta =>
-      'Use email instead';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorTitle => 'Recording failed';
-
-  @override
-  String get minorAccountReviewRecordConsentErrorBody =>
-      'Something went wrong while recording. Please try again.';
-
-  @override
-  String get minorAccountReviewRecordConsentTryAgainCta => 'Try again';
-
-  @override
-  String get minorAccountReviewRecordConsentConfirmEmailTitle =>
-      'Confirm your email';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitCta => 'Submit video';
-
-  @override
-  String get minorAccountReviewRecordConsentSubmitError =>
-      'Could not submit your video. Please try again.';
-
-  @override
   String get minorAccountReviewParentSupportInstructions =>
       'Instructions du support pour les parents';
-
-  @override
-  String get minorAccountReviewContinue => 'Continuer';
 
   @override
   String get minorAccountReviewErrorTitle =>
@@ -14784,49 +15721,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get minorAccountReviewTryAgain => 'Réessayer';
 
   @override
-  String get minorAccountReviewParentContactTitle => 'Contact du parent';
-
-  @override
-  String get minorAccountReviewParentContactHeading =>
-      'Ajoute l\'e-mail d\'un parent ou tuteur';
-
-  @override
-  String minorAccountReviewParentContactBody(String caseId) {
-    return 'On utilisera cette adresse pour l\'examen de l\'accord parental sur le dossier $caseId.';
-  }
-
-  @override
-  String get minorAccountReviewParentContactFieldLabel =>
-      'E-mail du parent ou tuteur';
-
-  @override
-  String get minorAccountReviewSubmitting => 'Envoi...';
-
-  @override
-  String get minorAccountReviewSubmitEmail => 'Envoyer l\'e-mail';
-
-  @override
   String get minorAccountReviewBackToReview => 'Retour à l\'examen du compte';
-
-  @override
-  String get minorAccountReviewSubmissionReceivedTitle => 'E-mail envoyé';
-
-  @override
-  String minorAccountReviewSubmissionReceivedBody(String email) {
-    return 'On a transmis $email pour examen. On écrira à cette adresse pour confirmer. Dès que ton parent ou tuteur répond, ton dossier avance. Utilise Vérifier à nouveau sur l\'écran d\'examen du compte pour suivre.';
-  }
-
-  @override
-  String get minorAccountReviewSubmissionReceivedLocalBody =>
-      'On a reçu le contact du parent ou tuteur pour ce compte. Notre équipe l\'examinera avant de rétablir l\'accès.';
-
-  @override
-  String get minorAccountReviewMissingCase =>
-      'On n\'a pas trouvé de dossier d\'examen actif pour ce compte.';
-
-  @override
-  String get minorAccountReviewParentContactError =>
-      'Impossible d\'envoyer l\'e-mail du parent. Réessaie.';
 
   @override
   String get minorAccountReviewUnder13SupportTitle => 'Support parents';
@@ -15210,13 +16105,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get authMinAgeNotice => 'Divine Greenlight';
-
-  @override
   String get authUnder16Prefix => 'Pas encore 16 ans ? Pas de souci. ';
 
   @override
-  String get authUnder16ChoicesCta => 'Voici tes choix.';
+  String get authAgeRequirementNotice =>
+      'Divine accounts are for people 16 and older.';
+
+  @override
+  String get authUnder16FamilyCta => 'Here\'s how families can use Divine.';
 
   @override
   String get minorAccountReviewUnder13WhyTitle => 'Voilà pourquoi';
@@ -15336,6 +16232,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Écris-les toi-même';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Cette vidéo a déjà des sous-titres. Si tu en écris de nouveaux, l\'enregistrement remplacera les anciens.';
 
   @override
   String get subtitleEditorAddCue => 'Ajouter une ligne';
@@ -15616,6 +16516,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le fichier vidéo est introuvable. Touche pour le supprimer.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips supprimés',
+      many: '$count clips supprimés',
+      one: '$count clip supprimé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Encore $size utilisés. Touche pour vider la corbeille.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Cela inclut des clips de tes autres comptes sur cet appareil.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -15872,7 +16793,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get supporterBadgeLabel => 'Supporter';
 
   @override
-  String get supporterJoinLabel => 'Become a supporter';
+  String get supporterJoinLabel => 'Devenir supporter';
 
   @override
   String supporterLightboxHeadline(String name, String badge) {
@@ -15944,6 +16865,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Dans cette version de Divine, les adhésions passent par Google Play ou l\'App Store. D\'autres façons de soutenir Divine arrivent bientôt.';
 
   @override
+  String get supporterPricePerMonth => 'par mois';
+
+  @override
+  String get supporterPricePerYear => 'par an';
+
+  @override
+  String supporterSavePercent(String percent) {
+    return 'Économise $percent';
+  }
+
+  @override
   String get supporterRestorePurchases => 'Restaurer les achats';
 
   @override
@@ -15967,6 +16899,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get supporterErrorPurchaseFailed =>
       'L\'achat n\'a pas abouti. Tu n\'as pas été débité.';
+
+  @override
+  String get supporterErrorOfferChanged =>
+      'Le prix ou l\'offre a changé avant le paiement. Tu n\'as pas été débité. Vérifie les formules et réessaie.';
 
   @override
   String get supporterErrorPurchasePending =>
@@ -16968,20 +17904,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get accountStatusAgeClosureHeading => 'Your account has been closed';
 
   @override
-  String get accountStatusAgeClosureBody =>
-      'You didn\'t do anything wrong. Divine has age rules to keep young people safe online: you need to be at least 13, and if you\'re under 16, you also need a parent\'s permission. Because of these rules, we\'ve closed your account and removed your videos.';
+  String get accountStatusAgeClosureAgeRuleBody =>
+      'You didn\'t do anything wrong. Divine accounts are for people 16 and older, so we\'ve closed your account and removed your videos.';
 
   @override
-  String get accountStatusAgeClosureRejoinBody =>
-      'You\'re welcome to join us again through Divine Greenlight. You need to be at least 13, with a parent\'s permission.';
-
-  @override
-  String get accountStatusAgeClosureGreenlightCta =>
-      'Learn about Divine Greenlight';
-
-  @override
-  String get accountStatusAgeClosureMistakeHeading =>
-      'Think we got this wrong?';
+  String get accountStatusAgeClosureFamilyBody =>
+      'A parent or guardian can hold their own Divine account and use it with your family. When you turn 16, you\'re welcome to make your own.';
 
   @override
   String get accountStatusAgeClosureMistakeBody =>
@@ -17023,11 +17951,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'This restriction applies to Divine. Your keys and your identity are yours, your followers travel with them, and you can keep using them on other apps and servers that Divine doesn\'t run.';
 
   @override
-  String get accountStatusAppealHeading => 'If you think this is wrong';
+  String get accountAppealHeading => 'Think we got this wrong?';
 
   @override
-  String get accountStatusAppealBody =>
-      'Divine may review requests to reconsider a moderation decision, but is not obligated to. If you want to raise it, contact support and tell us what happened.';
+  String get accountAppealBody =>
+      'Contact support and tell us what happened. We may take another look, but we can’t promise the decision will change.';
 
   @override
   String get accountStatusMoveAccount => 'Move your account';
@@ -17036,8 +17964,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get accountStatusRetry => 'Try again';
 
   @override
-  String get updateGentleBanner =>
-      'Une nouvelle mise à jour vient de sortir. Découvre-la →';
+  String get updateGentleTitle => 'Nouvelle version';
+
+  @override
+  String updateGentleBody(String version) {
+    return 'La $version est sortie';
+  }
 
   @override
   String get updateModerateTitle =>
@@ -17045,6 +17977,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Il te manque des correctifs importants';
+
+  @override
+  String get requiredUpdateTitle => 'C\'est l\'heure de mettre Divine à jour';
+
+  @override
+  String get requiredUpdateBody =>
+      'Cette version a un problème, on ne peut pas la laisser tourner. Fais la mise à jour pour continuer. Tes brouillons et tes clips restent sur cet appareil.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Cette version n\'est plus utilisable';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Elle a un problème, on ne peut pas la laisser tourner, et on ne trouve pas encore de mise à jour pour cet appareil. Réessaie plus tard ou contacte le support. Ne supprime pas l\'appli, sinon tu perdras tes brouillons et tes clips.';
 
   @override
   String get updateNotNow => 'Pas maintenant';
@@ -17267,7 +18214,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get listStatsSeparator => ' ∙ ';
 
   @override
-  String get listNewVideoList => 'Nouvelle liste de vidéos';
+  String get peopleListsExplainer =>
+      'Ajoute des personnes à une liste et leurs dernières vidéos arrivent dans un seul fil que tout le monde peut regarder.';
 
   @override
   String get peopleListsPublicNotice =>
@@ -17744,6 +18692,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inboxActionLeaveGroup => 'Quitter le groupe';
 
   @override
+  String get inboxGroupMemberNamesSeparator => ', ';
+
+  @override
+  String get inboxGroupMembers => 'Membres du groupe';
+
+  @override
+  String get inboxRenameGroup => 'Renommer le groupe';
+
+  @override
+  String get inboxGroupNameLabel => 'Nom du groupe';
+
+  @override
+  String get inboxRenameGroupSave => 'Enregistrer';
+
+  @override
+  String get inboxRenameGroupFailed =>
+      'Impossible de renommer le groupe. Réessaie.';
+
+  @override
+  String inboxGroupRenamedByYou(String name) {
+    return 'Tu as renommé le groupe « $name »';
+  }
+
+  @override
+  String inboxGroupRenamedBy(String sender, String name) {
+    return '$sender a renommé le groupe « $name »';
+  }
+
+  @override
+  String inboxGroupRenamed(String name) {
+    return 'Le groupe s\'appelle maintenant « $name »';
+  }
+
+  @override
   String get inboxLeaveGroupConfirmTitle => 'Quitter le groupe ?';
 
   @override
@@ -17797,16 +18779,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get listAddCollaboratorTitle => 'Ajouter un collaborateur';
-
-  @override
   String get listMakePublicLabel => 'Rendre publique';
-
-  @override
-  String get listCollaboratorSearchHint => 'Rechercher dans Divine...';
-
-  @override
-  String get listCollaboratorsNone => 'Aucun';
 
   @override
   String get listMakePublicSubtitle => 'Les autres peuvent voir cette liste';
@@ -17817,7 +18790,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get listPrivateCollaboratorsWarning =>
-      'Rendre cette liste privée supprime aussi ses collaborateurs. Tu seras la seule personne à pouvoir ajouter des vidéos.';
+      'Rendre cette liste privée supprime aussi ses collaborateurs.';
 
   @override
   String get listVideoPendingSync =>
@@ -18153,21 +19126,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get messagesRoomDiscardDraft => 'Discard draft';
-
-  @override
-  String get minorAccountReviewVideoSubmittedBody =>
-      'Ta vidéo a été envoyée pour examen.';
-
-  @override
-  String get minorAccountReviewVideoSubmittedTitle => 'Vidéo envoyée';
-
-  @override
-  String get minorAccountReviewRecordConsentPrivacyBody =>
-      'Votre vidéo est envoyée en privé aux équipes d’assistance et de confiance et sécurité de Divine pour examen. Elle n’est ni publiée ni partagée avec d’autres utilisateurs.';
-
-  @override
-  String get minorAccountReviewRecordConsentRejected =>
-      'Votre envoi n’a pas été accepté. Vérifiez votre adresse e-mail, refaites la vidéo ou utilisez l’e-mail.';
 
   @override
   String dmVideoOutcomeInChat(String chat, String outcome) {
@@ -18829,4 +19787,741 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Impossible de lire ou d\'écrire le fichier. Vérifie qu\'il reste assez d\'espace et réessaie.';
+
+  @override
+  String get contentFiltersWebManagedNsfwMessage =>
+      'Les paramètres de contenu NSFW sont gérés sur divine.video.';
+
+  @override
+  String get videoErrorAgeRestrictedWebOnlyBody =>
+      'Cette vidéo est soumise à une limite d’âge. Gérez les paramètres de contenu pour adultes sur divine.video.';
+
+  @override
+  String get contentWarningNsfwBadge => 'NSFW';
+
+  @override
+  String get authTermsZeroToleranceNotice =>
+      ' Divine ne tolère aucun contenu répréhensible ni aucun utilisateur abusif.';
+
+  @override
+  String get cameraTipsOpenLabel => 'Astuces de 6 secondes';
+
+  @override
+  String get cameraTipsSheetTitle => 'Astuces de 6 secondes';
+
+  @override
+  String get cameraTipsAttribution => 'Tutos par @howtodivine';
+
+  @override
+  String get cameraTipsRecommendedSection => 'Pour cet outil';
+
+  @override
+  String get cameraTipsMoreSection => 'Plus d\'astuces de 6 secondes';
+
+  @override
+  String get cameraTipsAllSection => 'Voir les tutos de 6 secondes';
+
+  @override
+  String get cameraTipsLoadErrorTitle =>
+      'Impossible de charger les tutos vidéo';
+
+  @override
+  String get cameraTipsLoadErrorRetry => 'Réessayer';
+
+  @override
+  String get cameraTipsEmptyMessage =>
+      'Reviens bientôt pour de nouveaux tutos de 6 secondes de @howtodivine.';
+
+  @override
+  String get cameraTipsPlayVideoLabel => 'Lire le tuto';
+
+  @override
+  String get cameraTipsPauseVideoLabel => 'Mettre le tuto en pause';
+
+  @override
+  String get cameraTipsClosePlayerLabel => 'Fermer le lecteur du tuto';
+
+  @override
+  String get cameraTipsFullscreenLabel => 'Regarder le tuto en plein écran';
+
+  @override
+  String get cameraTipsExitFullscreenLabel => 'Quitter le plein écran';
+
+  @override
+  String get cameraTipsLoadingLabel => 'Chargement des tutos';
+
+  @override
+  String cameraTipsCreditMusicLabel(String work, String author) {
+    return 'Musique : $work par $author';
+  }
+
+  @override
+  String get cameraTipsCreditCreatorLabel => 'Créateur';
+
+  @override
+  String cameraTipsCreditCreatorOnSource(String author, String source) {
+    return '$author sur $source';
+  }
+
+  @override
+  String get cameraTipsCreditLicenseLabel => 'Licence';
+
+  @override
+  String get cameraTipsCreditEdited => 'Modifiée pour ce tuto';
+
+  @override
+  String get cameraTipsVideoUnavailable => 'Aperçu indisponible pour le moment';
+
+  @override
+  String get cameraTipsQuickTipCapture =>
+      'Appuie ou maintiens le déclencheur pour filmer jusqu\'à 6 secondes, puis peaufine dans l\'éditeur.';
+
+  @override
+  String get cameraTipsQuickTipStopMotion =>
+      'Appuie sur le déclencheur pour capturer image par image et créer une animation en boucle.';
+
+  @override
+  String get cameraTipsQuickTipTogether =>
+      'Invite des amis à filmer ensemble une boucle de 6 secondes en écran partagé.';
+
+  @override
+  String get cameraTipsQuickTipClassic =>
+      'Appuie et maintiens n\'importe où sur l\'aperçu carré pour tourner des boucles instantanées de 6 secondes.';
+
+  @override
+  String get cameraTipsQuickTipUpload =>
+      'Chaque vidéo Divine est filmée dans l\'app pour garder un fil créé par des humains.';
+
+  @override
+  String get cameraTipsQuickTipEditorMain =>
+      'Découpe des clips, ajoute des sons, dessine ou pose des stickers — ton brouillon reste en sécurité.';
+
+  @override
+  String get cameraTipsQuickTipEditorText =>
+      'Personnalise tes textes et glisse-les où tu veux sur l\'image.';
+
+  @override
+  String get cameraTipsQuickTipEditorDraw =>
+      'Dessine directement sur ta vidéo, mets des moments en valeur ou masque des zones.';
+
+  @override
+  String get cameraTipsQuickTipEditorStickers =>
+      'Ajoute des mentions, des thèmes ou des stickers de réponse pour inviter les autres dans ta boucle.';
+
+  @override
+  String get cameraTipsQuickTipEditorAudio =>
+      'Superpose musique, sons personnalisés ou voix off et cale-les sur tes clips.';
+
+  @override
+  String get cameraTipsQuickTipEditorLayout =>
+      'Organise tes clips en écran partagé ou détache-les en vignettes flottantes.';
+
+  @override
+  String get cameraTipsQuickTipEditorEffects =>
+      'Combine effets visuels, filtres et réglages couleur pour donner un style unique à ta boucle.';
+
+  @override
+  String get videoRecorderModeHintCapture => 'Multi-clips avec sons et effets';
+
+  @override
+  String get videoRecorderModeHintStopMotion =>
+      'Capture une animation image par image';
+
+  @override
+  String get videoRecorderModeHintTogether =>
+      'Filme une boucle en écran partagé entre amis';
+
+  @override
+  String get videoRecorderModeHintClassic =>
+      'Maintiens n\'importe où pour une boucle carrée 6 s';
+
+  @override
+  String get videoRecorderModeHintUpload =>
+      'Pourquoi les vidéos Divine sont filmées dans l\'app';
+
+  @override
+  String get videoRecorderShutterHintCapture =>
+      'Appuie ou maintiens pour filmer';
+
+  @override
+  String get videoRecorderShutterHintStopMotion =>
+      'Appuie pour capturer une image';
+
+  @override
+  String get videoRecorderShutterHintClassic =>
+      'Appuie et maintiens n\'importe où pour filmer';
+
+  @override
+  String get walletTitle => 'Portefeuille';
+
+  @override
+  String get walletSettingsSubtitle => 'Ecash Cashu et Zaps';
+
+  @override
+  String walletBalanceSats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats',
+      many: '$count sats',
+      one: '$count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDisabledMessage =>
+      'Le portefeuille n’est pas disponible pour ce compte.';
+
+  @override
+  String get walletApprovalNeededTitle =>
+      'Approuver la configuration du portefeuille';
+
+  @override
+  String get walletApprovalNeededBody =>
+      'Votre signataire a besoin de votre autorisation pour configurer votre portefeuille Cashu.';
+
+  @override
+  String get walletApprovalNeededAction => 'Réessayer';
+
+  @override
+  String get walletPendingRecoveryNotice =>
+      'Vérification d’un paiement précédent en arrière-plan. Actualisez si votre solde semble incomplet.';
+
+  @override
+  String get walletRefreshTooltip => 'Actualiser le portefeuille';
+
+  @override
+  String get walletDepositAction => 'Déposer';
+
+  @override
+  String get walletWithdrawAction => 'Retirer';
+
+  @override
+  String get walletReceiveTokenAction => 'Recevoir un jeton';
+
+  @override
+  String get walletSendTokenAction => 'Envoyer un jeton';
+
+  @override
+  String get walletDepositTitle => 'Déposer via Lightning';
+
+  @override
+  String get walletAmountSatsLabel => 'Montant (sats)';
+
+  @override
+  String get walletCreateInvoiceAction => 'Créer une facture';
+
+  @override
+  String get walletInvoiceReadyTitle => 'Facture Lightning';
+
+  @override
+  String get walletCopyInvoiceAction => 'Copier la facture';
+
+  @override
+  String get walletInvoiceCopied => 'Facture copiée dans le presse-papiers';
+
+  @override
+  String get walletCheckPaymentAction => 'Vérifier le paiement';
+
+  @override
+  String get walletDismissAction => 'Fermer';
+
+  @override
+  String get walletWithdrawTitle => 'Payer une facture Lightning';
+
+  @override
+  String get walletInvoiceInputLabel => 'Facture BOLT11';
+
+  @override
+  String get walletPayInvoiceAction => 'Payer la facture';
+
+  @override
+  String get walletReceiveTokenTitle => 'Encaisser un jeton Cashu';
+
+  @override
+  String get walletTokenInputLabel => 'Jeton Cashu (cashuB...)';
+
+  @override
+  String get walletRedeemAction => 'Encaisser';
+
+  @override
+  String get walletSendTokenTitle => 'Créer un jeton Cashu';
+
+  @override
+  String get walletExportTokenAction => 'Créer un jeton';
+
+  @override
+  String get walletExportedTokenTitle => 'Jeton Cashu prêt';
+
+  @override
+  String get walletCopyTokenAction => 'Copier le jeton';
+
+  @override
+  String get walletTokenCopied => 'Jeton copié dans le presse-papiers';
+
+  @override
+  String get walletLightningAddressCopied => 'Adresse Lightning copiée';
+
+  @override
+  String get walletMintsSectionTitle => 'Mints';
+
+  @override
+  String get walletNoMintsConfigured => 'Aucun mint configuré pour le moment.';
+
+  @override
+  String get walletAddMintAction => 'Ajouter un mint';
+
+  @override
+  String get walletAddMintTitle => 'Ajouter un mint Cashu';
+
+  @override
+  String get walletMintUrlLabel => 'URL du mint';
+
+  @override
+  String get walletHistorySectionTitle => 'Activité récente';
+
+  @override
+  String get walletHistoryEmpty =>
+      'Aucune activité du portefeuille pour le moment.';
+
+  @override
+  String get walletHistoryReceived => 'Reçu';
+
+  @override
+  String get walletHistorySent => 'Envoyé';
+
+  @override
+  String walletFeedbackDepositClaimed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats ajoutés à votre portefeuille',
+      many: '$count sats ajoutés à votre portefeuille',
+      one: '$count sat ajouté à votre portefeuille',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackDepositPending =>
+      'Facture pas encore payée. Payez-la puis vérifiez à nouveau.';
+
+  @override
+  String walletFeedbackTokenRedeemed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats encaissés',
+      many: '$count sats encaissés',
+      one: '$count sat encaissé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackTokenExported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Jeton de $count sats créé',
+      many: 'Jeton de $count sats créé',
+      one: 'Jeton de $count sat créé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String walletFeedbackWithdrawPaid(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats payés',
+      many: '$count sats payés',
+      one: '$count sat payé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletFeedbackWithdrawPending =>
+      'Le paiement est en attente de confirmation.';
+
+  @override
+  String get walletFeedbackWithdrawUncertain =>
+      'Le statut du paiement est incertain — les fonds peuvent être encore en cours d’envoi. Actualisez votre portefeuille avant de réessayer.';
+
+  @override
+  String get walletFeedbackMintAdded => 'Mint ajouté';
+
+  @override
+  String get walletPaymentInsufficientBalance =>
+      'Solde en sats insuffisant pour couvrir le montant et les frais.';
+
+  @override
+  String get zapRecipientWalletUnavailable =>
+      'Cette personne ne peut pas recevoir de Zaps.';
+
+  @override
+  String get walletGenericError => 'L’opération du portefeuille a échoué';
+
+  @override
+  String get walletNotReadyError =>
+      'Le portefeuille n’est pas encore prêt. Ouvrez Portefeuille dans Paramètres pour terminer la configuration.';
+
+  @override
+  String get zapActionLabel => 'Zap';
+
+  @override
+  String zapSheetTitle(String recipient) {
+    return 'Envoyer un Zap à $recipient';
+  }
+
+  @override
+  String get zapSheetTitleFallback => 'Envoyer un Zap';
+
+  @override
+  String get zapCustomAmountLabel => 'Montant personnalisé (sats)';
+
+  @override
+  String get zapCommentLabel => 'Note (peut être publique)';
+
+  @override
+  String zapSendButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Envoyer $count sats',
+      many: 'Envoyer $count sats',
+      one: 'Envoyer $count sat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapInsufficientBalance =>
+      'Solde insuffisant. Déposez des sats via Lightning pour continuer.';
+
+  @override
+  String get zapAddSatsAction => 'Ajouter des sats via Lightning';
+
+  @override
+  String get zapSendingLabel => 'Envoi du Zap...';
+
+  @override
+  String zapSuccessTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sats envoyés',
+      many: '$count sats envoyés',
+      one: '$count sat envoyé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zapPendingTitle => 'Zap en attente de confirmation';
+
+  @override
+  String get zapUncertainTitle => 'Statut du Zap incertain';
+
+  @override
+  String get zapUncertainBody =>
+      'Ce paiement peut encore être en cours. Ne réessayez pas aveuglément — actualisez votre portefeuille avant de renvoyer.';
+
+  @override
+  String get zapFailedTitle => 'Échec du Zap';
+
+  @override
+  String get zapDoneAction => 'Terminé';
+
+  @override
+  String get zapRetryAction => 'Réessayer';
+
+  @override
+  String get zapCancelAction => 'Annuler';
+
+  @override
+  String get walletPaymentSendingDisabled =>
+      'L’envoi de Zaps est désactivé pour ce compte.';
+
+  @override
+  String get walletPaymentInvalidInput =>
+      'Veuillez vérifier la facture ou le jeton puis réessayer.';
+
+  @override
+  String get walletDeleteAccountBlockedTitle =>
+      'Déplacez d’abord les fonds de votre portefeuille';
+
+  @override
+  String get walletDeleteAccountBlockedBalance =>
+      'Votre portefeuille contient encore des sats ecash. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.';
+
+  @override
+  String get walletDeleteAccountBlockedPending =>
+      'Un paiement du portefeuille est encore en cours de règlement en arrière-plan. Ouvrez votre portefeuille et actualisez-le jusqu’à la fin avant de supprimer ce compte.';
+
+  @override
+  String get walletDeleteAccountBlockedExport =>
+      'Vous avez un jeton Cashu exporté qui n’a pas encore été réclamé. Vérifiez son statut ou reprenez-le avant de supprimer ce compte.';
+
+  @override
+  String get walletDeleteAccountBlockedUnreadable =>
+      'Un fichier de portefeuille local existe sur cet appareil, mais sa clé de chiffrement n’a pas pu être lue. Vérifiez votre portefeuille avant de supprimer ce compte.';
+
+  @override
+  String get walletOpenWalletAction => 'Ouvrir le portefeuille';
+
+  @override
+  String get walletCustodyDisclosure =>
+      'Les soldes ecash sont détenus par votre mint Cashu, pas par Divine. Divine ne peut pas récupérer de fonds si un mint ferme ou cesse d’honorer les jetons.';
+
+  @override
+  String get walletWithdrawOnlyNotice =>
+      'L’envoi de Zaps et les nouveaux dépôts sont désactivés pour ce compte. Vous pouvez toujours retirer ou exporter votre solde restant.';
+
+  @override
+  String get walletTakeBackTokenAction => 'Reprendre';
+
+  @override
+  String get walletReviewPaymentAction => 'Vérifier le paiement';
+
+  @override
+  String get walletReviewTokenAction => 'Vérifier le jeton';
+
+  @override
+  String get walletPreviewAmountLabel => 'Montant';
+
+  @override
+  String get walletWithdrawFeeReserveLabel => 'Réserve de frais max';
+
+  @override
+  String get walletPreviewMintLabel => 'Mint';
+
+  @override
+  String get walletEditInputAction => 'Modifier';
+
+  @override
+  String walletUnfamiliarMintWarning(String mintHost) {
+    return 'Ce jeton provient d’un mint inconnu ($mintHost). N’encaissez que les jetons provenant de mints de confiance.';
+  }
+
+  @override
+  String get walletDeleteAccountBlockedDeposit =>
+      'Vous avez une facture de dépôt Lightning active qui n’a pas encore expiré. Ouvrez votre portefeuille et vérifiez le paiement avant de supprimer ce compte.';
+
+  @override
+  String walletDeleteAccountBlockedBalanceAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Votre portefeuille contient encore $count sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+      many:
+          'Votre portefeuille contient encore $count sats. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+      one:
+          'Votre portefeuille contient encore $count sat. Retirez ou exportez votre solde avant de supprimer ce compte — les clés de signature supprimées ne peuvent pas être récupérées.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountAnywayAction => 'Supprimer quand même';
+
+  @override
+  String get walletDeleteAccountForfeitTitle =>
+      'Perdre définitivement les fonds du portefeuille ?';
+
+  @override
+  String get walletDeleteAccountForfeitWarning =>
+      'La suppression de ce compte efface définitivement ses clés de signature. Tout solde ecash restant ou paiement en cours sera perdu à jamais et ne pourra pas être récupéré par Divine.';
+
+  @override
+  String walletDeleteAccountForfeitWarningAmount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'La suppression de ce compte efface définitivement ses clés de signature. Vos $count sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.',
+      many:
+          'La suppression de ce compte efface définitivement ses clés de signature. Vos $count sats restants seront perdus à jamais et ne pourront pas être récupérés par Divine.',
+      one:
+          'La suppression de ce compte efface définitivement ses clés de signature. Votre $count sat restant sera perdu à jamais et ne pourra pas être récupéré par Divine.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get walletDeleteAccountConfirmForfeitAction =>
+      'Supprimer et perdre les fonds';
+
+  @override
+  String get yearInReviewTitle => '2026 en boucles';
+
+  @override
+  String get yearInReviewUnavailable => 'Ton récap est indisponible.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Jusqu’au $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Afficher mes stats';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mon top $countString des vidéos par nombre de J’aime',
+      many: 'Mon top $countString des vidéos par nombre de J’aime',
+      one: 'Ma vidéo avec le plus de J’aime',
+      zero: 'Mon top $countString des vidéos par nombre de J’aime',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'On se retrouve dans la prochaine boucle.';
+
+  @override
+  String get yearInReviewPreview => 'Créer mon récap';
+
+  @override
+  String get yearInReviewSharePost => 'Partager la publication';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Tout le monde peut voir et partager cette publication.';
+
+  @override
+  String get yearInReviewPost => 'Publier sur Divine';
+
+  @override
+  String get yearInReviewCommunity => 'L’année de Divine en boucles';
+
+  @override
+  String get yearInReviewPosts => 'Vidéos que j’ai publiées';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personnes qui ont regardé depuis le $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Certaines vidéos étaient indisponibles et ont été retirées du récap.';
+
+  @override
+  String get watchHistoryTitle => 'Historique';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Les vidéos que tu as regardées sur cet appareil';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Rien de regardé pour l\'instant';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Les vidéos que tu regardes apparaissent ici, pour que tu puisses les retrouver.';
+
+  @override
+  String get watchHistoryClearLabel => 'Effacer l\'historique';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Effacer ton historique ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Il sera supprimé de cet appareil, et c\'est irréversible. Des vidéos que tu as déjà vues peuvent réapparaître dans tes fils.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Effacer';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Impossible d\'effacer ton historique. Réessaie.';
+
+  @override
+  String get desktopRailActivity => 'Activité';
+
+  @override
+  String get desktopRailLibrary => 'Bibliothèque';
+
+  @override
+  String get desktopRailCreate => 'Créer';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Passage automatique';
+
+  @override
+  String get desktopToggleReactions => 'Réactions';
+
+  @override
+  String get desktopAboutMadeWith => 'Créé avec';
+
+  @override
+  String get desktopProvenanceVerified => 'Vérifié';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Filmé avec la caméra de Divine et signé sur l’appareil.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Comment on vérifie';
+
+  @override
+  String get desktopMenuComment => 'Commenter';
+
+  @override
+  String get desktopCopyLink => 'Copier le lien';
+
+  @override
+  String get desktopShareTitle => 'Partager le loop';
+
+  @override
+  String get desktopShareSendTo => 'Envoyer à';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Enregistrer dans la bibliothèque';
+
+  @override
+  String get desktopShareEscToClose => 'Échap pour fermer';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Derniers loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Ouvrir le profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Suivi par $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Suivi par $first et $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Suivi par $first, $second et $count de plus';
+  }
 }

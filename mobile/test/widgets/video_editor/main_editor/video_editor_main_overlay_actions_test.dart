@@ -16,8 +16,6 @@ import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubi
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -68,8 +66,11 @@ class _FakeVideoEditorNotifier extends VideoEditorNotifier {
   VideoEditorProviderState build() => initialState;
 
   @override
-  DivineVideoDraft getActiveDraft({bool isAutosave = false, String? draftId}) =>
-      activeDraft;
+  DivineVideoDraft getActiveDraft({
+    bool isAutosave = false,
+    bool forPublish = false,
+    String? draftId,
+  }) => activeDraft;
 
   @override
   Future<DraftSaveOutcome> saveAsDraft({
@@ -156,10 +157,6 @@ void main() {
         overrides: [
           videoEditorProvider.overrideWith(() => fakeVideoEditorNotifier),
           videoPublishProvider.overrideWith(() => fakeVideoPublishNotifier),
-          if (largeScreenLayout)
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
         ],
         child: MockGoRouterProvider(
           goRouter: mockGoRouter,
@@ -283,6 +280,21 @@ void main() {
         expect(
           find.byWidgetPredicate(
             (w) => w is DivineIcon && w.icon == DivineIconName.arrowRight,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('renders Tips button with question icon', (tester) async {
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          find.bySemanticsLabel(l10n.cameraTipsOpenLabel),
+          findsOneWidget,
+        );
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is DivineIcon && w.icon == DivineIconName.question,
           ),
           findsOneWidget,
         );

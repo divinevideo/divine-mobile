@@ -9,6 +9,8 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crossposting_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -62,7 +64,11 @@ void main() {
                 settingsSearchRequirementProvider(
                   SettingsSearchRequirement.directMessages,
                 ).overrideWithValue(false),
+                settingsSearchRequirementProvider(
+                  SettingsSearchRequirement.typingIndicators,
+                ).overrideWithValue(false),
                 isDeveloperModeEnabledProvider.overrideWithValue(false),
+                isProtectedMinorProvider.overrideWithValue(false),
                 for (final flag in [
                   FeatureFlag.blueskyPublishing,
                   FeatureFlag.advancedRelaySettings,
@@ -94,6 +100,7 @@ void main() {
               SettingsSearchRequirement.advancedRelays,
               SettingsSearchRequirement.directMessages,
               SettingsSearchRequirement.newPosts,
+              SettingsSearchRequirement.typingIndicators,
             ]) {
               expect(available, isNot(contains(hidden)));
             }
@@ -108,7 +115,11 @@ void main() {
               settingsSearchRequirementProvider(
                 SettingsSearchRequirement.directMessages,
               ).overrideWithValue(false),
+              settingsSearchRequirementProvider(
+                SettingsSearchRequirement.typingIndicators,
+              ).overrideWithValue(false),
               isDeveloperModeEnabledProvider.overrideWithValue(true),
+              isProtectedMinorProvider.overrideWithValue(false),
               isFeatureEnabledProvider(FeatureFlag.blueskyPublishing)
                   .overrideWithValue(true),
               isFeatureEnabledProvider(FeatureFlag.advancedRelaySettings)
@@ -189,6 +200,83 @@ void main() {
             ]),
             offered,
           );
+        });
+      }
+    });
+
+    for (final isProtectedMinor in [false, true]) {
+      test(
+        'the delivery choice is ${isProtectedMinor ? 'not ' : ''}offered '
+        'to ${isProtectedMinor ? 'a protected minor' : 'other accounts'}',
+        () {
+          expect(
+            _requirementHolds(
+              SettingsSearchItem.notificationSettingsDelivery.requirement,
+              [
+                isProtectedMinorProvider.overrideWithValue(isProtectedMinor),
+              ],
+            ),
+            !isProtectedMinor,
+          );
+        },
+      );
+    }
+
+    group('typing indicators', () {
+      final account = testPubkeyFromSeed(1);
+
+      bool offeredFor({
+        required String? signedInAccount,
+        bool restricted = false,
+        AuthenticationSource source = AuthenticationSource.importedKeys,
+      }) {
+        final auth = _MockAuthService();
+        when(() => auth.authenticationSource).thenReturn(source);
+        return _requirementHolds(SettingsSearchRequirement.typingIndicators, [
+          authServiceProvider.overrideWithValue(auth),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAccountIdProvider.overrideWithValue(signedInAccount),
+          isDmRestrictedProvider.overrideWithValue(restricted),
+        ]);
+      }
+
+      for (final (signedInAccount, restricted, offered) in [
+        (account, false, true),
+        (null, false, false),
+        ('', false, false),
+        (account, true, false),
+      ]) {
+        test(
+          'is ${offered ? '' : 'not '}offered for account '
+          '${signedInAccount == null
+              ? 'none'
+              : signedInAccount.isEmpty
+              ? 'empty'
+              : 'signed in'}'
+          '${restricted ? ' that is DM-restricted' : ''}',
+          () {
+            expect(
+              offeredFor(
+                signedInAccount: signedInAccount,
+                restricted: restricted,
+              ),
+              offered,
+            );
+          },
+        );
+      }
+
+      for (final (source, offered) in [
+        (AuthenticationSource.importedKeys, true),
+        (AuthenticationSource.automatic, true),
+        (AuthenticationSource.divineOAuth, true),
+        (AuthenticationSource.amber, false),
+        (AuthenticationSource.bunker, false),
+        (AuthenticationSource.nip07, false),
+      ]) {
+        test('is ${offered ? '' : 'not '}offered for an account signed in '
+            'with ${source.name}', () {
+          expect(offeredFor(signedInAccount: account, source: source), offered);
         });
       }
     });

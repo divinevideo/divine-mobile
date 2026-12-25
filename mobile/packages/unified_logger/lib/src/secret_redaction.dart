@@ -1,5 +1,6 @@
 // ABOUTME: Patterns for Nostr private keys and the redaction the log sink
-// ABOUTME: applies, so no log line can carry an nsec or ncryptsec (#10385).
+// ABOUTME: applies, so no log line can carry an nsec or ncryptsec (#10385),
+// ABOUTME: or the values a failed database statement bound (#12017).
 
 /// Nostr private keys: bech32 `nsec` and NIP-49 `ncryptsec`, in any case.
 ///
@@ -76,10 +77,71 @@ String redactDmPushTickets(String text) {
   return redacted;
 }
 
-/// [text] with every secret the log sink knows removed: Nostr private keys
-/// and DM push tickets.
+/// Where package:sqlite3 starts quoting a failed statement, after the header
+/// that carries the result code.
+const _sqliteCausingStatement = '\n  Causing statement';
+
+/// What package:sqlite3 writes between that statement and its bound values.
+const _sqliteBoundValues = ', parameters: ';
+
+/// [text] cut at the values its first SQLite causing statement bound
+/// (#12017).
+///
+/// The values are message text, rumor JSON and pubkeys, and one of them can
+/// span lines, so no later point in the text is safe to resume from. The
+/// SQL statement itself stays. Bind private values as parameters so they can
+/// be removed from reports.
+String _redactSqliteBoundValues(String text) {
+  final statement = text.indexOf(_sqliteCausingStatement);
+  if (statement < 0) return text;
+  final values = text.indexOf(_sqliteBoundValues, statement);
+  if (values < 0) return text;
+  return '${text.substring(0, values)}$_sqliteBoundValues'
+      '$redactedNostrPrivateKey';
+}
+
+/// NIP-46 pairing URIs (`nostrconnect://` and `bunker://`) carrying an
+/// authority or query string (#3356).
+///
+/// The `secret=` query parameter authenticates the NIP-46 pairing handshake
+/// and must never reach logs. Bare scheme mentions in prose (such as
+/// `Initiating nostrconnect:// session...` or backticked `` `bunker://` ``)
+/// do not match. A double-quoted URI is redacted through its closing quote
+/// (respecting escapes), keeping surrounding JSON fields. For an unquoted
+/// URI, redact through the end of the line: malformed pasted values may
+/// include spaces or punctuation, so a token boundary can expose a secret.
+final RegExp nip46PairingUrlPattern = RegExp(
+  r'''(")(?:nostrconnect|bunker)://(?=[^\s'"`<>)}\]])'''
+  r'''(?:\\[^\r\n]|[^"\\\r\n])*(?=")|'''
+  r'''(?:nostrconnect|bunker)://[^\s'"`<>)}\]][^\r\n]*''',
+  caseSensitive: false,
+);
+
+final _mayCarryNip46PairingUrl = RegExp(
+  '(?:nostrconnect|bunker)://',
+  caseSensitive: false,
+);
+
+/// [text] with every NIP-46 `nostrconnect://` and `bunker://` URI replaced by
+/// [redactedNostrPrivateKey].
+String redactNip46PairingUrls(String text) {
+  if (!_mayCarryNip46PairingUrl.hasMatch(text)) return text;
+  return text.replaceAllMapped(
+    nip46PairingUrlPattern,
+    (match) => '${match[1] ?? ''}$redactedNostrPrivateKey',
+  );
+}
+
+/// [text] with every secret the log sink knows removed: NIP-46 pairing URIs,
+/// Nostr private keys, DM push tickets, and the values a failed database
+/// statement bound.
+///
+/// [redactNip46PairingUrls] runs before [redactNostrPrivateKeys] so a pairing
+/// URI carrying an embedded `nsec1` / `ncryptsec1` is redacted as a single URI
+/// rather than split at `[REDACTED]`'s brackets before `&secret=`.
 ///
 /// The log sink applies this to every message, error and stack trace, and
 /// the crash-report sanitizer builds on it.
-String redactLogSecrets(String text) =>
-    redactDmPushTickets(redactNostrPrivateKeys(text));
+String redactLogSecrets(String text) => _redactSqliteBoundValues(
+  redactDmPushTickets(redactNostrPrivateKeys(redactNip46PairingUrls(text))),
+);

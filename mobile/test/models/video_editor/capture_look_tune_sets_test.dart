@@ -99,6 +99,31 @@ void main() {
       expect(sets.single.members.first.startTime, const Duration(seconds: 4));
     });
 
+    test('makes no set for a look with only a filter', () {
+      final sets = captureLookTuneSets(
+        clips: [_clip('a', 2, look: const CaptureLook(filter: 'Clarendon'))],
+        newSetId: newSetId,
+      );
+
+      expect(sets, isEmpty);
+    });
+
+    test('gives takes that differ only in their filter one set', () {
+      final sets = captureLookTuneSets(
+        clips: [
+          _clip('a', 2, look: const CaptureLook(contrast: 0.1)),
+          _clip(
+            'b',
+            2,
+            look: const CaptureLook(filter: 'Clarendon', contrast: 0.1),
+          ),
+        ],
+        newSetId: newSetId,
+      );
+
+      expect(sets.single.clipIds, ['a', 'b']);
+    });
+
     test('anchors each member to its takes', () {
       final member = captureLookTuneSets(
         clips: [_clip('a', 2, look: _sharp)],

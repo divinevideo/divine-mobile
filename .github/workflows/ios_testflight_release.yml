@@ -1,6 +1,8 @@
 name: iOS TestFlight Release
 
 on:
+  repository_dispatch:
+    types: [codemagic-ios-release]
   workflow_dispatch:
     inputs:
       source_sha:
@@ -29,8 +31,10 @@ permissions:
   actions: read
 
 concurrency:
-  group: ios-testflight-release
+  # Serialize credential refresh in store_release_credentials with other native store drivers.
+  group: store-release-train
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:
@@ -66,6 +70,7 @@ jobs:
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
           PROVENANCE_TOKEN: ${{ steps.provenance.outputs.token }}
           PUBLIC_PEOPLE_LIST_POLICY: ${{ vars.DIVINE_PUBLIC_PEOPLE_LIST_EXCLUDED_D_TAGS }}
+          CODEMAGIC_REQUEST_ID: ${{ github.event.client_payload.build_id }}
           SOURCE_SHA: ${{ inputs.source_sha }}
           NATIVE_DEFAULT_ENV: ${{ inputs.default_env }}
           NATIVE_RELEASE_CHANNEL: ${{ inputs.release_channel }}

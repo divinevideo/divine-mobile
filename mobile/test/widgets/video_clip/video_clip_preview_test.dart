@@ -15,12 +15,16 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
+import 'package:openvine/widgets/video_clip/capture_look_filtered.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
 import 'package:openvine/widgets/video_clip/video_clip_thumbnail_card.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -213,6 +217,71 @@ void main() {
           (w) => w is DivineIcon && w.icon == DivineIconName.downloadSimple,
         ),
         findsOneWidget,
+      );
+    });
+
+    group('on a Mac host', () {
+      testWidgets(
+        'autoplays foregrounded and keeps the Play control its on-screen size '
+        'when paused',
+        (tester) async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('divine_video_player'),
+                (call) async => call.method == 'create'
+                    ? <String, Object?>{
+                        'textureId': 1,
+                        'requiresExplicitPlayback': true,
+                      }
+                    : null,
+              );
+          final tempDir = Directory.systemTemp.createTempSync(
+            'clip_preview_explicit_play',
+          );
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          final videoFile = File('${tempDir.path}/video.mp4')
+            ..writeAsBytesSync(const [0]);
+          final calls = <String>[];
+          installMockDivineVideoPlayer(
+            onMethodCall: (call) async {
+              calls.add(call.method);
+              return null;
+            },
+            streamHandler: _ReadyPlayerStreamHandler(),
+          );
+
+          await tester.pumpWidget(
+            buildTestWidget(
+              clip: testClip.copyWith(video: EditorVideo.file(videoFile.path)),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pump();
+
+          expect(calls, contains('setClips'));
+          expect(calls.where((c) => c == 'play'), hasLength(1));
+          expect(
+            find.descendant(
+              of: find.byType(FittedBox),
+              matching: find.byType(DivineVideoPlayer),
+            ),
+            findsOneWidget,
+          );
+          final pill = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(CenterPlaybackControl),
+                  matching: find.byType(ClipRRect),
+                )
+                .first,
+          );
+          expect(pill.width, moreOrLessEquals(64));
+          expect(pill.height, moreOrLessEquals(64));
+
+          await tester.tap(find.byType(CenterPlaybackControl));
+          await tester.pump();
+          expect(calls.where((c) => c == 'play'), hasLength(2));
+        },
       );
     });
 
@@ -549,6 +618,7 @@ void main() {
         id: 'stop-motion-clip-1',
         framePath: frameFile.path,
         thumbnailPath: frameFile.path,
+        captureLook: const CaptureLook(filter: 'Noir'),
       );
 
       await tester.pumpWidget(buildTestWidget(clip: clip));
@@ -571,7 +641,10 @@ void main() {
       // outside the image: `Image` returns its `errorBuilder` before applying
       // `excludeFromSemantics`, so the fallback icon would announce itself.
       final excluded = shuttle as ExcludeSemantics;
-      final thumbnail = excluded.child! as ClipThumbnailImage;
+      // The flight shows the take through its look, as both ends do.
+      final filtered = excluded.child! as CaptureLookFiltered;
+      expect(filtered.look, const CaptureLook(filter: 'Noir'));
+      final thumbnail = filtered.child as ClipThumbnailImage;
       expect(thumbnail.path, frameFile.path);
       expect(thumbnail.fit, BoxFit.cover);
       expect(thumbnail.excludeFromSemantics, isTrue);
@@ -745,13 +818,17 @@ void main() {
         // whatever is beneath it; the grid paints its card outside the hero.
         final placeholder = find.byType(VideoClipThumbnailPlaceholder);
         expect(placeholder, findsOneWidget);
-        final colors = tester.element(placeholder).vineColors;
-        final ground = tester.widget<DecoratedBox>(
-          find.descendant(of: placeholder, matching: find.byType(DecoratedBox)),
+        expect(
+          tester.widget<VideoClipThumbnailPlaceholder>(placeholder).seed,
+          clip.id,
         );
-        final gradient =
-            (ground.decoration as BoxDecoration).gradient! as LinearGradient;
-        expect(gradient.colors, [colors.containerLow, colors.surfaceContainer]);
+        expect(
+          find.descendant(
+            of: placeholder,
+            matching: find.byType(ThumbnailColorClouds),
+          ),
+          findsOneWidget,
+        );
 
         // The fallback bypasses `Image.excludeFromSemantics`, so the shuttle
         // keeps it out of the tree itself.
@@ -878,6 +955,7 @@ DivineVideoClip _stopMotionClip({
   required String id,
   required String framePath,
   required String thumbnailPath,
+  CaptureLook? captureLook,
 }) {
   return DivineVideoClip(
     id: id,
@@ -893,6 +971,7 @@ DivineVideoClip _stopMotionClip({
     recordedAt: DateTime(2026),
     targetAspectRatio: .vertical,
     originalAspectRatio: 9 / 16,
+    captureLook: captureLook,
   );
 }
 
@@ -965,3 +1044,19 @@ const _transparentPngBytes = <int>[
   0x60,
   0x82,
 ];
+
+/// Reports a loaded, paused 1080x1920 clip as soon as the player listens.
+class _ReadyPlayerStreamHandler extends MockStreamHandler {
+  @override
+  void onListen(Object? arguments, MockStreamHandlerEventSink events) {
+    events.success(<Object?, Object?>{
+      'status': 'ready',
+      'videoWidth': 1080,
+      'videoHeight': 1920,
+      'isFirstFrameRendered': true,
+    });
+  }
+
+  @override
+  void onCancel(Object? arguments) {}
+}

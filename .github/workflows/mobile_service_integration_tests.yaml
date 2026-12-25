@@ -104,7 +104,7 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.47.9"
+          flutter-version: "3.50.3"
           channel: "stable"
           cache: true
       # `flutter test integration_test/...` runs in integration-test mode, which
@@ -179,6 +179,7 @@ jobs:
           app_suites=(
             integration_test/e2e/reel_reply_retry_double_send_test.dart
             integration_test/e2e/block_leaves_kind3_follow_test.dart
+            integration_test/e2e/dm_block_cancels_queued_sends_test.dart
           )
           app_launch_suites=(
             integration_test/e2e/video_creation_flow_test.dart

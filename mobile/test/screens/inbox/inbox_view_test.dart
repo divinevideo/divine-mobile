@@ -27,6 +27,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/providers/notification_repository_provider.dart';
+import 'package:openvine/notifications/view/inbox_notifications_page.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -50,6 +51,7 @@ import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/content_moderation_types.dart';
 import 'package:openvine/services/content_reporting_service.dart';
 import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
@@ -162,6 +164,7 @@ void main() {
       // no registered Scaffold silently queues SnackBars instead of showing
       // them. Opt in when the test asserts on one.
       bool wrapInScaffold = false,
+      bool isDesktopLayout = false,
       VoidCallback? onLeaveMessages,
     }) {
       if (state != null) {
@@ -214,7 +217,10 @@ void main() {
               data: MediaQueryData(textScaler: textScaler),
               child: InboxView(onLeaveMessages: onLeaveMessages),
             );
-      final inbox = wrapInScaffold ? Scaffold(body: baseInbox) : baseInbox;
+      final inbox = DesktopLayoutScope(
+        isActive: isDesktopLayout,
+        child: wrapInScaffold ? Scaffold(body: baseInbox) : baseInbox,
+      );
 
       return testMaterialApp(
         mockAuthService: mockAuthService,
@@ -538,6 +544,7 @@ void main() {
               lastMessageTimestamp: null,
               lastMessageSenderPubkey: null,
               lastMessageIsVideoShare: false,
+              lastMessageSubject: null,
               hasUnread: false,
             ),
           },
@@ -1540,6 +1547,80 @@ void main() {
         verify(
           () => mockBloc.add(const ConversationListRestoreRetryRequested()),
         ).called(1);
+      });
+    });
+
+    group('on the desktop layout', () {
+      final conversation = DmConversation(
+        id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+        participantPubkeys: const [currentPubkey, otherPubkey],
+        isGroup: false,
+        createdAt: nowUnix,
+        lastMessageContent: 'Hello',
+        lastMessageTimestamp: nowUnix,
+      );
+      final loaded = ConversationListState(
+        status: ConversationListStatus.loaded,
+        conversations: [conversation],
+        visibleConversations: [conversation],
+        hasMore: false,
+      );
+
+      testWidgets('opens on the conversations, with no toggle and no '
+          'notifications', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(state: loaded, isDesktopLayout: true),
+        );
+        await tester.pump();
+
+        expect(find.byType(ConversationTile), findsOneWidget);
+        expect(find.byType(InboxSegmentedToggle), findsNothing);
+        expect(
+          find.byType(InboxNotificationsPage, skipOffstage: false),
+          findsNothing,
+        );
+      });
+
+      testWidgets('stays on the conversations when the account changes', (
+        tester,
+      ) async {
+        final notifications = StreamController<int>();
+        addTearDown(notifications.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: loaded,
+            isDesktopLayout: true,
+            notificationStream: notifications.stream,
+          ),
+        );
+        await tester.pump();
+
+        mockAuthService.pubkey = otherPubkey;
+        notifications.add(1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          find.byKey(const ValueKey('messages-$otherPubkey')),
+          findsOneWidget,
+        );
+        expect(find.byType(ConversationTile), findsOneWidget);
+      });
+
+      testWidgets('keeps the conversations open when the window gets too '
+          'narrow for it', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(state: loaded, isDesktopLayout: true),
+        );
+        await tester.pump();
+        await tester.pumpWidget(buildSubject(state: loaded));
+        await tester.pump();
+
+        final toggle = tester.widget<InboxSegmentedToggle>(
+          find.byType(InboxSegmentedToggle),
+        );
+        expect(toggle.selected, InboxTab.messages);
+        expect(find.byType(ConversationTile), findsOneWidget);
       });
     });
 
@@ -2562,18 +2643,17 @@ void main() {
           );
         });
 
-        testWidgets('names an untitled room for who is in it', (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
+        testWidgets("names an untitled room with its members' names", (
+          tester,
+        ) async {
           await openSheet(tester, groupConversation());
 
           expect(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(peerA),
-                1,
-              ),
+              '${UserProfile.defaultDisplayNameFor(peerA)}, '
+              '${UserProfile.defaultDisplayNameFor(peerB)}',
             ),
-            findsWidgets,
+            findsOneWidget,
           );
         });
 
@@ -2973,6 +3053,44 @@ void main() {
         await openMessages(tester);
 
         expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+      });
+
+      group('when its latest message is a file', () {
+        Widget searching(String query) => buildSubject(
+          state: ConversationListState(
+            status: ConversationListStatus.loaded,
+            conversations: [realConversation],
+            searchQuery: query,
+            hasMore: false,
+            pinnedSupport: supportPin(
+              lastMessageContent: DmFilePreview.audio.token,
+              isPersisted: true,
+            ),
+          ),
+        );
+
+        testWidgets('stays in a search for the words of its preview', (
+          tester,
+        ) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          const words = 'audio message';
+          expect(l10n.inboxFilePreviewAudio.toLowerCase(), contains(words));
+
+          await tester.pumpWidget(searching(words));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsOneWidget);
+        });
+
+        testWidgets('leaves a search for the token its preview is stored '
+            'as', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await tester.pumpWidget(searching('dm-file-preview'));
+          await openMessages(tester);
+
+          expect(find.text(l10n.inboxSupportRowTitle), findsNothing);
+        });
       });
 
       testWidgets('stays in a search whose query matches the subtitle blurb '

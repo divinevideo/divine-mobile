@@ -372,12 +372,29 @@ void main() {
     });
 
     group('generateBlurhash fallback behavior', () {
-      test('returns null when encoding throws an exception', () async {
-        // Empty bytes cause `img.decodeImage` to throw a RangeError rather
-        // than return null, which exercises the broad `on Object catch`
-        // branch in `BlurhashService.generateBlurhash`.
-        final hash = await BlurhashService.generateBlurhash(Uint8List(0));
-        expect(hash, isNull);
+      test('returns null for empty input', () async {
+        expect(await BlurhashService.generateBlurhash(Uint8List(0)), isNull);
+      });
+
+      test('logs a decoder failure and returns no placeholder', () async {
+        // Keep the PNG signature and image data intact but spoil the IHDR
+        // checksum. Empty data can simply return null without a decoder.
+        final bytes = img.encodePng(img.Image(width: 2, height: 2));
+        const checksumOffset = 8 + 4 + 4 + 13;
+        bytes[checksumOffset] ^= 1;
+        expect(
+          () => img.decodeImage(bytes),
+          throwsA(isA<img.ImageException>()),
+        );
+
+        await LogCaptureService().clearAllLogs();
+        expect(await BlurhashService.generateBlurhash(bytes), isNull);
+        expect(
+          LogCaptureService()
+              .getRecentLogs(minLevel: LogLevel.error)
+              .where((entry) => entry.name == 'BlurhashService'),
+          isNotEmpty,
+        );
       });
     });
 

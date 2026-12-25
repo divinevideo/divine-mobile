@@ -519,6 +519,61 @@ void main() {
       );
     });
 
+    test('verification explainer copy is localized for every locale', () {
+      final arbFiles =
+          Directory('lib/l10n')
+              .listSync()
+              .whereType<File>()
+              .where((file) => file.path.endsWith('.arb'))
+              .where((file) => !file.path.endsWith('app_en.arb'))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
+
+      final template = _readArb(File('lib/l10n/app_en.arb'));
+
+      for (final file in arbFiles) {
+        final arb = _readArb(file);
+        for (final key in _verificationExplainerKeys) {
+          expect(
+            arb[key],
+            isA<String>().having((s) => s.isNotEmpty, 'isNotEmpty', isTrue),
+            reason: '${file.path} must define a non-empty $key message',
+          );
+          expect(
+            arb[key],
+            isNot(template[key]),
+            reason:
+                '${file.path} must not fall back to English for the '
+                'verification explainer',
+          );
+        }
+      }
+    });
+
+    test('verification explainer avoids unsupported capture claims', () {
+      final template = _readArb(File('lib/l10n/app_en.arb'));
+
+      // Posts made from footage without a camera proof are attested and signed
+      // too, when the app renders them, so no line may promise a camera, a
+      // moment of capture or that uploads carry no proof (#12358).
+      for (final key in _verificationExplainerKeys) {
+        final copy = (template[key]! as String).toLowerCase();
+        for (final claim in ['camera', 'captur', 'timestamp', 'upload']) {
+          expect(
+            copy,
+            isNot(contains(claim)),
+            reason: '$key must not claim "$claim": the check cannot show it',
+          );
+        }
+      }
+
+      expect(
+        template['metadataVerificationInfoDeviceAttestation'],
+        contains("doesn't show how the footage was filmed"),
+        reason: 'The attestation text has to state its own limit.',
+      );
+    });
+
     test('Bluesky backfill disclosure is localized for every locale', () {
       final l10nDir = Directory('lib/l10n');
       final arbFiles =
@@ -775,7 +830,6 @@ const _knownUntranslatedDebt = <String>{
   'supporterMembershipBody',
   'supporterRecognitionDisclaimer',
   'supporterBadgeLabel',
-  'supporterJoinLabel',
   'supporterPublicRecognition',
   'supporterPublicRecognitionBody',
 
@@ -803,12 +857,6 @@ const _knownUntranslatedDebt = <String>{
   'dmReactionRemovalRefusedA11yLabel',
   'dmReactionRemovalRefusedTitle',
   'dmReactionRemovalRefusedDetails',
-  // Retraction-in-flight screen-reader label (#8201). Deferred to the next
-  // human translation pass rather than machine-translated: its translated
-  // siblings dmDeleteRefusedMessage / dmDeleteRefusedDetails each chose a
-  // per-locale verb for "delete for everyone", and this label has to match
-  // whichever one that locale picked.
-  'dmDeletePendingLabel',
   // Content-report image-rejection notice (#8210). The translated sibling
   // reportDetailsTextOnly already ships per locale; this reactive notice is
   // left in English until the same human translation pass picks it up, rather
@@ -868,18 +916,24 @@ const _knownUntranslatedDebt = <String>{
   'accountStatusSignedOutBody',
   'accountStatusKeysUnaffectedHeading',
   'accountStatusKeysUnaffectedBody',
-  'accountStatusAppealHeading',
-  'accountStatusAppealBody',
   'accountStatusMoveAccount',
   'accountStatusRetry',
   // Age-review closure copy (support-trust-safety#260). Kid-facing policy copy,
   // approved by support in English; it waits for the same translation pass.
   'accountStatusAgeClosureHeading',
-  'accountStatusAgeClosureBody',
-  'accountStatusAgeClosureRejoinBody',
-  'accountStatusAgeClosureGreenlightCta',
-  'accountStatusAgeClosureMistakeHeading',
   'accountStatusAgeClosureMistakeBody',
+  // Divine Greenlight retirement: 16+ account copy (English-only by policy
+  // until a translation pass). The terms confirmation is legal consent copy.
+  'authTermsAgeConfirmation',
+  'authAgeRequirementNotice',
+  'authUnder16FamilyCta',
+  'minorAccountReviewFamilyGuideBody',
+  'minorAccountReviewFollowUpTitle',
+  'minorAccountReviewFollowUpBody',
+  'minorAccountReviewSupportReviewBody',
+  'minorAccountReviewContentReviewBody',
+  'accountStatusAgeClosureAgeRuleBody',
+  'accountStatusAgeClosureFamilyBody',
   // Restricted-minor age/deletion copy (#8238). This is load-bearing copy,
   // so non-English locales fall back to English until speaker review.
   'minorAccountReviewContentTitle',
@@ -910,11 +964,12 @@ const _knownUntranslatedDebt = <String>{
   'devOptionsAgeReviewClosureTitle',
   'devOptionsAgeReviewClosureSubtitle',
   'devOptionsAgeReviewClosureEnabledToast',
-  // Restricted-minor appeal policy (#8239). This is load-bearing age and
+  // Reconsideration policy (#8239), shared by the account status and
+  // restricted-minor review screens (#8248). This is load-bearing age and
   // moderation copy, so non-English locales fall back to English until
-  // speaker review.
-  'minorAccountReviewAppealTitle',
-  'minorAccountReviewAppealTeenBody',
+  // speaker review. Telugu keeps the heading from its first pass (#8473).
+  'accountAppealHeading',
+  'accountAppealBody',
   'minorAccountReviewAppealUnder13Body',
   // Fallback note prepended to the support email when native messaging is
   // unavailable (#9172). Awaiting a translation pass.
@@ -960,30 +1015,6 @@ const _knownUntranslatedDebt = <String>{
   // Create-account marketing opt-in translation is deferred until the locale
   // pass for this new consent copy.
   'authCreateAccountMarketingOptIn',
-  // In-app parent-consent capture copy. Load-bearing age and moderation
-  // instructions that a parent has to follow exactly, so non-English locales
-  // fall back to English until a human translation pass rather than being
-  // machine-translated.
-  'minorAccountReviewRecordConsentTitle',
-  'minorAccountReviewRecordConsentBody',
-  'minorAccountReviewRecordConsentPromptTitle',
-  'minorAccountReviewRecordConsentRecordCta',
-  'minorAccountReviewRecordConsentStopCta',
-  'minorAccountReviewRecordConsentPreviewLabel',
-  'minorAccountReviewRecordConsentReviewTitle',
-  'minorAccountReviewRecordConsentReviewBody',
-  'minorAccountReviewRecordConsentRetakeCta',
-  'minorAccountReviewRecordConsentUseVideoCta',
-  'minorAccountReviewRecordConsentDeniedTitle',
-  'minorAccountReviewRecordConsentDeniedBody',
-  'minorAccountReviewRecordConsentEmailInsteadCta',
-  'minorAccountReviewRecordConsentErrorTitle',
-  'minorAccountReviewRecordConsentErrorBody',
-  'minorAccountReviewRecordConsentTryAgainCta',
-  'minorAccountReviewRecordConsentConfirmEmailTitle',
-  'minorAccountReviewRecordConsentSubmitCta',
-  'minorAccountReviewRecordConsentSubmitError',
-  'minorAccountReviewParentConsentRecordCta',
   // The four social-proof keys and searchUserVideoCount left this list when
   // this branch translated them into every locale.
   // Crossposting CTA copy. Every locale except Amharic and Telugu received a
@@ -1034,6 +1065,14 @@ const _profileBadgeFallbackSemanticLabelEnglishLocales = <String>{
   'app_fr.arb',
   'app_it.arb',
   'app_nl.arb',
+};
+
+const _verificationExplainerKeys = <String>{
+  'metadataVerificationInfoIntro',
+  'metadataVerificationInfoDeviceAttestation',
+  'metadataVerificationInfoPgpSignature',
+  'metadataVerificationInfoProofManifest',
+  'metadataVerificationInfoFootnote',
 };
 
 const _signatureVerificationKeys = <String>{

@@ -4,16 +4,19 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:async/async.dart' show Result;
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/utils/expected_network_error.dart';
+import 'package:pool/pool.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 /// Provenance source for analytics values.
 enum AnalyticsDataSource {
+  videoStats,
   authorVideos,
   bulkVideoStats,
   videoViewsEndpoint,
@@ -145,6 +148,37 @@ class FunnelcakeCreatorAnalyticsRepository
   /// returns.
   static const creatorSoundsRecountLimit = 10;
 
+  /// Videos requested per page by [fetchCreatorAnalytics].
+  static const authorVideosPageSize = 100;
+
+  /// Pages [fetchCreatorAnalytics] reads at most. No active creator is near
+  /// it; it only bounds the load for the largest imported Vine archives.
+  static const authorVideosMaxPages = 50;
+
+  /// The day after Vine shut down. Only videos first published before it can
+  /// have archived engagement.
+  static final int _vineEndSeconds =
+      DateTime.utc(2017, 1, 18).millisecondsSinceEpoch ~/ 1000;
+
+  // A speculative page can outlive the catalog load. Share its budget
+  // with bulk requests so the next phase cannot exceed four active reads.
+  final _catalogRequests = Pool(4);
+
+  Future<void> _runRequests<T>(
+    Iterable<T> requests,
+    Future<void> Function(T) send,
+  ) async {
+    await Future.wait([
+      for (final item in requests)
+        _catalogRequests.withResource(() => send(item)),
+    ]);
+  }
+
+  /// Videos whose views are requested one by one when bulk stats fail: as many
+  /// as one failed bulk request leaves open. More would run into the API's
+  /// rate limit during an outage.
+  static const videoViewsFallbackLimit = 100;
+
   final FunnelcakeApiClient _client;
   final Duration _socialCountsCacheDuration;
 
@@ -201,8 +235,15 @@ class FunnelcakeCreatorAnalyticsRepository
       sourcesUsed,
     );
     final _AuthorVideosResult authorResult;
+    final bool haveStats;
     try {
-      authorResult = await _fetchAuthorVideos(pubkey);
+      final counted = await _fetchVideosWithStats(
+        pubkey,
+        sourcesUsed,
+        failedSources,
+      );
+      haveStats = counted != null;
+      authorResult = counted ?? await _fetchAuthorVideos(pubkey, failedSources);
     } on Exception catch (e) {
       // The concurrent social-counts fetch can still complete with an Error
       // (the tolerant wrapper only catches Exceptions, so invariants keep
@@ -213,6 +254,24 @@ class FunnelcakeCreatorAnalyticsRepository
       throw CreatorAnalyticsLoadException(
         _classifyRequiredLoadFailure(e),
         cause: e,
+      );
+    }
+    if (haveStats) {
+      sourcesUsed.add(AnalyticsDataSource.videoStats);
+      return CreatorAnalyticsSnapshot(
+        videos: authorResult.videos,
+        socialCounts: await socialFuture,
+        diagnostics: CreatorAnalyticsDiagnostics(
+          totalVideos: authorResult.videos.length,
+          videosWithAnyViews: authorResult.videos.length,
+          videosMissingViews: 0,
+          videosHydratedByBulkStats: 0,
+          videosHydratedByViewsEndpoint: 0,
+          sourcesUsed: sourcesUsed,
+          failedSources: failedSources,
+          fetchedAt: DateTime.now(),
+          videoCatalogTruncated: authorResult.truncated,
+        ),
       );
     }
     if (authorResult.videos.isNotEmpty) {
@@ -237,11 +296,18 @@ class FunnelcakeCreatorAnalyticsRepository
       sourcesUsed.add(AnalyticsDataSource.videoViewsEndpoint);
     }
 
-    // Collapse edited addressable videos AFTER hydration so the cross-source
-    // max-merge sees each edit sibling's hydrated counts — matching the profile
-    // feed's getAuthorFeed (hydrate-then-merge). Collapsing first would fetch
-    // stats only for the surviving event id and drop older edits' counts.
-    final videos = mergeProfileFeedVideoLists(const [], hydratedVideos);
+    // Match the stats endpoint's exact (kind, author, d-tag) identity.
+    // The profile feed's case-insensitive key can combine distinct posts.
+    // Merge only after hydration so earlier edits keep their higher counts.
+    final byAddress = <String, VideoEvent>{};
+    for (final video in hydratedVideos) {
+      byAddress.update(
+        video.addressableId ?? video.id,
+        (previous) => mergeProfileFeedVideos(previous, video),
+        ifAbsent: () => video,
+      );
+    }
+    final videos = byAddress.values.toList()..sort(compareProfileFeedVideos);
 
     final social = await socialFuture;
     final withViewData = videos
@@ -367,48 +433,194 @@ class FunnelcakeCreatorAnalyticsRepository
     return byId.values.toList();
   }
 
-  Future<_AuthorVideosResult> _fetchAuthorVideos(
-    String pubkey, {
-    int maxPages = 4,
-    int pageSize = 100,
-  }) async {
-    final collected = <VideoEvent>[];
-    int? before;
-    var truncated = false;
+  /// Reads the compact catalog, or returns null when paging is required.
+  Future<_AuthorVideosResult?> _fetchVideosWithStats(
+    String pubkey,
+    Set<AnalyticsDataSource> sourcesUsed,
+    Set<AnalyticsDataSource> failedSources,
+  ) async {
+    try {
+      final result = await _client.getUserVideoStats(pubkey: pubkey);
+      final videos = [
+        for (final stats in result.videos) _videoFromStats(stats, pubkey),
+      ];
+      // Live counters alone cannot tell us which posts also have archived
+      // engagement. Fetch only missing baselines, keeping the compact
+      // catalog, publication dates and live counters even on partial failure.
+      // Each lookup returns whole videos, up to 4 MB per 100, so ask only for
+      // those that can be Vines.
+      final missing = <String, int>{
+        for (final (index, stats) in result.videos.indexed)
+          if (!stats.hasArchiveCounts && stats.publishedAt < _vineEndSeconds)
+            stats.id: index,
+      };
+      Future<void> loadArchiveCounts(List<String> ids) async {
+        try {
+          final rows = await _client.getVideosByIds(ids);
+          for (final row in rows) {
+            if (row.pubkey != pubkey) continue;
+            final index = missing.remove(row.id);
+            if (index == null) continue;
+            final original = row.toVideoEvent();
+            final video = videos[index];
+            videos[index] = video.copyWith(
+              originalLikes: video.originalLikes ?? original.originalLikes,
+              originalComments:
+                  video.originalComments ?? original.originalComments,
+              originalReposts:
+                  video.originalReposts ?? original.originalReposts,
+            );
+            sourcesUsed.add(AnalyticsDataSource.bulkVideoStats);
+          }
+        } on Exception catch (e, stackTrace) {
+          Log.error(
+            'Failed to load archived creator engagement',
+            name: 'CreatorAnalyticsRepository',
+            category: LogCategory.video,
+            error: e,
+            stackTrace: stackTrace,
+          );
+        }
+      }
 
-    for (var page = 0; page < maxPages; page++) {
-      final result = await _client.getVideosByAuthor(
-        pubkey: pubkey,
-        limit: pageSize,
-        before: before,
+      final chunks = missing.keys.toList().slices(
+        FunnelcakeApiClient.maxVideosPerBulkRequest,
       );
-      final videos = result.videos;
+      await _runRequests(chunks, loadArchiveCounts);
+      // The screen suppresses incomplete engagement totals for this source.
+      if (missing.isNotEmpty) {
+        failedSources.add(AnalyticsDataSource.bulkVideoStats);
+      }
+      return _AuthorVideosResult(videos: videos, truncated: result.hasMore);
+    } on FunnelcakeNotFoundException {
+      return null;
+    } on FunnelcakeApiException catch (e, stackTrace) {
+      Log.error(
+        'Failed to fetch creator analytics video stats, paging instead',
+        name: 'CreatorAnalyticsRepository',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
 
-      if (videos.isEmpty) break;
-      final batch = videos.toVideoEvents();
-      collected.addAll(batch);
+  VideoEvent _videoFromStats(UserVideoStats stats, String pubkey) => VideoEvent(
+    id: stats.id,
+    pubkey: pubkey,
+    createdAt: stats.publishedAt,
+    content: '',
+    timestamp: DateTime.fromMillisecondsSinceEpoch(
+      stats.publishedAt * 1000,
+      isUtc: true,
+    ),
+    title: stats.title,
+    rawTags: {
+      'views': '${stats.views}',
+      'unique_viewers': '${stats.uniqueViewers}',
+    },
+    originalLikes: stats.embeddedLikes,
+    originalComments: stats.embeddedComments,
+    originalReposts: stats.embeddedReposts,
+    nostrLikeCount: stats.reactions,
+    nostrCommentCount: stats.comments,
+    nostrRepostCount: stats.reposts,
+  );
 
-      final hasMore = result.hasMore ?? videos.length >= pageSize;
-      if (!hasMore) break;
-
-      final oldestCreatedAt = videos.fold<int>(1 << 31, (oldest, video) {
-        final createdAt = video.createdAt.millisecondsSinceEpoch ~/ 1000;
-        return createdAt > 0 && createdAt < oldest ? createdAt : oldest;
-      });
-      if (oldestCreatedAt == (1 << 31)) break;
-      truncated = page == maxPages - 1;
-      before = oldestCreatedAt - 1;
-      if (before <= 0) break;
+  /// Reads the creator's videos newest first, up to [authorVideosMaxPages].
+  ///
+  /// The first page goes alone, so most creators cost a single request. The
+  /// rest load side by side, which is why they page by offset: a timestamp
+  /// cursor is only known once the page before it has arrived. A video
+  /// published in between shifts every row, so a page can repeat one; the
+  /// caller's merge keeps it once.
+  ///
+  /// Throws when the first page fails. When a later one does, the videos
+  /// before it are kept and the result is marked as truncated.
+  Future<_AuthorVideosResult> _fetchAuthorVideos(
+    String pubkey,
+    Set<AnalyticsDataSource> failedSources,
+  ) async {
+    final first = await _catalogRequests.withResource(
+      () => _fetchAuthorVideosPage(pubkey, 0),
+    );
+    final collected = [...first.videos];
+    if (!first.hasMore) {
+      return _AuthorVideosResult(videos: collected, truncated: false);
     }
 
-    // Guard: the author endpoint can leak videos where the pubkey is a
-    // p-tagged collaborator rather than the event author. Mirrors the profile
-    // feed's getAuthorFeed filter. Edit siblings are collapsed later, after
-    // hydration, by the caller.
-    final authored = collected
-        .where((video) => !video.isRepost && video.pubkey == pubkey)
-        .toList();
-    return _AuthorVideosResult(videos: authored, truncated: truncated);
+    var stopped = false;
+    Future<_AuthorVideosPage?> readPage(int index) async {
+      if (stopped) return null;
+      final page = await _fetchAuthorVideosPageTolerant(pubkey, index);
+      if (page == null || !page.hasMore) stopped = true;
+      return page;
+    }
+
+    // Consume in offset order and return at the first gap or end. Capture
+    // errors immediately since later requests can finish first, including
+    // speculative pages we never need to await.
+    final pages = [
+      for (var i = 1; i < authorVideosMaxPages; i++)
+        Result.capture(_catalogRequests.withResource(() => readPage(i))),
+    ];
+    for (final pending in pages) {
+      final page = await Result.release(pending);
+      if (page == null) {
+        failedSources.add(AnalyticsDataSource.authorVideos);
+        return _AuthorVideosResult(videos: collected, truncated: true);
+      }
+      collected.addAll(page.videos);
+      if (!page.hasMore) {
+        return _AuthorVideosResult(videos: collected, truncated: false);
+      }
+    }
+
+    return _AuthorVideosResult(videos: collected, truncated: true);
+  }
+
+  Future<_AuthorVideosPage?> _fetchAuthorVideosPageTolerant(
+    String pubkey,
+    int page,
+  ) async {
+    try {
+      return await _fetchAuthorVideosPage(pubkey, page);
+    } on Exception catch (e, stackTrace) {
+      Log.error(
+        'Failed to fetch creator analytics videos page $page',
+        name: 'CreatorAnalyticsRepository',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<_AuthorVideosPage> _fetchAuthorVideosPage(
+    String pubkey,
+    int page,
+  ) async {
+    // The v2 feed breaks publication-time ties by revision and event ID,
+    // and reports has_more even on a full final page. The single-author
+    // route can return tied rows in different orders across offsets.
+    final result = await _client.getVideosByAuthors(
+      requireValidPage: true,
+      authors: [pubkey],
+      limit: authorVideosPageSize,
+      offset: page * authorVideosPageSize,
+      sort: 'published',
+    );
+    // As in the profile feed, count only authored posts. Collapse edit
+    // siblings after hydration so the merge can preserve their counts.
+    return _AuthorVideosPage(
+      videos: result.videos
+          .toVideoEvents()
+          .where((video) => !video.isRepost && video.pubkey == pubkey)
+          .toList(),
+      hasMore: result.hasMore ?? result.serverItemCount >= authorVideosPageSize,
+    );
   }
 
   Future<SocialCounts?> _getSocialCountsTolerant(
@@ -464,13 +676,12 @@ class FunnelcakeCreatorAnalyticsRepository
     }
 
     final ids = videos.map((video) => video.id).where((id) => id.isNotEmpty);
-    final chunks = _chunkStrings(ids.toList(), 100);
     final statsById = <String, BulkVideoStatsEntry>{};
     var hadFailures = false;
 
-    for (final chunk in chunks) {
-      // Tolerance is per chunk: a later chunk failing must not discard the
-      // stats earlier chunks already fetched.
+    // Tolerance is per chunk: one chunk failing must not discard the stats
+    // the others fetched.
+    Future<void> fetchChunk(List<String> chunk) async {
       try {
         final chunkResponse = await _client.getBulkVideoStats(chunk);
         statsById.addAll(chunkResponse.stats);
@@ -485,6 +696,8 @@ class FunnelcakeCreatorAnalyticsRepository
         );
       }
     }
+
+    await _runRequests(ids.slices(100), fetchChunk);
 
     if (statsById.isEmpty) {
       return _HydrationResult(
@@ -508,12 +721,24 @@ class FunnelcakeCreatorAnalyticsRepository
         mergedTags['loops'] = stats.embeddedLoops!.toString();
         updated = true;
       }
-      if (stats.views != null) {
+      // The author feed reads live totals. A positive bulk count can
+      // come from an older snapshot, so only fill missing views here.
+      if (stats.views != null && extractVideoViews(video) == null) {
         mergedTags['views'] = stats.views!.toString();
         updated = true;
       }
       if (stats.uniqueViewers != null) {
         mergedTags['unique_viewers'] = stats.uniqueViewers!.toString();
+        updated = true;
+      }
+      // Without views the answer means nobody has watched the video yet. The
+      // per-video endpoint reads the same data and reports it as zero, so
+      // asking it again would cost one request per unwatched video.
+      if (stats.views == null && stats.uniqueViewers == null) {
+        if (extractVideoViews(video) == null) mergedTags['views'] = '0';
+        if (extractUniqueViewers(video) == null) {
+          mergedTags['unique_viewers'] = '0';
+        }
         updated = true;
       }
       if (video.nostrLikeCount != stats.reactions ||
@@ -583,14 +808,10 @@ class FunnelcakeCreatorAnalyticsRepository
     }
 
     final fetchedStats = <String, VideoViewStats>{};
-    var hadFailures = false;
-    final chunks = <List<VideoEvent>>[];
-    for (var i = 0; i < videosMissingStats.length; i += 12) {
-      final end = math.min(i + 12, videosMissingStats.length);
-      chunks.add(videosMissingStats.sublist(i, end));
-    }
+    var hadFailures = videosMissingStats.length > videoViewsFallbackLimit;
 
-    for (final chunk in chunks) {
+    for (final chunk
+        in videosMissingStats.take(videoViewsFallbackLimit).slices(12)) {
       final counts = await Future.wait(
         chunk.map((video) async {
           try {
@@ -645,16 +866,6 @@ class FunnelcakeCreatorAnalyticsRepository
       hadFailures: hadFailures,
     );
   }
-
-  List<List<String>> _chunkStrings(List<String> input, int chunkSize) {
-    if (input.isEmpty) return const [];
-    final chunks = <List<String>>[];
-    for (var i = 0; i < input.length; i += chunkSize) {
-      final end = math.min(i + chunkSize, input.length);
-      chunks.add(input.sublist(i, end));
-    }
-    return chunks;
-  }
 }
 
 CreatorAnalyticsFailureKind _classifyRequiredLoadFailure(Exception error) {
@@ -691,6 +902,13 @@ class _HydrationResult {
   final List<VideoEvent> videos;
   final int hydratedCount;
   final bool hadFailures;
+}
+
+class _AuthorVideosPage {
+  const _AuthorVideosPage({required this.videos, required this.hasMore});
+
+  final List<VideoEvent> videos;
+  final bool hasMore;
 }
 
 class _AuthorVideosResult {

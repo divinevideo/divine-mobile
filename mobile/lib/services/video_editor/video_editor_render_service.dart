@@ -13,10 +13,6 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
-import 'package:openvine/extensions/layer_blend_mode.dart';
-import 'package:openvine/extensions/layer_keyframes.dart';
-import 'package:openvine/extensions/layer_mask_export.dart';
-import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/adjust_video_effect.dart';
@@ -28,6 +24,7 @@ import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
+import 'package:openvine/services/video_editor/captured_image_layers.dart';
 import 'package:openvine/services/video_editor/clip_mask_render.dart';
 import 'package:openvine/services/video_editor/clip_normalization_models.dart';
 import 'package:openvine/services/video_editor/clip_normalization_render.dart';
@@ -40,6 +37,7 @@ import 'package:openvine/services/video_editor/native_render_task_registry.dart'
 import 'package:openvine/services/video_editor/render_audio_fetcher.dart';
 import 'package:openvine/services/video_editor/render_audio_visualizer_energies.dart';
 import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
+import 'package:openvine/services/video_editor/render_color_filters.dart';
 import 'package:openvine/services/video_editor/render_progress_tracker.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/sticker_regions.dart';
@@ -49,6 +47,7 @@ import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:path/path.dart' as path;
@@ -190,12 +189,14 @@ class VideoEditorRenderService {
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.
   ///
+  /// A mix louder than [maxLoudness], in LUFS, is turned down to it; see
+  /// [VideoRenderData.maxLoudness]. `null` keeps the mix at its level.
+  ///
   /// Throws:
   ///
-  /// * [VideoRenderFailedException] if the render produced no video — the
-  ///   reason distinguishes an empty clip list, a failed stop-motion assembly,
-  ///   a native render failure, a device out of storage, a sound that could
-  ///   not be fetched, a cancellation, and a timed-out export.
+  /// * [VideoRenderFailedException] if the render produced no video. Its
+  ///   reason says why, and a [StickersUnavailableException] names the animated
+  ///   stickers that did not download.
   static Future<(DivineVideoClip, String? proofManifestJson)>
   renderVideoToClip({
     required List<DivineVideoClip> clips,
@@ -204,6 +205,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    double? maxLoudness = VideoEditorConstants.maxExportLoudness,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -212,6 +214,7 @@ class VideoEditorRenderService {
       taskId: taskId,
       coverTimestamp: coverTimestamp,
       recorder: recorder,
+      maxLoudness: maxLoudness,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
@@ -229,6 +232,7 @@ class VideoEditorRenderService {
   _renderVideoToClip({
     required List<DivineVideoClip> clips,
     required Map<String, dynamic> editorStateHistory,
+    required double? maxLoudness,
     CompleteParameters? parameters,
     String? taskId,
     Duration? coverTimestamp,
@@ -280,6 +284,7 @@ class VideoEditorRenderService {
     final intermediateStopMotionPaths = <String>[];
 
     try {
+      await prepareAnimatedStickersForRender(parameters, renderToken);
       final renderClips = await StopMotionRenderService.materializeForRender(
         clips,
         taskId: effectiveTaskId,
@@ -304,6 +309,7 @@ class VideoEditorRenderService {
           parameters: parameters,
           taskId: effectiveTaskId,
           reportEveryFailure: true,
+          maxLoudness: maxLoudness,
         ),
       );
 
@@ -323,11 +329,13 @@ class VideoEditorRenderService {
 
       // Signed as an edit of the media its clips came from, never as a fresh
       // capture: footage without a camera proof leaves the video unsigned.
+      // Clips after the 6.3 s cut are not in it, so they are neither signed
+      // nor named (#10239).
       final proofData = await recorder.timed(
         .proof,
         () => proofRenderedVideo(
           File(outputPath),
-          clips: renderClips,
+          clips: clipsShownInExport(renderClips),
           parameters: parameters,
           editorStateHistory: editorStateHistory,
           onRecordingsSigned: () => progressTracker.markProofStepComplete(1),
@@ -380,6 +388,16 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
+        // A flash transition the export shows is burned in too. Measured on
+        // the rendered clips, whose stop motion is already assembled.
+        hasBakedFlashingEffects:
+            hasBakedFlashingEffects(
+              clips: renderClips,
+              layers:
+                  parameters?.capturedLayers.map((item) => item.layer) ??
+                  const [],
+            ) ||
+            showsFlashTransition(renderClips),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
@@ -404,6 +422,9 @@ class VideoEditorRenderService {
   /// be attached (e.g. offline) — re-attaching provenance must not pay the cost
   /// of a full re-render (#6058). Returns the refreshed proofManifestJson, or
   /// null when no proof is available.
+  ///
+  /// [clips] are the editor's clips; only those the export shows are signed
+  /// and named, as [renderVideoToClip] signs it.
   static Future<String?> reproofRenderedClip({
     required DivineVideoClip clip,
     required List<DivineVideoClip> clips,
@@ -415,7 +436,7 @@ class VideoEditorRenderService {
 
     final proofData = await proofRenderedVideo(
       File(path),
-      clips: clips,
+      clips: clipsShownInExport(clips),
       parameters: parameters,
       editorStateHistory: editorStateHistory,
     );
@@ -425,6 +446,9 @@ class VideoEditorRenderService {
   /// Proves [output], rendered from [clips] with [parameters], as an edit of
   /// the media that went into it: the clips, the clips detached onto the
   /// canvas, their chroma-key backdrops, and the sound tracks (#9893).
+  ///
+  /// [clips] are the clips [output] shows: for a video capped at
+  /// [VideoEditorConstants.maxDuration], [clipsShownInExport].
   ///
   /// It is never signed as a fresh capture. When some footage carries no
   /// camera proof, the output is left without a C2PA manifest.
@@ -448,7 +472,8 @@ class VideoEditorRenderService {
 
   /// The sources [proofRenderedVideo] signs a video rendered from [clips]
   /// with [parameters] against: the same set, so a render left unsigned can
-  /// remember everything that went into it, layers included.
+  /// remember everything that went into it, layers included. As there,
+  /// [clips] are the clips the video shows.
   static Future<List<C2paEditSource>?> renderedVideoSources({
     required List<DivineVideoClip> clips,
     CompleteParameters? parameters,
@@ -552,6 +577,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? maxOutputDuration = VideoEditorConstants.maxDuration,
     bool reportEveryFailure = false,
+    double? maxLoudness,
   }) async {
     final tempFilePaths = <String>[];
     // Tracked so a cancel or a failed final encoder attempt mid-concatenation
@@ -624,6 +650,7 @@ class VideoEditorRenderService {
       // straight to the final path and there is no second encode.
       final detachedPass = await DetachedClipRenderPass.prepare(
         capturedLayers: parameters?.capturedLayers ?? const [],
+        bodySize: parameters?.bodySize,
         cacheDir: cacheDir,
         finalOutputPath: resolvedOutputPath,
       );
@@ -658,16 +685,19 @@ class VideoEditorRenderService {
         tempFilePaths: tempFilePaths,
         audioEnergies: audioEnergies,
         audioFetcher: audioFetcher,
+        // With detached clips the base is not the export yet: the pass that
+        // composites them over it is, and that one turns the mix down.
+        maxLoudness: detachedPass.isActive ? null : maxLoudness,
       );
 
       final outputPath = await detachedPass.composite(
         clips: clips,
-        bodySize: parameters?.bodySize,
         aspectRatio: aspectRatio ?? clips.first.targetAspectRatio,
         taskId: effectiveTaskId,
         tempFilePaths: tempFilePaths,
         maxOutputDuration: maxOutputDuration,
         audioEnergies: audioEnergies,
+        maxLoudness: maxLoudness,
       );
 
       // Fire-and-forget: temp cleanup is non-critical and handles
@@ -898,6 +928,7 @@ class VideoEditorRenderService {
     List<String>? tempFilePaths,
     Float32List? audioEnergies,
     RenderAudioFetcher? audioFetcher,
+    double? maxLoudness,
   }) async {
     // Overlap transitions shorten the rendered output, so the true video
     // length is the transition-mapped output duration, capped by
@@ -971,9 +1002,8 @@ class VideoEditorRenderService {
     // The effects that read earlier frames first, the looks after the effects
     // editor's other effects, and Adjust after all of them, as in the preview;
     // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
-    // Lightning and the blasts keep clear of the flashes of the built-in
-    // effects. A shape an effect is limited to moves into the frame the
-    // renderer draws effects on.
+    // A shape an effect is limited to moves into the frame the renderer draws
+    // effects on.
     final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
       effects: timedEffects,
       customEffects: customVideoEffectsOnOutput(
@@ -985,7 +1015,6 @@ class VideoEditorRenderService {
         ],
         timelineMap,
         beats: beats,
-        flashingEffects: timedEffects,
         soundLevels: soundLevels,
       ),
       segments: volumeSegments,
@@ -1000,6 +1029,7 @@ class VideoEditorRenderService {
       endTime: maxOutputDuration,
       shouldOptimizeForNetworkUse: true,
       audioTracks: audioTracks,
+      maxLoudness: maxLoudness,
       imageLayers: buildImageLayers(
         capturedLayers: capturedLayers,
         bodySize: parameters?.bodySize,
@@ -1013,7 +1043,7 @@ class VideoEditorRenderService {
         audioEnergies: audioEnergies,
       ),
       blur: parameters?.blur,
-      colorFilters: buildColorFilters(
+      colorFilters: buildRenderColorFilters(
         tuneAdjustments: parameters?.tuneAdjustments ?? const [],
         filterStates: parameters?.filterStates ?? const [],
         timelineMap: timelineMap,
@@ -1222,8 +1252,7 @@ class VideoEditorRenderService {
     ];
   }
 
-  /// The overlay [item] renders as: one image, or one frame sequence when it
-  /// has several frames (see [buildImageLayers]).
+  /// The overlays [item] renders as (see [buildImageLayers]).
   static List<ImageLayer> _imageLayersFor(
     ExportedLayer item, {
     required Size bodySize,
@@ -1255,99 +1284,12 @@ class VideoEditorRenderService {
         ),
       ];
     }
-    final offset = exportedLayerTopLeft(
-      anchor: item.layer.offset,
+    return capturedImageLayers(
+      item,
       bodySize: bodySize,
-      logicalSize: item.logicalSize,
       mapping: mapping,
-    );
-    final size = Size(
-      item.logicalSize.width * mapping.scale,
-      item.logicalSize.height * mapping.scale,
-    );
-    final animations = [
-      ...item.layer.divineAnimationsForExport(
-        bodySize: bodySize,
-        logicalSize: item.logicalSize,
-        mapping: mapping,
-      ),
-      // Loops between two keyframes, timed on the output timeline.
-      ...item.layer.divineKeyframeEffectsForExport(timelineMap: timelineMap),
-    ];
-    // Absolute times on the editor's timeline, read through the clock, so
-    // every split frame carries the same motion.
-    final keyframes = item.layer.divineKeyframesForExport(
-      bodySize: bodySize,
-      logicalSize: item.logicalSize,
-      mapping: mapping,
-    );
-    final keyframeClock = item.layer.divineKeyframeClockForExport(
       timelineMap: timelineMap,
     );
-    final shapeMask = item.divineShapeMaskForExport();
-    final frames = item.frames;
-    final split = frames.length > 1;
-    final parts = [
-      for (final frame in frames)
-        ImageLayer(
-          image: EditorLayerImage.memory(frame.bytes),
-          startTime: timelineMap.editorToOutputOrNull(frame.startTime),
-          endTime: timelineMap.editorToOutputOrNull(frame.endTime),
-          offset: offset,
-          size: size,
-          animations: animations,
-          keyframes: keyframes,
-          keyframeClock: keyframeClock,
-          shapeMask: shapeMask,
-          blendMode: item.layer.exportBlendMode,
-          // A layer without a start or end begins or ends with the video, so
-          // the sequence counts its animations over the output's range.
-          animationStartTime: split
-              ? timelineMap.editorToOutput(
-                  item.layer.startTime ?? Duration.zero,
-                )
-              : null,
-          animationEndTime: split
-              ? timelineMap.editorToOutputOrNull(item.layer.endTime) ??
-                    timelineMap.outputDuration
-              : null,
-        ),
-    ];
-    return split ? [imageLayerSequence(parts)] : parts;
-  }
-
-  /// Builds the [ColorFilter]s applied to the exported video from the tune
-  /// adjustments and filter states.
-  ///
-  /// Each filter's editor-timeline window is mapped onto the output axis via
-  /// [timelineMap] — the same mapping [buildImageLayers] applies — so an
-  /// overlap transition can't push a filter (or its leave animation) past the
-  /// real video end. A `null` start/end stays un-anchored (spans the whole
-  /// video). One [ColorFilter] is emitted per filter matrix.
-  /// Highlights, shadows, vibrance and sharpening are left out: their
-  /// matrix is the identity, and `adjustVideoEffectsOf` draws them.
-  @visibleForTesting
-  static List<ColorFilter> buildColorFilters({
-    required List<TuneAdjustmentMatrix> tuneAdjustments,
-    required List<FilterState> filterStates,
-    required TransitionTimelineMap timelineMap,
-  }) {
-    return [
-      for (final tune in tuneAdjustments)
-        if (!adjustVideoEffectKinds.contains(tune.tuneKind))
-          ColorFilter(
-            matrix: tune.matrix,
-            startTime: timelineMap.editorToOutputOrNull(tune.startTime),
-            endTime: timelineMap.editorToOutputOrNull(tune.endTime),
-          ),
-      for (final filter in filterStates)
-        for (final matrix in filter.matrices)
-          ColorFilter(
-            matrix: matrix,
-            startTime: timelineMap.editorToOutputOrNull(filter.startTime),
-            endTime: timelineMap.editorToOutputOrNull(filter.endTime),
-          ),
-    ];
   }
 
   // ─────────────────────────────────────────────────────────────────────────

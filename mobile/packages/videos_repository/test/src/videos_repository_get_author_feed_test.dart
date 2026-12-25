@@ -144,6 +144,30 @@ void main() {
       verifyNever(() => funnelcake.getVideoViewStats(any()));
     });
 
+    test("hydrates REST videos with the backend's answer about the "
+        'proof', () async {
+      const answer = ProofVerificationSummary(status: 'invalid', version: 1);
+      when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+        (_) async => const BulkVideoStatsResponse(
+          stats: {
+            'a': BulkVideoStatsEntry(
+              eventId: 'a',
+              reactions: 0,
+              comments: 0,
+              reposts: 0,
+              views: 1,
+              proofSummary: answer,
+            ),
+          },
+        ),
+      );
+      stubAuthor(VideosByAuthorResponse(videos: [_stats(id: 'a')]));
+
+      final result = await repository.getAuthorFeed(authorPubkey: _author);
+
+      expect(result.videos.single.proofSummary, equals(answer));
+    });
+
     test(
       'hydrates unique viewers without borrowing them as total views',
       () async {
@@ -203,7 +227,91 @@ void main() {
         expect(video.originalLoops, isNull);
         expect(video.rawTags['loops'], isNull);
         expect(video.rawTags['views'], equals('14'));
+        expect(video.liveLoops, equals(7));
         expect(video.totalLoops, equals(14));
+      },
+    );
+
+    test(
+      'hydrates live loops from bulk stats when loops exceed views',
+      () async {
+        when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              'a': BulkVideoStatsEntry(
+                eventId: 'a',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                views: 80,
+                loops: 119,
+                embeddedLoops: 500,
+              ),
+            },
+          ),
+        );
+        stubAuthor(VideosByAuthorResponse(videos: [_stats(id: 'a')]));
+
+        final video = (await repository.getAuthorFeed(
+          authorPubkey: _author,
+        )).videos.single;
+
+        expect(video.originalLoops, equals(500));
+        expect(video.liveLoops, equals(119));
+        expect(video.totalLoops, equals(619));
+      },
+    );
+
+    test(
+      'preserves higher list views when bulk stats report lower views',
+      () async {
+        when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              'a': BulkVideoStatsEntry(
+                eventId: 'a',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                views: 70,
+                loops: 80,
+              ),
+            },
+          ),
+        );
+        stubAuthor(
+          VideosByAuthorResponse(
+            videos: [
+              VideoStats(
+                id: 'a',
+                pubkey: _author,
+                createdAt: DateTime.fromMillisecondsSinceEpoch(
+                  1700000000000,
+                  isUtc: true,
+                ),
+                kind: 34236,
+                dTag: 'a',
+                title: 'Video a',
+                thumbnail: 'https://example.com/thumb.jpg',
+                videoUrl: 'https://example.com/video.mp4',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                engagementScore: 0,
+                views: 119,
+                liveLoops: 80,
+              ),
+            ],
+          ),
+        );
+
+        final video = (await repository.getAuthorFeed(
+          authorPubkey: _author,
+        )).videos.single;
+
+        expect(video.rawTags['views'], equals('119'));
+        expect(video.liveLoops, equals(80));
+        expect(video.totalLoops, equals(119));
       },
     );
 

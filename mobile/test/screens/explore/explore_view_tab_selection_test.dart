@@ -45,6 +45,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
+import '../../helpers/people_lists_scope.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {
@@ -102,6 +103,7 @@ CuratedListService _stubbedListService() {
   final service = _MockCuratedListService();
   when(() => service.isCurrentSession).thenReturn(true);
   when(() => service.isInitialized).thenReturn(true);
+  when(() => service.recoveryNeedsRepair).thenReturn(false);
   when(() => service.initializationError).thenReturn(null);
   when(() => service.hasLoadedSubscriptionIds).thenReturn(true);
   when(() => service.subscribedLists).thenReturn(const []);
@@ -115,10 +117,15 @@ CuratedListRepository _stubbedCuratedListRepository() {
   final repository = _MockCuratedListRepository();
   when(
     () => repository.discoverLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
+      excludeSeries: any(named: 'excludeSeries'),
     ),
-  ).thenAnswer((_) => Stream.value(const []));
+  ).thenAnswer(
+    (_) => Stream.value(const CuratedListDiscoveryPage(lists: [])),
+  );
   return repository;
 }
 
@@ -126,10 +133,12 @@ PeopleListsRepository _stubbedPeopleRepository() {
   final repository = _MockPeopleListsRepository();
   when(
     () => repository.discoverPublicLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
+      relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
     ),
-  ).thenAnswer((_) async => const []);
+  ).thenAnswer((_) async => const PeopleListDiscoveryPage(lists: []));
   return repository;
 }
 
@@ -248,7 +257,6 @@ void main() {
       (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
     );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
-    when(() => videoEventService.popularNowVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate rendering.
     // ignore: invalid_use_of_protected_member
@@ -279,7 +287,6 @@ void main() {
           routerLocationStreamProvider.overrideWith(
             (ref) => Stream.value(ExploreScreen.path),
           ),
-          exploreTabVideosProvider.overrideWith((ref) => null),
           classicVinesAvailableProvider.overrideWith(
             (ref) async => classicsAvailable,
           ),
@@ -323,10 +330,12 @@ void main() {
                   child: child!,
                 ),
                 home: Scaffold(
-                  body: ExploreScreen(
-                    initialTabName: initialTabName,
-                    initialTabSlug: initialTabSlug,
-                    requiredFeaturedFeedId: requiredFeaturedFeedId,
+                  body: PeopleListsScope(
+                    child: ExploreScreen(
+                      initialTabName: initialTabName,
+                      initialTabSlug: initialTabSlug,
+                      requiredFeaturedFeedId: requiredFeaturedFeedId,
+                    ),
                   ),
                 ),
               )
@@ -745,7 +754,7 @@ void main() {
       final cubit = tester
           .element(find.byType(TabBar))
           .read<ExploreTabsCubit>();
-      final latestIndex = cubit.state.latestIndex;
+      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
       expect(selectedTabName(tester), exploreLatestTabName);
       expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
       await tester.tap(find.text(_l10n.exploreTabNewDiviners));

@@ -2,6 +2,7 @@
 // ABOUTME: with one relay read for all of them and a bounded backfill.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -31,6 +32,15 @@ final _eventIdPattern = RegExp(r'^[0-9a-f]{64}$');
 
 bool _isEventId(String ref) => _eventIdPattern.hasMatch(ref);
 
+bool _hasSeriesCover(CuratedList list) =>
+    list.hasChosenCover || (list.isSeries && list.imageUrl != null);
+
+/// Key of a list row's cover video among the covers the repository resolves
+/// for rows; null for a series that has none of its own episodes.
+String? curatedListCoverKey(CuratedList list) => _hasSeriesCover(list)
+    ? list.coverEpisode
+    : 'fallback:${list.authorScopedId}';
+
 /// Resolves list-card preview thumbnails for a batch of lists at once.
 ///
 /// Hex event IDs are asked of FunnelCake first. Coordinates, and the IDs
@@ -50,70 +60,188 @@ class CuratedListThumbnailResolver {
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
     required bool Function(VideoEvent video) hidesPreview,
-  }) : _nostrClient = nostrClient,
+    Future<bool?> Function(VideoEvent video)? checkThumbnail,
+    bool Function(VideoEvent video)? thumbnailStillAllowed,
+  }) : _checkThumbnail = checkThumbnail,
+       _thumbnailStillAllowed = thumbnailStillAllowed,
+       _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _hidesPreview = hidesPreview;
 
   final NostrClient _nostrClient;
   final FunnelcakeApiClient _funnelcakeApiClient;
   final bool Function(VideoEvent video) _hidesPreview;
+  final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
+  final bool Function(VideoEvent video)? _thumbnailStillAllowed;
 
-  /// Returns [lists] in order, each with up to [maxThumbnails] thumbnail URLs
-  /// from its [CuratedList.videoEventIds], in list order.
-  ///
-  /// The author and video policy is applied when the result is put together,
-  /// so a policy change during the reads still hides a video.
-  Future<List<CuratedList>> resolve(
+  /// URL-only galleries keep list order, and each URL has passed the warning
+  /// check when one is set. Gallery widgets and list rows check warnings
+  /// while mounted: [includeGalleryVideos] attaches the preview videos, and
+  /// [includeRowCovers] returns one cover video per row, keyed by
+  /// [curatedListCoverKey].
+  Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})> resolve(
     List<CuratedList> lists, {
     required int maxThumbnails,
+    bool includeRowCovers = false,
+    bool includeGalleryVideos = false,
   }) async {
+    final widgetPreviews = includeRowCovers || includeGalleryVideos;
+    // URL-only previews need a checked verdict whenever a check is configured.
+    final gatesUrls = !widgetPreviews && _checkThumbnail != null;
+    final seriesCovers = {
+      if (includeRowCovers)
+        for (final list in lists)
+          if (_hasSeriesCover(list)) ?list.coverEpisode,
+    };
     final windows = [
       for (final list in lists)
-        list.videoEventIds.take(maxThumbnails * 2).toList(),
+        if (includeRowCovers && _hasSeriesCover(list))
+          const <String>[]
+        else
+          list.videoEventIds.take(maxThumbnails * 2).toList(),
     ];
     final outcomes = <String, _Outcome>{};
-    await _lookUp({
+    final firstThumbnails = {
       for (final window in windows) ...window.take(maxThumbnails),
-    }, outcomes);
+    };
+    await _lookUp({...seriesCovers, ...firstThumbnails}, outcomes);
+    if (!widgetPreviews) {
+      await _checkThumbnails(firstThumbnails, outcomes);
+    }
+    // Exclude cover-only responses from the first thumbnail pass. A cover
+    // can also be in a different list's backfill window.
+    final firstOutcomes = {
+      for (final ref in firstThumbnails) ref: ?outcomes[ref],
+    };
     // Only lists left short by references that are gone or hidden read on.
-    await _lookUp({
+    final moreThumbnails = {
       for (final window in windows)
-        if (_preview(window, outcomes, maxThumbnails).needsMore)
+        if (_preview(
+          window,
+          firstOutcomes,
+          maxThumbnails,
+          requireWarningCheck: gatesUrls,
+        ).needsMore)
           for (final ref in window)
-            if (!outcomes.containsKey(ref)) ref,
-    }, outcomes);
-    return [
-      for (var i = 0; i < lists.length; i++)
-        lists[i].copyWith(
-          thumbnailUrls: _preview(windows[i], outcomes, maxThumbnails).urls,
+            if (!firstThumbnails.contains(ref)) ref,
+    };
+    await _lookUp(moreThumbnails.difference(outcomes.keys.toSet()), outcomes);
+    if (!widgetPreviews) {
+      await _checkThumbnails(moreThumbnails, outcomes);
+    }
+    // [outcomes] also holds series-cover lookups. Fill slots only from
+    // references a thumbnail pass asked for.
+    final thumbnailOutcomes = {
+      ...firstOutcomes,
+      for (final ref in moreThumbnails) ref: ?outcomes[ref],
+    };
+    final previews = [
+      for (final window in windows)
+        _preview(
+          window,
+          thumbnailOutcomes,
+          maxThumbnails,
+          requireWarningCheck: gatesUrls,
         ),
     ];
+    return (
+      lists: [
+        for (var i = 0; i < lists.length; i++)
+          lists[i].copyWith(
+            thumbnailUrls: widgetPreviews && _checkThumbnail != null
+                ? const []
+                : previews[i].urls,
+            thumbnailVideos: includeGalleryVideos
+                ? List.unmodifiable(previews[i].videos)
+                : const [],
+          ),
+      ],
+      covers: {
+        for (final address in seriesCovers)
+          if (outcomes[address] case _Found(
+            :final video,
+          ) when !_hidesPreview(video))
+            address: video,
+        if (includeRowCovers)
+          for (var i = 0; i < lists.length; i++)
+            if ((curatedListCoverKey(lists[i]), previews[i].videos.firstOrNull)
+                case (
+                  final key?,
+                  final video?,
+                ))
+              key: video,
+      },
+    );
   }
 
   /// The thumbnails [window] shows with the [outcomes] known so far, and
   /// whether a reference not yet looked up could fill a remaining slot.
-  ({List<String> urls, bool needsMore}) _preview(
+  ({List<String> urls, List<VideoEvent> videos, bool needsMore}) _preview(
     List<String> window,
     Map<String, _Outcome> outcomes,
-    int maxThumbnails,
-  ) {
+    int maxThumbnails, {
+    required bool requireWarningCheck,
+  }) {
     final urls = <String>[];
+    final videos = <VideoEvent>[];
     var unanswered = 0;
     for (final ref in window) {
       if (urls.length + unanswered >= maxThumbnails) break;
       final outcome = outcomes[ref];
-      if (outcome == null) return (urls: urls, needsMore: true);
+      if (outcome == null) {
+        return (urls: urls, videos: videos, needsMore: true);
+      }
       if (outcome is _Unanswered) {
         unanswered++;
       } else if (outcome case _Found(
         :final video,
         :final thumbnailUrl,
+        :final warningCheck,
       ) when !_hidesPreview(video)) {
-        urls.add(thumbnailUrl);
+        if (!requireWarningCheck) {
+          videos.add(video);
+          urls.add(thumbnailUrl);
+        } else if (warningCheck == _WarningCheck.unchecked ||
+            warningCheck == _WarningCheck.inconclusive) {
+          unanswered++;
+        } else if (warningCheck == _WarningCheck.allowed &&
+            (_thumbnailStillAllowed?.call(video) ?? true)) {
+          videos.add(video);
+          urls.add(thumbnailUrl);
+        }
       }
-      // Otherwise gone, unusable or hidden: the next reference takes the slot.
+      // Otherwise gone, unusable, hidden, warned or no longer allowed: the
+      // next reference takes the slot.
     }
-    return (urls: urls, needsMore: false);
+    return (urls: urls, videos: videos, needsMore: false);
+  }
+
+  /// Waits for every check in [refs], so one settled snapshot is emitted and
+  /// approved images stay put while slower checks finish.
+  Future<void> _checkThumbnails(
+    Set<String> refs,
+    Map<String, _Outcome> outcomes,
+  ) async {
+    final check = _checkThumbnail;
+    if (check == null) return;
+    await Future.wait([
+      for (final ref in refs)
+        // A hidden video never takes a slot, so its check would only hold
+        // the batch up.
+        if (outcomes[ref] case final _Found preview
+            when !_hidesPreview(preview.video))
+          check(preview.video).then((allowed) {
+            outcomes[ref] = _Found(
+              preview.video,
+              preview.thumbnailUrl,
+              warningCheck: switch (allowed) {
+                true => _WarningCheck.allowed,
+                false => _WarningCheck.warned,
+                null => _WarningCheck.inconclusive,
+              },
+            );
+          }),
+    ]);
   }
 
   /// Adds an outcome for every reference in [refs] to [outcomes].
@@ -239,10 +367,31 @@ sealed class _Outcome {
 
 /// A video with a thumbnail, still subject to the current policy.
 final class _Found extends _Outcome {
-  const _Found(this.video, this.thumbnailUrl);
+  const _Found(
+    this.video,
+    this.thumbnailUrl, {
+    this.warningCheck = _WarningCheck.unchecked,
+  });
 
   final VideoEvent video;
   final String thumbnailUrl;
+  final _WarningCheck warningCheck;
+}
+
+/// Where a candidate stands with the community-warning check that gates a
+/// plain image URL. Only [allowed] can be emitted.
+enum _WarningCheck {
+  /// Not checked yet: its slot stays empty.
+  unchecked,
+
+  /// Checked and allowed.
+  allowed,
+
+  /// Checked and warned: the next reference takes the slot.
+  warned,
+
+  /// The check could not rule out a warning: its slot stays empty.
+  inconclusive,
 }
 
 /// A reference with nothing to show: gone, without a usable thumbnail, or

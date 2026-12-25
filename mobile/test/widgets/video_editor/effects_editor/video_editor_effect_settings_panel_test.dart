@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
-    show CupertinoDatePicker, DatePickerDateOrder;
+    show CupertinoDatePicker, CupertinoDatePickerMode, DatePickerDateOrder;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +15,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
@@ -190,8 +191,8 @@ void main() {
         expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsOneWidget);
       });
 
-      testWidgets('uses fixed negative hits on the beat and restores length '
-          'when it is turned off', (tester) async {
+      testWidgets('hides the length of a negative flash on the beat and keeps '
+          'it for when the beat is turned off', (tester) async {
         await pumpPanel(
           tester,
           const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -339,6 +340,64 @@ void main() {
           cubit.state.selectedSettings[HitTimingSettings.repeatParam],
           isTrue,
         );
+      });
+    });
+
+    group('follows an object', () {
+      Future<void> pumpFollowing(WidgetTester tester) async {
+        final swirl =
+            EditorVideoEffect.of(
+              id: 'swirl',
+              type: EditorEffectType.swirl,
+              intensity: 0.6,
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+            ).withCenterPath(
+              EffectCenterPath(const [
+                (time: Duration.zero, center: Offset(0.2, 0.2)),
+                (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+              ]),
+            );
+        cubit
+          ..syncApplied([swirl])
+          ..startEditing(effectId: 'swirl')
+          ..setSettingsOpen(open: true);
+        await tester.pumpWidget(buildWidget(height: 600));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('says so in place of where the centre sits', (tester) async {
+        await pumpFollowing(tester);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsNothing,
+        );
+      });
+
+      testWidgets('stops following, and offers where the centre sits again', (
+        tester,
+      ) async {
+        await pumpFollowing(tester);
+
+        await tester.tap(find.text(l10n.videoEditorEffectStopFollowing));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selectionCenterPath, isNull);
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorEffectHitHorizontal),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('says nothing for an effect that follows nothing', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.swirl);
+
+        expect(find.text(l10n.videoEditorEffectFollowsFramed), findsNothing);
       });
     });
 
@@ -516,7 +575,7 @@ void main() {
                       '${Directory.systemTemp.path}/clip.mp4',
                     ),
                     duration: const Duration(seconds: 3),
-                    recordedAt: DateTime(1998, 12, 24),
+                    recordedAt: DateTime(1998, 12, 24, 18, 30, 15),
                     targetAspectRatio: model.AspectRatio.vertical,
                     originalAspectRatio: 9 / 16,
                   ),
@@ -615,6 +674,31 @@ void main() {
           isNot(same(turned)),
         );
         expect(wheel(tester).initialDateTime, DateTime(1998, 12, 24));
+      });
+
+      testWidgets("starts the security cam's clock at the time the video was "
+          'recorded, and stores the time turned to', (tester) async {
+        await pumpPanel(tester, EditorEffectType.cctv);
+        CupertinoDatePicker clock() => tester.widget<CupertinoDatePicker>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CupertinoDatePicker &&
+                widget.mode == CupertinoDatePickerMode.time,
+          ),
+        );
+
+        expect(find.text(l10n.videoEditorEffectSettingTime), findsOneWidget);
+        expect(clock().initialDateTime, DateTime(2000, 1, 1, 18, 30));
+        expect(clock().use24hFormat, isTrue);
+
+        clock().onDateTimeChanged(DateTime(2000, 1, 1, 7, 5));
+        await tester.pumpAndSettle();
+
+        // The seconds the clock started at stay, as the wheel has none.
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.time],
+          7 * 3600 + 5 * 60 + 15,
+        );
       });
 
       testWidgets('hides the day and its format while the stamp is off', (

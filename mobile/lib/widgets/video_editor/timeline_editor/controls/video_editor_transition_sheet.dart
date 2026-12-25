@@ -212,8 +212,6 @@ Future<void> _showTransitionSheet(
           ).inMilliseconds,
         ),
         limitedByNeighbor: roomPerSide < unconstrainedRoom,
-        flashSuppressed: (transition) =>
-            _flashSuppressed(clips, editedClip, transition),
         initial: editedClip.transition,
       ),
     ),
@@ -277,26 +275,6 @@ Duration _roomPerSide(List<DivineVideoClip> clips, int leftClipIndex) {
   return room.isNegative ? Duration.zero : room;
 }
 
-/// Whether [transition], set on [editedClip], would render without its flash
-/// because [clampTransitions] finds it within a second of another flash
-/// transition on the looping video.
-bool _flashSuppressed(
-  List<DivineVideoClip> clips,
-  DivineVideoClip editedClip,
-  ClipTransition transition,
-) {
-  if (!transition.type.flashes) return false;
-  final edited = [
-    for (final clip in clips)
-      if (clip.id == editedClip.id)
-        clip.copyWith(transition: transition)
-      else
-        clip,
-  ];
-  final rendered = clampTransitions(edited)[editedClip.id];
-  return rendered != null && !rendered.type.flashes;
-}
-
 /// Snaps [ms] down to the slider's step grid and into its valid range, so every
 /// division lands on a clean 0.01s value (an off-grid max makes the slider
 /// interpolate ugly intermediate steps).
@@ -312,7 +290,6 @@ class TransitionPickerView extends StatefulWidget {
     this.overlapMaxMs = _maxDurationMs,
     this.dipMaxMs = _maxDurationMs,
     this.limitedByNeighbor = false,
-    this.flashSuppressed,
     super.key,
   });
 
@@ -331,11 +308,6 @@ class TransitionPickerView extends StatefulWidget {
   /// under the duration slider.
   final bool limitedByNeighbor;
 
-  /// Whether a picked flash transition would play as a dissolve because it
-  /// is within a second of another flash; drives the hint under the options.
-  /// `null` never shows the hint.
-  final bool Function(ClipTransition transition)? flashSuppressed;
-
   final ClipTransition? initial;
 
   @override
@@ -350,9 +322,12 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   AnimationCurve _curve = AnimationCurve.linear;
   ClipTransitionDirection _direction = ClipTransitionDirection.left;
 
-  static const _options = <ClipTransitionType?>[
+  /// Without [ClipTransitionType.custom], which stands for a transition the app
+  /// registers itself: Divine has none, and one would need a tile of its own.
+  static final _options = <ClipTransitionType?>[
     null,
-    ...ClipTransitionType.values,
+    for (final type in ClipTransitionType.values)
+      if (type != ClipTransitionType.custom) type,
   ];
 
   /// Dip transitions fade out then in (no simultaneous blend), so they may run
@@ -418,9 +393,6 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final transition = _buildTransition();
-    final flashSuppressed =
-        transition != null &&
-        (widget.flashSuppressed?.call(transition) ?? false);
     final fromPath = context.select(
       (TransitionBoundaryCubit c) => c.state.fromFramePath,
     );
@@ -509,15 +481,6 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
                     const SizedBox(height: 6),
                     Text(
                       l10n.videoEditorTransitionDurationLimitedHint,
-                      style: VineTheme.labelSmallFont(
-                        color: context.vineColors.secondaryText,
-                      ),
-                    ),
-                  ],
-                  if (flashSuppressed) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.videoEditorTransitionFlashTooClose,
                       style: VineTheme.labelSmallFont(
                         color: context.vineColors.secondaryText,
                       ),
@@ -717,7 +680,7 @@ class _TransitionEffect extends StatelessWidget {
       height: _previewHeight,
       child: switch (type) {
         // Hard cut: snap from the first to the second frame at the midpoint.
-        null => clamped < 0.5 ? from : to,
+        null || ClipTransitionType.custom => clamped < 0.5 ? from : to,
         ClipTransitionType.dissolve => Stack(
           fit: .expand,
           children: [
@@ -1431,7 +1394,7 @@ String _durationLabel(Duration duration) =>
 
 String _typeLabel(AppLocalizations l10n, ClipTransitionType? type) =>
     switch (type) {
-      null => l10n.videoEditorTransitionNone,
+      null || ClipTransitionType.custom => l10n.videoEditorTransitionNone,
       ClipTransitionType.dissolve => l10n.videoEditorTransitionDissolve,
       ClipTransitionType.fadeToBlack => l10n.videoEditorTransitionFadeToBlack,
       ClipTransitionType.fadeToWhite => l10n.videoEditorTransitionFadeToWhite,

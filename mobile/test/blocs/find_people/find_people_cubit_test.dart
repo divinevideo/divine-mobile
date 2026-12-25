@@ -36,7 +36,7 @@ void main() {
     writeDismissed: (_) async {},
   );
   String payload({String? cursor}) => jsonEncode({
-    'policy_version': 1,
+    'policy_version': 2,
     'suggestions': [
       {
         'pubkey': candidate,
@@ -66,7 +66,7 @@ void main() {
         }
         return http.Response(
           jsonEncode({
-            'policy_version': 1,
+            'policy_version': 2,
             'suggestions': [
               {'pubkey': secondCandidate},
             ],
@@ -211,7 +211,7 @@ void main() {
           }
           return http.Response(
             jsonEncode({
-              'policy_version': 1,
+              'policy_version': 2,
               'suggestions': [
                 {
                   'pubkey': secondCandidate,
@@ -304,7 +304,7 @@ void main() {
               (request) async => http.Response(
                 request.url.queryParameters.containsKey('cursor')
                     ? jsonEncode({
-                        'policy_version': 1,
+                        'policy_version': 2,
                         'suggestions': [
                           {
                             'pubkey': secondCandidate,
@@ -376,7 +376,7 @@ void main() {
           httpClient: MockClient(
             (request) async => http.Response(
               request.url.queryParameters.containsKey('cursor')
-                  ? jsonEncode({'policy_version': 1, 'suggestions': []})
+                  ? jsonEncode({'policy_version': 2, 'suggestions': []})
                   : payload(cursor: 'next'),
               200,
             ),
@@ -515,7 +515,7 @@ void main() {
                 initial = false;
                 return http.Response(
                   jsonEncode({
-                    'policy_version': 1,
+                    'policy_version': 2,
                     'suggestions': [
                       for (final key in keys)
                         {

@@ -421,6 +421,87 @@ void main() {
       );
     });
 
+    group('account removed before refresh', () {
+      for (final missingPubkey in <String?>[null, '']) {
+        late String? currentPubkey;
+        late _MockNostrClient nostrClient;
+        late BadgeRepository badgeRepository;
+
+        blocTest<BadgesCubit, BadgesState>(
+          'keeps ${missingPubkey == null ? 'a null' : 'an empty'} account key '
+          'failure out of crash reports',
+          setUp: () async {
+            SharedPreferences.setMockInitialValues({});
+            currentPubkey = _pubkey(1);
+            nostrClient = _MockNostrClient();
+            when(() => nostrClient.queryEvents(any())).thenAnswer(
+              (_) async => <Event>[],
+            );
+            when(
+              () => nostrClient.queryEventsDetailed(
+                any(),
+                requireAllRelaysSettled: true,
+                acceptRelayClosedWhenOthersAnswered: true,
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  (events: <Event>[], timedOut: false, noRelays: false),
+            );
+            badgeRepository = BadgeRepository(
+              nostrClient: nostrClient,
+              sharedPreferences: await SharedPreferences.getInstance(),
+              currentPubkey: () => currentPubkey,
+              signEvent: ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) async => null,
+              signer: () => LocalNostrSigner(_eventId(101)),
+            );
+          },
+          build: () => BadgesCubit(repository: badgeRepository),
+          act: (cubit) async {
+            await cubit.load();
+            currentPubkey = missingPubkey;
+            clearInteractions(nostrClient);
+            await cubit.refresh();
+          },
+          tearDown: () => badgeRepository.dispose(),
+          expect: () => const [
+            BadgesState(status: BadgesStatus.loading),
+            BadgesState(status: BadgesStatus.loaded),
+            BadgesState(status: BadgesStatus.error),
+          ],
+          errors: () => [
+            isA<BadgeAccountUnavailableException>().having(
+              (error) => asReportableError(error, context: 'BadgesCubit'),
+              'reportable',
+              isNull,
+            ),
+          ],
+          verify: (_) => verifyZeroInteractions(nostrClient),
+        );
+      }
+
+      blocTest<BadgesCubit, BadgesState>(
+        'still reports a genuine repository StateError',
+        setUp: () {
+          when(repository.loadDashboard).thenThrow(StateError('invariant'));
+        },
+        build: () => BadgesCubit(repository: repository),
+        act: (cubit) => cubit.refresh(),
+        expect: () => const [BadgesState(status: BadgesStatus.error)],
+        errors: () => [
+          isA<StateError>().having(
+            (error) => asReportableError(error, context: 'BadgesCubit'),
+            'reportable',
+            isNotNull,
+          ),
+        ],
+      );
+    });
+
     group('account erased while the dashboard loads', () {
       late Completer<List<Event>> awards;
       late List<Future<void> Function()> drains;

@@ -264,6 +264,26 @@ void main() {
         expect(profile.createdAt.isUtc, isTrue);
       });
 
+      for (final content in ['[]', 'null']) {
+        test('keeps the tags when the JSON content is $content', () {
+          final event = Event(
+            testPubkey,
+            EventKind.metadata,
+            [
+              ['i', 'github:octocat', 'abc123'],
+            ],
+            content,
+            createdAt: 1704067200,
+          )..id = testEventId;
+
+          final profile = UserProfile.fromNostrEvent(event);
+
+          expect(profile.eventId, equals(testEventId));
+          expect(profile.rawData, isEmpty);
+          expect(profile.rawTags, equals(event.tags));
+        });
+      }
+
       test('preserves rawData', () {
         final event = Event(
           testPubkey,
@@ -467,6 +487,22 @@ void main() {
           profile.createdAt.isAfter(after),
           isFalse,
           reason: 'synthetic timestamp should be <= after',
+        );
+      });
+    });
+
+    group('withoutMetadata', () {
+      test('has the generated name', () {
+        expect(
+          UserProfile.withoutMetadata(testPubkey).bestDisplayName,
+          equals('Integral Cicada 66'),
+        );
+      });
+
+      test('has no authoritative timestamp', () {
+        expect(
+          UserProfile.withoutMetadata(testPubkey).hasAuthoritativeTimestamp,
+          isFalse,
         );
       });
     });
@@ -1382,6 +1418,31 @@ void main() {
         );
 
         expect(profile.divineUsername, equals('charlie'));
+      });
+
+      test('recognizes a subdomain written with capitals, lowercased', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: '_@QuinzelTV.divine.video',
+        );
+
+        expect(profile.divineUsername, equals('quinzeltv'));
+        expect(profile.shortDisplayNip05, equals('@quinzeltv'));
+      });
+
+      test('recognizes a legacy identifier written with capitals', () {
+        final profile = UserProfile(
+          pubkey: testPubkey,
+          rawData: const {},
+          createdAt: testCreatedAt,
+          eventId: testEventId,
+          nip05: 'Dave@Divine.Video',
+        );
+
+        expect(profile.divineUsername, equals('dave'));
       });
 
       test('returns null for non-divine NIP-05', () {

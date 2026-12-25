@@ -103,6 +103,51 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isTrue);
     });
 
+    testWidgets('holds still while scrolled out of view', (tester) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SizedBox(
+            height: 400,
+            // Not a ListView: it would unmount the halo once it scrolled
+            // away, and this test is about a halo that stays mounted.
+            child: SingleChildScrollView(
+              controller: scroll,
+              child: const Column(
+                children: [
+                  SupporterHaloWings(
+                    avatarSize: 144,
+                    avatar: SizedBox.square(dimension: 144),
+                  ),
+                  SizedBox(height: 2000),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      await tester.pump();
+
+      scroll.jumpTo(1000);
+      await tester.pump();
+      await tester.pump();
+      await tester.binding.delayed(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+
+      scroll.jumpTo(0);
+      await tester.pump();
+      await tester.pump();
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
     testWidgets('holds still while tickers are muted', (tester) async {
       await tester.pumpWidget(buildHalo(tickersEnabled: false));
       await tester.pump();

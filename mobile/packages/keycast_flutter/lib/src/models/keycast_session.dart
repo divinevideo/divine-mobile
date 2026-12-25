@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:keycast_flutter/src/oauth/token_response.dart';
+import 'package:keycast_flutter/src/storage/secure_storage.dart';
 
 const _storageKey = 'keycast_session';
 
@@ -109,28 +110,34 @@ class KeycastSession {
     };
   }
 
-  Future<void> save([FlutterSecureStorage? storage]) async {
-    final secureStorage = storage ?? const FlutterSecureStorage();
-    await secureStorage.write(key: _storageKey, value: jsonEncode(toJson()));
-  }
+  Future<void> save([FlutterSecureStorage? storage]) =>
+      SecureKeycastStorage.withCredentialTransaction(() async {
+        final secureStorage = storage ?? const FlutterSecureStorage();
+        await secureStorage.write(
+          key: _storageKey,
+          value: jsonEncode(toJson()),
+        );
+      });
 
-  static Future<KeycastSession?> load([FlutterSecureStorage? storage]) async {
-    final secureStorage = storage ?? const FlutterSecureStorage();
-    final jsonString = await secureStorage.read(key: _storageKey);
-    if (jsonString == null) {
-      return null;
-    }
-    try {
-      final json = jsonDecode(jsonString) as Map<String, dynamic>;
-      return KeycastSession.fromJson(json);
-    } catch (_) {
-      return null;
-    }
-  }
+  static Future<KeycastSession?> load([FlutterSecureStorage? storage]) =>
+      SecureKeycastStorage.withCredentialTransaction(() async {
+        final secureStorage = storage ?? const FlutterSecureStorage();
+        final jsonString = await secureStorage.read(key: _storageKey);
+        if (jsonString == null) {
+          return null;
+        }
+        try {
+          final json = jsonDecode(jsonString) as Map<String, dynamic>;
+          return KeycastSession.fromJson(json);
+        } catch (_) {
+          return null;
+        }
+      });
 
   /// Clear session from storage (keeps authorization_handle)
-  static Future<void> clear([FlutterSecureStorage? storage]) async {
-    final secureStorage = storage ?? const FlutterSecureStorage();
-    await secureStorage.delete(key: _storageKey);
-  }
+  static Future<void> clear([FlutterSecureStorage? storage]) =>
+      SecureKeycastStorage.withCredentialTransaction(() async {
+        final secureStorage = storage ?? const FlutterSecureStorage();
+        await secureStorage.delete(key: _storageKey);
+      });
 }

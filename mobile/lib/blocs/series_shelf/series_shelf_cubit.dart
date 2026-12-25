@@ -15,9 +15,9 @@ part 'series_shelf_state.dart';
 
 /// Loads the public series a creator made for the shelf on their profile.
 ///
-/// The series show as soon as they are read, each with its episode count and
-/// cover image. Their episodes are read next, to find how far the viewer got
-/// in each series and a cover for a series that has none.
+/// The series show as soon as they are read, each with its episode count.
+/// Their episodes are read next to unlock the cover and find how far the
+/// viewer got in each series.
 class SeriesShelfCubit extends Cubit<SeriesShelfState>
     with CloseGuardedEmit<SeriesShelfState> {
   /// Creates a [SeriesShelfCubit] for the creator with [creatorPubkey].
@@ -98,18 +98,21 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
     List<VideoEvent> episodes,
   ) {
     int? furthestWatched;
-    VideoEvent? firstEpisode;
+    final cover = list.coverEpisode;
+    VideoEvent? first;
+    VideoEvent? chosen;
     for (final (index, address) in list.seriesEpisodes.indexed) {
       final position = ListVideoOrder.indexOfReference(address, episodes);
       if (position < 0) continue;
       final video = episodes[position];
-      if (index == 0) firstEpisode = video;
+      if (index == 0) first = video;
+      if (address == cover) chosen = video;
       if (_lastSeenAt(video.id) != null) furthestWatched = index + 1;
     }
     return SeriesShelfSeries(
       list: list,
       furthestWatchedEpisode: furthestWatched,
-      firstEpisode: firstEpisode,
+      coverEpisode: chosen ?? first,
     );
   }
 }

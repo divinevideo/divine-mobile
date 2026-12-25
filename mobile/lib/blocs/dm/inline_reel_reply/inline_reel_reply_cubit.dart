@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/dm/inline_reel_reply/reportable_sites.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'inline_reel_reply_state.dart';
@@ -23,12 +24,15 @@ class InlineReelReplyCubit extends Cubit<InlineReelReplyState> {
   InlineReelReplyCubit({
     required DmRepository dmRepository,
     required DmReplyContext replyContext,
+    void Function()? onMessageSent,
   }) : _dmRepository = dmRepository,
+       _onMessageSent = onMessageSent,
        _replyContext = replyContext,
        super(const InlineReelReplyState());
 
   final DmRepository _dmRepository;
   final DmReplyContext _replyContext;
+  final void Function()? _onMessageSent;
 
   /// Send [content] as a reply threaded under the shared reel.
   ///
@@ -102,6 +106,14 @@ class InlineReelReplyCubit extends Cubit<InlineReelReplyState> {
         ok = result.success || result.retryablePending;
         tooLong = result.tooLong;
         parked = [?result.queuedRumorId];
+      }
+      if (_onMessageSent case final onMessageSent? when ok && !tooLong) {
+        runDetached(
+          Future<void>.sync(onMessageSent),
+          'report an accepted inline reply',
+          logName: 'InlineReelReplyCubit',
+          category: LogCategory.system,
+        );
       }
       if (!isClosed) {
         emit(

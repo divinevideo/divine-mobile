@@ -1,6 +1,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -105,7 +106,11 @@ class _VideoLoadingPlaceholderState extends State<VideoLoadingPlaceholder> {
               url: widget.thumbnailUrl!,
               videoId: widget.videoId,
               fit: boxFit,
-              alignment: Alignment.center,
+              // Where the player will draw the video, so the poster does not
+              // jump on its first frame.
+              alignment: boxFit == .contain
+                  ? FeedLetterboxAlignment.of(context)
+                  : Alignment.center,
               fadeInDuration: Duration.zero,
               fadeOutDuration: Duration.zero,
               placeholder: (context, url) {

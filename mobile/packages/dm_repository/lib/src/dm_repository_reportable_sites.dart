@@ -67,6 +67,13 @@ abstract class DmRepositoryReportableSites {
   static const String clearUnconfirmedRecipientWrap =
       'clearUnconfirmedRecipientWrap';
 
+  /// `_rememberOwnCopy`: keeping the own copy no relay accepted, or forgetting
+  /// one a relay refused for good, threw (#11524). Reported as a [StateError]
+  /// naming the error's type alone: a database error quotes the gift wrap it
+  /// was writing. The attempt's result stands; a lost keep means the next
+  /// attempt builds a new copy instead of sending that one again.
+  static const String keepUnconfirmedOwnCopy = 'keepUnconfirmedOwnCopy';
+
   /// `_chargeFailedReplay`: bumping the retry count for a failed
   /// `recoverFullSend` / `recoverSelfWrap` attempt threw. The caller already
   /// has the failure result; a missed bump only means one extra retry.
@@ -84,9 +91,10 @@ abstract class DmRepositoryReportableSites {
   static const String backgroundDeliveryUnexpectedThrow =
       'backgroundDelivery.unexpectedThrow';
 
-  /// `_publishPreparedGroup`: one member's attempt threw outside its result.
-  /// The message service returns its own failures, so this is a defect. The
-  /// member is recorded as failed and the rest of the batch still sends.
+  /// `_publishPreparedGroup` and `sendGroupFileMessage`: one member's attempt
+  /// threw outside its result. The message service returns its own failures,
+  /// so this is a defect. The member is recorded as failed and the rest of
+  /// the batch still sends.
   static const String groupMemberAttemptUnexpectedThrow =
       'groupMemberAttempt.unexpectedThrow';
 

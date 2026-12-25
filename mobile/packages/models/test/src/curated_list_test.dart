@@ -264,6 +264,21 @@ void main() {
         expect(copied.createdAt, equals(list.createdAt));
       });
 
+      test('clears imageUrl and thumbnailEventId only when asked', () {
+        final list = createSubject(
+          imageUrl: 'https://a.b/c.jpg',
+        ).copyWith(thumbnailEventId: 'thumb');
+
+        expect(list.copyWith(name: 'Renamed').imageUrl, 'https://a.b/c.jpg');
+        expect(list.copyWith(name: 'Renamed').thumbnailEventId, 'thumb');
+        final cleared = list.copyWith(
+          clearImageUrl: true,
+          clearThumbnailEventId: true,
+        );
+        expect(cleared.imageUrl, isNull);
+        expect(cleared.thumbnailEventId, isNull);
+      });
+
       test('keeps nostrEventId when it is not passed', () {
         final list = createSubject(nostrEventId: 'event-123');
         expect(
@@ -291,6 +306,22 @@ void main() {
         final copied = list.copyWith(pendingRepublish: true);
         expect(copied.pendingRepublish, isTrue);
         expect(copied.name, equals(list.name));
+      });
+
+      test('drops preview videos when the previews they came from change', () {
+        final video = VideoEvent(
+          id: 'a' * 64,
+          pubkey: 'd' * 64,
+          createdAt: 1750000000,
+          content: '',
+          timestamp: now,
+        );
+        final list = createSubject().copyWith(thumbnailVideos: [video]);
+
+        expect(list, isNot(createSubject()));
+        expect(list.copyWith(name: 'Renamed').thumbnailVideos, [video]);
+        expect(list.copyWith(thumbnailUrls: const []).thumbnailVideos, isEmpty);
+        expect(list.copyWith(videoEventIds: const []).thumbnailVideos, isEmpty);
       });
     });
 
@@ -507,6 +538,271 @@ void main() {
           ).episodeNumberOf(first),
           isNull,
         );
+      });
+    });
+
+    group('coverEpisode', () {
+      final author = 'a' * 64;
+      final first = '34236:$author:first';
+      final second = '34236:$author:second';
+
+      CuratedList series({
+        String? chosen,
+        List<String>? episodes,
+        List<List<String>> tags = const [
+          ['series', 'true'],
+        ],
+      }) => createSubject(
+        pubkey: author,
+        videoEventIds: episodes ?? [first, second],
+        thumbnailEventId: chosen,
+      ).copyWith(preservedTags: tags);
+
+      test('is the first episode until the creator chooses one', () {
+        expect(series().hasChosenCover, isFalse);
+        expect(series().coverEpisode, equals(first));
+      });
+
+      test('is the chosen episode, wherever it moves in the series', () {
+        final list = series(chosen: second);
+
+        expect(list.hasChosenCover, isTrue);
+        expect(list.coverEpisode, equals(second));
+        expect(
+          series(chosen: second, episodes: [second, first]).coverEpisode,
+          equals(second),
+        );
+      });
+
+      test('goes back to the first one when the chosen one leaves', () {
+        final list = series(chosen: second, episodes: [first]);
+
+        expect(list.hasChosenCover, isTrue);
+        expect(list.coverEpisode, equals(first));
+      });
+
+      test('ignores a thumbnail that names no episode by the author', () {
+        expect(series(chosen: 'b' * 64).hasChosenCover, isFalse);
+        expect(
+          series(chosen: '34236:${'d' * 64}:other').hasChosenCover,
+          isFalse,
+        );
+        expect(
+          series(chosen: second, tags: const []).hasChosenCover,
+          isFalse,
+        );
+      });
+
+      test('is null without episodes', () {
+        expect(series(episodes: const []).coverEpisode, isNull);
+      });
+
+      group('withoutLapsedCover', () {
+        const image = 'https://media.example/second.jpg';
+
+        test('keeps a public series cover it still holds', () {
+          final list = series(chosen: second).copyWith(imageUrl: image);
+
+          expect(list.withoutLapsedCover(), same(list));
+        });
+
+        test('drops the cover of a private series', () {
+          final list = series(
+            chosen: second,
+          ).copyWith(imageUrl: image, isPublic: false);
+
+          final dropped = list.withoutLapsedCover();
+
+          expect(dropped.thumbnailEventId, isNull);
+          expect(dropped.imageUrl, isNull);
+          expect(dropped.videoEventIds, equals(list.videoEventIds));
+        });
+
+        test('drops a cover whose episode left the series', () {
+          final list = series(
+            chosen: second,
+            episodes: [first],
+          ).copyWith(imageUrl: image);
+
+          final dropped = list.withoutLapsedCover();
+
+          expect(dropped.thumbnailEventId, isNull);
+          expect(dropped.imageUrl, isNull);
+        });
+
+        test('keeps the image and thumbnail of a list with no chosen '
+            'cover', () {
+          final list = series(
+            chosen: 'b' * 64,
+            tags: const [],
+          ).copyWith(imageUrl: image, isPublic: false);
+
+          expect(list.withoutLapsedCover(), same(list));
+        });
+      });
+    });
+
+    group('generated description', () {
+      test('keeps a private description in an older cache row', () {
+        const own = 'Curated video list: Road trip';
+        final json = createSubject(isPublic: false).toJson()
+          ..['description'] = own;
+        expect(CuratedList.fromJson(json).description, own);
+      });
+
+      test('an unpublished list keeps text from an older app', () {
+        const own = 'Curated video list: short films';
+        final row = createSubject().toJson()..['description'] = own;
+        expect(CuratedList.fromJson(row).description, own);
+      });
+
+      test('drops public filler when it carries an older name', () {
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = 'Curated video list: Old name';
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps private and explicitly edited legacy draft text', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        for (final baseline in [
+          {...row, 'isPublic': false},
+          {...row, 'description': 'Original'},
+          {...row, 'explicitDescription': true},
+        ]) {
+          final restored = CuratedList.fromJson({
+            ...row,
+            'pendingRepublish': true,
+            'localEditDraft': {
+              'version': 1,
+              'baseline': baseline,
+              'desired': row,
+            },
+          });
+          expect(restored.description, text);
+          expect(restored.unresolvedDescription, isNull);
+          expect(restored.localEditDraft!.desired.description, text);
+        }
+      });
+
+      test('keeps unchanged legacy draft text unresolved across restarts', () {
+        const text = 'Curated video list: Old name';
+        final baseline = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final desired = {...baseline, 'name': 'New name'};
+        final restored = CuratedList.fromJson({
+          ...desired,
+          'pendingRepublish': true,
+          'localEditDraft': {
+            'version': 1,
+            'baseline': baseline,
+            'desired': desired,
+          },
+        });
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        final reloaded = CuratedList.fromJson(restored.toJson());
+        expect(reloaded, restored);
+        expect(reloaded.localEditDraft!.baseline.unresolvedDescription, text);
+        expect(reloaded.localEditDraft!.desired.unresolvedDescription, text);
+      });
+
+      test('a pending rename without draft snapshots cannot prove intent', () {
+        const text = 'Curated video list: Old name';
+        final row = createSubject(
+          pendingRepublish: true,
+          nostrEventId: 'a' * 64,
+        ).toJson()..['description'] = text;
+        final restored = CuratedList.fromJson(row);
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        expect(restored.toJson(), isNot(contains('explicitDescription')));
+        expect(CuratedList.fromJson(restored.toJson()), restored);
+
+        for (final known in [
+          {...row, 'explicitDescription': true},
+          {...row, 'isPublic': false},
+          {...row, 'nostrEventId': null},
+        ]) {
+          final list = CuratedList.fromJson(known);
+          expect(list.description, text);
+          expect(list.unresolvedDescription, isNull);
+        }
+      });
+
+      test('preserves ambiguous text only until an explicit edit', () {
+        const text = 'Curated video list: Old name';
+        final oldRow = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = text;
+        final cached = CuratedList.fromJson(oldRow);
+        final renamed = cached.copyWith(name: 'New name');
+        final restored = CuratedList.fromJson(renamed.toJson());
+        expect(restored.description, isNull);
+        expect(restored.unresolvedDescription, text);
+        for (final edit in [
+          restored.copyWith(clearDescription: true),
+          restored.copyWith(description: text),
+        ]) {
+          final reloaded = CuratedList.fromJson({
+            ...renamed.toJson(),
+            ...edit.toJson(),
+          });
+          expect(reloaded.unresolvedDescription, isNull);
+          expect(reloaded.description, edit.description);
+        }
+      });
+
+      test('keeps an explicit edit matching the old placeholder', () {
+        const own = 'Curated video list: Test List';
+        final list = createSubject(
+          description: null,
+        ).copyWith(description: own);
+        expect(list.description, own);
+        expect(CuratedList.fromJson(list.toJson()).description, own);
+      });
+
+      test('drops the filler a cached list was saved with', () {
+        final json = createSubject(nostrEventId: 'a' * 64).toJson()
+          ..['description'] = 'Curated video list: Test List';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('keeps a multi-line description that starts like the filler', () {
+        const own = 'Curated video list: road trips\nShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
+      test('keeps a CR-delimited description that starts like the filler', () {
+        const own = 'Curated video list: road trips\rShot on the coast';
+
+        expect(createSubject(description: own).description, equals(own));
+      });
+
+      test('keeps a description written by the owner', () {
+        expect(
+          createSubject(description: 'Best of 2025').description,
+          equals('Best of 2025'),
+        );
+      });
+    });
+
+    group('empty description', () {
+      test('reads as no description from a cached list', () {
+        final json = createSubject().toJson()..['description'] = '';
+
+        expect(CuratedList.fromJson(json).description, isNull);
+      });
+
+      test('reads as no description when a copy sets it', () {
+        final list = createSubject(
+          description: 'Best of 2025',
+        ).copyWith(description: '');
+
+        expect(list.description, isNull);
       });
     });
 

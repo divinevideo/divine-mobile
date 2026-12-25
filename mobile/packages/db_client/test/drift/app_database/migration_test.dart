@@ -74,6 +74,13 @@ void main() {
     }
   }
 
+  Future<List<QueryRow>> draftLibraryIndexes(AppDatabase db) => db
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'index' "
+        "AND name = 'idx_draft_library'",
+      )
+      .get();
+
   setUpAll(() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
@@ -457,6 +464,63 @@ void main() {
       expect(row.environment, 'staging');
     });
 
+    test('v43 queued DMs gain an empty kept own copy, keeping every field '
+        'they had (#11524)', () async {
+      final schema = await verifier.schemaAt(43);
+      final rumorId = 'a' * 64;
+      final owner = 'b' * 64;
+      const recipientWrap = '{"id":"recipient-wrap","kind":1059}';
+      schema.rawDatabase.execute(
+        'INSERT INTO outgoing_dms (id, conversation_id, recipient_pubkey, '
+        'content, created_at, rumor_event_json, recipient_wrap_status, '
+        'self_wrap_status, retry_count, queued_at, owner_pubkey, environment, '
+        'unconfirmed_recipient_wrap_json, is_video_share) '
+        'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [
+          rumorId,
+          'c' * 64,
+          'd' * 64,
+          'queued before the upgrade',
+          1700000000,
+          '{"id":"$rumorId","kind":14}',
+          'sent',
+          'failed',
+          1,
+          1700000000,
+          owner,
+          'staging',
+          recipientWrap,
+          1,
+        ],
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 44);
+
+      final row = await db.outgoingDmsDao.getById(rumorId);
+      expect(row, isNotNull);
+      expect(row!.unconfirmedSelfWrapJson, isNull);
+      expect(row.unconfirmedRecipientWrapJson, recipientWrap);
+      expect(row.selfWrapStatus, OutgoingWrapStatus.failed);
+      expect(row.recipientWrapStatus, OutgoingWrapStatus.sent);
+      expect(row.isVideoShare, isTrue);
+      expect(row.retryCount, 1);
+      expect(row.content, 'queued before the upgrade');
+      expect(
+        await db.outgoingDmsDao.recordUnconfirmedSelfWrap(
+          id: rumorId,
+          wrapJson: '{"id":"own-copy","kind":1059}',
+        ),
+        isTrue,
+        reason: 'the upgraded row can keep the own copy it still owes',
+      );
+      expect(
+        (await db.outgoingDmsDao.getById(rumorId))!.unconfirmedSelfWrapJson,
+        '{"id":"own-copy","kind":1059}',
+      );
+    });
+
     test('v38 gift wrap ledger rows keep their dedup evidence and gain no '
         'verified alias', () async {
       final schema = await verifier.schemaAt(38);
@@ -540,8 +604,195 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 42', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 42);
+    test('current schema version is 46', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 46);
+    });
+
+    test('v46 indexes the drafts list, past an unreadable draft', () async {
+      final schema = await verifier.schemaAt(45);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      for (final (id, data) in [
+        ('readable', '{"finalRenderVersion":2}'),
+        ('unreadable', '{not json'),
+      ]) {
+        schema.rawDatabase.execute(
+          'INSERT INTO drafts (id, created_at, last_modified, data) '
+          'VALUES (?, 1, 1, ?)',
+          [id, data],
+        );
+      }
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 46);
+
+      expect(await draftLibraryIndexes(db), hasLength(1));
+      final summary = (await db.draftsDao.getDraftSummaries()).single;
+      expect(summary.id, 'readable');
+      expect(summary.finalRenderVersion, 2);
+      expect(await db.draftsDao.getDraftInventory(), hasLength(2));
+    });
+
+    test('a new and a repaired database index the drafts list', () async {
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      expect(await draftLibraryIndexes(fresh), hasLength(1));
+
+      final schema = await verifier.schemaAt(46);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE drafts');
+      final repaired = AppDatabase(schema.newConnection());
+      addTearDown(repaired.close);
+      expect(await draftLibraryIndexes(repaired), hasLength(1));
+    });
+
+    test('v45 adds profile_visits and keeps the watch history', () async {
+      final schema = await verifier.schemaAt(44);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO seen_videos (video_id, first_seen_at, last_seen_at) '
+        "VALUES ('kept-across-v45', 1, 4102444800000)",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 45);
+
+      expect(await db.seenVideosDao.getAllSeenIds(), {'kept-across-v45'});
+      final visitedAt = DateTime(2026, 12, 16);
+      await db.profileVisitsDao.recordVisit(
+        ownerPubkey: 'a',
+        profilePubkey: 'b',
+        visitedAt: visitedAt,
+      );
+      expect(
+        await db.profileVisitsDao.lastVisit(
+          ownerPubkey: 'a',
+          profilePubkey: 'b',
+        ),
+        visitedAt,
+      );
+    });
+
+    test('v43 adds saved_effect_styles with its owner index and keeps the '
+        'other saved styles', () async {
+      final schema = await verifier.schemaAt(42);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO saved_title_styles (id, name, style, order_index, '
+        "created_at, owner_pubkey) VALUES ('kept-across-v43', 'Intro', '{}', "
+        "0, 1700000000, 'a')",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 43);
+
+      final titles = await db.savedTitleStylesDao.getStyles();
+      expect([for (final row in titles) row.id], ['kept-across-v43']);
+      await db.savedEffectStylesDao.upsertStyle(
+        id: 'e1',
+        name: 'Series look',
+        style: '{}',
+        createdAt: DateTime.utc(2026, 12),
+        ownerPubkey: 'a',
+      );
+      final effects = await db.savedEffectStylesDao.getStyles(
+        ownerPubkey: 'a',
+      );
+      expect([for (final row in effects) row.name], ['Series look']);
+      // The upgrade step creates the owner index by hand; a fresh install
+      // gets it from `createAll`. Both must agree.
+      final indexes = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND tbl_name = 'saved_effect_styles'",
+          )
+          .get();
+      expect(
+        [for (final row in indexes) row.data['name']],
+        contains('idx_saved_effect_style_owner_pubkey'),
+      );
+    });
+
+    test(
+      'v43 keeps the DM tables of a healthy v42 database in place',
+      () async {
+        final schema = await verifier.schemaAt(42);
+        await addNormalizationIndexes(schema.rawDatabase.execute);
+        final before = {
+          for (final row in schema.rawDatabase.select(_dmTableRootPages))
+            row['name'] as String: row['rootpage'] as int,
+        };
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await verifier.migrateAndValidate(db, 43);
+
+        final after = {
+          for (final row in await db.customSelect(_dmTableRootPages).get())
+            row.read<String>('name'): row.read<int>('rootpage'),
+        };
+        expect(after, equals(before));
+      },
+    );
+
+    // A v42 database repaired itself on every open, which an upgrade skips;
+    // the v43 step must still bring back a push-ticket table it lost.
+    test('v43 restores a push-ticket table a v42 database lost', () async {
+      final schema = await verifier.schemaAt(42);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE dm_push_ticket_revocations');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 43);
+
+      final tables = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'dm_push_ticket_revocations'",
+          )
+          .get();
+      expect(tables, hasLength(1));
+    });
+
+    // A v43 database repaired itself on every open too, and its first v44
+    // open is an upgrade, which skips that (#11524).
+    test('v44 restores a push-ticket table a v43 database lost', () async {
+      final schema = await verifier.schemaAt(43);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE dm_push_ticket_revocations');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 44);
+
+      final tables = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'dm_push_ticket_revocations'",
+          )
+          .get();
+      expect(tables, hasLength(1));
+    });
+
+    // The repair rebuilds outgoing_dms from its own SQL, so this checks the
+    // table works rather than its DDL text, as the v41 cases below do.
+    test('v44 restores the outgoing_dms table a v43 database lost', () async {
+      final schema = await verifier.schemaAt(43);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE outgoing_dms');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      final columns = await db
+          .customSelect("SELECT name FROM pragma_table_info('outgoing_dms')")
+          .map((row) => row.read<String>('name'))
+          .get();
+
+      expect(columns, contains('unconfirmed_self_wrap_json'));
+      expect(await db.outgoingDmsDao.getById('none'), isNull);
     });
 
     test('v42 backfills push tickets from the tags of stored 1:1 '

@@ -150,18 +150,10 @@ class AppShellRouteData extends StatefulShellRouteData {
       // Explains an age-review closure as soon as a closed account opens
       // the app, instead of waiting for a rejected post.
       child: AgeReviewClosureLaunchNotice(
-        // Provided above AppShell so both consumers can reach the same
-        // instance: VineBottomNav (inside AppShell) signals a home-tab or
-        // profile-tab retap; the home branch refreshes its feed and the
-        // profile branch retries a failed load.
-        child: BlocProvider<HomeFeedRetapCubit>(
-          create: (_) => HomeFeedRetapCubit(),
-          child: BlocProvider<ProfileTabRetapCubit>(
-            create: (_) => ProfileTabRetapCubit(),
-            child: AppShell(
-              currentIndex: navigationShell.currentIndex,
-              child: navigationShell,
-            ),
+        child: ShellRetapScope(
+          child: AppShell(
+            currentIndex: navigationShell.currentIndex,
+            child: navigationShell,
           ),
         ),
       ),
@@ -291,18 +283,20 @@ class ExploreTabRouteData extends GoRouteData with $ExploreTabRouteData {
   );
 }
 
-/// The explore feed at a video index.
+/// The legacy explore feed-mode address (`/explore/:index`).
 ///
-/// The screen reads the index from its branch's route context ([branchPage]),
-/// not from [index].
+/// Explore tabs push `/pooled-video-feed` with per-tab `ViewSource`s instead
+/// of rendering an in-branch feed, so bookmarks and legacy links to
+/// `/explore/:index` land on the Explore grid.
 class ExploreFeedRouteData extends GoRouteData with $ExploreFeedRouteData {
   const ExploreFeedRouteData({required this.index});
 
   final String index;
 
+  /// Always redirects, so [buildPage] is never reached.
   @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      branchPage(state, const ExploreScreen());
+  String redirect(BuildContext context, GoRouterState state) =>
+      ExploreScreen.path;
 }
 
 /// Notifications, in the inbox tab. The page does not read [index].
@@ -418,12 +412,10 @@ class ProfileFeedRouteData extends GoRouteData with $ProfileFeedRouteData {
 ///
 /// Scoping caveat: only a *direct* `ref.watch(pageContextProvider)` from a
 /// widget in this subtree observes the branch-local override. A root-level
-/// provider that derives from [pageContextProvider] (e.g.
-/// [activeVideoIdProvider]) is instantiated in the root container
-/// and therefore always reads the *global* route — by design, since playback
-/// gating must follow the genuinely-active tab. Any new provider that reads
-/// [pageContextProvider] inherits this global behaviour even when consumed
-/// inside a branch; reach for the scoped value only via a direct widget read.
+/// provider that derives from [pageContextProvider] is instantiated in the
+/// root container and therefore always reads the *global* route, even when
+/// consumed inside a branch; reach for the scoped value only via a direct
+/// widget read.
 @visibleForTesting
 Page<void> branchPage(GoRouterState state, Widget child) {
   return NoTransitionPage<void>(
@@ -443,11 +435,10 @@ Page<void> branchPage(GoRouterState state, Widget child) {
     // branch ever rendered: the shell's app bar follows the live route while
     // the branch body stays on the previous account.
     //
-    // Not the whole path, because two feeds rewrite their own URL on every
-    // swipe (`ExploreFeedContent` and `ProfileVideoFeedView` both call
-    // `context.go` from `onPageChanged`); a path key would dispose their
-    // players and scroll position mid-swipe. `subjectKey` excludes the video
-    // index for exactly that reason.
+    // Not the whole path, because `ProfileVideoFeedView` rewrites its own URL
+    // on every swipe (calling `context.go` from `onPageChanged`); a path key
+    // would dispose its players and scroll position mid-swipe. `subjectKey`
+    // excludes the video index for exactly that reason.
     //
     // Neither key weakens the freeze this scope exists for: an inactive
     // branch is not rebuilt at all, so its key cannot change and it goes on
@@ -462,4 +453,39 @@ Page<void> branchPage(GoRouterState state, Widget child) {
       child: child,
     ),
   );
+}
+
+/// Provides the cubits a re-tapped tab signals through, above [AppShell] so
+/// both consumers reach the same instance: `VineBottomNav` (inside
+/// [AppShell]) signals a home-tab or profile-tab retap; the home branch
+/// refreshes its feed and the profile branch retries a failed load.
+///
+/// Reuses the instances the desktop frame provides above the navigator, so
+/// the desktop rail, which is drawn outside this route, signals through them
+/// too. Without a frame above, as in a test of this route, it creates its own.
+class ShellRetapScope extends StatelessWidget {
+  const ShellRetapScope({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final homeRetap = context.read<HomeFeedRetapCubit?>();
+    final profileRetap = context.read<ProfileTabRetapCubit?>();
+    return MultiBlocProvider(
+      providers: [
+        if (homeRetap != null)
+          BlocProvider<HomeFeedRetapCubit>.value(value: homeRetap)
+        else
+          BlocProvider<HomeFeedRetapCubit>(create: (_) => HomeFeedRetapCubit()),
+        if (profileRetap != null)
+          BlocProvider<ProfileTabRetapCubit>.value(value: profileRetap)
+        else
+          BlocProvider<ProfileTabRetapCubit>(
+            create: (_) => ProfileTabRetapCubit(),
+          ),
+      ],
+      child: child,
+    );
+  }
 }

@@ -1608,28 +1608,24 @@ void main() {
       );
 
       blocTest<ProfileRepostedVideosBloc, ProfileRepostedVideosState>(
-        'loads videos for other user when reposts are found',
+        'resolves public reposts through the REST-first list lookup',
         setUp: () {
           final addressableId1 = createAddressableId(otherUserPubkey, 'd1');
           final video1 = createTestVideo(
-            id: 'e1',
+            id: '1' * 64,
             pubkey: otherUserPubkey,
             vineId: 'd1',
           );
 
           when(() => mockRepostsRepository.fetchUserReposts(otherUserPubkey))
-              .thenAnswer((_) async => [addressableId1]);
+              .thenAnswer((_) async => [addressableId1, '2' * 64]);
 
           when(
-            () => mockVideosRepository.getVideosByAddressableIds(
-              any(),
-              cacheResults: any(named: 'cacheResults'),
-            ),
+            () => mockVideosRepository.getVideosForList([addressableId1]),
           ).thenAnswer((_) async => [video1]);
         },
         build: () => createBloc(targetUserPubkey: otherUserPubkey),
         act: (bloc) => bloc.add(const ProfileRepostedVideosSyncRequested()),
-        wait: const Duration(milliseconds: 50),
         expect: () => [
           isA<ProfileRepostedVideosState>()
               .having(
@@ -1644,6 +1640,14 @@ void main() {
                 otherUserPubkey,
               ),
         ],
+        verify: (_) {
+          verifyNever(
+            () => mockVideosRepository.getVideosByAddressableIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+            ),
+          );
+        },
       );
     });
   });

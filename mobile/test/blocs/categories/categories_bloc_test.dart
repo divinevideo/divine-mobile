@@ -1321,6 +1321,116 @@ void main() {
       );
     });
 
+    group(CategoriesContentPreferencesChanged, () {
+      const category = VideoCategory(name: 'music', videoCount: 100);
+      final hidden = _createDefaultVideoStats('hidden').toVideoEvent();
+      final kept = _createDefaultVideoStats('kept').toVideoEvent();
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'drops loaded videos the new preferences hide even when the refresh '
+        'fails',
+        setUp: () {
+          when(
+            () => mockRepository.applyViewerFilters(any()),
+          ).thenReturn([kept]);
+          when(
+            () => mockRepository.getVideosForCategory(
+              category: 'music',
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).thenThrow(const FunnelcakeException('Network error'));
+        },
+        build: () => CategoriesBloc(
+          categoriesRepository: mockRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        seed: () => CategoriesState(
+          selectedCategory: category,
+          videosStatus: CategoriesVideosStatus.loaded,
+          videos: [hidden, kept],
+        ),
+        act: (bloc) => bloc.add(const CategoriesContentPreferencesChanged()),
+        verify: (bloc) {
+          expect(bloc.state.videos, [kept]);
+          expect(bloc.state.isRefreshingVideos, isFalse);
+        },
+        errors: () => [isA<FunnelcakeException>()],
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'applies updated warnLabels to loaded videos even when the video ids '
+        'do not change and the refresh fails',
+        setUp: () {
+          when(() => mockRepository.applyViewerFilters(any())).thenReturn([
+            kept.copyWith(warnLabels: const ['nudity']),
+          ]);
+          when(
+            () => mockRepository.getVideosForCategory(
+              category: 'music',
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).thenThrow(const FunnelcakeException('Network error'));
+        },
+        build: () => CategoriesBloc(
+          categoriesRepository: mockRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        seed: () => CategoriesState(
+          selectedCategory: category,
+          videosStatus: CategoriesVideosStatus.loaded,
+          videos: [kept],
+        ),
+        act: (bloc) => bloc.add(const CategoriesContentPreferencesChanged()),
+        verify: (bloc) {
+          expect(bloc.state.videos.single.warnLabels, ['nudity']);
+          expect(bloc.state.isRefreshingVideos, isFalse);
+        },
+        errors: () => [isA<FunnelcakeException>()],
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'reloads the category so newly allowed videos can appear',
+        setUp: () {
+          when(
+            () => mockRepository.applyViewerFilters(any()),
+          ).thenReturn([kept]);
+          when(
+            () => mockRepository.getVideosForCategory(
+              category: 'music',
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                CategoryVideosPage(videos: [hidden, kept], hasMore: false),
+          );
+        },
+        build: () => CategoriesBloc(
+          categoriesRepository: mockRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        seed: () => CategoriesState(
+          selectedCategory: category,
+          videosStatus: CategoriesVideosStatus.loaded,
+          videos: [kept],
+        ),
+        act: (bloc) => bloc.add(const CategoriesContentPreferencesChanged()),
+        verify: (bloc) => expect(bloc.state.videos, [hidden, kept]),
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'does nothing while no category is selected',
+        build: () => CategoriesBloc(
+          categoriesRepository: mockRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        act: (bloc) => bloc.add(const CategoriesContentPreferencesChanged()),
+        expect: () => const <CategoriesState>[],
+      );
+    });
+
     group('CategoryDeselected', () {
       blocTest<CategoriesBloc, CategoriesState>(
         'clears selected category, videos, and recommendation cursor',

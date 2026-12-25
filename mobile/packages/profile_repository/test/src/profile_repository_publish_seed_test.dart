@@ -9,6 +9,7 @@ import 'package:db_client/db_client.dart' hide Filter, ProfileStats;
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -19,6 +20,10 @@ import 'package:profile_repository/profile_repository.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements Client {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
 
 typedef _RelayRead = ({List<Event> events, bool timedOut, bool noRelays});
 
@@ -142,6 +147,28 @@ void main() {
               ),
             ).captured.single
             as List<List<String>>;
+
+    /// A repository that asks Funnelcake first, as production does, so a batch
+    /// lookup can record an erasure while a read is pending.
+    ProfileRepository repositoryWithApi(
+      FunnelcakeApiClient api, {
+      VanishedProfilesDao? vanishedProfilesDao,
+    }) => ProfileRepository(
+      nostrClient: client,
+      userProfilesDao: db.userProfilesDao,
+      httpClient: _MockHttpClient(),
+      funnelcakeApiClient: api,
+      vanishedProfilesDao: vanishedProfilesDao ?? db.vanishedProfilesDao,
+    );
+
+    /// Funnelcake's answer for a batch lookup of the account: erased.
+    void stubBatchReportsErased(_MockFunnelcakeApiClient api) {
+      when(() => api.getBulkProfiles(any())).thenAnswer(
+        (_) async => const BulkProfilesResponse(
+          profiles: {pubkey: UserProfileVanished(pubkey: pubkey)},
+        ),
+      );
+    }
 
     void expectNoPublish() => verifyNever(
       () => client.sendProfileAwaitOk(
@@ -457,6 +484,178 @@ void main() {
 
         expect(publishedTags(), equals(relayTags));
       });
+
+      test(
+        'defers when another lookup erases the account while the save waits '
+        'on Funnelcake',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          final restStarted = Completer<void>();
+          final releaseRest = Completer<void>();
+          when(() => api.isAvailable).thenReturn(true);
+          // The save's own answer predates the erasure the batch learns.
+          when(() => api.getUserProfile(pubkey)).thenAnswer((_) async {
+            restStarted.complete();
+            await releaseRest.future;
+            return UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Before',
+              }),
+            );
+          });
+          stubBatchReportsErased(api);
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(api);
+          // Not cached, so the batch below asks Funnelcake; it carries no tags.
+          final local = UserProfile(
+            pubkey: pubkey,
+            rawData: const {'name': 'exampleviner', 'display_name': 'Before'},
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1790000000 * 1000),
+            eventId: relayKind0().id,
+          );
+
+          final save = saving.saveProfileEvent(
+            displayName: 'After',
+            currentProfile: local,
+          );
+          await restStarted.future;
+          expect(await saving.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+          expect(saving.isVanished(pubkey), isTrue);
+          releaseRest.complete();
+
+          await expectLater(
+            save,
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
+        },
+      );
+
+      test(
+        'defers a save of an account already marked erased, as its retry does',
+        () async {
+          // The durable retry of a deferred save runs this same save, so it
+          // must not publish from the tagless local copy either.
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          stubBatchReportsErased(api);
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(api);
+          expect(await saving.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+          expect(saving.isVanished(pubkey), isTrue);
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
+
+      test(
+        "defers when Funnelcake reports the account erased on the save's own "
+        'read',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getUserProfile(pubkey),
+          ).thenAnswer((_) async => const UserProfileVanished(pubkey: pubkey));
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(api);
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expect(saving.isVanished(pubkey), isTrue);
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'defers without asking the relays when recording the erasure fails',
+        () async {
+          // The failed write must not read as a Funnelcake failure, which
+          // would send the save's read to the relays and republish the
+          // profile of an account Funnelcake just reported erased.
+          final api = _MockFunnelcakeApiClient();
+          final vanishedDao = _MockVanishedProfilesDao();
+          when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getUserProfile(pubkey),
+          ).thenAnswer((_) async => const UserProfileVanished(pubkey: pubkey));
+          when(
+            () => vanishedDao.markVanished(any()),
+          ).thenThrow(Exception('database is locked'));
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(
+            api,
+            vanishedProfilesDao: vanishedDao,
+          );
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expect(saving.isVanished(pubkey), isTrue);
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
     });
 
     group('drivePendingSave', () {
@@ -567,6 +766,81 @@ void main() {
         expect(second, isNull);
         expect(relayReads(), equals(1));
       });
+    });
+
+    group('readFreshProfile', () {
+      test('skips relays when the REST read fails after an erasure', () async {
+        final api = _MockFunnelcakeApiClient();
+        final restStarted = Completer<void>();
+        final releaseRest = Completer<void>();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getUserProfile(pubkey)).thenAnswer((_) async {
+          restStarted.complete();
+          await releaseRest.future;
+          throw Exception('REST unavailable');
+        });
+        stubBatchReportsErased(api);
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        final reading = repositoryWithApi(api);
+
+        final pending = reading.readFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+        );
+        await restStarted.future;
+        expect(await reading.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+        expect(reading.isVanished(pubkey), isTrue);
+        releaseRest.complete();
+
+        final read = await pending;
+        expect(read.profile, isNull);
+        expect(read.conclusive, isFalse);
+        verifyNever(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        );
+      });
+
+      test(
+        'stops retrying a raw read as inconclusive once the account is erased',
+        () async {
+          // The remix setting's save seeds from this read, with a retry, and
+          // publishes nothing when it is inconclusive.
+          final api = _MockFunnelcakeApiClient();
+          final relayStarted = Completer<void>();
+          final releaseRelay = Completer<void>();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer((_) async => null);
+          stubBatchReportsErased(api);
+          stubRelayRead(() async {
+            relayStarted.complete();
+            await releaseRelay.future;
+            return (events: <Event>[], timedOut: true, noRelays: false);
+          });
+          final reading = repositoryWithApi(api);
+
+          final pending = reading.readFreshProfile(
+            pubkey: pubkey,
+            requireRawKind0: true,
+            rawKind0RetryDelays: const [Duration.zero],
+          );
+          await relayStarted.future;
+          expect(await reading.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+          expect(reading.isVanished(pubkey), isTrue);
+          releaseRelay.complete();
+          final read = await pending;
+
+          expect(read.profile, isNull);
+          expect(read.conclusive, isFalse);
+          expect(relayReads(), equals(1));
+        },
+      );
     });
   });
 }

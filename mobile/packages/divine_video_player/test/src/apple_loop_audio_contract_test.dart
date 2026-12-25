@@ -169,6 +169,21 @@ void main() {
             'of it to loop them would waste the data.',
       );
     });
+
+    test('downloads a killed run left behind are removed at registration', () {
+      final register = _body(
+        _sourceFile('DivineVideoPlayerPlugin.swift').readAsStringSync(),
+        'public static func register(with registrar:',
+      );
+
+      expect(
+        register,
+        contains('CachingAssetLoader.removeLeftoverDownloads()'),
+        reason:
+            'A feed served from the media cache never creates a loader, so a '
+            'later trigger leaves the files in the temporary directory.',
+      );
+    });
   });
 }
 

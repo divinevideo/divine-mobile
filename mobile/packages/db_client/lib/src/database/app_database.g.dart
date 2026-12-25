@@ -13732,6 +13732,17 @@ class $OutgoingDmsTable extends OutgoingDms
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _unconfirmedSelfWrapJsonMeta =
+      const VerificationMeta('unconfirmedSelfWrapJson');
+  @override
+  late final GeneratedColumn<String> unconfirmedSelfWrapJson =
+      GeneratedColumn<String>(
+        'unconfirmed_self_wrap_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13757,6 +13768,7 @@ class $OutgoingDmsTable extends OutgoingDms
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
+    unconfirmedSelfWrapJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13976,6 +13988,15 @@ class $OutgoingDmsTable extends OutgoingDms
         ),
       );
     }
+    if (data.containsKey('unconfirmed_self_wrap_json')) {
+      context.handle(
+        _unconfirmedSelfWrapJsonMeta,
+        unconfirmedSelfWrapJson.isAcceptableOrUnknown(
+          data['unconfirmed_self_wrap_json']!,
+          _unconfirmedSelfWrapJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -14077,6 +14098,10 @@ class $OutgoingDmsTable extends OutgoingDms
         DriftSqlType.bool,
         data['${effectivePrefix}is_video_share'],
       )!,
+      unconfirmedSelfWrapJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unconfirmed_self_wrap_json'],
+      ),
     );
   }
 
@@ -14217,6 +14242,15 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
   /// replay after restart, rechecks that the share sheet would still offer
   /// the recipient.
   final bool isVideoShare;
+
+  /// The signed self-addressed gift wrap (kind 1059, as JSON) of the latest
+  /// attempt whose own copy no relay accepted (#11524). A relay may still hold
+  /// it, so the next attempt sends this same event again: a relay that has it
+  /// answers `OK` without storing a second copy. Null until an own copy goes
+  /// unaccepted; cleared when a relay refuses it for a reason sending it again
+  /// cannot get past, and ignored once the own copy is sent. Separate from
+  /// [unconfirmedRecipientWrapJson], the recipient's.
+  final String? unconfirmedSelfWrapJson;
   const OutgoingDmRow({
     required this.id,
     required this.conversationId,
@@ -14241,6 +14275,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson,
     required this.skipNip04Fallback,
     required this.isVideoShare,
+    this.unconfirmedSelfWrapJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14290,6 +14325,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     }
     map['skip_nip04_fallback'] = Variable<bool>(skipNip04Fallback);
     map['is_video_share'] = Variable<bool>(isVideoShare);
+    if (!nullToAbsent || unconfirmedSelfWrapJson != null) {
+      map['unconfirmed_self_wrap_json'] = Variable<String>(
+        unconfirmedSelfWrapJson,
+      );
+    }
     return map;
   }
 
@@ -14337,6 +14377,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           : Value(unconfirmedRecipientWrapJson),
       skipNip04Fallback: Value(skipNip04Fallback),
       isVideoShare: Value(isVideoShare),
+      unconfirmedSelfWrapJson: unconfirmedSelfWrapJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unconfirmedSelfWrapJson),
     );
   }
 
@@ -14379,6 +14422,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       ),
       skipNip04Fallback: serializer.fromJson<bool>(json['skipNip04Fallback']),
       isVideoShare: serializer.fromJson<bool>(json['isVideoShare']),
+      unconfirmedSelfWrapJson: serializer.fromJson<String?>(
+        json['unconfirmedSelfWrapJson'],
+      ),
     );
   }
   @override
@@ -14412,6 +14458,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       ),
       'skipNip04Fallback': serializer.toJson<bool>(skipNip04Fallback),
       'isVideoShare': serializer.toJson<bool>(isVideoShare),
+      'unconfirmedSelfWrapJson': serializer.toJson<String?>(
+        unconfirmedSelfWrapJson,
+      ),
     };
   }
 
@@ -14439,6 +14488,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     Value<String?> unconfirmedRecipientWrapJson = const Value.absent(),
     bool? skipNip04Fallback,
     bool? isVideoShare,
+    Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
   }) => OutgoingDmRow(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -14475,6 +14525,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
         : this.unconfirmedRecipientWrapJson,
     skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
     isVideoShare: isVideoShare ?? this.isVideoShare,
+    unconfirmedSelfWrapJson: unconfirmedSelfWrapJson.present
+        ? unconfirmedSelfWrapJson.value
+        : this.unconfirmedSelfWrapJson,
   );
   OutgoingDmRow copyWithCompanion(OutgoingDmsCompanion data) {
     return OutgoingDmRow(
@@ -14537,6 +14590,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       isVideoShare: data.isVideoShare.present
           ? data.isVideoShare.value
           : this.isVideoShare,
+      unconfirmedSelfWrapJson: data.unconfirmedSelfWrapJson.present
+          ? data.unconfirmedSelfWrapJson.value
+          : this.unconfirmedSelfWrapJson,
     );
   }
 
@@ -14567,7 +14623,8 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
             'unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson, ',
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
-          ..write('isVideoShare: $isVideoShare')
+          ..write('isVideoShare: $isVideoShare, ')
+          ..write('unconfirmedSelfWrapJson: $unconfirmedSelfWrapJson')
           ..write(')'))
         .toString();
   }
@@ -14597,6 +14654,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
+    unconfirmedSelfWrapJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -14625,7 +14683,8 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           other.unconfirmedRecipientWrapJson ==
               this.unconfirmedRecipientWrapJson &&
           other.skipNip04Fallback == this.skipNip04Fallback &&
-          other.isVideoShare == this.isVideoShare);
+          other.isVideoShare == this.isVideoShare &&
+          other.unconfirmedSelfWrapJson == this.unconfirmedSelfWrapJson);
 }
 
 class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
@@ -14652,6 +14711,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
   final Value<String?> unconfirmedRecipientWrapJson;
   final Value<bool> skipNip04Fallback;
   final Value<bool> isVideoShare;
+  final Value<String?> unconfirmedSelfWrapJson;
   final Value<int> rowid;
   const OutgoingDmsCompanion({
     this.id = const Value.absent(),
@@ -14677,6 +14737,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
+    this.unconfirmedSelfWrapJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutgoingDmsCompanion.insert({
@@ -14703,6 +14764,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
+    this.unconfirmedSelfWrapJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        conversationId = Value(conversationId),
@@ -14738,6 +14800,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Expression<String>? unconfirmedRecipientWrapJson,
     Expression<bool>? skipNip04Fallback,
     Expression<bool>? isVideoShare,
+    Expression<String>? unconfirmedSelfWrapJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14768,6 +14831,8 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
         'unconfirmed_recipient_wrap_json': unconfirmedRecipientWrapJson,
       if (skipNip04Fallback != null) 'skip_nip04_fallback': skipNip04Fallback,
       if (isVideoShare != null) 'is_video_share': isVideoShare,
+      if (unconfirmedSelfWrapJson != null)
+        'unconfirmed_self_wrap_json': unconfirmedSelfWrapJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14796,6 +14861,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Value<String?>? unconfirmedRecipientWrapJson,
     Value<bool>? skipNip04Fallback,
     Value<bool>? isVideoShare,
+    Value<String?>? unconfirmedSelfWrapJson,
     Value<int>? rowid,
   }) {
     return OutgoingDmsCompanion(
@@ -14824,6 +14890,8 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
           unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
       skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
       isVideoShare: isVideoShare ?? this.isVideoShare,
+      unconfirmedSelfWrapJson:
+          unconfirmedSelfWrapJson ?? this.unconfirmedSelfWrapJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14908,6 +14976,11 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     if (isVideoShare.present) {
       map['is_video_share'] = Variable<bool>(isVideoShare.value);
     }
+    if (unconfirmedSelfWrapJson.present) {
+      map['unconfirmed_self_wrap_json'] = Variable<String>(
+        unconfirmedSelfWrapJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14942,6 +15015,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
           ..write('isVideoShare: $isVideoShare, ')
+          ..write('unconfirmedSelfWrapJson: $unconfirmedSelfWrapJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -22133,6 +22207,431 @@ class SavedTitleStylesCompanion extends UpdateCompanion<SavedTitleStyleRow> {
   }
 }
 
+class $SavedEffectStylesTable extends SavedEffectStyles
+    with TableInfo<$SavedEffectStylesTable, SavedEffectStyleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedEffectStylesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _styleMeta = const VerificationMeta('style');
+  @override
+  late final GeneratedColumn<String> style = GeneratedColumn<String>(
+    'style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    style,
+    orderIndex,
+    createdAt,
+    ownerPubkey,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_effect_styles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedEffectStyleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('style')) {
+      context.handle(
+        _styleMeta,
+        style.isAcceptableOrUnknown(data['style']!, _styleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_styleMeta);
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedEffectStyleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedEffectStyleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      style: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}style'],
+      )!,
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      ),
+    );
+  }
+
+  @override
+  $SavedEffectStylesTable createAlias(String alias) {
+    return $SavedEffectStylesTable(attachedDatabase, alias);
+  }
+}
+
+class SavedEffectStyleRow extends DataClass
+    implements Insertable<SavedEffectStyleRow> {
+  /// Unique style identifier.
+  final String id;
+
+  /// User-entered display name. Not localized — it is the user's own text.
+  final String name;
+
+  /// JSON-serialized `EffectStyle` payload.
+  final String style;
+
+  /// Position of this style in the picker (0-based).
+  final int orderIndex;
+
+  /// When the style was saved.
+  final DateTime createdAt;
+
+  /// Hex public key of the account that owns this style.
+  /// NULL for styles saved before an account was known.
+  final String? ownerPubkey;
+  const SavedEffectStyleRow({
+    required this.id,
+    required this.name,
+    required this.style,
+    required this.orderIndex,
+    required this.createdAt,
+    this.ownerPubkey,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['style'] = Variable<String>(style);
+    map['order_index'] = Variable<int>(orderIndex);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || ownerPubkey != null) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    }
+    return map;
+  }
+
+  SavedEffectStylesCompanion toCompanion(bool nullToAbsent) {
+    return SavedEffectStylesCompanion(
+      id: Value(id),
+      name: Value(name),
+      style: Value(style),
+      orderIndex: Value(orderIndex),
+      createdAt: Value(createdAt),
+      ownerPubkey: ownerPubkey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerPubkey),
+    );
+  }
+
+  factory SavedEffectStyleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedEffectStyleRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      style: serializer.fromJson<String>(json['style']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      ownerPubkey: serializer.fromJson<String?>(json['ownerPubkey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'style': serializer.toJson<String>(style),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'ownerPubkey': serializer.toJson<String?>(ownerPubkey),
+    };
+  }
+
+  SavedEffectStyleRow copyWith({
+    String? id,
+    String? name,
+    String? style,
+    int? orderIndex,
+    DateTime? createdAt,
+    Value<String?> ownerPubkey = const Value.absent(),
+  }) => SavedEffectStyleRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    style: style ?? this.style,
+    orderIndex: orderIndex ?? this.orderIndex,
+    createdAt: createdAt ?? this.createdAt,
+    ownerPubkey: ownerPubkey.present ? ownerPubkey.value : this.ownerPubkey,
+  );
+  SavedEffectStyleRow copyWithCompanion(SavedEffectStylesCompanion data) {
+    return SavedEffectStyleRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      style: data.style.present ? data.style.value : this.style,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStyleRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, style, orderIndex, createdAt, ownerPubkey);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedEffectStyleRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.style == this.style &&
+          other.orderIndex == this.orderIndex &&
+          other.createdAt == this.createdAt &&
+          other.ownerPubkey == this.ownerPubkey);
+}
+
+class SavedEffectStylesCompanion extends UpdateCompanion<SavedEffectStyleRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> style;
+  final Value<int> orderIndex;
+  final Value<DateTime> createdAt;
+  final Value<String?> ownerPubkey;
+  final Value<int> rowid;
+  const SavedEffectStylesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.style = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedEffectStylesCompanion.insert({
+    required String id,
+    required String name,
+    required String style,
+    this.orderIndex = const Value.absent(),
+    required DateTime createdAt,
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       style = Value(style),
+       createdAt = Value(createdAt);
+  static Insertable<SavedEffectStyleRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? style,
+    Expression<int>? orderIndex,
+    Expression<DateTime>? createdAt,
+    Expression<String>? ownerPubkey,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (style != null) 'style': style,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (createdAt != null) 'created_at': createdAt,
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedEffectStylesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? style,
+    Value<int>? orderIndex,
+    Value<DateTime>? createdAt,
+    Value<String?>? ownerPubkey,
+    Value<int>? rowid,
+  }) {
+    return SavedEffectStylesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      style: style ?? this.style,
+      orderIndex: orderIndex ?? this.orderIndex,
+      createdAt: createdAt ?? this.createdAt,
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (style.present) {
+      map['style'] = Variable<String>(style.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStylesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ScheduledPostsTable extends ScheduledPosts
     with TableInfo<$ScheduledPostsTable, ScheduledPostRow> {
   @override
@@ -27395,6 +27894,290 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
   }
 }
 
+class $ProfileVisitsTable extends ProfileVisits
+    with TableInfo<$ProfileVisitsTable, ProfileVisitRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProfileVisitsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profilePubkeyMeta = const VerificationMeta(
+    'profilePubkey',
+  );
+  @override
+  late final GeneratedColumn<String> profilePubkey = GeneratedColumn<String>(
+    'profile_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _visitedAtMeta = const VerificationMeta(
+    'visitedAt',
+  );
+  @override
+  late final GeneratedColumn<int> visitedAt = GeneratedColumn<int>(
+    'visited_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, profilePubkey, visitedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'profile_visits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProfileVisitRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('profile_pubkey')) {
+      context.handle(
+        _profilePubkeyMeta,
+        profilePubkey.isAcceptableOrUnknown(
+          data['profile_pubkey']!,
+          _profilePubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_profilePubkeyMeta);
+    }
+    if (data.containsKey('visited_at')) {
+      context.handle(
+        _visitedAtMeta,
+        visitedAt.isAcceptableOrUnknown(data['visited_at']!, _visitedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_visitedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, profilePubkey};
+  @override
+  ProfileVisitRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProfileVisitRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      profilePubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_pubkey'],
+      )!,
+      visitedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}visited_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ProfileVisitsTable createAlias(String alias) {
+    return $ProfileVisitsTable(attachedDatabase, alias);
+  }
+}
+
+class ProfileVisitRow extends DataClass implements Insertable<ProfileVisitRow> {
+  /// Hex public key of the account that made the visit.
+  final String ownerPubkey;
+
+  /// Hex public key of the person visited.
+  final String profilePubkey;
+
+  /// Unix milliseconds of the latest visit.
+  final int visitedAt;
+  const ProfileVisitRow({
+    required this.ownerPubkey,
+    required this.profilePubkey,
+    required this.visitedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['profile_pubkey'] = Variable<String>(profilePubkey);
+    map['visited_at'] = Variable<int>(visitedAt);
+    return map;
+  }
+
+  ProfileVisitsCompanion toCompanion(bool nullToAbsent) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      profilePubkey: Value(profilePubkey),
+      visitedAt: Value(visitedAt),
+    );
+  }
+
+  factory ProfileVisitRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProfileVisitRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      profilePubkey: serializer.fromJson<String>(json['profilePubkey']),
+      visitedAt: serializer.fromJson<int>(json['visitedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'profilePubkey': serializer.toJson<String>(profilePubkey),
+      'visitedAt': serializer.toJson<int>(visitedAt),
+    };
+  }
+
+  ProfileVisitRow copyWith({
+    String? ownerPubkey,
+    String? profilePubkey,
+    int? visitedAt,
+  }) => ProfileVisitRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    profilePubkey: profilePubkey ?? this.profilePubkey,
+    visitedAt: visitedAt ?? this.visitedAt,
+  );
+  ProfileVisitRow copyWithCompanion(ProfileVisitsCompanion data) {
+    return ProfileVisitRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      profilePubkey: data.profilePubkey.present
+          ? data.profilePubkey.value
+          : this.profilePubkey,
+      visitedAt: data.visitedAt.present ? data.visitedAt.value : this.visitedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, profilePubkey, visitedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProfileVisitRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.profilePubkey == this.profilePubkey &&
+          other.visitedAt == this.visitedAt);
+}
+
+class ProfileVisitsCompanion extends UpdateCompanion<ProfileVisitRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> profilePubkey;
+  final Value<int> visitedAt;
+  final Value<int> rowid;
+  const ProfileVisitsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.profilePubkey = const Value.absent(),
+    this.visitedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProfileVisitsCompanion.insert({
+    required String ownerPubkey,
+    required String profilePubkey,
+    required int visitedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       profilePubkey = Value(profilePubkey),
+       visitedAt = Value(visitedAt);
+  static Insertable<ProfileVisitRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? profilePubkey,
+    Expression<int>? visitedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (profilePubkey != null) 'profile_pubkey': profilePubkey,
+      if (visitedAt != null) 'visited_at': visitedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProfileVisitsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? profilePubkey,
+    Value<int>? visitedAt,
+    Value<int>? rowid,
+  }) {
+    return ProfileVisitsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      profilePubkey: profilePubkey ?? this.profilePubkey,
+      visitedAt: visitedAt ?? this.visitedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (profilePubkey.present) {
+      map['profile_pubkey'] = Variable<String>(profilePubkey.value);
+    }
+    if (visitedAt.present) {
+      map['visited_at'] = Variable<int>(visitedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProfileVisitsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('profilePubkey: $profilePubkey, ')
+          ..write('visitedAt: $visitedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -27452,6 +28235,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SavedTitleStylesTable savedTitleStyles = $SavedTitleStylesTable(
     this,
   );
+  late final $SavedEffectStylesTable savedEffectStyles =
+      $SavedEffectStylesTable(this);
   late final $ScheduledPostsTable scheduledPosts = $ScheduledPostsTable(this);
   late final $ConcordStoreEntriesTable concordStoreEntries =
       $ConcordStoreEntriesTable(this);
@@ -27478,6 +28263,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DmNotifyRequestsTable dmNotifyRequests = $DmNotifyRequestsTable(
     this,
   );
+  late final $ProfileVisitsTable profileVisits = $ProfileVisitsTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -27553,6 +28339,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Index idxSavedTitleStyleOwnerPubkey = Index(
     'idx_saved_title_style_owner_pubkey',
     'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey ON saved_title_styles (owner_pubkey)',
+  );
+  late final Index idxSavedEffectStyleOwnerPubkey = Index(
+    'idx_saved_effect_style_owner_pubkey',
+    'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey ON saved_effect_styles (owner_pubkey)',
   );
   late final Index idxScheduledPostsOwnerStatus = Index(
     'idx_scheduled_posts_owner_status',
@@ -27644,6 +28434,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final SavedTitleStylesDao savedTitleStylesDao = SavedTitleStylesDao(
     this as AppDatabase,
   );
+  late final SavedEffectStylesDao savedEffectStylesDao = SavedEffectStylesDao(
+    this as AppDatabase,
+  );
   late final ScheduledPostsDao scheduledPostsDao = ScheduledPostsDao(
     this as AppDatabase,
   );
@@ -27663,6 +28456,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this as AppDatabase,
   );
   late final DmNotifyRequestsDao dmNotifyRequestsDao = DmNotifyRequestsDao(
+    this as AppDatabase,
+  );
+  late final ProfileVisitsDao profileVisitsDao = ProfileVisitsDao(
     this as AppDatabase,
   );
   @override
@@ -27704,6 +28500,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     vanishedProfiles,
     savedCaptionStyles,
     savedTitleStyles,
+    savedEffectStyles,
     scheduledPosts,
     concordStoreEntries,
     soundRequestStates,
@@ -27716,6 +28513,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dmPushTicketRevocations,
     dmPushTicketHandoffs,
     dmNotifyRequests,
+    profileVisits,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -27735,6 +28533,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxPersonalEventsPubkeyCreatedAt,
     idxSavedCaptionStyleOwnerPubkey,
     idxSavedTitleStyleOwnerPubkey,
+    idxSavedEffectStyleOwnerPubkey,
     idxScheduledPostsOwnerStatus,
   ];
 }
@@ -33913,6 +34712,7 @@ typedef $$OutgoingDmsTableCreateCompanionBuilder =
       Value<String?> unconfirmedRecipientWrapJson,
       Value<bool> skipNip04Fallback,
       Value<bool> isVideoShare,
+      Value<String?> unconfirmedSelfWrapJson,
       Value<int> rowid,
     });
 typedef $$OutgoingDmsTableUpdateCompanionBuilder =
@@ -33940,6 +34740,7 @@ typedef $$OutgoingDmsTableUpdateCompanionBuilder =
       Value<String?> unconfirmedRecipientWrapJson,
       Value<bool> skipNip04Fallback,
       Value<bool> isVideoShare,
+      Value<String?> unconfirmedSelfWrapJson,
       Value<int> rowid,
     });
 
@@ -34064,6 +34865,11 @@ class $$OutgoingDmsTableFilterComposer
 
   ColumnFilters<bool> get isVideoShare => $composableBuilder(
     column: $table.isVideoShare,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -34192,6 +34998,11 @@ class $$OutgoingDmsTableOrderingComposer
     column: $table.isVideoShare,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutgoingDmsTableAnnotationComposer
@@ -34308,6 +35119,11 @@ class $$OutgoingDmsTableAnnotationComposer
     column: $table.isVideoShare,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get unconfirmedSelfWrapJson => $composableBuilder(
+    column: $table.unconfirmedSelfWrapJson,
+    builder: (column) => column,
+  );
 }
 
 class $$OutgoingDmsTableTableManager
@@ -34365,6 +35181,7 @@ class $$OutgoingDmsTableTableManager
                     const Value.absent(),
                 Value<bool> skipNip04Fallback = const Value.absent(),
                 Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion(
                 id: id,
@@ -34390,6 +35207,7 @@ class $$OutgoingDmsTableTableManager
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
                 skipNip04Fallback: skipNip04Fallback,
                 isVideoShare: isVideoShare,
+                unconfirmedSelfWrapJson: unconfirmedSelfWrapJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -34418,6 +35236,7 @@ class $$OutgoingDmsTableTableManager
                     const Value.absent(),
                 Value<bool> skipNip04Fallback = const Value.absent(),
                 Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> unconfirmedSelfWrapJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion.insert(
                 id: id,
@@ -34443,6 +35262,7 @@ class $$OutgoingDmsTableTableManager
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
                 skipNip04Fallback: skipNip04Fallback,
                 isVideoShare: isVideoShare,
+                unconfirmedSelfWrapJson: unconfirmedSelfWrapJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -38209,6 +39029,242 @@ typedef $$SavedTitleStylesTableProcessedTableManager =
       SavedTitleStyleRow,
       PrefetchHooks Function()
     >;
+typedef $$SavedEffectStylesTableCreateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      required String id,
+      required String name,
+      required String style,
+      Value<int> orderIndex,
+      required DateTime createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+typedef $$SavedEffectStylesTableUpdateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> style,
+      Value<int> orderIndex,
+      Value<DateTime> createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+
+class $$SavedEffectStylesTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedEffectStylesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedEffectStylesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get style =>
+      $composableBuilder(column: $table.style, builder: (column) => column);
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+}
+
+class $$SavedEffectStylesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow,
+          $$SavedEffectStylesTableFilterComposer,
+          $$SavedEffectStylesTableOrderingComposer,
+          $$SavedEffectStylesTableAnnotationComposer,
+          $$SavedEffectStylesTableCreateCompanionBuilder,
+          $$SavedEffectStylesTableUpdateCompanionBuilder,
+          (
+            SavedEffectStyleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $SavedEffectStylesTable,
+              SavedEffectStyleRow
+            >,
+          ),
+          SavedEffectStyleRow,
+          PrefetchHooks Function()
+        > {
+  $$SavedEffectStylesTableTableManager(
+    _$AppDatabase db,
+    $SavedEffectStylesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedEffectStylesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedEffectStylesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedEffectStylesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String style,
+                Value<int> orderIndex = const Value.absent(),
+                required DateTime createdAt,
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion.insert(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedEffectStylesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedEffectStylesTable,
+      SavedEffectStyleRow,
+      $$SavedEffectStylesTableFilterComposer,
+      $$SavedEffectStylesTableOrderingComposer,
+      $$SavedEffectStylesTableAnnotationComposer,
+      $$SavedEffectStylesTableCreateCompanionBuilder,
+      $$SavedEffectStylesTableUpdateCompanionBuilder,
+      (
+        SavedEffectStyleRow,
+        BaseReferences<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow
+        >,
+      ),
+      SavedEffectStyleRow,
+      PrefetchHooks Function()
+    >;
 typedef $$ScheduledPostsTableCreateCompanionBuilder =
     ScheduledPostsCompanion Function({
       required String eventId,
@@ -41045,6 +42101,172 @@ typedef $$DmNotifyRequestsTableProcessedTableManager =
       DmNotifyRequestRow,
       PrefetchHooks Function()
     >;
+typedef $$ProfileVisitsTableCreateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      required String ownerPubkey,
+      required String profilePubkey,
+      required int visitedAt,
+      Value<int> rowid,
+    });
+typedef $$ProfileVisitsTableUpdateCompanionBuilder =
+    ProfileVisitsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> profilePubkey,
+      Value<int> visitedAt,
+      Value<int> rowid,
+    });
+
+class $$ProfileVisitsTableFilterComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProfileVisitsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get visitedAt => $composableBuilder(
+    column: $table.visitedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProfileVisitsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProfileVisitsTable> {
+  $$ProfileVisitsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get profilePubkey => $composableBuilder(
+    column: $table.profilePubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get visitedAt =>
+      $composableBuilder(column: $table.visitedAt, builder: (column) => column);
+}
+
+class $$ProfileVisitsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProfileVisitsTable,
+          ProfileVisitRow,
+          $$ProfileVisitsTableFilterComposer,
+          $$ProfileVisitsTableOrderingComposer,
+          $$ProfileVisitsTableAnnotationComposer,
+          $$ProfileVisitsTableCreateCompanionBuilder,
+          $$ProfileVisitsTableUpdateCompanionBuilder,
+          (
+            ProfileVisitRow,
+            BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+          ),
+          ProfileVisitRow,
+          PrefetchHooks Function()
+        > {
+  $$ProfileVisitsTableTableManager(_$AppDatabase db, $ProfileVisitsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProfileVisitsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ProfileVisitsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ProfileVisitsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> profilePubkey = const Value.absent(),
+                Value<int> visitedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String profilePubkey,
+                required int visitedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ProfileVisitsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                profilePubkey: profilePubkey,
+                visitedAt: visitedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProfileVisitsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProfileVisitsTable,
+      ProfileVisitRow,
+      $$ProfileVisitsTableFilterComposer,
+      $$ProfileVisitsTableOrderingComposer,
+      $$ProfileVisitsTableAnnotationComposer,
+      $$ProfileVisitsTableCreateCompanionBuilder,
+      $$ProfileVisitsTableUpdateCompanionBuilder,
+      (
+        ProfileVisitRow,
+        BaseReferences<_$AppDatabase, $ProfileVisitsTable, ProfileVisitRow>,
+      ),
+      ProfileVisitRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -41120,6 +42342,8 @@ class $AppDatabaseManager {
       $$SavedCaptionStylesTableTableManager(_db, _db.savedCaptionStyles);
   $$SavedTitleStylesTableTableManager get savedTitleStyles =>
       $$SavedTitleStylesTableTableManager(_db, _db.savedTitleStyles);
+  $$SavedEffectStylesTableTableManager get savedEffectStyles =>
+      $$SavedEffectStylesTableTableManager(_db, _db.savedEffectStyles);
   $$ScheduledPostsTableTableManager get scheduledPosts =>
       $$ScheduledPostsTableTableManager(_db, _db.scheduledPosts);
   $$ConcordStoreEntriesTableTableManager get concordStoreEntries =>
@@ -41150,4 +42374,6 @@ class $AppDatabaseManager {
       $$DmPushTicketHandoffsTableTableManager(_db, _db.dmPushTicketHandoffs);
   $$DmNotifyRequestsTableTableManager get dmNotifyRequests =>
       $$DmNotifyRequestsTableTableManager(_db, _db.dmNotifyRequests);
+  $$ProfileVisitsTableTableManager get profileVisits =>
+      $$ProfileVisitsTableTableManager(_db, _db.profileVisits);
 }

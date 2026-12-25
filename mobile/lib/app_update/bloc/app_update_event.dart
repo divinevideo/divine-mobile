@@ -16,3 +16,9 @@ final class AppUpdateDismissed extends AppUpdateEvent {
   /// Creates an [AppUpdateDismissed].
   const AppUpdateDismissed();
 }
+
+/// User asked to install the update.
+final class AppUpdateStartRequested extends AppUpdateEvent {
+  /// Creates an [AppUpdateStartRequested].
+  const AppUpdateStartRequested();
+}

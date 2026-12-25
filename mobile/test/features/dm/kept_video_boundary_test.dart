@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,8 @@ import 'package:pro_video_editor/core/platform/native_method_channel.dart';
 import 'package:pro_video_editor/core/platform/platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
+
+import '../../helpers/fake_clock.dart' show FakeClockSettle;
 
 class _NoopInitEditor extends MethodChannelProVideoEditor {
   @override
@@ -134,31 +137,38 @@ void main() {
               }
             });
 
+        final clock = FakeAsync();
         final firstMessage = _message('a');
-        final first = store.previewFor(firstMessage);
-        await nativeStarted.future;
-        // The store's ten-second card deadline, not a test delay. The default
-        // reader sets none of its own: it waits for the native reply.
-        expect(await first, isNull);
+        final first = clock.run((_) => store.previewFor(firstMessage));
+        await clock.settle(nativeStarted.future);
+        await clock.settle(pumpEventQueue());
+        // The store's ten-second card deadline. The default reader sets none
+        // of its own: it waits for the native reply.
+        clock.elapse(DmVideoStore.defaultFrameDeadline);
+        expect(await clock.settle(first), isNull);
         final firstVideo = File(
           '${root.path}/${DmVideoStore.dirName}/${'e' * 64}/'
           '${DmVideoStore.videoFileNameFor(firstMessage)}',
         );
+        final secondMessage = _message('f');
+        final secondKept = store.kept.firstWhere(
+          (id) => id == secondMessage.id,
+        );
         var secondCompleted = false;
-        final second = store.previewFor(_message('f')).then((
+        final second = clock.run((_) => store.previewFor(secondMessage)).then((
           frame,
         ) {
           secondCompleted = true;
           return frame;
         });
+        // Once its video is stored, its read queues behind the first one.
+        await clock.settle(secondKept);
+        await clock.settle(pumpEventQueue());
         // Longer than its own card deadline, entirely spent in the queue, and
         // past the ten seconds a reader that gave up by itself would wait.
-        // Waiting for the result with a test deadline does not release it.
-        await second.timeout(
-          const Duration(seconds: 11),
-          onTimeout: () => null,
-        );
-        await store.prune();
+        clock.elapse(const Duration(seconds: 11));
+        await clock.settle(pumpEventQueue());
+        await clock.settle(store.prune());
 
         File? secondFrame;
         try {
@@ -169,12 +179,12 @@ void main() {
           nativeReply.complete([
             Uint8List.fromList([7, 8, 9]),
           ]);
-          secondFrame = await second;
+          secondFrame = await clock.settle(second);
         }
         expect(secondFrame, isNotNull);
         expect(nativeCalls, 2);
         expect(maxActiveNative, 1);
-        await store.prune();
+        await clock.settle(store.prune());
         expect(firstVideo.existsSync(), isFalse);
       },
     );

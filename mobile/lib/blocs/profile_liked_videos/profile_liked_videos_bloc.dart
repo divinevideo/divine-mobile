@@ -1,6 +1,6 @@
 // ABOUTME: BLoC for managing profile liked videos grid
 // ABOUTME: Coordinates between LikesRepository (for IDs) and VideosRepository
-// ABOUTME: (cache-aware relay fetch with SQLite local storage)
+// ABOUTME: (bulk public video reads with relay fallback)
 
 import 'dart:async';
 import 'dart:math';
@@ -28,12 +28,12 @@ part 'profile_liked_videos_state.dart';
 ///
 /// Coordinates between:
 /// - [LikesRepository]: Provides liked event IDs (sync for own, fetch for other)
-/// - [VideosRepository]: Fetches video data with cache-first lookups via
-///   SQLite local storage. Automatically checks cache before relay queries.
+/// - [VideosRepository]: Resolves public video references through Funnelcake
+///   with relay fallback. The viewer's own activity keeps its local sync path.
 ///
 /// Handles:
 /// - Syncing liked event IDs from LikesRepository
-/// - Loading video data with cache-first pattern (SQLite → relay fallback)
+/// - Loading videos in like order
 /// - Filtering: excludes unsupported video formats
 /// - Listening for like changes to update the list
 /// - Pagination: loads videos in batches of [ProfileTabPagination.pageSize]
@@ -607,7 +607,8 @@ class ProfileLikedVideosBloc
   /// Handle load more request - fetches the next page of videos.
   ///
   /// Uses [state.nextPageOffset] to track the position in [state.likedEventIds]
-  /// and fetches the next [ProfileTabPagination.pageSize] IDs. The offset
+  /// and fills the next page of [ProfileTabPagination.pageSize] videos through
+  /// [_fetchVideoPage], which looks up IDs in growing batches. The offset
   /// advances by the number of IDs consumed, not the number of videos loaded
   /// (some IDs may not resolve to videos due to relay unavailability or
   /// format filtering).
@@ -641,8 +642,7 @@ class ProfileLikedVideosBloc
     emit(state.copyWith(isLoadingMore: true));
 
     try {
-      // Fill a full page through sparse IDs, deduping against what's shown and
-      // persisting the first batch so re-loading resolves from cache.
+      // Fill a full page through sparse IDs, deduping against what's shown.
       final page = await _fetchVideoPage(
         state.likedEventIds,
         startOffset: offset,
@@ -694,9 +694,7 @@ class ProfileLikedVideosBloc
   /// Re-fetching (rather than only filtering the held list down) is what lets a
   /// now-UNBLOCKED author's liked videos reappear — the cached snapshot stores
   /// the previously-filtered window, so dropping-only would never restore them.
-  /// The videos are already in local storage, so
-  /// [_fetchVideos] is a cache-first read, not a relay round-trip, and the
-  /// re-resolved (re-filtered) window is persisted so a reopen stays correct.
+  /// Persist the re-filtered window so a reopen stays correct.
   Future<void> _onBlocklistChanged(
     ProfileLikedVideosBlocklistChanged event,
     Emitter<ProfileLikedVideosState> emit,
@@ -797,35 +795,37 @@ class ProfileLikedVideosBloc
     );
   }
 
-  /// Fetch videos for the given event IDs.
-  ///
-  /// Uses [VideosRepository.getVideosByIds] which implements cache-first:
-  /// 1. Checks SQLite local storage for cached events
-  /// 2. Queries Nostr relays only for missing events
-  /// 3. Optionally saves fetched events to cache
-  ///
-  /// When [cacheResults] is true, videos fetched from relay are saved to
-  /// local storage for future cache hits. Only use for first page loads
-  /// to avoid bloating the cache.
-  ///
-  /// Returns videos in the same order as [eventIds], excluding:
-  /// - Videos not found in cache or relay
-  /// - Unsupported video formats (WebM on iOS/macOS)
+  /// Resolves public references in order with the same bulk lookup used for
+  /// public lists. The viewer's own first page can also cache relay events
+  /// locally with [cacheResults]. Both paths still save the tab snapshot.
   Future<List<VideoEvent>> _fetchVideos(
     List<String> eventIds, {
     bool cacheResults = false,
   }) async {
     if (eventIds.isEmpty) return [];
 
-    // VideosRepository handles cache-first lookup internally
-    final videos = await _videosRepository.getVideosByIds(
-      eventIds,
-      cacheResults: cacheResults,
-    );
+    final List<VideoEvent> videos;
+    if (_isOtherUserProfile) {
+      // A malformed e tag must not turn into a coordinate lookup.
+      final ids = eventIds.where((id) => !id.contains(':')).toList();
+      final resolved = await _videosRepository.getVideosForList(ids);
+      // Lists accept other kinds and group revisions by coordinate. Keep
+      // only supported likes, ordered by the exact IDs the page consumes.
+      final byId = {
+        for (final video in resolved)
+          if (NIP71VideoKinds.isVideoKind(video.referenceKind)) video.id: video,
+      };
+      videos = [for (final id in ids) ?byId[id]];
+    } else {
+      videos = await _videosRepository.getVideosByIds(
+        eventIds,
+        cacheResults: cacheResults,
+      );
+    }
 
     Log.debug(
       'ProfileLikedVideosBloc: Fetched ${videos.length}/${eventIds.length} videos '
-      '(cacheResults: $cacheResults)',
+      '(cacheResults: ${!_isOtherUserProfile && cacheResults})',
       name: 'ProfileLikedVideosBloc',
       category: LogCategory.video,
     );
@@ -840,10 +840,24 @@ class ProfileLikedVideosBloc
     );
   }
 
+  /// Largest batch [_fetchVideoPage] looks up at once: eight pages.
+  ///
+  /// The relay answers 500 liked IDs in one request in about a second, so
+  /// this keeps a sparse list to a few round trips while bounding the videos
+  /// a page that fills mid-batch fetches and then leaves unused.
+  static const int _maxLookupBatchSize = ProfileTabPagination.pageSize * 8;
+
   /// Fetches videos until a full [ProfileTabPagination.pageSize] page is
   /// filled or the IDs run out, skipping over IDs that don't resolve (sparse
   /// likes) and deduping against [excludeVideoIds]. Returns the consumed-ID
   /// offset so pagination advances past dead IDs.
+  ///
+  /// The first batch is one page. Each batch that leaves the page short
+  /// doubles the next, up to [_maxLookupBatchSize]: likes on comments and
+  /// notes resolve to no video, and an account can hold hundreds of them
+  /// before a page of video likes. One page at a time took 14 sequential
+  /// relay reads for 500 such likes, with the tab on its spinner throughout
+  /// (#12054).
   Future<_LikedVideosPage> _fetchVideoPage(
     List<String> likedEventIds, {
     required int startOffset,
@@ -853,15 +867,13 @@ class ProfileLikedVideosBloc
     final totalCount = likedEventIds.length;
     var offset = startOffset;
     var isFirstBatch = true;
+    var batchSize = ProfileTabPagination.pageSize;
     final pageVideos = <VideoEvent>[];
     final seenIds = {...excludeVideoIds};
 
     while (offset < totalCount &&
         pageVideos.length < ProfileTabPagination.pageSize) {
-      final batchIds = likedEventIds
-          .skip(offset)
-          .take(ProfileTabPagination.pageSize)
-          .toList();
+      final batchIds = likedEventIds.skip(offset).take(batchSize).toList();
       if (batchIds.isEmpty) break;
 
       final videos = await _fetchVideos(
@@ -891,6 +903,7 @@ class ProfileLikedVideosBloc
 
       offset += consumedIds;
       isFirstBatch = false;
+      batchSize = min(batchSize * 2, _maxLookupBatchSize);
     }
 
     return _LikedVideosPage(

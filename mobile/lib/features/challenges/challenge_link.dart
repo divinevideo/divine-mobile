@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:bech32/bech32.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nip19/nip19.dart';
+import 'package:nostr_sdk/nip19/nip19_tlv.dart';
 
 /// An address is a lookup hint, never evidence of a challenge marker.
 /// The page must fetch and authenticate the current definition before showing it.
@@ -12,6 +13,26 @@ class ChallengeLink {
   final String naddr;
   final String coordinate;
   final List<String> relays;
+
+  /// The link to the challenge [pubkey], its organizer in hex, defines by
+  /// the d-tag [identifier], without relay hints, or `null` when no link can
+  /// name it, such as a d-tag longer than an naddr field holds.
+  static ChallengeLink? ofCoordinate({
+    required String pubkey,
+    required String identifier,
+  }) {
+    // An naddr gives each field a single byte for its length.
+    if (utf8.encode(identifier).length > 255) return null;
+    try {
+      return parse(
+        NIP19Tlv.encodeNaddr(
+          Naddr(id: identifier, author: pubkey, kind: 31923),
+        ),
+      );
+    } on Object {
+      return null;
+    }
+  }
 
   static ChallengeLink? parse(String value) {
     try {

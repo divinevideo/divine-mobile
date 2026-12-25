@@ -247,21 +247,39 @@ void main() {
       );
     });
 
+    // #12448: Explore > Lists keeps only lists whose newest version names
+    // Divine, so a list saved with attribution off drops out of it.
+    testWidgets('client attribution subtitle states the Explore consequence', (
+      tester,
+    ) async {
+      await pumpSubject(tester);
+
+      expect(
+        find.text(l10n.nostrSettingsClientAttributionSubtitle),
+        findsOneWidget,
+      );
+      expect(
+        l10n.nostrSettingsClientAttributionSubtitle,
+        contains("Lists you save without it don't show up in Explore"),
+      );
+    });
+
     // Deletion is the one irreversible row on this screen, so it has to read
     // as destructive rather than as another settings entry.
     testWidgets('renders the delete entry as destructive', (tester) async {
       await pumpSubject(tester);
 
-      final tile = find.ancestor(
-        of: find.text(l10n.nostrSettingsDeleteAccount),
-        matching: find.byType(ListTile),
+      final title = find.text(l10n.nostrSettingsDeleteAccount);
+      final row = find.ancestor(
+        of: title,
+        matching: find.byType(DivineListItem),
       );
-      expect(tile, findsOneWidget);
+      expect(row, findsOneWidget);
 
-      final listTile = tester.widget<ListTile>(tile);
-      expect((listTile.title! as Text).style?.color, VineTheme.error);
-      expect((listTile.leading! as DivineIcon).color, VineTheme.error);
-      expect((listTile.leading! as DivineIcon).icon, DivineIconName.trash);
+      final leading = tester.widget<DivineListItem>(row).leading! as DivineIcon;
+      expect(tester.widget<Text>(title).style?.color, VineTheme.error);
+      expect(leading.color, VineTheme.error);
+      expect(leading.icon, DivineIconName.trash);
 
       expect(
         find.text(l10n.nostrSettingsDeleteAccountSubtitle),

@@ -1,0 +1,535 @@
+// ABOUTME: Pins that loaded video lists follow the viewer's video settings.
+// ABOUTME: Uses the real video service, repository and settings services.
+
+import 'dart:async';
+
+import 'package:db_client/db_client.dart' hide Filter;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/app_version_provider.dart';
+import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/services/curated_list_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_pubkeys.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _NoCuratedLists extends CuratedListsState {
+  @override
+  CuratedListService? get service => null;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
+
+typedef _VideoList = (
+  ProviderListenable<AsyncValue<List<VideoEvent>>>,
+  ProviderListenable<Future<List<VideoEvent>>>,
+);
+
+const _listId = 'list';
+final String _author = testPubkeyFromSeed(2);
+final String _plainId = '1' * 64;
+final String _affectedId = '2' * 64;
+final List<String> _ids = [_plainId, _affectedId];
+
+void main() {
+  group('loaded video lists', () {
+    late ProviderContainer container;
+    late _MockNostrClient nostr;
+    late List<String> listIds;
+
+    setUpAll(() => registerFallbackValue(<Filter>[]));
+
+    setUp(() async {
+      listIds = _ids;
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(() => SharedPreferences.setMockInitialValues({}));
+      final preferences = await SharedPreferences.getInstance();
+      final auth = _MockAuthService();
+      when(() => auth.authState).thenReturn(AuthState.authenticated);
+      when(
+        () => auth.authStateStream,
+      ).thenAnswer((_) => const Stream<AuthState>.empty());
+      when(() => auth.currentPublicKeyHex).thenReturn(testPubkeyFromSeed(1));
+      when(
+        () => auth.authenticationSource,
+      ).thenReturn(AuthenticationSource.importedKeys);
+      final funnelcake = _MockFunnelcakeApiClient();
+      when(() => funnelcake.isAvailable).thenReturn(false);
+      nostr = _MockNostrClient();
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
+      final database = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(database.close);
+
+      container = ProviderContainer(
+        overrides: [
+          appVersionProvider.overrideWithValue('test'),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          databaseProvider.overrideWithValue(database),
+          authServiceProvider.overrideWithValue(auth),
+          nostrServiceProvider.overrideWithValue(nostr),
+          funnelcakeApiClientProvider.overrideWithValue(funnelcake),
+          curatedListsStateProvider.overrideWith(_NoCuratedLists.new),
+          curatedListVideosProvider(_listId).overrideWith((_) => listIds),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container
+          .read(divineHostFilterServiceProvider)
+          .setShowDivineHostedOnly(false);
+    });
+
+    final settings =
+        <String, (VideoEvent, Future<void> Function({required bool hide}))>{
+          'Divine-hosted': (
+            _video(_affectedId, host: 'example.com'),
+            ({required hide}) => container
+                .read(divineHostFilterServiceProvider)
+                .setShowDivineHostedOnly(hide),
+          ),
+          'camera-verified': (
+            _video(_affectedId, verified: false),
+            ({required hide}) => container
+                .read(videoProvenanceFilterServiceProvider)
+                .setShowVerifiedOnly(hide),
+          ),
+          'content filter': (
+            _video(_affectedId, warnings: [ContentLabel.flashingLights.value]),
+            ({required hide}) => container
+                .read(contentFilterServiceProvider)
+                .setPreference(
+                  ContentLabel.flashingLights,
+                  hide
+                      ? ContentFilterPreference.hide
+                      : ContentFilterPreference.show,
+                ),
+          ),
+        };
+    final byId = videoEventsByIdsProvider(_ids);
+    final stored = storedListVideoEventsByIdsProvider(_ids);
+    final curated = curatedListVideoEventsProvider(_listId);
+    final lists = <String, _VideoList>{
+      'curatedListVideoEvents': (curated, curated.future),
+      'videoEventsByIds': (byId, byId.future),
+      'storedListVideoEventsByIds': (stored, stored.future),
+    };
+
+    for (final MapEntry(key: list, value: (videos, loaded)) in lists.entries) {
+      for (final MapEntry(key: setting, value: (affected, change))
+          in settings.entries) {
+        test('$list follows the $setting setting in both directions', () async {
+          await change(hide: false);
+          container.read(videoEventServiceProvider)
+            ..addVideoEvent(_video(_plainId))
+            ..addVideoEvent(affected);
+          final subscription = container.listen(videos, (_, _) {});
+          addTearDown(subscription.close);
+
+          Future<List<String>> shownIds() async {
+            await pumpEventQueue();
+            return [for (final v in await container.read(loaded)) v.id];
+          }
+
+          expect(await shownIds(), _ids);
+
+          await change(hide: true);
+          expect(await shownIds(), [_plainId]);
+
+          await change(hide: false);
+          expect(await shownIds(), _ids);
+        });
+      }
+    }
+
+    test(
+      'a list reads nothing again when its loaded author is blocked',
+      () async {
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(_video(_plainId))
+          ..addVideoEvent(_video(_affectedId));
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value, hasLength(2));
+
+        await container
+            .read(contentBlocklistRepositoryProvider)
+            .blockUser(_author, ourPubkey: testPubkeyFromSeed(1));
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+        verifyNever(() => nostr.queryEvents(any()));
+      },
+    );
+
+    test(
+      'a list reads a video again when only its reposter is blocked',
+      () async {
+        final reposter = testPubkeyFromSeed(3);
+        final event = Event(
+          _author,
+          NIP71VideoKinds.addressableShortVideo,
+          [
+            ['d', 'clip'],
+            ['url', 'https://media.divine.video/clip.mp4'],
+            ['m', 'video/mp4'],
+          ],
+          '',
+          createdAt: 1787236269,
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => [event]);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(event)
+                  .copyWith(reposterPubkey: reposter),
+            );
+        await container
+            .read(contentBlocklistRepositoryProvider)
+            .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+        final subscription = container.listen(
+          videoEventsByIdsProvider(['34236:$_author:clip']),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(subscription.read().value?.map((video) => video.id), [event.id]);
+      },
+    );
+
+    test('videoEventsByIds is unsettled again while a changed setting makes it '
+        'read once more', () async {
+      final reads = <Completer<List<Event>>>[];
+      when(() => nostr.queryEvents(any())).thenAnswer((_) {
+        reads.add(Completer());
+        return reads.last.future;
+      });
+      final subscription = container.listen(byId, (_, _) {});
+      addTearDown(subscription.close);
+      bool isSettled() => container.read(videoEventsByIdsSettledProvider(_ids));
+
+      await pumpEventQueue();
+      reads.single.complete(const []);
+      await pumpEventQueue();
+      expect(isSettled(), isTrue);
+
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      await pumpEventQueue();
+      expect(reads, hasLength(2));
+      expect(isSettled(), isFalse);
+      reads.last.complete(const []);
+    });
+
+    test('videoEventsByIds stays unsettled when a setting changes just as a '
+        'read ends', () async {
+      final reads = <Completer<List<Event>>>[];
+      when(() => nostr.queryEvents(any())).thenAnswer((_) {
+        reads.add(Completer());
+        return reads.last.future;
+      });
+      final subscription = container.listen(byId, (_, _) {});
+      addTearDown(subscription.close);
+
+      await pumpEventQueue();
+      reads.single.complete(const []);
+      final changed = container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      await pumpEventQueue();
+      await changed;
+
+      expect(reads, hasLength(2));
+      expect(container.read(videoEventsByIdsSettledProvider(_ids)), isFalse);
+      reads.last.complete(const []);
+    });
+
+    test('a loaded list survives the video service being replaced', () async {
+      // Finishing sign-in does this and empties the pool, then the block list
+      // syncs. Neither may shrink a list under an open player while it is read.
+      container.read(videoEventServiceProvider)
+        ..addVideoEvent(_video(_plainId))
+        ..addVideoEvent(_video(_affectedId));
+      final shown = <List<String>>[];
+      final subscription = container.listen(byId, (_, next) {
+        if (next case AsyncData(:final value)) {
+          shown.add([for (final video in value) video.id]);
+        }
+      });
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      container.invalidate(videoEventServiceProvider);
+      await pumpEventQueue();
+
+      expect(
+        container.read(videoEventServiceProvider).discoveryVideos,
+        isEmpty,
+      );
+      final read = Completer<List<Event>>();
+      when(() => nostr.queryEvents(any())).thenAnswer((_) => read.future);
+      container.read(blocklistVersionProvider.notifier).increment();
+      await pumpEventQueue();
+
+      expect(shown, hasLength(greaterThan(1)));
+      expect(shown, everyElement(_ids));
+      read.complete(const []);
+    });
+
+    test('a video edited since stays while its old id is read again', () async {
+      final original = _video(
+        _affectedId,
+      ).copyWith(eventKind: 34236, addressableDTag: 'clip', vineId: 'clip');
+      final service = container.read(videoEventServiceProvider)
+        ..addVideoEvent(original);
+      final list = videoEventsByIdsProvider([_affectedId]);
+      final shown = <List<String>>[];
+      final subscription = container.listen(list, (_, next) {
+        if (next.isLoading) return;
+        shown.add([for (final video in next.requireValue) video.id]);
+      });
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+      expect(shown.last, [_affectedId]);
+
+      service.updateVideoEvent(
+        original.copyWith(
+          id: '4' * 64,
+          eventCreatedAt: original.nostrCreatedAt + 1,
+        ),
+      );
+      expect(service.getVideoEventById(_affectedId), isNull);
+      shown.clear();
+      final read = Completer<List<Event>>();
+      when(() => nostr.queryEvents(any())).thenAnswer((_) => read.future);
+      container.read(blocklistVersionProvider.notifier).increment();
+      await pumpEventQueue();
+
+      expect(shown, isNotEmpty);
+      expect(shown, everyElement([_affectedId]));
+      read.complete(const []);
+    });
+
+    test(
+      'a list given other videos keeps loading until they are read',
+      () async {
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(_video(_plainId));
+        listIds = [_plainId];
+        final shown = <List<String>>[];
+        final subscription = container.listen(curated, (_, next) {
+          if (next.isLoading) return;
+          shown.add([for (final video in next.requireValue) video.id]);
+        });
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(shown.last, [_plainId]);
+
+        shown.clear();
+        listIds = [_affectedId];
+        final read = Completer<List<Event>>();
+        when(() => nostr.queryEvents(any())).thenAnswer((_) => read.future);
+        container.invalidate(curatedListVideosProvider(_listId));
+        await pumpEventQueue();
+        expect(shown, isEmpty);
+
+        read.complete(const []);
+        await pumpEventQueue();
+        expect(shown, [isEmpty]);
+      },
+    );
+
+    group('with every video hidden and the relays silent', () {
+      late List<Completer<List<Event>>> reads;
+
+      setUp(() {
+        reads = [];
+        when(() => nostr.queryEvents(any())).thenAnswer((_) {
+          reads.add(Completer());
+          return reads.last.future;
+        });
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(_video(_plainId, verified: false))
+          ..addVideoEvent(_video(_affectedId, verified: false));
+      });
+
+      tearDown(() {
+        for (final read in reads) {
+          read.complete(const []);
+        }
+      });
+
+      Future<void> hideUnverified() => container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+
+      test('an open list empties at once', () async {
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value, hasLength(2));
+
+        await hideUnverified();
+        await pumpEventQueue();
+
+        expect(reads, isNotEmpty);
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('a failed read leaves an open list empty', () async {
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        await hideUnverified();
+        await pumpEventQueue();
+
+        reads.single.completeError(Exception('offline'));
+        reads.clear();
+        await pumpEventQueue();
+
+        expect(subscription.read().hasError, isFalse);
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('a stand-in for a newer address leaves an open list', () async {
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              _video(
+                '3' * 64,
+                verified: false,
+              ).copyWith(eventKind: 34235, addressableDTag: 'episode'),
+            );
+        final list = videoEventsByIdsProvider(['34236:$_author:episode']);
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value, hasLength(1));
+
+        await hideUnverified();
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('an older revision does not replace a hidden newer one', () async {
+        final older = _video('3' * 64).copyWith(
+          eventKind: 34236,
+          addressableDTag: 'edited',
+        );
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(older);
+        final list = videoEventsByIdsProvider(['34236:$_author:edited']);
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value?.single.id, older.id);
+
+        final newer =
+            _video(
+              '4' * 64,
+              verified: false,
+            ).copyWith(
+              eventKind: 34236,
+              addressableDTag: 'edited',
+              createdAt: older.createdAt + 1,
+            );
+        service.updateVideoEvent(newer);
+        expect(service.getVideoEventById(newer.id), isNotNull);
+        await hideUnverified();
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test(
+        'a list still opening keeps loading when a setting changes',
+        () async {
+          await hideUnverified();
+          final subscription = container.listen(byId, (_, _) {});
+          addTearDown(subscription.close);
+          await pumpEventQueue();
+          expect(reads, hasLength(1));
+
+          await container
+              .read(divineHostFilterServiceProvider)
+              .setShowDivineHostedOnly(true);
+          await pumpEventQueue();
+
+          expect(reads, hasLength(2));
+          expect(subscription.read().hasValue, isFalse);
+        },
+      );
+
+      test('a list being opened reports a failed read', () async {
+        await hideUnverified();
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        reads.single.completeError(Exception('offline'));
+        reads.clear();
+        await pumpEventQueue();
+
+        expect(subscription.read().hasError, isTrue);
+      });
+
+      test('a list being opened keeps loading', () async {
+        await hideUnverified();
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(reads, isNotEmpty);
+        expect(subscription.read().hasValue, isFalse);
+      });
+    });
+  });
+}
+
+VideoEvent _video(
+  String id, {
+  String host = 'media.divine.video',
+  bool verified = true,
+  List<String> warnings = const [],
+}) {
+  final created = DateTime.utc(2026, 4, 20, 12);
+  return VideoEvent(
+    id: id,
+    pubkey: _author,
+    createdAt: created.millisecondsSinceEpoch ~/ 1000,
+    content: '',
+    timestamp: created,
+    title: id,
+    videoUrl: 'https://$host/$id.mp4',
+    contentWarningLabels: warnings,
+    proofSummary: verified
+        ? const ProofVerificationSummary(status: 'verified', version: 1)
+        : null,
+  );
+}

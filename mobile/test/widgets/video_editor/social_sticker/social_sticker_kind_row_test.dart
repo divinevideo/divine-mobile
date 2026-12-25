@@ -1,5 +1,5 @@
-// ABOUTME: Tests the sticker sheet's rows: the social row's sample crew, and
-// ABOUTME: the interactive row's question, Add yours, replies and one card.
+// ABOUTME: Tests the sticker sheet's rows: the social row's sample crew and
+// ABOUTME: challenge, and the interactive row's question, Add yours and cards.
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,14 +202,28 @@ void main() {
   group(SocialStickerKindRow, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
-    Future<List<SocialStickerKind>> pump(WidgetTester tester) async {
+    const challenge = SocialStickerData(
+      kind: SocialStickerKind.challenge,
+      challengeAddress:
+          '31923:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+          ':loop',
+      challengeTitle: 'Loop challenge',
+    );
+
+    Future<List<SocialStickerKind>> pump(
+      WidgetTester tester, {
+      SocialStickerData? challenge,
+    }) async {
       final selected = <SocialStickerKind>[];
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
-            body: SocialStickerKindRow(onSelected: selected.add),
+            body: SocialStickerKindRow(
+              challenge: challenge,
+              onSelected: selected.add,
+            ),
           ),
         ),
       );
@@ -246,6 +260,26 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('no challenge for a video recorded for none', (
+        tester,
+      ) async {
+        await pump(tester);
+
+        expect(find.text(l10n.videoEditorSocialStickerChallenge), findsNothing);
+      });
+
+      testWidgets('first the challenge the video is recorded for', (
+        tester,
+      ) async {
+        await pump(tester, challenge: challenge);
+
+        final first = tester.widget<StickerKindTile>(
+          find.byType(StickerKindTile).first,
+        );
+        expect(first.label, equals(l10n.videoEditorSocialStickerChallenge));
+        expect(find.text('Loop challenge'), findsOneWidget);
+      });
     });
 
     group('interactions', () {
@@ -263,6 +297,15 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(selected, equals([SocialStickerKind.crew]));
+      });
+
+      testWidgets('a tap on the challenge hands on its kind', (tester) async {
+        final selected = await pump(tester, challenge: challenge);
+
+        await tester.tap(find.text(l10n.videoEditorSocialStickerChallenge));
+        await tester.pumpAndSettle();
+
+        expect(selected, equals([SocialStickerKind.challenge]));
       });
     });
   });

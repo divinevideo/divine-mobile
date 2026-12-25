@@ -52,6 +52,51 @@ void main() {
       );
     });
 
+    test(
+      'can credit a known creator without inventing missing licence data',
+      () {
+        final creatorOnly = _sound(
+          title: null,
+          creatorName: 'Known Creator',
+          licenseName: null,
+          licenseUrl: null,
+        );
+        expect(soundCreditLine(creatorOnly), isNull);
+        expect(
+          soundCreditLine(creatorOnly, includeOptionalAttribution: true),
+          '♫ “Known Creator” (edited)',
+        );
+      },
+    );
+
+    test(
+      'optional attribution uses the same link and whitespace sanitization',
+      () {
+        final sound = _sound(
+          title: 'Known\nSound https://untrusted.example/title',
+          creatorName: 'Known Creator https://untrusted.example/creator',
+          licenseName: 'Free\nlicense https://untrusted.example/license',
+        );
+        expect(
+          soundCreditLine(sound, includeOptionalAttribution: true),
+          '♫ “Known Sound – Known Creator” — '
+          '“Free license $_ccBy” (edited)',
+        );
+        expect(
+          soundCreditLine(
+            _sound(
+              title: null,
+              creatorName: null,
+              licenseName: null,
+              licenseUrl: null,
+            ),
+            includeOptionalAttribution: true,
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('credits a shipped sound by its source, linking where it lives', () {
       final shipped = AudioEvent.fromBundledSound(
         VineSound(
@@ -193,6 +238,138 @@ void main() {
     });
   });
 
+  group('optional sound credit round trips', () {
+    final cases =
+        <
+          ({
+            String name,
+            String? title,
+            String? creator,
+            String? license,
+            String work,
+          })
+        >[
+          (
+            name: 'title comma',
+            title: 'Part One, Part Two',
+            creator: null,
+            license: null,
+            work: 'Part One, Part Two',
+          ),
+          (
+            name: 'creator comma',
+            title: null,
+            creator: 'Doe, Jane',
+            license: null,
+            work: 'Doe, Jane',
+          ),
+          (
+            name: 'both commas',
+            title: 'Track, live',
+            creator: 'Doe, Jane',
+            license: null,
+            work: 'Track, live – Doe, Jane',
+          ),
+          (
+            name: 'custom licence comma',
+            title: 'Track',
+            creator: 'Jane',
+            license: 'Custom terms, personal use',
+            work: 'Track – Jane',
+          ),
+          (
+            name: 'known licence',
+            title: 'Track, live',
+            creator: 'Doe, Jane',
+            license: 'CC BY 4.0',
+            work: 'Track, live – Doe, Jane',
+          ),
+          (
+            name: 'licence only',
+            title: null,
+            creator: null,
+            license: 'Custom terms, personal use',
+            work: '',
+          ),
+          (
+            name: 'escaped punctuation',
+            title: r'Track \"quoted\"; Licence: text',
+            creator: 'Doe, Jane\nAnd Others',
+            license: r'Custom \"terms\", personal use',
+            work: r'Track \"quoted\"; Licence: text – Doe, Jane And Others',
+          ),
+        ];
+    for (final value in cases) {
+      test('preserves ${value.name} without inventing licence metadata', () {
+        final sound = _sound(
+          title: value.title,
+          creatorName: value.creator,
+          licenseName: value.license,
+          licenseUrl: null,
+        );
+        final produced = soundCreditLine(
+          sound,
+          includeOptionalAttribution: true,
+        )!;
+        final parsed = soundCreditsFromContent(produced).single;
+        expect(parsed.line, produced);
+        expect(parsed.work, value.work);
+        expect(parsed.license, value.license);
+        expect(parsed.credits(sound), isTrue);
+        final visible = [
+          value.work,
+          value.license ?? '',
+        ].where((part) => part.isNotEmpty).join(', ');
+        expect(soundCreditDisplayLine(produced), '♪ $visible (edited)');
+      });
+    }
+
+    test('keeps full source and licence URLs in the readable artwork line', () {
+      final sound = _sound(
+        title: 'Track, live',
+        creatorName: 'Doe, Jane',
+      ).copyWith(sourceUrl: 'https://sounds.example.com/track,part');
+      final produced = soundCreditLine(
+        sound,
+        includeOptionalAttribution: true,
+      )!;
+      final parsed = soundCreditsFromContent(produced).single;
+      expect(parsed.work, 'Track, live – Doe, Jane');
+      expect(parsed.license, 'CC BY 4.0');
+      expect(
+        soundCreditDisplayLine(produced),
+        '♪ Track, live – Doe, Jane https://sounds.example.com/track,part, CC BY 4.0 $_ccBy (edited)',
+      );
+    });
+
+    test('leaves malformed legacy text readable without throwing', () {
+      const malformed = r'♪ Work: "Track\q" (edited)';
+      expect(
+        soundCreditsFromContent(malformed).single.work,
+        r'Work: "Track\q"',
+      );
+      expect(soundCreditDisplayLine(malformed), malformed);
+    });
+
+    test(
+      'keeps mandatory producer bytes and literal legacy quotes unchanged',
+      () {
+        final sound = _sound(
+          title: '"Track"',
+          creatorName: null,
+          licenseName: '"Attribution"',
+          licenseUrl: null,
+        );
+        const legacy = '♪ "Track", "Attribution" (edited)';
+        expect(soundCreditLine(sound), legacy);
+        expect(soundCreditDisplayLine(legacy), legacy);
+        final parsed = soundCreditsFromContent(legacy).single;
+        expect(parsed.work, '"Track"');
+        expect(parsed.license, '"Attribution"');
+      },
+    );
+  });
+
   group('soundCreditLines', () {
     test('credits each sound once, in order, and skips the uncredited', () {
       const second = '♪ Elevator Music – YellowTree, CC BY 4.0 $_ccBy (edited)';
@@ -246,6 +423,17 @@ void main() {
             license: 'CC BY 4.0',
           ),
         ]),
+      );
+    });
+
+    test('drops only links from the licence, not words starting with http', () {
+      const credit =
+          '♪ Track – Artist, Attribution http-only '
+          'https://creativecommons.org/licenses/by/4.0/ (edited)';
+
+      expect(
+        soundCreditsFromContent(credit).single.license,
+        'Attribution http-only',
       );
     });
 
@@ -328,6 +516,71 @@ void main() {
     test('ignores a credit-shaped caption line not set apart by a blank '
         'line', () {
       expect(soundCreditsFromContent('my caption\n$line'), isEmpty);
+    });
+  });
+
+  group('SoundCredit licence URI identity', () {
+    SoundCredit credit(String uri) => soundCreditsFromContent(
+      '♪ Track – Creator https://sounds.example.com/source, Creative Commons $uri (edited)',
+    ).single;
+
+    test('retains actual licence type, version and path', () {
+      final by = credit('https://creativecommons.org/licenses/by/4.0/');
+      final shareAlike = credit(
+        'https://creativecommons.org/licenses/by-sa/4.0/',
+      );
+      final older = credit('https://creativecommons.org/licenses/by/3.0/');
+      expect(by.license, shareAlike.license);
+      expect(by.licenseUris, {
+        Uri.parse('https://creativecommons.org/licenses/by/4.0/'),
+      });
+      expect(by.licenseUris, isNot(shareAlike.licenseUris));
+      expect(by.licenseUris, isNot(older.licenseUris));
+      expect(
+        by.licenseUris,
+        isNot(contains(Uri.parse('https://sounds.example.com/source'))),
+      );
+    });
+
+    test(
+      'normalizes equivalent CC origins without erasing unusual authorities',
+      () {
+        final canonical = credit(
+          'https://creativecommons.org/licenses/by/4.0/',
+        );
+        expect(
+          credit('http://www.creativecommons.org/licenses/by/4.0').licenseUris,
+          canonical.licenseUris,
+        );
+        expect(
+          credit(
+            'https://creativecommons.org:444/licenses/by/4.0/',
+          ).licenseUris,
+          isNot(canonical.licenseUris),
+        );
+        expect(
+          credit(
+            'https://creativecommons.org/licenses/by/4.0/?terms=other',
+          ).licenseUris,
+          isNot(canonical.licenseUris),
+        );
+      },
+    );
+
+    test('keeps arbitrary explicit licence links distinct and immutable', () {
+      final first = credit('https://licence.example.com/one');
+      final second = credit('https://licence.example.com/two');
+      expect(first.licenseUris, isNot(second.licenseUris));
+      expect(
+        () => first.licenseUris.add(
+          Uri.parse('https://licence.example.com/extra'),
+        ),
+        throwsUnsupportedError,
+      );
+      expect(
+        const SoundCredit(line: 'not a credit', work: 'Track').licenseUris,
+        isEmpty,
+      );
     });
   });
 

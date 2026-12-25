@@ -1,5 +1,5 @@
-// ABOUTME: Tests persistence behavior for push notification preferences.
-// ABOUTME: Verifies dirty retry state survives notification cache cleanup.
+// ABOUTME: Tests when push notification preferences are saved and published.
+// ABOUTME: Covers retries, account switches and DM push ticket registration.
 
 import 'dart:async';
 
@@ -8,8 +8,6 @@ import 'package:dm_repository/dm_repository.dart'
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hive_ce/hive.dart';
-import 'package:mocktail/mocktail.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/observability/crash_reporter.dart';
@@ -20,8 +18,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import 'support/fake_account_state.dart';
-
-class _MockHiveBox extends Mock implements Box<dynamic> {}
 
 /// A crash reporter that keeps every error it is asked to record.
 class _RecordingCrashReporter implements CrashReporter {
@@ -44,10 +40,6 @@ class _RecordingCrashReporter implements CrashReporter {
 }
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(<String, dynamic>{});
-  });
-
   group('unbound account preference port', () {
     test('shared state and another account cannot grant DM consent', () async {
       SharedPreferences.setMockInitialValues({});
@@ -334,88 +326,6 @@ void main() {
     });
   });
 
-  group('clearPreferences', () {
-    test('propagates a failed deletion to account cleanup', () async {
-      final box = _MockHiveBox();
-      final failure = StateError('preference deletion failed');
-      final store = HiveNotificationPreferencesStore(openBox: () async => box);
-      when(() => box.delete('push_preferences')).thenThrow(failure);
-
-      await expectLater(store.clearPreferences(), throwsA(same(failure)));
-    });
-  });
-
-  group('markDirty', () {
-    test('dirty preferences survive notification box cleanup', () async {
-      const pubkey =
-          '1111111111111111111111111111111111111111111111111111111111111111';
-      const prefs = NotificationPreferences(commentsEnabled: false);
-      final notificationBox = _MockHiveBox();
-      final dirtyBox = _MockHiveBox();
-      final notificationStorage = <dynamic, dynamic>{};
-      final dirtyStorage = <dynamic, dynamic>{};
-      final store = HiveNotificationPreferencesStore(
-        openBox: () async => notificationBox,
-        openDirtyBox: () async => dirtyBox,
-      );
-      when(() => notificationBox.put(any(), any())).thenAnswer((invocation) {
-        notificationStorage[invocation.positionalArguments[0]] =
-            invocation.positionalArguments[1];
-        return Future<void>.value();
-      });
-      when(() => dirtyBox.put(any(), any())).thenAnswer((invocation) {
-        dirtyStorage[invocation.positionalArguments[0]] =
-            invocation.positionalArguments[1];
-        return Future<void>.value();
-      });
-      when(() => dirtyBox.get(any())).thenAnswer(
-        (invocation) => dirtyStorage[invocation.positionalArguments[0]],
-      );
-
-      await store.markDirty(pubkey, prefs);
-      await notificationBox.put('cached_notification', {
-        'id': 'cached_notification',
-      });
-
-      notificationStorage.clear();
-
-      expect(await store.loadDirty(pubkey), prefs);
-      expect(notificationStorage, isEmpty);
-    });
-
-    test(
-      'persists and reloads last published preferences created_at per pubkey',
-      () async {
-        const pubkeyA =
-            '1111111111111111111111111111111111111111111111111111111111111111';
-        const pubkeyB =
-            '2222222222222222222222222222222222222222222222222222222222222222';
-        final notificationBox = _MockHiveBox();
-        final dirtyBox = _MockHiveBox();
-        final dirtyStorage = <dynamic, dynamic>{};
-        final store = HiveNotificationPreferencesStore(
-          openBox: () async => notificationBox,
-          openDirtyBox: () async => dirtyBox,
-        );
-        when(() => dirtyBox.put(any(), any())).thenAnswer((invocation) {
-          dirtyStorage[invocation.positionalArguments[0]] =
-              invocation.positionalArguments[1];
-          return Future<void>.value();
-        });
-        when(() => dirtyBox.get(any())).thenAnswer(
-          (invocation) => dirtyStorage[invocation.positionalArguments[0]],
-        );
-
-        expect(await store.loadLastPublishedCreatedAt(pubkeyA), isNull);
-        await store.saveLastPublishedCreatedAt(pubkeyA, 1700000100);
-        await store.saveLastPublishedCreatedAt(pubkeyB, 1700000200);
-
-        expect(await store.loadLastPublishedCreatedAt(pubkeyA), 1700000100);
-        expect(await store.loadLastPublishedCreatedAt(pubkeyB), 1700000200);
-      },
-    );
-  });
-
   group('syncDirtyPreferencesForPubkey', () {
     test(
       'syncs and clears matching dirty preferences after publish succeeds',
@@ -575,6 +485,254 @@ void main() {
       // schema-triggered mark, so the pending payload is never clobbered.
       expect(store.dirty[pubkey], isNotNull);
       expect(await service.markDirtyIfSchemaOutdated(pubkey), isFalse);
+    });
+  });
+
+  group('protected minor delivery', () {
+    const pubkey =
+        '3333333333333333333333333333333333333333333333333333333333333333';
+    const currentVersion =
+        NotificationPreferencesService.publishedKindsSchemaVersion;
+    late _MemoryNotificationPreferencesStore store;
+    late List<NotificationPreferences> published;
+    late bool isProtectedMinor;
+
+    setUp(() {
+      store = _MemoryNotificationPreferencesStore();
+      published = [];
+      isProtectedMinor = false;
+    });
+
+    NotificationPreferencesService build({
+      Future<bool> Function()? onPublish,
+      String? Function()? currentPubkey,
+      void Function(String pubkey)? onStillDirty,
+    }) {
+      final service = NotificationPreferencesService(
+        store: store,
+        currentPubkey: currentPubkey ?? () => pubkey,
+        isProtectedMinor: () => isProtectedMinor,
+        onStillDirty: onStillDirty,
+        publishPreferences: (_, prefs) async {
+          published.add(prefs);
+          return await onPublish?.call() ?? true;
+        },
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    Iterable<String> publishedModes() =>
+        published.map((prefs) => prefs.deliveryMode);
+
+    test('publishes summarized and keeps the stored instant choice', () async {
+      isProtectedMinor = true;
+
+      await build().updatePreference(
+        NotificationPreference.summarizedDeliveryEnabled,
+        false,
+      );
+
+      expect(publishedModes(), ['summarized']);
+      expect(store.preferences?.summarizedDeliveryEnabled, isFalse);
+    });
+
+    test('changes nothing but the delivery mode', () async {
+      isProtectedMinor = true;
+      const choice = NotificationPreferences(
+        likesEnabled: false,
+        campaignsEnabled: true,
+      );
+
+      await build().updatePreferences(choice);
+
+      expect(published, [choice.copyWith(summarizedDeliveryEnabled: true)]);
+    });
+
+    test('an account that already published sends summarized once', () async {
+      store.publishedSchemaVersions[pubkey] = currentVersion;
+      isProtectedMinor = true;
+      final service = build();
+
+      for (var start = 0; start < 2; start++) {
+        await service.markDirtyIfSchemaOutdated(pubkey);
+        await service.syncDirtyPreferencesForPubkey(pubkey);
+      }
+
+      expect(publishedModes(), ['summarized']);
+    });
+
+    for (final summarized in [false, true]) {
+      final mode = summarized ? 'summarized' : 'instant';
+
+      test('removing the mark sends the stored $mode choice again', () async {
+        store.preferences = NotificationPreferences(
+          summarizedDeliveryEnabled: summarized,
+        );
+        isProtectedMinor = true;
+        final service = build();
+        await service.protectedMinorStatusChanged();
+
+        isProtectedMinor = false;
+        await service.protectedMinorStatusChanged();
+
+        expect(publishedModes(), ['summarized', mode]);
+      });
+    }
+
+    test('a status that matches the last publish sends nothing', () async {
+      store.publishedSchemaVersions[pubkey] = currentVersion;
+
+      await build().protectedMinorStatusChanged();
+
+      expect(published, isEmpty);
+    });
+
+    test('a mark that arrives while instant is being sent wins', () async {
+      final sending = Completer<void>();
+      final accepted = Completer<bool>();
+      final service = build(
+        onPublish: () {
+          if (published.length > 1) return Future.value(true);
+          sending.complete();
+          return accepted.future;
+        },
+      );
+      final edit = service.updatePreferences(const NotificationPreferences());
+      await sending.future;
+
+      isProtectedMinor = true;
+      final change = service.protectedMinorStatusChanged();
+      accepted.complete(true);
+      await Future.wait([edit, change]);
+
+      expect(publishedModes(), ['instant', 'summarized']);
+      expect(store.dirty, isEmpty);
+    });
+
+    test('a mark that arrives with an equal choice queued behind the running '
+        'publish still sends summarized', () async {
+      final sending = Completer<void>();
+      final accepted = Completer<bool>();
+      final service = build(
+        onPublish: () {
+          if (published.length > 1) return Future.value(true);
+          sending.complete();
+          return accepted.future;
+        },
+      );
+      final first = service.updatePreferences(const NotificationPreferences());
+      await sending.future;
+      final toggled = [
+        service.updatePreference(NotificationPreference.likesEnabled, false),
+        service.updatePreference(NotificationPreference.likesEnabled, true),
+      ];
+      await pumpEventQueue();
+
+      isProtectedMinor = true;
+      final change = service.protectedMinorStatusChanged();
+      accepted.complete(true);
+      await Future.wait([first, ...toggled, change]);
+
+      expect(publishedModes().last, 'summarized');
+    });
+
+    test('a failed send stays queued and is read again when retried', () async {
+      var accepts = false;
+      final retries = <String>[];
+      final service = build(
+        onPublish: () async => accepts,
+        onStillDirty: retries.add,
+      );
+      isProtectedMinor = true;
+      await service.protectedMinorStatusChanged();
+      expect(retries, [pubkey]);
+
+      // The mark comes off before the retry, so the retry must not repeat it.
+      accepts = true;
+      isProtectedMinor = false;
+      await service.syncDirtyPreferencesForPubkey(pubkey);
+
+      expect(publishedModes(), ['summarized', 'instant']);
+    });
+
+    test('a mark that arrives after a send whose cleanup failed immediately '
+        'sends summarized on status change', () async {
+      final service = build();
+      store.keepsDirty = true;
+      await service.updatePreferences(const NotificationPreferences());
+      store.keepsDirty = false;
+
+      isProtectedMinor = true;
+      await service.protectedMinorStatusChanged();
+
+      expect(publishedModes(), ['instant', 'summarized']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], -2);
+    });
+
+    test('a mark that arrives after a send whose cleanup failed immediately '
+        'sends summarized in one readiness drain pass', () async {
+      final service = build();
+      store.keepsDirty = true;
+      await service.updatePreferences(const NotificationPreferences());
+      store.keepsDirty = false;
+
+      isProtectedMinor = true;
+      await service.markDirtyIfSchemaOutdated(pubkey);
+      final outcome = await service.syncDirtyPreferencesForPubkey(pubkey);
+
+      expect(outcome, NotificationPreferencesSyncOutcome.publishedAndCleared);
+      expect(publishedModes(), ['instant', 'summarized']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], -2);
+    });
+
+    test('removing a mark after a send whose cleanup failed immediately '
+        'sends instant on status change', () async {
+      final service = build();
+      isProtectedMinor = true;
+      store.keepsDirty = true;
+      await service.updatePreferences(const NotificationPreferences());
+      store.keepsDirty = false;
+
+      isProtectedMinor = false;
+      await service.protectedMinorStatusChanged();
+
+      expect(publishedModes(), ['summarized', 'instant']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions[pubkey], 2);
+    });
+
+    test('an account switch while a publish runs sends nothing for either '
+        'account', () async {
+      const other =
+          '4444444444444444444444444444444444444444444444444444444444444444';
+      var current = pubkey;
+      final sending = Completer<void>();
+      final accepted = Completer<bool>();
+      final service = build(
+        currentPubkey: () => current,
+        onPublish: () {
+          sending.complete();
+          return accepted.future;
+        },
+      );
+      final edit = service.updatePreferences(const NotificationPreferences());
+      await sending.future;
+
+      isProtectedMinor = true;
+      final change = service.protectedMinorStatusChanged();
+      // With nothing left to send, only a mix-up with the other account's
+      // choices and status could queue something for this one.
+      store.dirty.clear();
+      current = other;
+      accepted.complete(true);
+      await Future.wait([edit, change]);
+
+      expect(publishedModes(), ['instant']);
+      expect(store.dirty, isEmpty);
+      expect(store.publishedSchemaVersions, isEmpty);
     });
   });
 
@@ -2025,6 +2183,9 @@ class _MemoryNotificationPreferencesStore
   Future<void> Function()? beforeSave;
   final dirty = <String, NotificationPreferences>{};
 
+  /// Whether clearing a dirty snapshot fails.
+  bool keepsDirty = false;
+
   @override
   Future<NotificationPreferences> loadPreferences() async {
     return preferences ?? const NotificationPreferences();
@@ -2064,7 +2225,7 @@ class _MemoryNotificationPreferencesStore
     String pubkey,
     NotificationPreferences preferences,
   ) async {
-    if (dirty[pubkey] == preferences) {
+    if (!keepsDirty && dirty[pubkey] == preferences) {
       dirty.remove(pubkey);
     }
   }

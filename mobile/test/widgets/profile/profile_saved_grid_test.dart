@@ -330,6 +330,78 @@ void main() {
     });
 
     group('interactions', () {
+      group('at the end of the list', () {
+        late StreamController<ProfileSavedVideosState> states;
+
+        setUp(() {
+          states = StreamController<ProfileSavedVideosState>();
+          addTearDown(states.close);
+          whenListen(
+            mockBloc,
+            states.stream,
+            initialState: ProfileSavedVideosState(
+              status: ProfileSavedVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+              isLoadingMore: true,
+            ),
+          );
+        });
+
+        testWidgets('asks for the next page once one arrived', (tester) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileSavedVideosState(
+              status: ProfileSavedVideosStatus.success,
+              videos: _createTestVideos(),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileSavedVideosLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing after a page that added no video', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileSavedVideosState(
+              status: ProfileSavedVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          verifyNever(
+            () => mockBloc.add(const ProfileSavedVideosLoadMoreRequested()),
+          );
+        });
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileSavedVideosState(
+            status: ProfileSavedVideosStatus.success,
+            videos: _createTestVideos(count: 1),
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        verify(
+          () => mockBloc.add(const ProfileSavedVideosLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('dispatches load more when scrolled near bottom', (
         tester,
       ) async {

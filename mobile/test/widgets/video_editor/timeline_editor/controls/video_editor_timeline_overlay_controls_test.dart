@@ -32,12 +32,14 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_center_path.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
@@ -60,7 +62,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle, ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:sound_service/sound_service.dart';
@@ -461,7 +463,7 @@ void main() {
                 as WidgetLayer;
         expect(
           AudioVisualizerLayerData.of(replaced)?.style,
-          AudioVisualizerStyle.circle,
+          AudioVisualizerLook.circle,
         );
         // A ring takes less of the width than a row of bars.
         expect(
@@ -469,10 +471,10 @@ void main() {
           closeTo(
             100 *
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.circle,
+                  AudioVisualizerLook.circle,
                 ) /
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.bars,
+                  AudioVisualizerLook.bars,
                 ),
             1e-9,
           ),
@@ -3359,6 +3361,58 @@ void main() {
           );
         }
 
+        testWidgets('offers Track only for an effect with a centre to move, '
+            'set once it follows something', (tester) async {
+          when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+          final trackLabel = find.bySemanticsLabel(
+            l10n.videoEditorTrackEffectButtonSemanticLabel,
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          expect(trackLabel, findsNothing);
+
+          final swirl = EditorVideoEffect.of(
+            id: 'swirl-1',
+            type: EditorEffectType.swirl,
+            intensity: 0.5,
+            startTime: const Duration(seconds: 1),
+            endTime: const Duration(seconds: 5),
+          );
+          const swirlItem = TimelineOverlayItem(
+            id: 'swirl-1',
+            type: TimelineOverlayType.effect,
+            startTime: Duration(seconds: 1),
+            endTime: Duration(seconds: 5),
+            effectType: EditorEffectType.swirl,
+          );
+          TimelineActionButton trackButton() => tester.widget(
+            find.byKey(const ValueKey('track')),
+          );
+
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [swirl.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackLabel, findsOneWidget);
+          expect(trackButton().type, isNot(TimelineActionButtonType.primary));
+
+          final following = swirl.withCenterPath(
+            EffectCenterPath(const [
+              (time: Duration.zero, center: Offset(0.2, 0.2)),
+              (time: Duration(seconds: 1), center: Offset(0.8, 0.6)),
+            ]),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [following.toMap()],
+          });
+          await tester.pumpWidget(
+            buildWithEditor(swirlItem, mockEditor, mainBloc),
+          );
+          expect(trackButton().type, TimelineActionButtonType.primary);
+        });
+
         testWidgets('edit opens the effects editor on that effect', (
           tester,
         ) async {
@@ -3642,26 +3696,22 @@ void main() {
           expect(duplicated.map((e) => e.onBeat), [isTrue, isTrue]);
         });
 
-        testWidgets('duplicate leaves a flashing effect alone and says why', (
+        testWidgets('duplicate leaves a Time effect alone and says why', (
           tester,
         ) async {
-          const strobe = EditorVideoEffect(
-            id: 'strobe-1',
-            effect: pve.VideoEffect.strobe(),
+          final echo = EditorVideoEffect.of(
+            id: 'echo-1',
+            type: EditorEffectType.echo,
+            intensity: 0.5,
           );
           when(() => mockStateManager.activeMeta).thenReturn({
-            VideoEditorConstants.effectsStateHistoryKey: [strobe.toMap()],
+            VideoEditorConstants.effectsStateHistoryKey: [echo.toMap()],
           });
           when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
 
           await tester.pumpWidget(
             buildWithEditor(
-              item.copyWith(
-                id: 'strobe-1',
-                effectType: const EditorEffectType.builtIn(
-                  pve.VideoEffectType.strobe,
-                ),
-              ),
+              item.copyWith(id: 'echo-1', effectType: EditorEffectType.echo),
               mockEditor,
               mainBloc,
             ),
@@ -3675,7 +3725,7 @@ void main() {
 
           verifyNever(() => mockEditor.addHistory(meta: any(named: 'meta')));
           expect(
-            find.text(l10n.videoEditorEffectsFlashingNotDuplicated),
+            find.text(l10n.videoEditorEffectsTimeNotDuplicated),
             findsOneWidget,
           );
         });

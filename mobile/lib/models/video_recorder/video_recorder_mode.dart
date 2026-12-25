@@ -150,4 +150,8 @@ enum VideoRecorderMode {
   /// Whether the mode offers a sound to record against, played while the take
   /// runs.
   bool get supportsSound => this == capture;
+
+  /// Whether the mode offers slow motion: takes recorded above 30 fps and
+  /// slowed to 30 fps, so the editor gets ordinary clips that play slower.
+  bool get supportsSlowMotion => this == capture;
 }

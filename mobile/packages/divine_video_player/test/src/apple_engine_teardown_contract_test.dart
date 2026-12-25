@@ -200,12 +200,144 @@ void main() {
           contains(
             'textureOutput?.dispose(unregisterTexture: !engineTearingDown)',
           ),
+          contains('player?.cancelPendingPrerolls()'),
         ),
         reason:
             'The player must forward the teardown flag so the texture is left '
-            'registered when the shell is going.',
+            'registered when the shell is going, and cancel pending prerolls '
+            'before releasing AVPlayer so completion handlers are not leaked.',
       );
     });
+
+    test(
+      'cancels pending prerolls on teardown, stop, and queue replacement',
+      () {
+        final instance = _instanceSource();
+        final disposeBody = _slice(
+          instance,
+          'func dispose(engineTearingDown: Bool = false)',
+          '// MARK: - Error type',
+        );
+        final handleStopBody = _slice(
+          instance,
+          'private func handleStop(result: @escaping FlutterResult)',
+          '// MARK: - Audio overlay tracks',
+        );
+        final invalidateBody = _slice(
+          instance,
+          'private func invalidatePendingSeek()',
+          '/// Only a current, successfully completed seek',
+        );
+        final handleSetClipsBody = _slice(
+          instance,
+          'private func handleSetClips(',
+          'private static func soleDirectItemClip(',
+        );
+        final configureQueueBody = _slice(
+          instance,
+          'private func configureQueue(with item: AVPlayerItem)',
+          'private func rebuildQueueForLoopingChange()',
+        );
+        final safePrerollBody = _slice(
+          instance,
+          'private func safePreroll(at time: CMTime',
+          'private func prerollReadyPlayer(',
+        );
+        final finishPausedPrerollBody = _slice(
+          instance,
+          'func finishPausedPreroll(',
+          'private func nudgeOutputQueue()',
+        );
+
+        expect(
+          disposeBody.indexOf('player?.cancelPendingPrerolls()'),
+          allOf(
+            greaterThanOrEqualTo(0),
+            lessThan(disposeBody.indexOf('player = nil')),
+          ),
+          reason:
+              'Deallocating AVPlayer with an active preroll leaks the '
+              'completion handler.',
+        );
+        expect(
+          handleStopBody,
+          contains('invalidatePendingSeek()'),
+          reason: 'stop must retire any pending seek and preroll.',
+        );
+        expect(
+          invalidateBody,
+          allOf(
+            contains('cancelPendingPreroll()'),
+            contains('playsWhenLeavingEnd = false'),
+          ),
+          reason:
+              'Invalidating pending seeks must cancel pending prerolls, '
+              'their status observers, and stale end-resume intent.',
+        );
+        final postAwaitGuard = handleSetClipsBody.indexOf(
+          'self.abandonsSetClips(callGeneration, built: built, result: result)',
+        );
+        final installInvalidate = handleSetClipsBody.indexOf(
+          'self.invalidatePendingSeek()',
+          postAwaitGuard,
+        );
+        final installStatusReset = handleSetClipsBody.indexOf(
+          'self.currentStatus = "idle"',
+          postAwaitGuard,
+        );
+        final configureQueueCall = handleSetClipsBody.indexOf(
+          'self.configureQueue(with: playerItem)',
+          postAwaitGuard,
+        );
+        expect(postAwaitGuard, greaterThanOrEqualTo(0));
+        expect(
+          installInvalidate,
+          allOf(
+            greaterThan(postAwaitGuard),
+            lessThan(configureQueueCall),
+          ),
+          reason:
+              'Installing prepared clips must retire any outgoing seek or '
+              'looping-rebuild resume created while preparation awaited.',
+        );
+        expect(
+          installStatusReset,
+          allOf(
+            greaterThan(postAwaitGuard),
+            lessThan(configureQueueCall),
+          ),
+          reason:
+              'Installing prepared clips must clear outgoing completed or '
+              'error status before configuring the incoming item.',
+        );
+        expect(
+          configureQueueBody,
+          contains('cancelPendingPreroll()'),
+          reason:
+              'Replacing queue items must cancel any pending preroll for the '
+              'outgoing item.',
+        );
+        expect(
+          safePrerollBody,
+          allOf(
+            contains('options: [.initial, .new]'),
+            contains('self.pendingPrerollObservation != nil'),
+          ),
+          reason:
+              'Observing player.status with [.initial, .new] and a one-shot '
+              'guard closes the race where status reaches .readyToPlay between '
+              'the synchronous check and KVO registration.',
+        );
+        expect(
+          finishPausedPrerollBody,
+          contains('textureOutput?.forceRefresh(for: time, isRetry: isRetry)'),
+          reason:
+              'A stuck-seek retry preroll must preserve isRetry so '
+              'un-decodable paused frames cannot re-enter an infinite '
+              'recovery loop.',
+        );
+      },
+    );
 
     test('scopes teardown to the engine that owns the players', () {
       final source = _pluginSource();

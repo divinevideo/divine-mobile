@@ -42,10 +42,11 @@ class _NoopTransientRenderCleaner implements TransientRenderCleaner {
 class _RecordingRepository extends UploadRepository {
   _RecordingRepository({
     required BlossomUploadService blossomService,
-    required Box<PendingUpload> box,
+    required Box<PendingUpload>? box,
   }) : super(
          blossomService: blossomService,
-         openPendingUploadsBox: ({bool forceReinit = false}) async => box,
+         openPendingUploadsBox: ({bool forceReinit = false}) async =>
+             box ?? (throw StateError('storage unavailable')),
          crashReporter: _NoopCrashReporter(),
          thumbnailExtractor:
              ({
@@ -79,7 +80,8 @@ Box<PendingUpload> _emptyBox() {
   return box;
 }
 
-_RecordingRepository _repository(Box<PendingUpload> box) =>
+/// A repository whose storage is [box], or cannot be opened when it is null.
+_RecordingRepository _repository(Box<PendingUpload>? box) =>
     _RecordingRepository(
       blossomService: _MockBlossomUploadService(),
       box: box,
@@ -249,6 +251,45 @@ void main() {
         final repository = _repository(_emptyBox());
         addTearDown(repository.dispose);
         await repository.initialize();
+
+        expect(await repository.deleteAllForOwner('owner'), 0);
+      });
+
+      test('stopAllForOwner returns the uploads and keeps them '
+          'stored', () async {
+        final upload = _upload();
+        final box = _emptyBox();
+        when(() => box.values).thenReturn([upload]);
+        final repository = _repository(box);
+        addTearDown(repository.dispose);
+        await repository.initialize();
+
+        expect(await repository.stopAllForOwner(upload.nostrPubkey), [upload]);
+        verifyNever(() => box.delete(any()));
+      });
+
+      test('stopAllForOwner fails when the uploads cannot be read', () async {
+        final repository = _repository(null);
+        addTearDown(repository.dispose);
+
+        await expectLater(
+          repository.stopAllForOwner('owner'),
+          throwsA(
+            isA<UploadStorageUnavailableException>().having(
+              (error) => '$error',
+              'message',
+              contains('could not be opened'),
+            ),
+          ),
+        );
+      });
+
+      // A browser can block this storage for good. That must not keep an
+      // account from being deleted.
+      test('deleteAllForOwner completes when the uploads cannot be '
+          'read', () async {
+        final repository = _repository(null);
+        addTearDown(repository.dispose);
 
         expect(await repository.deleteAllForOwner('owner'), 0);
       });

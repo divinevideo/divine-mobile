@@ -8,6 +8,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _Signer extends Fake implements NostrSigner {
   _Signer(this.failure);
@@ -29,9 +30,20 @@ class _ObservedMembership extends Fake implements ConcordCommunitySession {
   @override
   final control = ConcordControlState(communityId: '11' * 32, owner: '22' * 32)
     ..name = 'Observed community';
+  @override
+  ConcordInviteBundle? bundle;
+  @override
+  String? communityName = 'Observed community';
   final events = StreamController<void>();
   @override
   Stream<void> get changes => events.stream;
+}
+
+class _OpeningMembership extends _ObservedMembership {
+  _OpeningMembership(this.opening);
+  final Future<void> Function() opening;
+  @override
+  Future<void> start() => opening();
 }
 
 void main() {
@@ -95,6 +107,33 @@ void main() {
         await session.events.close();
       },
     );
+    test('catalog shows the name the session resolved', () async {
+      final owner = '11' * 32;
+      final salt = '22' * 32;
+      final session = _ObservedMembership()
+        ..communityName = 'Invite name'
+        ..bundle = ConcordInviteBundle.fromJson({
+          'community_id': deriveCommunityId(owner, salt),
+          'owner': owner,
+          'owner_salt': salt,
+          'community_root': '33' * 32,
+          'root_epoch': 0,
+        }, nowMs: 0);
+      session.control!.name = null;
+      final names = watchConcordCatalog(session)
+          .take(2)
+          .map((catalog) => catalog.communities.single.name)
+          .toList();
+      final result = expectLater(
+        names,
+        completion(['Invite name', 'Signed name']),
+      );
+      await pumpEventQueue();
+      session.communityName = 'Signed name';
+      session.events.add(null);
+      await result;
+      await session.events.close();
+    });
     test('real channel persistence scope stays stable across root epochs', () {
       final owner = '11' * 32;
       final salt = '22' * 32;
@@ -114,6 +153,94 @@ void main() {
       membership.bundle = bundle(1, '44' * 32);
       expect(catalog.scope, oldScope);
       expect(catalog.epoch, 1);
+    });
+  });
+  group('openConcordCatalog', () {
+    late LogCaptureService logCapture;
+
+    setUp(() async {
+      logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+    });
+
+    tearDown(() async {
+      await logCapture.clearAllLogs();
+    });
+
+    Iterable<LogEntry> logged() => logCapture.getRecentLogs().where(
+      (entry) => entry.name == 'ConcordCommunity',
+    );
+
+    Stream<ConcordRoomCatalog> refused(Object error, [StackTrace? trace]) =>
+        openConcordCatalog(
+          _OpeningMembership(() => Future.error(error, trace)),
+        );
+
+    test('shows the catalog once the session has started', () async {
+      final session = _OpeningMembership(() async {});
+      final catalog = await openConcordCatalog(session).first;
+      expect(catalog.session, same(session));
+      expect(logged(), isEmpty);
+    });
+
+    test('logs the reason the session or its relay gave', () async {
+      for (final error in <Object>[
+        StateError('synthetic reason'),
+        TimeoutException('synthetic reason'),
+        const RelayConnectionException('synthetic reason'),
+        const RelayRejectedException('synthetic reason'),
+      ]) {
+        await logCapture.clearAllLogs();
+        await expectLater(
+          refused(error),
+          emitsInOrder([emitsError(same(error)), emitsDone]),
+        );
+        expect(logged().single.level, LogLevel.warning, reason: '$error');
+        expect(
+          logged().single.message,
+          'Rooms could not open: synthetic reason',
+          reason: '$error',
+        );
+      }
+    });
+
+    test('keeps the decrypted invitation out of the log', () async {
+      for (final (error, reason) in <(Object, String)>[
+        // Browsers quote the text they could not parse in the message, and
+        // start the stack trace with that message.
+        (
+          const FormatException(
+            'JSON Parse error: Unexpected identifier "syntheticRoot"',
+          ),
+          'Community invitation or saved data is invalid',
+        ),
+        (ArgumentError.value('syntheticRoot'), 'ArgumentError'),
+      ]) {
+        await logCapture.clearAllLogs();
+        await expectLater(
+          refused(error, StackTrace.fromString('$error\n    at parse')),
+          emitsError(same(error)),
+        );
+        expect(logged().single.message, 'Rooms could not open: $reason');
+        expect(
+          '${logged().single.toJson()}',
+          isNot(contains('syntheticRoot')),
+        );
+      }
+    });
+
+    test('ends quietly when Rooms is left while it loads', () async {
+      final opening = Completer<void>();
+      final catalogs = openConcordCatalog(
+        _OpeningMembership(() => opening.future),
+      ).listen((_) {});
+      await pumpEventQueue();
+      final left = catalogs.cancel();
+      opening.completeError(StateError('Relay subscription is cancelled'));
+      // The provider never looks at this future, so an error in it would be
+      // reported as uncaught.
+      await expectLater(left, completes);
+      expect(logged(), isEmpty);
     });
   });
   group('Concord relay resolution', () {

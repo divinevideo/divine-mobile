@@ -60,6 +60,14 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   int _clipCounter = 0;
   Timer? _recordingDurationTimer;
   final Stopwatch _recordStopwatch = clock.stopwatch();
+
+  /// How many times slower the take being recorded plays back: it counts
+  /// in that slowed time, which is what it adds to the timeline.
+  int _recordTimeScale = 1;
+
+  /// The take's length on the timeline so far.
+  Duration get _scaledRecordingElapsed =>
+      _recordStopwatch.elapsed * _recordTimeScale;
   final List<DivineVideoClip> _clips = [];
   int _sessionGeneration = 0;
   Timer? _pendingDeletionTimer;
@@ -98,8 +106,9 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   /// Returns an unmodifiable view of all clips.
   List<DivineVideoClip> get clips => List.unmodifiable(_clips);
 
-  /// The elapsed capture time, including after stopping the timer.
-  Duration get recordingElapsed => _recordStopwatch.elapsed;
+  /// The elapsed capture time, including after stopping the timer, in the
+  /// slowed time of a slow-motion take.
+  Duration get recordingElapsed => _scaledRecordingElapsed;
 
   /// Ownership stamp for work that must not change a later capture session.
   int get sessionGeneration => _sessionGeneration;
@@ -293,8 +302,12 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   }
 
   /// Start recording timer for active clip duration tracking.
-  void startRecording() {
+  ///
+  /// [timeScale] is how many times slower the take plays back, so a
+  /// slow-motion take counts toward the limit as long as it will play.
+  void startRecording({int timeScale = 1}) {
     _recordingDurationTimer?.cancel();
+    _recordTimeScale = timeScale;
     _recordStopwatch
       ..reset()
       ..start();
@@ -312,7 +325,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     ) {
       if (_recordStopwatch.isRunning) {
         state = state.copyWith(
-          activeRecordingDuration: _recordStopwatch.elapsed,
+          activeRecordingDuration: _scaledRecordingElapsed,
         );
       }
     });
@@ -325,7 +338,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
 
     Log.debug(
       '⏸️  Recording timer stopped at '
-      '${_recordStopwatch.elapsed.inMilliseconds}ms',
+      '${_scaledRecordingElapsed.inMilliseconds}ms',
       name: 'ClipManagerNotifier',
       category: .video,
     );
@@ -389,9 +402,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       unawaited(commitPendingDeletion());
     }
 
-    final clipDuration =
-        duration ??
-        Duration(microseconds: _recordStopwatch.elapsedMicroseconds);
+    final clipDuration = duration ?? _scaledRecordingElapsed;
     final remainingDuration = this.remainingDuration;
 
     // Check if clip needs to be trimmed to fit within max duration

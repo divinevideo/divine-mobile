@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/models/auth_result.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
@@ -79,6 +80,7 @@ class NostrConnectCoordinator {
         appName: 'Divine',
         appUrl: 'https://divine.video',
         appIcon: 'https://divine.video/icon.png',
+        permissions: configuredNostrConnectWalletPermissions(),
         callback: 'divine://nostrconnect',
       );
 
@@ -133,7 +135,8 @@ class NostrConnectCoordinator {
     }
 
     Log.info(
-      'NostrConnect session started, URL: ${session.connectUrl}',
+      'NostrConnect session started: '
+      '${redactNip46UrlForLogs(session.connectUrl)}',
       name: 'NostrConnectCoordinator',
       category: LogCategory.auth,
     );

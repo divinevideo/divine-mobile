@@ -384,8 +384,9 @@ class HtmlVideoElementBackend implements WebVideoPlayerBackend {
   }
 
   @override
-  Widget buildView() {
+  Widget buildView({bool stretchToBox = false}) {
     _ensureReady();
+    _videoElement.style.objectFit = stretchToBox ? 'fill' : 'cover';
     return HtmlElementView(viewType: _viewType);
   }
 

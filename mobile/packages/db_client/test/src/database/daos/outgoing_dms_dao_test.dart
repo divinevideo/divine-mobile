@@ -45,6 +45,7 @@ void main() {
     String? environment,
     String? recipientWrapEventId,
     String? unconfirmedRecipientWrapJson,
+    String? unconfirmedSelfWrapJson,
   }) {
     return OutgoingDm(
       id: id,
@@ -62,6 +63,7 @@ void main() {
       environment: environment,
       recipientWrapEventId: recipientWrapEventId,
       unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
+      unconfirmedSelfWrapJson: unconfirmedSelfWrapJson,
     );
   }
 
@@ -768,6 +770,96 @@ void main() {
 
       test('reports a missing row', () async {
         expect(await dao.clearUnconfirmedRecipientWrap('missing'), isFalse);
+      });
+    });
+
+    group('recordUnconfirmedSelfWrap (#11524)', () {
+      for (final status in [
+        OutgoingWrapStatus.pending,
+        OutgoingWrapStatus.failed,
+      ]) {
+        test('keeps the own copy while it is ${status.name}, without touching '
+            'either delivery state', () async {
+          await dao.enqueue(
+            makeDm(
+              id: 'aaaa',
+              recipientStatus: OutgoingWrapStatus.sent,
+              selfStatus: status,
+              retryCount: 1,
+            ),
+          );
+
+          final ok = await dao.recordUnconfirmedSelfWrap(
+            id: 'aaaa',
+            wrapJson: _wrapJson,
+          );
+
+          expect(ok, isTrue);
+          final fetched = await dao.getById('aaaa');
+          expect(fetched!.unconfirmedSelfWrapJson, equals(_wrapJson));
+          expect(fetched.selfWrapStatus, status);
+          expect(fetched.recipientWrapStatus, OutgoingWrapStatus.sent);
+          expect(fetched.retryCount, equals(1));
+          expect(
+            fetched.unconfirmedRecipientWrapJson,
+            isNull,
+            reason: 'the recipient wrap keeps its own column',
+          );
+        });
+      }
+
+      for (final status in [
+        OutgoingWrapStatus.sent,
+        OutgoingWrapStatus.blocked,
+        OutgoingWrapStatus.cancelled,
+      ]) {
+        test('leaves a ${status.name} own copy alone', () async {
+          await dao.enqueue(
+            makeDm(
+              id: 'aaaa',
+              recipientStatus: OutgoingWrapStatus.sent,
+              selfStatus: status,
+            ),
+          );
+
+          final ok = await dao.recordUnconfirmedSelfWrap(
+            id: 'aaaa',
+            wrapJson: _wrapJson,
+          );
+
+          expect(ok, isFalse);
+          expect((await dao.getById('aaaa'))!.unconfirmedSelfWrapJson, isNull);
+        });
+      }
+
+      test('returns false when the row does not exist', () async {
+        expect(
+          await dao.recordUnconfirmedSelfWrap(
+            id: 'missing',
+            wrapJson: _wrapJson,
+          ),
+          isFalse,
+        );
+      });
+    });
+
+    group('clearUnconfirmedSelfWrap (#11524)', () {
+      test('forgets the own copy', () async {
+        await dao.enqueue(
+          makeDm(id: 'aaaa', unconfirmedSelfWrapJson: _wrapJson),
+        );
+        expect(
+          (await dao.getById('aaaa'))!.unconfirmedSelfWrapJson,
+          equals(_wrapJson),
+          reason: 'precondition: enqueue keeps the own copy',
+        );
+
+        expect(await dao.clearUnconfirmedSelfWrap('aaaa'), isTrue);
+        expect((await dao.getById('aaaa'))!.unconfirmedSelfWrapJson, isNull);
+      });
+
+      test('reports a missing row', () async {
+        expect(await dao.clearUnconfirmedSelfWrap('missing'), isFalse);
       });
     });
 

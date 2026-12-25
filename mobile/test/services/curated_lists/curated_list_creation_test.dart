@@ -198,6 +198,7 @@ void main() {
         expect(event.pubkey, equals(_owner));
         final published = CuratedListConverter.fromEvent(event)!;
         expect(published.isSeries, isTrue);
+        expect(event.tags, isNot(contains(['playback', 'continuous'])));
         expect(published.name, equals('Road trip'));
         expect(published.id, equals((result as SeriesCreated).series.id));
       });
@@ -221,6 +222,22 @@ void main() {
           published.description,
           equals('Six seconds a day across the country.'),
         );
+        expect(published.isSeries, isTrue);
+      });
+
+      test('publishes and keeps the tags new episodes start with', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Kitchen diaries',
+          tags: const ['cooking', 'recipes'],
+        );
+
+        final series = (result as SeriesCreated).series;
+        expect(series.tags, equals(['cooking', 'recipes']));
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(published.tags, equals(['cooking', 'recipes']));
         expect(published.isSeries, isTrue);
       });
 

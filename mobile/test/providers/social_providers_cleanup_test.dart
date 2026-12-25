@@ -23,10 +23,14 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/constants/hive_box_names.dart';
+import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
+import 'package:openvine/providers/account_deletion_recovery_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/followed_people_lists_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -39,23 +43,30 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_video_store.dart';
+import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
+import 'package:openvine/startup/startup_phases.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:permissions_service/permissions_service.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upload_repository/upload_repository.dart' as hive_model;
 
+import '../helpers/proofmode_folders.dart';
 import '../helpers/test_helpers.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -256,6 +267,34 @@ void main() {
           removal == 'switch' ? hasLength(1) : isEmpty,
         );
         expect(await ticketsOf(_pubkeyB), hasLength(1));
+      });
+
+      test('profile visits respect owner during $removal', () async {
+        final visitedAt = DateTime(2026, 12, 16);
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          await db.profileVisitsDao.recordVisit(
+            ownerPubkey: owner,
+            profilePubkey: '3' * 64,
+            visitedAt: visitedAt,
+          );
+        }
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        Future<DateTime?> visitOf(String owner) => db.profileVisitsDao
+            .lastVisit(ownerPubkey: owner, profilePubkey: '3' * 64);
+        expect(
+          await visitOf(_pubkeyA),
+          removal == 'switch' ? visitedAt : isNull,
+        );
+        expect(await visitOf(_pubkeyB), visitedAt);
       });
 
       test('account sync journals respect owner during $removal', () async {
@@ -1885,6 +1924,76 @@ void main() {
       expect(claimed.single.ownerPubkey, _pubkeyA);
     });
 
+    Future<void> saveEffectStyleFor(String id, String? pubkey) =>
+        db.savedEffectStylesDao.upsertStyle(
+          id: id,
+          name: 'Retro',
+          style: '{}',
+          createdAt: DateTime.utc(2026),
+          ownerPubkey: pubkey,
+        );
+
+    test(
+      "destructive cleanup drops only the departing user's saved effect "
+      'styles (#11695)',
+      () async {
+        await saveEffectStyleFor('effects_a', _pubkeyA);
+        await saveEffectStyleFor('effects_b', _pubkeyB);
+
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        final service = subscription.read();
+
+        await service.onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: true,
+        );
+
+        final remaining = await db.savedEffectStylesDao.getStyles();
+        expect(remaining.map((row) => row.id), ['effects_b']);
+      },
+    );
+
+    test('a plain account switch keeps saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_a', _pubkeyA);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      await service.onDatabaseCleanup!(userPubkey: _pubkeyA);
+
+      final remaining = await db.savedEffectStylesDao.getStyles();
+      expect(remaining.map((row) => row.id), ['effects_a']);
+    });
+
+    test('sign-in claims ownerless saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_legacy', null);
+      await saveEffectStyleFor('effects_b', _pubkeyB);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      expect(service.onClaimLegacyRows, isNotNull);
+      await service.onClaimLegacyRows!(_pubkeyA);
+
+      final claimed = await db.savedEffectStylesDao.getStyles(
+        ownerPubkey: _pubkeyA,
+      );
+      expect(claimed.map((row) => row.id), ['effects_legacy']);
+      expect(claimed.single.ownerPubkey, _pubkeyA);
+    });
+
     test('non-destructive cleanup preserves pending reports (#8053)', () async {
       await db.pendingReportsDao.enqueue(reportFor('ra', _pubkeyA));
 
@@ -2005,6 +2114,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           dmRepositoryProvider.overrideWithValue(dmRepository),
           openVineImageCacheClearProvider.overrideWithValue(() async {}),
+          accountUploadsStopProvider.overrideWithValue((_) async => const []),
           pendingUploadOwnerCleanupProvider.overrideWithValue(
             (_) async => throw StateError('delete failed'),
           ),
@@ -3685,6 +3795,478 @@ void main() {
 
         expect(kept.existsSync(), isTrue);
       });
+    });
+
+    group('recordings and sounds (#9704)', () {
+      /// Files that only the clips, My Sounds or a waiting upload of [owner]
+      /// name, and the ProofMode folder of the recording.
+      Future<List<FileSystemEntity>> seedFilesOf(String owner) async {
+        final documents = Directory('${tempDir.path}/documents');
+        File write(String name) => File('${documents.path}/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(name);
+
+        final recording = write('VID_$owner.mp4');
+        await ClipLibraryService(
+          clipsDao: db.clipsDao,
+          draftsDao: db.draftsDao,
+          clipCategoriesDao: db.clipCategoriesDao,
+          ownerPubkey: owner,
+        ).saveClip(
+          DivineVideoClip(
+            id: 'clip_$owner',
+            video: EditorVideo.file(recording),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        );
+        final sound = write('library_audio_imports/$owner.m4a');
+        await SavedSoundsService(
+          prefs,
+          pubkeyHex: owner,
+          documentsPath: documents.path,
+        ).saveSound(
+          model.AudioEvent.fromLocalImport(
+            id: 'local_import_$owner',
+            filePath: sound.path,
+            createdAt: 1790000000,
+            title: 'Sound',
+            mimeType: 'audio/mp4',
+          ),
+        );
+        final render = write('stop_motion_$owner.mp4');
+        final upload = hive_model.PendingUpload.create(
+          localVideoPath: render.path,
+          nostrPubkey: owner,
+        );
+        await Hive.box<hive_model.PendingUpload>(
+          HiveBoxNames.pendingUploads,
+        ).put(upload.id, upload);
+
+        return [
+          recording,
+          ProofModeFolders(
+            documents: documents,
+            support: Directory('${tempDir.path}/support'),
+          ).prove(recording),
+          sound,
+          render,
+        ];
+      }
+
+      List<String> left(List<FileSystemEntity> files) => [
+        for (final file in files)
+          if (file.existsSync()) file.path,
+      ];
+
+      UserDataCleanupService cleanupServiceOf(ProviderContainer container) {
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        return subscription.read();
+      }
+
+      /// Stores the receipt a device keeps for a deletion that it asked for.
+      Future<void> askToDelete(
+        String owner, {
+        AccountDeletionAttemptStatus status = .completed,
+      }) => container
+          .read(submittedAccountDeletionAttemptProvider.notifier)
+          .record(
+            pubkeyHex: owner,
+            attempt: AccountDeletionAttempt(id: 'attempt', status: status),
+            vanishEventId: 'f' * 64,
+          );
+
+      /// The app deletes the signed-in account through a sign-out, and any
+      /// other one while the active session goes on.
+      Future<void> deleteAccount(
+        UserDataCleanupService service, {
+        required bool isSignedIn,
+      }) async {
+        await prefs.setString(
+          'current_user_pubkey_hex',
+          isSignedIn ? _pubkeyA : _pubkeyB,
+        );
+        if (isSignedIn) {
+          await service.clearUserSpecificData(
+            userPubkey: _pubkeyA,
+            deleteUserData: true,
+            forgetAccount: true,
+          );
+        } else {
+          await service.deleteAccountData(
+            _pubkeyA,
+            userNpub: _npubA,
+            preserveActiveSession: true,
+          );
+        }
+      }
+
+      for (final isSignedIn in [true, false]) {
+        final account = isSignedIn
+            ? 'the signed-in account'
+            : 'another account';
+
+        test("go when $account is deleted, and only that account's", () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          final staying = await seedFilesOf(_pubkeyB);
+          await askToDelete(_pubkeyA);
+
+          await deleteAccount(
+            cleanupServiceOf(container),
+            isSignedIn: isSignedIn,
+          );
+
+          expect(left(deleted), isEmpty);
+          expect(left(staying), hasLength(staying.length));
+        });
+
+        test('go with the retry when deleting $account failed first', () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
+          var isWalletLocked = true;
+          final retryContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue((_) async {
+                if (isWalletLocked) throw StateError('wallet file locked');
+              }),
+            ],
+          );
+          addTearDown(retryContainer.dispose);
+          final service = cleanupServiceOf(retryContainer);
+          await expectLater(
+            deleteAccount(service, isSignedIn: isSignedIn),
+            throwsA(anything),
+          );
+          isWalletLocked = false;
+
+          await deleteAccount(service, isSignedIn: isSignedIn);
+
+          expect(left(deleted), isEmpty);
+        });
+      }
+
+      test(
+        'go with the retry when they could not be looked up first',
+        () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
+          final service = cleanupServiceOf(container);
+          final paths = PathProviderPlatform.instance;
+          // Without a documents folder path_provider throws.
+          PathProviderPlatform.instance = MockPathProviderPlatform()
+            ..setTemporaryPath(tempDir.path)
+            ..setApplicationSupportPath('${tempDir.path}/support')
+            ..setApplicationCachePath('${tempDir.path}/cache');
+          await expectLater(
+            deleteAccount(service, isSignedIn: true),
+            throwsA(isA<UserDataCleanupException>()),
+          );
+          PathProviderPlatform.instance = paths;
+
+          await deleteAccount(service, isSignedIn: true);
+
+          expect(left(deleted), isEmpty);
+        },
+      );
+
+      test('go with the retry when the uploads could not be read '
+          'first', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
+        // A deletion that goes on at launch can come before the first open.
+        final unopenedUploads = UploadManager(
+          backgroundActivityManager: BackgroundActivityManager(),
+          blossomService: blossomUploadService,
+        );
+        addTearDown(unopenedUploads.dispose);
+        final launchContainer = ProviderContainer(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            dmRepositoryProvider.overrideWithValue(dmRepository),
+            openVineImageCacheClearProvider.overrideWithValue(() async {}),
+            uploadManagerProvider.overrideWithValue(unopenedUploads),
+          ],
+        );
+        addTearDown(launchContainer.dispose);
+        final service = cleanupServiceOf(launchContainer);
+        final box = Hive.box<hive_model.PendingUpload>(
+          HiveBoxNames.pendingUploads,
+        );
+        final stored = File(box.path!);
+        await box.close();
+        // Hive cannot open a box, or create a new one, where a folder is.
+        final aside = stored.renameSync('${stored.path}.aside');
+        final inTheWay = Directory(stored.path)..createSync();
+        await expectLater(
+          deleteAccount(service, isSignedIn: true),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+        expect(left(deleted), hasLength(deleted.length));
+        inTheWay.deleteSync();
+        aside.renameSync(stored.path);
+
+        await deleteAccount(service, isSignedIn: true);
+
+        expect(left(deleted), isEmpty);
+      });
+
+      test('that cannot be deleted do not stop the deletion and go with the '
+          'next start', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
+        final documents = Directory('${tempDir.path}/documents');
+        Directory('${documents.path}/transition_frames').createSync();
+        Process.runSync('chmod', ['555', documents.path]);
+        addTearDown(() => Process.runSync('chmod', ['755', documents.path]));
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(deleted), isNotEmpty);
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+
+        Process.runSync('chmod', ['755', documents.path]);
+        await retryUndeletedAccountFiles(container);
+
+        expect(left(deleted), isEmpty);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('stay on a device that did not ask for the deletion', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      // The request was cancelled on another device, which asked again later.
+      test('stay when the request of this device is not the one that '
+          'finished', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA, status: .recoverable);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      test('stay on a device that asked to delete another account', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyB);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      test('stay with the clip in a draft of another account', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
+        final take = File('${tempDir.path}/documents/take.mp4')
+          ..writeAsStringSync('take');
+        DraftStorageService storageOf(String owner) => DraftStorageService(
+          draftsDao: db.draftsDao,
+          clipsDao: db.clipsDao,
+          ownerPubkey: owner,
+        );
+        await storageOf(_pubkeyA).saveDraft(
+          DivineVideoDraft.create(
+            id: 'draft',
+            clips: [
+              DivineVideoClip(
+                id: 'take',
+                video: EditorVideo.file(take),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+              ),
+            ],
+            title: 'draft',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'video',
+          ),
+        );
+        // Sign-in claims ownerless drafts and clips in two steps, so they can
+        // end up with different owners.
+        await db.customStatement('UPDATE drafts SET owner_pubkey = ?', [
+          _pubkeyB,
+        ]);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(deleted), isEmpty);
+        final draft = (await storageOf(_pubkeyB).getAllDrafts()).single;
+        expect(draft.clips.single.video?.file?.path, take.path);
+        expect(take.existsSync(), isTrue);
+      });
+
+      group('previews of transitions', () {
+        late File preview;
+
+        setUp(() async {
+          preview = File('${tempDir.path}/documents/transition_seams/seam.mp4')
+            ..createSync(recursive: true);
+          await prefs.setString('current_user_pubkey_hex', _pubkeyA);
+        });
+
+        test('go when the account signs out after asking', () async {
+          await askToDelete(_pubkeyA, status: .processing);
+
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('go when DM listening cannot be stopped at that '
+            'sign-out', () async {
+          await askToDelete(_pubkeyA, status: .processing);
+          when(
+            () => dmRepository.stopListening(),
+          ).thenThrow(StateError('relay subscription close failed'));
+          container.read(dmRepositoryProvider);
+
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('go when the signed-in account is deleted', () async {
+          await askToDelete(_pubkeyA);
+
+          await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('stay for the editor of another signed-in account', () async {
+          await askToDelete(_pubkeyA);
+
+          await deleteAccount(cleanupServiceOf(container), isSignedIn: false);
+
+          expect(preview.existsSync(), isTrue);
+        });
+
+        test('stay through a sign-out without a request', () async {
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isTrue);
+        });
+      });
+
+      for (final (leaving, isIdentityChange, forgetAccount) in [
+        ('an account switch', true, false),
+        ('a sign-out', false, false),
+        ('removing the account from the device', false, true),
+      ]) {
+        test('stay through $leaving', () async {
+          final kept = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
+          await prefs.setString('current_user_pubkey_hex', _pubkeyA);
+
+          await cleanupServiceOf(container).clearUserSpecificData(
+            userPubkey: _pubkeyA,
+            isIdentityChange: isIdentityChange,
+            forgetAccount: forgetAccount,
+          );
+
+          expect(left(kept), hasLength(kept.length));
+        });
+      }
+    });
+
+    group('Cashu wallet local store', () {
+      test(
+        'runs wallet cleanup only on permanent account deletion, not switch '
+        'or forget',
+        () async {
+          final cleanedPubkeys = <String>[];
+          final walletContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue(
+                (pubkey) async => cleanedPubkeys.add(pubkey),
+              ),
+            ],
+          );
+          addTearDown(walletContainer.dispose);
+          final subscription = walletContainer.listen(
+            userDataCleanupServiceProvider,
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+          final cleanup = subscription.read().onDatabaseCleanup!;
+
+          await cleanup(userPubkey: _pubkeyA);
+          await cleanup(userPubkey: _pubkeyA, forgetAccount: true);
+          expect(
+            cleanedPubkeys,
+            isEmpty,
+            reason:
+                'account switch and forget must keep the local wallet intact',
+          );
+
+          await cleanup(userPubkey: _pubkeyA, deleteUserData: true);
+          expect(cleanedPubkeys, [_pubkeyA]);
+        },
+      );
+
+      test(
+        'propagates wallet cleanup failures during permanent account deletion',
+        () async {
+          final walletContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue(
+                (_) async => throw StateError('wallet file locked'),
+              ),
+            ],
+          );
+          addTearDown(walletContainer.dispose);
+          final subscription = walletContainer.listen(
+            userDataCleanupServiceProvider,
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+
+          await expectLater(
+            subscription.read().onDatabaseCleanup!(
+              userPubkey: _pubkeyA,
+              deleteUserData: true,
+            ),
+            throwsA(isA<StateError>()),
+          );
+        },
+      );
     });
   });
 }

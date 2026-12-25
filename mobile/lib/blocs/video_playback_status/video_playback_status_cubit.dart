@@ -65,6 +65,12 @@ class VideoPlaybackStatusCubit extends Cubit<VideoPlaybackStatusState> {
     emit(state.withAuthRetryExhausted(eventId));
   }
 
+  /// Marks that [eventId] unlocked playback via viewer adult-media auth.
+  void markViewerAuthAuthorized(String eventId) {
+    if (state.hasViewerAuthAuthorized(eventId)) return;
+    emit(state.withViewerAuthAuthorized(eventId));
+  }
+
   /// Consumes one automatic age-verification retry when the current playback
   /// state and viewer policy allow it.
   ///

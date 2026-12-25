@@ -1,0 +1,300 @@
+// ABOUTME: Tests for StopMotionPreviewRenderService — the videos the editor's
+// ABOUTME: native player plays in place of frames-only stop-motion clips.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/services/video_editor/stop_motion_preview_render_service.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, RenderCanceledException;
+
+DivineVideoClip _framesClip(
+  String id, {
+  List<StopMotionClipFrame> frames = const [
+    StopMotionClipFrame(path: '/a.jpg', duration: Duration(milliseconds: 100)),
+    StopMotionClipFrame(path: '/b.jpg', duration: Duration(milliseconds: 200)),
+  ],
+  model.AspectRatio aspectRatio = model.AspectRatio.vertical,
+}) => DivineVideoClip(
+  id: id,
+  duration: frames.fold(Duration.zero, (sum, frame) => sum + frame.duration),
+  recordedAt: DateTime(2024),
+  targetAspectRatio: aspectRatio,
+  originalAspectRatio: 4 / 3,
+  stopMotionFrames: frames,
+);
+
+DivineVideoClip _videoClip(String id) => DivineVideoClip(
+  id: id,
+  video: EditorVideo.file(File('/tmp/$id.mp4')),
+  duration: const Duration(seconds: 2),
+  recordedAt: DateTime(2024),
+  targetAspectRatio: model.AspectRatio.vertical,
+  originalAspectRatio: 9 / 16,
+);
+
+/// One assembly the test settles by hand.
+class _Assembly {
+  _Assembly(this.frames, this.aspectRatio, this.taskId);
+
+  final List<StopMotionClipFrame> frames;
+  final model.AspectRatio aspectRatio;
+  final String taskId;
+  final result = Completer<String?>();
+}
+
+void main() {
+  group(StopMotionPreviewRenderService, () {
+    late Directory tempDir;
+    late List<_Assembly> assemblies;
+    late List<String> cancelledTasks;
+    late List<bool> settled;
+    late StopMotionPreviewRenderService service;
+
+    /// A real file, so deletion is observable.
+    String outputFile(String name) {
+      final file = File('${tempDir.path}/$name.mp4')..writeAsStringSync('mp4');
+      return file.path;
+    }
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('stop_motion_preview_');
+      assemblies = [];
+      cancelledTasks = [];
+      settled = [];
+      service = StopMotionPreviewRenderService(
+        onSettled: ({required rendered}) => settled.add(rendered),
+        assemble: ({required frames, required aspectRatio, required taskId}) {
+          final assembly = _Assembly(frames, aspectRatio, taskId);
+          assemblies.add(assembly);
+          return assembly.result.future;
+        },
+        cancelTask: (taskId) async => cancelledTasks.add(taskId),
+      );
+    });
+
+    tearDown(() {
+      service.dispose();
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
+    group('keyOf', () {
+      test('names the aspect ratio and every still with its hold', () {
+        expect(
+          StopMotionPreviewRenderService.keyOf(_framesClip('c')),
+          'vertical|/a.jpg@100000|/b.jpg@200000',
+        );
+      });
+
+      test('changes when a hold changes', () {
+        final clip = _framesClip('c');
+        final retimed = _framesClip(
+          'c',
+          frames: const [
+            StopMotionClipFrame(
+              path: '/a.jpg',
+              duration: Duration(milliseconds: 100),
+            ),
+            StopMotionClipFrame(
+              path: '/b.jpg',
+              duration: Duration(milliseconds: 300),
+            ),
+          ],
+        );
+
+        expect(
+          StopMotionPreviewRenderService.keyOf(retimed),
+          isNot(StopMotionPreviewRenderService.keyOf(clip)),
+        );
+      });
+
+      test('is null for a clip with a video', () {
+        expect(StopMotionPreviewRenderService.keyOf(_videoClip('v')), isNull);
+      });
+    });
+
+    group('ensureRendered', () {
+      test('assembles the stills of each frames clip once', () {
+        final clip = _framesClip('c');
+
+        service
+          ..ensureRendered([clip, _videoClip('v')])
+          ..ensureRendered([clip]);
+
+        expect(assemblies, hasLength(1));
+        expect(assemblies.single.frames, clip.stopMotionFrames);
+        expect(assemblies.single.aspectRatio, model.AspectRatio.vertical);
+        expect(service.pendingRenders.value, 1);
+      });
+
+      test('plays the assembled video in place of the clip', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        expect(service.standInFor(clip), isNull);
+        expect(service.hasStandIns([clip]), isFalse);
+
+        final path = outputFile('stand_in');
+        assemblies.single.result.complete(path);
+        await pumpEventQueue();
+
+        final standIn = service.standInFor(clip)!;
+        expect(standIn.id, clip.id);
+        expect(standIn.video?.file?.path, path);
+        expect(standIn.isStopMotion, isFalse);
+        expect(standIn.stopMotionFrames, isNull);
+        expect(standIn.duration, clip.duration);
+        expect(standIn.videoAspectRatio, model.AspectRatio.vertical.value);
+        expect(service.hasStandIns([clip, _videoClip('v')]), isTrue);
+        expect(service.pendingRenders.value, 0);
+        expect(settled, [true]);
+      });
+
+      test('drops the stand-in once the stills change, and deletes it when '
+          'the new one lands', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        final first = outputFile('first');
+        assemblies.single.result.complete(first);
+        await pumpEventQueue();
+
+        final edited = _framesClip(
+          'c',
+          frames: const [
+            StopMotionClipFrame(
+              path: '/a.jpg',
+              duration: Duration(milliseconds: 100),
+            ),
+          ],
+        );
+        expect(service.standInFor(edited), isNull);
+
+        service.ensureRendered([edited]);
+        expect(assemblies, hasLength(2));
+        expect(File(first).existsSync(), isTrue);
+
+        final second = outputFile('second');
+        assemblies.last.result.complete(second);
+        await pumpEventQueue();
+
+        expect(service.standInFor(edited)?.video?.file?.path, second);
+        expect(File(first).existsSync(), isFalse);
+      });
+
+      test('keeps the stand-in of stills the clip is back on, and cancels '
+          'the assembly of the stills it left', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        final first = outputFile('first');
+        assemblies.single.result.complete(first);
+        await pumpEventQueue();
+
+        final edited = _framesClip('c', aspectRatio: model.AspectRatio.square);
+        service.ensureRendered([edited]);
+        final left = assemblies.last;
+
+        // Undo: the clip is back on the stills it has a video of.
+        service.ensureRendered([clip]);
+
+        expect(cancelledTasks, [left.taskId]);
+        expect(service.pendingRenders.value, 0);
+
+        left.result.complete(outputFile('left'));
+        await pumpEventQueue();
+
+        expect(service.standInFor(clip)?.video?.file?.path, first);
+        expect(File(first).existsSync(), isTrue);
+      });
+
+      test('cancels a running assembly whose stills changed, and discards '
+          'its file', () async {
+        service.ensureRendered([_framesClip('c')]);
+        final stale = assemblies.single;
+
+        final edited = _framesClip('c', aspectRatio: model.AspectRatio.square);
+        service.ensureRendered([edited]);
+
+        expect(cancelledTasks, [stale.taskId]);
+        expect(assemblies, hasLength(2));
+
+        final staleFile = outputFile('stale');
+        stale.result.complete(staleFile);
+        await pumpEventQueue();
+
+        expect(File(staleFile).existsSync(), isFalse);
+        expect(service.standInFor(edited), isNull);
+        expect(settled, isEmpty);
+      });
+
+      test('reports a failure and does not retry the same stills', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        assemblies.single.result.complete(null);
+        await pumpEventQueue();
+
+        service.ensureRendered([clip]);
+
+        expect(settled, [false]);
+        expect(assemblies, hasLength(1));
+        expect(service.pendingRenders.value, 0);
+      });
+
+      test('reports an assembly cancelled elsewhere, and assembles the same '
+          'stills again on the next request', () async {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        assemblies.single.result.completeError(const RenderCanceledException());
+        await pumpEventQueue();
+
+        expect(settled, [false]);
+        expect(service.standInFor(clip), isNull);
+
+        service.ensureRendered([clip]);
+        expect(assemblies, hasLength(2));
+      });
+    });
+
+    group('suspendRenders', () {
+      test('cancels running assemblies and starts none until resumed', () {
+        final clip = _framesClip('c');
+        service.ensureRendered([clip]);
+        final running = assemblies.single;
+
+        service
+          ..suspendRenders()
+          ..ensureRendered([clip]);
+
+        expect(cancelledTasks, [running.taskId]);
+        expect(assemblies, hasLength(1));
+        expect(service.pendingRenders.value, 0);
+
+        service
+          ..resumeRenders()
+          ..ensureRendered([clip]);
+        expect(assemblies, hasLength(2));
+      });
+    });
+
+    group('dispose', () {
+      test('cancels running assemblies and deletes every stand-in', () async {
+        final kept = _framesClip('kept');
+        service.ensureRendered([kept]);
+        final keptFile = outputFile('kept');
+        assemblies.single.result.complete(keptFile);
+        await pumpEventQueue();
+
+        service.ensureRendered([_framesClip('running')]);
+        final running = assemblies.last;
+
+        service.dispose();
+        await pumpEventQueue();
+
+        expect(cancelledTasks, [running.taskId]);
+        expect(File(keptFile).existsSync(), isFalse);
+      });
+    });
+  });
+}

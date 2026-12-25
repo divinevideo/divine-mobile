@@ -2,11 +2,13 @@
 // ABOUTME: Covers initial state, text events, panel toggling, and state transitions.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart' show VineTheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 void main() {
@@ -451,6 +453,127 @@ void main() {
       );
     });
 
+    group('VideoEditorTextLookPicked', () {
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
+      final glass = TextEffects.none.withLookType(TextLookType.glass);
+
+      /// The background and color after [events], from a text of [seed].
+      Future<(LayerBackgroundMode, Color)> styleAfter(
+        List<VideoEditorTextEvent> events, {
+        VideoEditorTextState seed = const VideoEditorTextState(),
+      }) async {
+        final bloc = VideoEditorTextBloc(initialState: seed);
+        events.forEach(bloc.add);
+        await pumpEventQueue();
+        final state = bloc.state;
+        await bloc.close();
+        return (state.backgroundStyle, state.color);
+      }
+
+      const start = (
+        LayerBackgroundMode.backgroundAndColor,
+        VideoEditorTextState.defaultColor,
+      );
+      const bare = (LayerBackgroundMode.onlyColor, VineTheme.whiteText);
+
+      test(
+        'takes the default background away and turns dark text white',
+        () async {
+          expect(await styleAfter([VideoEditorTextLookPicked(neon)]), bare);
+        },
+      );
+
+      test('keeps a color the user picked', () async {
+        expect(
+          await styleAfter(
+            [VideoEditorTextLookPicked(neon)],
+            seed: const VideoEditorTextState(color: Colors.red),
+          ),
+          (LayerBackgroundMode.onlyColor, Colors.red),
+        );
+      });
+
+      test('takes a background the user picked away as well', () async {
+        for (final style in [
+          LayerBackgroundMode.background,
+          LayerBackgroundMode.backgroundAndColorWithOpacity,
+        ]) {
+          final seed = VideoEditorTextState(
+            backgroundStyle: style,
+            color: Colors.red,
+          );
+          final picked = VideoEditorTextLookPicked(neon);
+          const none = VideoEditorTextLookPicked(TextEffects.none);
+
+          expect(await styleAfter([picked], seed: seed), (
+            LayerBackgroundMode.onlyColor,
+            Colors.red,
+          ));
+          expect(await styleAfter([picked, none], seed: seed), (
+            style,
+            Colors.red,
+          ));
+        }
+      });
+
+      test('takes the background of a text away that has a look', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+          ], seed: VideoEditorTextState(effects: neon)),
+          bare,
+        );
+      });
+
+      test('keeps the background away when another look is picked', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            VideoEditorTextLookPicked(glass),
+          ]),
+          bare,
+        );
+      });
+
+      test('brings both back once no look is left', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            VideoEditorTextLookPicked(glass),
+            const VideoEditorTextLookPicked(TextEffects.none),
+          ]),
+          start,
+        );
+      });
+
+      test('brings the background back under a color picked since', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            const VideoEditorTextColorSelected(Colors.red),
+            const VideoEditorTextLookPicked(TextEffects.none),
+          ]),
+          (LayerBackgroundMode.backgroundAndColor, Colors.red),
+        );
+      });
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'closes the settings of the look before it',
+        build: buildBloc,
+        seed: () => VideoEditorTextState(
+          effects: neon,
+          showEffectsPanel: true,
+          styleTab: VideoEditorTextStyleTab.look,
+          isLookSettingsOpen: true,
+        ),
+        act: (bloc) => bloc.add(VideoEditorTextLookPicked(glass)),
+        verify: (bloc) {
+          expect(bloc.state.effects, glass);
+          expect(bloc.state.isLookSettingsOpen, isFalse);
+        },
+      );
+    });
+
     group('VideoEditorTextFormattingChanged', () {
       const formatting = TextFormatting(lineHeight: 1.2, bold: true);
 
@@ -584,6 +707,60 @@ void main() {
           isA<VideoEditorTextState>()
               .having((s) => s.showColorPicker, 'showColorPicker', isTrue)
               .having((s) => s.showEffectsPanel, 'showEffectsPanel', isFalse),
+        ],
+      );
+    });
+
+    group('VideoEditorTextStyleTabSelected', () {
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'shows the picked tab',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(showEffectsPanel: true),
+        act: (bloc) => bloc.add(
+          const VideoEditorTextStyleTabSelected(VideoEditorTextStyleTab.shadow),
+        ),
+        expect: () => const [
+          VideoEditorTextState(
+            showEffectsPanel: true,
+            styleTab: VideoEditorTextStyleTab.shadow,
+          ),
+        ],
+      );
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'keeps the picked tab while the panels close',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(
+          showEffectsPanel: true,
+          styleTab: VideoEditorTextStyleTab.look,
+        ),
+        act: (bloc) => bloc.add(const VideoEditorTextClosePanels()),
+        expect: () => const [
+          VideoEditorTextState(styleTab: VideoEditorTextStyleTab.look),
+        ],
+      );
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'starts the next text on the first tab',
+        build: buildBloc,
+        seed: () => const VideoEditorTextState(
+          styleTab: VideoEditorTextStyleTab.outline,
+        ),
+        act: (bloc) => bloc.add(
+          const VideoEditorTextInitFromLayer(
+            text: 'Next',
+            alignment: TextAlign.center,
+            color: Colors.white,
+            backgroundStyle: LayerBackgroundMode.onlyColor,
+            selectedFontIndex: 0,
+          ),
+        ),
+        expect: () => [
+          isA<VideoEditorTextState>().having(
+            (s) => s.styleTab,
+            'styleTab',
+            VideoEditorTextStyleTab.format,
+          ),
         ],
       );
     });
@@ -828,6 +1005,80 @@ void main() {
       const state1 = VideoEditorTextState(showColorPicker: true);
       const state2 = VideoEditorTextState();
       expect(state1, isNot(equals(state2)));
+    });
+
+    test('different styleTab values are not equal', () {
+      const state1 = VideoEditorTextState(
+        styleTab: VideoEditorTextStyleTab.shadow,
+      );
+      const state2 = VideoEditorTextState();
+      expect(state1, isNot(equals(state2)));
+    });
+
+    group('isStyleTabInUse', () {
+      test('is false for every tab of plain text', () {
+        const state = VideoEditorTextState();
+        for (final tab in VideoEditorTextStyleTab.values) {
+          expect(state.isStyleTabInUse(tab), isFalse, reason: '$tab');
+        }
+      });
+
+      test('marks Format for any formatting', () {
+        const bold = VideoEditorTextState(
+          formatting: TextFormatting(bold: true),
+        );
+        const curved = VideoEditorTextState(
+          formatting: TextFormatting(curvature: -0.5),
+        );
+
+        expect(bold.isStyleTabInUse(VideoEditorTextStyleTab.format), isTrue);
+        expect(curved.isStyleTabInUse(VideoEditorTextStyleTab.format), isTrue);
+        expect(bold.isStyleTabInUse(VideoEditorTextStyleTab.look), isFalse);
+      });
+
+      test('marks Effect for a look', () {
+        final state = VideoEditorTextState(
+          effects: TextEffects.none.withLookType(TextLookType.glow),
+        );
+
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isTrue);
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isFalse);
+      });
+
+      test('does not mark Effect for a look this version lacks', () {
+        // Such as one a newer version added, in a restored draft: the Effect
+        // tab shows None for it.
+        const state = VideoEditorTextState(
+          effects: TextEffects(
+            look: TextLayerEffect.custom('divine.not-offered'),
+          ),
+        );
+
+        expect(state.isStyleTabInUse(VideoEditorTextStyleTab.look), isFalse);
+      });
+
+      test('marks Outline and Shadow for their effect alone', () {
+        const outline = VideoEditorTextState(
+          effects: TextEffects(outlineThickness: 0.3),
+        );
+        const shadow = VideoEditorTextState(
+          effects: TextEffects(shadowStrength: 0.3),
+        );
+
+        expect(
+          outline.isStyleTabInUse(VideoEditorTextStyleTab.outline),
+          isTrue,
+        );
+        expect(
+          outline.isStyleTabInUse(VideoEditorTextStyleTab.shadow),
+          isFalse,
+        );
+        expect(shadow.isStyleTabInUse(VideoEditorTextStyleTab.shadow), isTrue);
+        expect(
+          shadow.isStyleTabInUse(VideoEditorTextStyleTab.outline),
+          isFalse,
+        );
+      });
     });
 
     test('copyWith creates a copy with updated values', () {

@@ -16,11 +16,13 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view
 /// creator has a list yet: its sheet says how to make one public.
 ///
 /// The sound credit is offered only with a [soundCredit] to show, which a
-/// video has when one of its sounds has a title.
+/// video has when one of its sounds has a title, and the challenge only with
+/// a [challenge], which a video recorded for one has.
 class SocialStickerKindRow extends StatelessWidget {
   const SocialStickerKindRow({
     required this.onSelected,
     this.soundCredit,
+    this.challenge,
     super.key,
   });
 
@@ -31,10 +33,17 @@ class SocialStickerKindRow extends StatelessWidget {
   /// has none.
   final SocialStickerData? soundCredit;
 
+  /// The sticker pointing to the challenge the video is recorded for, or
+  /// `null` when it is recorded for none.
+  final SocialStickerData? challenge;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final samples = [
+      // The challenge the video is recorded for comes first: it is why the
+      // creator is here.
+      ?challenge,
       SocialStickerData(
         kind: SocialStickerKind.mention,
         name: l10n.videoEditorSocialStickerMentionSample,

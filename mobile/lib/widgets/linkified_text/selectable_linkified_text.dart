@@ -144,6 +144,7 @@ class _SelectableLinkifiedTextState
   Future<void> _handleUrlTap(String rawUrl) async {
     await LinkifiedTextNavigation.handleUrlTap(
       rawUrl,
+      context: context,
       customHandler: widget.onUrlTap,
     );
   }

@@ -6,6 +6,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/age_verification_service.dart';
@@ -76,20 +77,30 @@ void main() {
 
   Future<void> seedModerationLabels(List<List<String>> tags) async {
     when(
-      () => mockNostrClient.queryEventsDetailed(
+      () => mockNostrClient.readEvents(
         any(),
         requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
       ),
     ).thenAnswer(
-      (_) async => (
+      (_) async => QueryResult(
         events: <Event>[
           _FakeLabelEvent(
             pubkey: moderationLabelService.divineModerationPubkeyHex,
             tags: tags,
           ),
         ],
-        timedOut: false,
-        noRelays: false,
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+        sentTo: const ['wss://relay.example'],
+        confirmedExhaustive: true,
+        relays: const [
+          QueryRelaySummary(
+            url: 'wss://relay.example',
+            oldestCreatedAt: 0,
+            capped: false,
+          ),
+        ],
       ),
     );
 
@@ -117,10 +128,14 @@ void main() {
         any(),
         subscriptionId: any(named: 'subscriptionId'),
         onEose: any(named: 'onEose'),
+        onStoredEventsStart: any(named: 'onStoredEventsStart'),
+        onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        onCoverageChanged: any(named: 'onCoverageChanged'),
       ),
     ).thenAnswer((_) => StreamController<Event>.broadcast().stream);
 
     ageVerificationService = AgeVerificationService(
+      hasProtectedMinorClearance: () => true,
       preferences: prefs,
       isProtectedMinor: () => isProtectedMinor,
       currentPubkeyHex: () =>
@@ -364,6 +379,40 @@ void main() {
       expect(result.$1, ContentFilterPreference.warn);
       expect(result.$2, ['drugs']);
     });
+
+    test(
+      'keeps a video with a known trusted warning during relay ingestion',
+      () async {
+        final event = Event(
+          otherPubkey,
+          34236,
+          const [
+            ['d', 'trusted-warning'],
+            ['url', 'https://media.divine.video/trusted-warning.mp4'],
+            ['content-warning', 'flashing images'],
+          ],
+          '',
+          createdAt: 1700000000,
+        )..id = 'a' * 64;
+        await seedModerationLabels([
+          ['L', 'content-warning'],
+          ['l', 'flashing-lights', 'content-warning'],
+          ['e', event.id],
+        ]);
+        final parsed = VideoEvent.fromNostrEvent(event);
+        expect(
+          videoEventService.filterVideoList([parsed]).single.warnLabels,
+          equals(['flashing-lights']),
+        );
+
+        const subscription = SubscriptionType.homeFeed;
+        videoEventService.handleEventForTesting(event, subscription);
+
+        final videos = videoEventService.getVideos(subscription);
+        expect(videos.map((video) => video.id), equals([event.id]));
+        expect(videos.single.warnLabels, equals(['flashing-lights']));
+      },
+    );
 
     test('non-owner remains hidden by an age-restricted self-label', () {
       final result = videoEventService.filterVideoList([

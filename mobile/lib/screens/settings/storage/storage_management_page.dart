@@ -1,10 +1,11 @@
 // ABOUTME: Settings "Storage" screen — how much space Divine uses, one button
-// ABOUTME: that frees the cache and leftover files, and rows for the video
-// ABOUTME: cache limit, clips that lost their video, and troubleshooting.
+// ABOUTME: that frees the cache and leftover files, and rows for the trash,
+// ABOUTME: the video cache limit, broken clips, and troubleshooting.
 
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,9 +13,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
@@ -23,6 +23,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_confirm_sheet.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Settings screen showing what Divine stores and freeing what it can.
@@ -45,9 +46,6 @@ class StorageManagementPage extends ConsumerWidget {
     final service = ref.watch(storageManagementServiceProvider);
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
     final readDeviceStorage = ref.watch(readDeviceStorageProvider);
-    final showLibraryBackup = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.libraryBackup),
-    );
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches, readDeviceStorage)),
       create: (_) {
@@ -59,7 +57,7 @@ class StorageManagementPage extends ConsumerWidget {
         unawaited(cubit.loadAll());
         return cubit;
       },
-      child: StorageManagementView(showLibraryBackup: showLibraryBackup),
+      child: const StorageManagementView(),
     );
   }
 }
@@ -69,10 +67,7 @@ class StorageManagementPage extends ConsumerWidget {
 class StorageManagementView extends StatelessWidget {
   /// Creates the view.
   @visibleForTesting
-  const StorageManagementView({super.key, this.showLibraryBackup = false});
-
-  /// Whether the row that opens the library backup is shown.
-  final bool showLibraryBackup;
+  const StorageManagementView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -83,34 +78,42 @@ class StorageManagementView extends StatelessWidget {
         onBackPressed: () =>
             context.safePop(fallback: RoutePaths.settingsAppPreferences),
       ),
-      backgroundColor: context.vineColors.background,
-      body: MultiBlocListener(
-        listeners: [
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) => prev.freeUpStatus != curr.freeUpStatus,
-            listener: _showFreeUpResult,
-          ),
-          BlocListener<StorageCubit, StorageState>(
-            listenWhen: (prev, curr) =>
-                prev.libraryStatus != curr.libraryStatus,
-            listener: announceLibraryStatus,
-          ),
-        ],
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SettingsSearchList(
-              padding: EdgeInsets.only(
-                bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+      backgroundColor: context.vineColors.nav,
+      body: RoundedContentPanel(
+        child: MultiBlocListener(
+          listeners: [
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.freeUpStatus != curr.freeUpStatus,
+              listener: _showFreeUpResult,
+            ),
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) => prev.trashStatus != curr.trashStatus,
+              listener: _showEmptyTrashResult,
+            ),
+            BlocListener<StorageCubit, StorageState>(
+              listenWhen: (prev, curr) =>
+                  prev.libraryStatus != curr.libraryStatus,
+              listener: announceLibraryStatus,
+            ),
+          ],
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SettingsSearchList(
+                padding: EdgeInsets.only(
+                  bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                children: [
+                  const _UsageOverview(),
+                  const _TrashTile(),
+                  const _BrokenClipsTile(),
+                  const _VideoCacheTile(),
+                  if (_libraryBackupSupported) const _LibraryBackupTile(),
+                  const _FixProblemsTile(),
+                ],
               ),
-              children: [
-                const _UsageOverview(),
-                const _BrokenClipsTile(),
-                const _VideoCacheTile(),
-                if (showLibraryBackup) const _LibraryBackupTile(),
-                const _FixProblemsTile(),
-              ],
             ),
           ),
         ),
@@ -119,22 +122,41 @@ class StorageManagementView extends StatelessWidget {
   }
 
   void _showFreeUpResult(BuildContext context, StorageState state) {
-    final l10n = context.l10n;
-    final message = switch (state.freeUpStatus) {
-      StorageFreeUpStatus.freed => l10n.settingsStorageFreedUp(
-        formatByteSize(state.freedBytes),
-      ),
-      StorageFreeUpStatus.failure => l10n.settingsStorageError,
-      _ => null,
-    };
-    if (message == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        message,
-        error: state.freeUpStatus == StorageFreeUpStatus.failure,
-      ),
-    );
+    switch (state.freeUpStatus) {
+      case StorageFreeUpStatus.freed:
+        _showFreed(context, state.freedBytes);
+      case StorageFreeUpStatus.failure:
+        _showError(context);
+      case StorageFreeUpStatus.idle || StorageFreeUpStatus.freeing:
+        break;
+    }
   }
+
+  void _showEmptyTrashResult(BuildContext context, StorageState state) {
+    switch (state.trashStatus) {
+      case StorageTrashStatus.emptied:
+        _showFreed(context, state.freedBytes);
+      case StorageTrashStatus.failure:
+        _showError(context);
+      case StorageTrashStatus.idle || StorageTrashStatus.emptying:
+        break;
+    }
+  }
+
+  void _showFreed(BuildContext context, int bytes) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.settingsStorageFreedUp(formatByteSize(bytes)),
+        ),
+      );
+
+  void _showError(BuildContext context) =>
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.settingsStorageError,
+          error: true,
+        ),
+      );
 }
 
 /// Announces the outcome of removing broken clips to screen readers; sighted
@@ -477,6 +499,7 @@ class _FreeUpButton extends StatelessWidget {
     final freeing = context.select(
       (StorageCubit c) => c.state.freeUpStatus == StorageFreeUpStatus.freeing,
     );
+    final busy = context.select((StorageCubit c) => c.state.isFreeingSpace);
     final canFree = measured && reclaimable > 0;
 
     return DivineButton(
@@ -485,7 +508,7 @@ class _FreeUpButton extends StatelessWidget {
           : SettingsSearchItem.settingsStorageFreeUpSpace.title(l10n),
       expanded: true,
       isLoading: freeing,
-      onPressed: canFree && !freeing
+      onPressed: canFree && !busy
           ? () => _confirmFreeUp(context, reclaimable)
           : null,
     );
@@ -504,6 +527,53 @@ class _FreeUpButton extends StatelessWidget {
       destructive: false,
     );
     if (confirmed) await cubit.freeUpSpace();
+  }
+}
+
+/// Deleted clips that still take up space, of every account on the device.
+/// Shown only when there are some; tapping offers to empty the trash.
+///
+/// The library shows only the current account's trash, so without this row the
+/// clips another account deleted are counted above and found nowhere.
+class _TrashTile extends StatelessWidget {
+  const _TrashTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final measured = context.select((StorageCubit c) => c.state.usageMeasured);
+    final usage = context.select((StorageCubit c) => c.state.trashUsage);
+    final busy = context.select((StorageCubit c) => c.state.isFreeingSpace);
+    if (!measured || usage.clipCount == 0) return const SizedBox.shrink();
+
+    return DivineListTile(
+      icon: DivineIconName.trash,
+      title: l10n.settingsStorageTrashTitle(usage.clipCount),
+      subtitle: l10n.settingsStorageTrashSubtitle(formatByteSize(usage.bytes)),
+      trailingIcon: null,
+      onTap: busy ? null : () => _confirmEmpty(context, usage),
+    );
+  }
+
+  Future<void> _confirmEmpty(BuildContext context, ClipTrashUsage usage) async {
+    final l10n = context.l10n;
+    final cubit = context.read<StorageCubit>();
+    final confirmed = await confirmStorageAction(
+      context,
+      title: l10n.libraryTrashEmptyConfirmTitle,
+      message: l10n.libraryTrashEmptyConfirmMessage(usage.clipCount),
+      confirmLabel: l10n.libraryTrashEmptyAllLabel,
+      cubit: cubit,
+      detail: usage.includesOtherAccounts
+          ? Text(
+              l10n.settingsStorageTrashOtherAccounts,
+              style: VineTheme.bodyMediumFont(
+                color: context.vineColors.primaryText,
+              ),
+            )
+          : null,
+    );
+    if (confirmed) await cubit.emptyTrash();
   }
 }
 
@@ -568,6 +638,13 @@ class _VideoCacheTile extends StatelessWidget {
     );
   }
 }
+
+/// Whether this build can save and open backup files: only the Android and
+/// iOS apps answer `LibraryBackupFiles`.
+bool get _libraryBackupSupported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 /// Opens the screen that backs up the clips and drafts to one file and
 /// restores them. The figures refresh on return, since a restore adds clips.

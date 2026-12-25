@@ -12,7 +12,9 @@ import 'package:curated_list_repository/src/curated_list_converter.dart';
 import 'package:curated_list_repository/src/curated_list_search_result.dart';
 import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart';
 import 'package:curated_list_repository/src/curated_list_video.dart';
+import 'package:curated_list_repository/src/discovered_series.dart';
 import 'package:curated_list_repository/src/lists_holding_video.dart';
+import 'package:curated_list_repository/src/series_episode_covers.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -67,6 +69,9 @@ const kCuratedListSearchIndexLimit = 50;
 /// reading the lists that hold a video.
 const kListsHoldingVideoLimit = 50;
 
+/// Most series one page of series discovery asks for.
+const kSeriesDiscoveryPageSize = 20;
+
 /// How long a series read from relays is served from the cache.
 ///
 /// Short, so the episode count moves while a creator publishes episodes one
@@ -74,11 +79,14 @@ const kListsHoldingVideoLimit = 50;
 const kSeriesListCacheTtl = Duration(seconds: 60);
 
 /// Thrown by [CuratedListRepository.discoverLists] when FunnelCake's list
-/// index did not answer and no relay answered either, and by
-/// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, so an
-/// empty answer would claim there are no lists when none could be read.
+/// index did not answer and no relay answered either, or, asked for lists
+/// made in Divine, when the relays that answered held none of them, by
+/// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, and by
+/// [CuratedListRepository.discoverSeries] when the list index is not
+/// configured, so an empty answer would claim there are no lists when none
+/// could be read.
 class PublicCuratedListReadUnavailableException implements Exception {
-  /// Creates a retryable failure for an unconfirmed relay read.
+  /// Creates a failure for a read that nothing could answer.
   const PublicCuratedListReadUnavailableException();
 }
 
@@ -114,24 +122,57 @@ class CuratedListSubscriptionSnapshot {
 /// {@endtemplate}
 class CuratedListRepository {
   /// {@macro curated_list_repository}
+  ///
+  /// [videosReader] reads the episodes [readSeriesEpisodeCovers] shows covers
+  /// of; without it no episode has one. [videoPolicy] identifies the policy
+  /// [videoFilter] and [videosReader] apply now, so covers read under an
+  /// earlier one are read again. [checkThumbnail] checks community warnings
+  /// before emitting a plain image URL. It returns true for an allowed
+  /// thumbnail, false for a warning, and null if the lookup was inconclusive.
+  /// A warned video, or an approval that lapses before its URL is emitted,
+  /// gives its slot to the next one; an inconclusive one keeps the slot
+  /// empty. With it set, [resolveListCovers], [searchAllLists] and
+  /// [discoverLists] return no [CuratedList.thumbnailUrls]: their previews
+  /// come as videos, for widgets that check warnings while mounted.
+  /// [thumbnailStillAllowed] rechecks an allowed image after other reads. It
+  /// is called for each URL about to be emitted, so the caller may record it.
   CuratedListRepository({
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
     BlockedCuratedListFilter? blockFilter,
     CuratedListVideoFilter? videoFilter,
-  }) : _nostrClient = nostrClient,
+    CuratedListVideosReader? videosReader,
+    Object? Function()? videoPolicy,
+    Future<bool?> Function(VideoEvent video)? checkThumbnail,
+    bool Function(VideoEvent video)? thumbnailStillAllowed,
+  }) : _checkThumbnail = checkThumbnail,
+       _thumbnailStillAllowed = thumbnailStillAllowed,
+       _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _blockFilter = blockFilter,
-       _videoFilter = videoFilter;
+       _videoFilter = videoFilter,
+       _videosReader = videosReader,
+       _videoPolicy = videoPolicy;
 
   final NostrClient _nostrClient;
   final FunnelcakeApiClient _funnelcakeApiClient;
   final BlockedCuratedListFilter? _blockFilter;
   final CuratedListVideoFilter? _videoFilter;
+  final CuratedListVideosReader? _videosReader;
+  final Object? Function()? _videoPolicy;
+  final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
+  final bool Function(VideoEvent video)? _thumbnailStillAllowed;
   late final _thumbnailResolver = CuratedListThumbnailResolver(
     nostrClient: _nostrClient,
     funnelcakeApiClient: _funnelcakeApiClient,
     hidesPreview: _shouldHidePreview,
+    checkThumbnail: _checkThumbnail,
+    thumbnailStillAllowed: _thumbnailStillAllowed,
+  );
+  late final _episodeCoverReader = SeriesEpisodeCoverReader(
+    readVideos: _videosReader,
+    hidesPreview: _shouldHidePreview,
+    currentPolicy: _videoPolicy,
   );
   final Map<String, CuratedList> _subscribedLists = {};
   final Map<String, CuratedList> _ownLists = {};
@@ -387,16 +428,21 @@ class CuratedListRepository {
   }
 
   /// The public lists with videos among [events], by authors who are not
-  /// blocked, that pass [where].
+  /// blocked, that pass [where], and, with [onlyMadeInDivine], whose newest
+  /// revision names Divine in its `client` tag.
   List<CuratedList> _publicListsWithVideos(
     List<Event> events, {
     bool Function(CuratedList list)? where,
+    bool onlyMadeInDivine = false,
   }) {
     final results = <CuratedList>[];
     // The newest revision wins before any filter, or an older populated one
     // would surface for a list its author has since emptied or renamed.
     for (final event in CuratedListConverter.latestRevisions(events)) {
       if (_isBlocked(event.pubkey)) continue;
+      if (onlyMadeInDivine && !Nip89ClientTag.namesDivine(event.tags)) {
+        continue;
+      }
       final list = CuratedListConverter.fromEvent(event);
       if (list == null) continue;
       if (!list.isPublic || !list.hasVideos) continue;
@@ -460,50 +506,104 @@ class CuratedListRepository {
     yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails);
   }
 
-  /// Public video lists to browse, FunnelCake's list index first, most
-  /// recently updated first, at most [limit] of them.
+  /// One page of public video lists to browse, FunnelCake's list index
+  /// first, in the index's order (most recently updated first today), at
+  /// most [limit] of them. [cursor] is the
+  /// [CuratedListDiscoveryPage.nextCursor] of the page before; without it,
+  /// the first page.
   ///
-  /// When the index answers, its lists are the result, in its order, and
-  /// arrive in the three steps [searchAllLists] describes: summaries, the
-  /// lists completed from their own events, then thumbnails. The index
-  /// leaves out lists published since its last refresh, which runs every 30
-  /// minutes.
+  /// When the index answers, its lists arrive in the three steps
+  /// [searchAllLists] describes: summaries, the lists completed from their own
+  /// events, then thumbnails, each emission carrying the index's cursor of the
+  /// next page. The index leaves out lists published since its last refresh,
+  /// which runs every 30 minutes.
   ///
-  /// When the index is unconfigured, fails or takes longer than
-  /// [kCuratedListSearchIndexTimeout], the newest [kPublicListsRelayWindow]
-  /// list events on relays stand in: their public lists with videos, newest
-  /// first, then the same lists with thumbnails resolved. That read throws
-  /// [PublicCuratedListReadUnavailableException] when no relay answered and
-  /// nothing arrived.
+  /// For the first page only, when the index is unconfigured, fails or takes
+  /// longer than [kCuratedListSearchIndexTimeout], the newest
+  /// [kPublicListsRelayWindow] list events on relays stand in: their public
+  /// lists with videos, newest first, up to [relayLimit] (or [limit] when
+  /// omitted), then the same lists with thumbnails resolved, with no next
+  /// page. That read throws [PublicCuratedListReadUnavailableException] when
+  /// no relay answered and nothing arrived. The relays have no cursor to
+  /// continue from, so a later page comes from the index alone.
   ///
   /// Either way, empty lists and lists by blocked authors or by
   /// [excludeAuthor] are left out, and each list gets up to [maxThumbnails]
-  /// thumbnails.
-  Stream<List<CuratedListSearchResult>> discoverLists({
+  /// thumbnails. A page can therefore hold fewer than [limit] lists, or none,
+  /// and still have a next page. With [excludeSeries], so are video series,
+  /// which [discoverSeries] lists instead: the index is asked to leave them
+  /// out, and a series it or the relays still return is dropped.
+  ///
+  /// With [onlyMadeInDivine], only lists whose latest revision names Divine
+  /// in its `client` tag (NIP-89) are kept: the index is asked for them, on
+  /// every page, and the relays' lists are checked with
+  /// [Nip89ClientTag.namesDivine], the rule the index applies. When the
+  /// relays stand in and hold no list made in Divine, the read throws
+  /// [PublicCuratedListReadUnavailableException] rather than answer "none":
+  /// Divine's relay may just have missed the deadline. Without it, lists from
+  /// every app come back.
+  ///
+  /// For a page after the first, throws
+  /// [PublicCuratedListReadUnavailableException] when the index is not
+  /// configured and a [FunnelcakeException] when the index read fails.
+  Stream<CuratedListDiscoveryPage> discoverLists({
     required int limit,
+    int? relayLimit,
+    String? cursor,
     String? excludeAuthor,
     int maxThumbnails = 5,
+    bool excludeSeries = false,
+    bool onlyMadeInDivine = false,
   }) async* {
-    final summaries = await _discoverListIndex(
+    final hasCursor = cursor != null && cursor.isNotEmpty;
+    if (hasCursor && !_funnelcakeApiClient.isAvailable) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    final indexed = await _discoverListIndex(
       limit: limit,
+      cursor: hasCursor ? cursor : null,
       excludeAuthor: excludeAuthor,
+      excludeSeries: excludeSeries,
+      onlyMadeInDivine: onlyMadeInDivine,
     );
-    if (summaries != null) {
-      yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails);
+    if (indexed != null) {
+      final (summaries, nextCursor) = indexed;
+      yield* _completeIndexResults(
+        summaries,
+        maxThumbnails: maxThumbnails,
+        onlyMadeInDivine: onlyMadeInDivine,
+      ).map(
+        (lists) => CuratedListDiscoveryPage(
+          lists: excludeSeries
+              ? List<CuratedListSearchResult>.unmodifiable(
+                  lists.where((result) => !result.list.isSeries),
+                )
+              : lists,
+          nextCursor: nextCursor,
+        ),
+      );
       return;
     }
 
-    final lists = (await _discoverListsFromRelays())
-        .where((list) => list.pubkey != excludeAuthor)
-        .take(limit)
-        .toList();
-    yield List.unmodifiable(lists.map(CuratedListSearchResult.new));
+    final lists =
+        (await _discoverListsFromRelays(
+              onlyMadeInDivine: onlyMadeInDivine,
+            ))
+            .where((list) => list.pubkey != excludeAuthor)
+            .where((list) => !excludeSeries || !list.isSeries)
+            .take(relayLimit ?? limit)
+            .toList();
+    yield CuratedListDiscoveryPage(
+      lists: List.unmodifiable(lists.map(CuratedListSearchResult.new)),
+    );
     if (lists.isEmpty) return;
-    final enriched = await _resolveAllThumbnails(
+    final enriched = await _resolveGalleryThumbnails(
       lists,
       maxThumbnails: maxThumbnails,
     );
-    yield List.unmodifiable(enriched.map(CuratedListSearchResult.new));
+    yield CuratedListDiscoveryPage(
+      lists: List.unmodifiable(enriched.map(CuratedListSearchResult.new)),
+    );
   }
 
   /// Emits the index's [summaries], then the lists completed from relays,
@@ -511,11 +611,15 @@ class CuratedListRepository {
   Stream<List<CuratedListSearchResult>> _completeIndexResults(
     List<CuratedListSearchResult> summaries, {
     required int maxThumbnails,
+    bool onlyMadeInDivine = false,
   }) async* {
     yield List.unmodifiable(summaries);
     if (summaries.isEmpty) return;
 
-    final completed = await _completeFromRelays(summaries);
+    final completed = await _completeFromRelays(
+      summaries,
+      onlyMadeInDivine: onlyMadeInDivine,
+    );
     yield List.unmodifiable(completed);
 
     final complete = [
@@ -524,7 +628,7 @@ class CuratedListRepository {
     ];
     if (complete.isEmpty) return;
     final enriched = {
-      for (final list in await _resolveAllThumbnails(
+      for (final list in await _resolveGalleryThumbnails(
         complete,
         maxThumbnails: maxThumbnails,
       ))
@@ -539,35 +643,205 @@ class CuratedListRepository {
     ]);
   }
 
-  /// FunnelCake's newest [limit] video lists, as summaries without lists by
-  /// [excludeAuthor], or `null` when the index is unconfigured, fails, or
-  /// takes longer than [kCuratedListSearchIndexTimeout].
-  Future<List<CuratedListSearchResult>?> _discoverListIndex({
+  /// One page of FunnelCake's video lists, at most [limit], as summaries
+  /// without lists by [excludeAuthor], with the cursor of the next page.
+  ///
+  /// For the first page ([cursor] null) returns `null` when the index is
+  /// unconfigured, fails, or takes longer than
+  /// [kCuratedListSearchIndexTimeout], so the relays can stand in. A later
+  /// page has nothing to fall back to, so its read failure is thrown instead.
+  Future<(List<CuratedListSearchResult>, String?)?> _discoverListIndex({
     required int limit,
+    required String? cursor,
     required String? excludeAuthor,
+    required bool excludeSeries,
+    required bool onlyMadeInDivine,
   }) async {
-    if (!_funnelcakeApiClient.isAvailable) return null;
+    Future<ListSearchResponse> request() => _funnelcakeApiClient.discoverLists(
+      kind: PublicListKind.videos,
+      limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
+      cursor: cursor,
+      series: excludeSeries ? PublicListSeriesFilter.exclude : null,
+      client: onlyMadeInDivine ? PublicListClientFilter.divine : null,
+    );
     final ListSearchResponse page;
-    try {
-      page = await _funnelcakeApiClient
-          .discoverLists(
-            kind: PublicListKind.videos,
-            limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
-          )
-          .timeout(kCuratedListSearchIndexTimeout);
-    } on Exception {
-      return null;
+    if (cursor != null) {
+      page = await request();
+    } else {
+      if (!_funnelcakeApiClient.isAvailable) return null;
+      try {
+        page = await request().timeout(kCuratedListSearchIndexTimeout);
+      } on Exception {
+        return null;
+      }
     }
-    return _summariesFrom(
-      page.cards.where((card) => card.pubkey != excludeAuthor),
+    final summaries = _summariesFrom(
+      page.cards.where(
+        (card) =>
+            card.pubkey != excludeAuthor &&
+            !(excludeSeries && (card.isSeries ?? false)),
+      ),
+    );
+    return (summaries, page.nextCursor);
+  }
+
+  /// One page of the public video series every creator made, from
+  /// FunnelCake's list index, in [order]: the most recently updated series
+  /// first by default. [cursor] is the [SeriesDiscoveryPage.nextCursor] of
+  /// the page before, read in the same [order].
+  ///
+  /// A server from before list sorting answers
+  /// [SeriesDiscoveryOrder.popular] in the default order.
+  ///
+  /// Emits the index's page first, each series with the leading episodes the
+  /// index previews. Then, when the page holds any series, it emits the page
+  /// again with every series the relays returned completed from its own
+  /// event ([DiscoveredSeries.isComplete]), which gives its exact episode
+  /// count and where each episode sits in the list. A series whose newest
+  /// revision is private, empty or no longer a series drops out then.
+  ///
+  /// A card counts as a series only when the index says it is one. A server
+  /// from before series discovery does not say, so its cards are all left
+  /// out: the series marker is not a tag relays can filter on, so the relays
+  /// cannot stand in. Series by blocked authors are left out too, and so are
+  /// previewed videos by anyone but the series' creator, which are not
+  /// episodes.
+  ///
+  /// Throws [PublicCuratedListReadUnavailableException] when the index is not
+  /// configured, and a [FunnelcakeException] when the index read fails.
+  Stream<SeriesDiscoveryPage> discoverSeries({
+    String? cursor,
+    int limit = kSeriesDiscoveryPageSize,
+    SeriesDiscoveryOrder order = SeriesDiscoveryOrder.newest,
+  }) async* {
+    if (!_funnelcakeApiClient.isAvailable) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    final page = await _funnelcakeApiClient.discoverLists(
+      kind: PublicListKind.videos,
+      limit: limit,
+      cursor: cursor,
+      series: PublicListSeriesFilter.only,
+      sort: switch (order) {
+        // The server's default, so the request stays as it always was.
+        SeriesDiscoveryOrder.newest => null,
+        SeriesDiscoveryOrder.popular => PublicListSort.popular,
+      },
+    );
+    final series = <String, DiscoveredSeries>{};
+    for (final card in page.cards) {
+      if (card.kind != _curatedListKind || card.isSeries != true) continue;
+      if (card.itemCount <= 0 || _isBlocked(card.pubkey)) continue;
+      final found = _seriesFrom(card);
+      series.putIfAbsent(found.list.authorScopedId, () => found);
+    }
+    yield SeriesDiscoveryPage(
+      series: List.unmodifiable(series.values),
+      nextCursor: page.nextCursor,
+    );
+    if (series.isEmpty) return;
+
+    final completed = {
+      for (final result in await _completeFromRelays([
+        for (final found in series.values)
+          CuratedListSearchResult.summary(
+            list: found.list,
+            itemCount: found.episodeCount,
+          ),
+      ]))
+        result.list.authorScopedId: result,
+    };
+    yield SeriesDiscoveryPage(
+      series: List.unmodifiable(
+        series.values
+            .map((found) => _completedSeries(found, completed))
+            .nonNulls,
+      ),
+      nextCursor: page.nextCursor,
     );
   }
 
-  /// The newest public video lists with videos on relays, newest first.
+  /// The covers the viewer may see of a discovered series' [episodes], and
+  /// the episodes their preview policy hides.
+  ///
+  /// The index's own cover URLs lack the metadata that policy needs, so this
+  /// reads the episodes' videos, in one batch, when it has not read them
+  /// under the current policy in the last [kSeriesEpisodeCoversTtl]. An
+  /// episode not by [author], the series' creator, is hidden, and one that
+  /// could not be read has no cover.
+  ///
+  /// Rethrows what the injected video reader throws.
+  Future<SeriesEpisodeCovers> readSeriesEpisodeCovers({
+    required String? author,
+    required List<DiscoveredSeriesEpisode> episodes,
+  }) => _episodeCoverReader.read(author: author, episodes: episodes);
+
+  /// What [readSeriesEpisodeCovers] would return without reading anything,
+  /// or null when it has to read.
+  SeriesEpisodeCovers? cachedSeriesEpisodeCovers({
+    required String? author,
+    required List<DiscoveredSeriesEpisode> episodes,
+  }) => _episodeCoverReader.cached(author: author, episodes: episodes);
+
+  /// Drops all cached series episode covers and the retained policy token.
+  void clearSeriesEpisodeCovers() => _episodeCoverReader.clear();
+
+  /// [card] as a series summary, previewing only its creator's videos.
+  static DiscoveredSeries _seriesFrom(PublicListCard card) {
+    final owner = card.pubkey.toLowerCase();
+    final episodes = card.previews.where(
+      (preview) => preview.pubkey.toLowerCase() == owner,
+    );
+    return DiscoveredSeries(
+      list: CuratedList(
+        id: card.dTag,
+        name: card.title.isNotEmpty
+            ? card.title
+            : CuratedListConverter.untitledListName,
+        pubkey: card.pubkey,
+        videoEventIds: const [],
+        description: CuratedList.legacyPublicDescription(card.description),
+        createdAt: card.updatedAt,
+        updatedAt: card.updatedAt,
+      ),
+      episodeCount: card.itemCount,
+      episodes: List.unmodifiable([
+        for (final (index, preview) in episodes.indexed)
+          DiscoveredSeriesEpisode(
+            number: index + 1,
+            videoId: preview.id,
+            title: preview.title,
+            thumbnailUrl: preview.thumbnail.isEmpty ? null : preview.thumbnail,
+          ),
+      ]),
+    );
+  }
+
+  /// [found] as the relays left it in [completed]: completed from its own
+  /// event, kept as a summary when the relays returned none or only an older
+  /// revision, or null when its newest revision is no longer a public series
+  /// with episodes.
+  static DiscoveredSeries? _completedSeries(
+    DiscoveredSeries found,
+    Map<String, CuratedListSearchResult> completed,
+  ) {
+    final result = completed[found.list.authorScopedId];
+    if (result == null) return null;
+    if (!result.isComplete) return found;
+    final list = result.list;
+    if (!list.isSeries || list.seriesEpisodes.isEmpty) return null;
+    return found.completedWith(list);
+  }
+
+  /// The newest public video lists with videos on relays, newest first, only
+  /// those whose newest revision names Divine when [onlyMadeInDivine].
   ///
   /// Throws [PublicCuratedListReadUnavailableException] when no relay
-  /// answered and nothing arrived.
-  Future<List<CuratedList>> _discoverListsFromRelays() async {
+  /// answered and nothing arrived, and with [onlyMadeInDivine] when no list
+  /// made in Divine arrived.
+  Future<List<CuratedList>> _discoverListsFromRelays({
+    required bool onlyMadeInDivine,
+  }) async {
     final read = await _nostrClient.readEvents(
       [
         Filter(kinds: [_curatedListKind], limit: kPublicListsRelayWindow),
@@ -578,8 +852,17 @@ class CuratedListRepository {
     if (read.events.isEmpty && read.answeredNetworkRelayCount == 0) {
       throw const PublicCuratedListReadUnavailableException();
     }
-    return _publicListsWithVideos(read.events)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final lists = _publicListsWithVideos(
+      read.events,
+      onlyMadeInDivine: onlyMadeInDivine,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    // Divine's relay can miss the read's deadline while others answer with
+    // other apps' lists alone. No Divine list then means it was not reached,
+    // not that there is none, so the gallery shows an error, not "no lists".
+    if (onlyMadeInDivine && lists.isEmpty) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    return lists;
   }
 
   /// Searches FunnelCake's list index for video lists matching [query].
@@ -618,7 +901,7 @@ class CuratedListRepository {
             : CuratedListConverter.untitledListName,
         pubkey: card.pubkey,
         videoEventIds: const [],
-        description: card.description.isNotEmpty ? card.description : null,
+        description: CuratedList.legacyPublicDescription(card.description),
         createdAt: card.updatedAt,
         updatedAt: card.updatedAt,
       );
@@ -636,12 +919,14 @@ class CuratedListRepository {
   /// Completes [summaries] from their lists' own events, read from relays by
   /// coordinate, keeping their order.
   ///
-  /// A list whose newest revision is private or has no videos is dropped. A
-  /// list the relays do not return, or only in a revision older than the
-  /// summary's, stays a summary, as do all of them when the read fails.
+  /// A list whose newest revision is private or has no videos is dropped, and
+  /// with [onlyMadeInDivine] so is one whose newest revision does not name
+  /// Divine. A list the relays do not return, or only in a revision older than
+  /// the summary's, stays a summary, as do all of them when the read fails.
   Future<List<CuratedListSearchResult>> _completeFromRelays(
-    List<CuratedListSearchResult> summaries,
-  ) async {
+    List<CuratedListSearchResult> summaries, {
+    bool onlyMadeInDivine = false,
+  }) async {
     final List<Event> events;
     try {
       events = await _nostrClient.queryEvents(
@@ -659,9 +944,14 @@ class CuratedListRepository {
     }
 
     final newest = <String, CuratedList>{};
+    final madeElsewhere = <String>{};
     for (final event in CuratedListConverter.latestRevisions(events)) {
       final list = CuratedListConverter.fromEvent(event);
-      if (list != null) newest[list.authorScopedId] = list;
+      if (list == null) continue;
+      newest[list.authorScopedId] = list;
+      if (onlyMadeInDivine && !Nip89ClientTag.namesDivine(event.tags)) {
+        madeElsewhere.add(list.authorScopedId);
+      }
     }
 
     final results = <CuratedListSearchResult>[];
@@ -669,7 +959,9 @@ class CuratedListRepository {
       final list = newest[summary.list.authorScopedId];
       if (list == null || list.updatedAt.isBefore(summary.list.updatedAt)) {
         results.add(summary);
-      } else if (list.isPublic && list.hasVideos) {
+      } else if (list.isPublic &&
+          list.hasVideos &&
+          !madeElsewhere.contains(list.authorScopedId)) {
         results.add(CuratedListSearchResult(list));
       }
     }
@@ -696,7 +988,7 @@ class CuratedListRepository {
     yield List.unmodifiable(merged.values.toList());
 
     // Yield 2: local results with thumbnails resolved
-    final enrichedLocal = await _resolveAllThumbnails(
+    final enrichedLocal = await _resolveGalleryThumbnails(
       merged.values.toList(),
       maxThumbnails: maxThumbnails,
     );
@@ -716,7 +1008,7 @@ class CuratedListRepository {
     yield List.unmodifiable(merged.values.toList());
 
     // Yield 4: relay thumbnails resolved
-    final enrichedRelay = await _resolveAllThumbnails(
+    final enrichedRelay = await _resolveGalleryThumbnails(
       relayResults,
       maxThumbnails: maxThumbnails,
     );
@@ -930,29 +1222,51 @@ class CuratedListRepository {
     required String seriesCoordinate,
     required String episodeCoordinate,
   }) async {
+    final revision = await fetchSeriesRevision(
+      seriesCoordinate: seriesCoordinate,
+      episodeCoordinate: episodeCoordinate,
+    );
+    return revision != null &&
+            revision.isPublic &&
+            revision.isSeries &&
+            revision.seriesEpisodes.contains(episodeCoordinate)
+        ? revision
+        : null;
+  }
+
+  /// Reads the revision at [seriesCoordinate] even if the newest list is no
+  /// longer a public series or no longer contains [episodeCoordinate].
+  ///
+  /// A cached public series containing the episode can answer; otherwise it
+  /// reads the relays. Null when [seriesCoordinate] is malformed or no
+  /// revision could be read.
+  Future<CuratedList?> fetchSeriesRevision({
+    required String seriesCoordinate,
+    required String episodeCoordinate,
+  }) async {
     final address = _seriesAddress.firstMatch(seriesCoordinate);
     if (address == null) return null;
     final key = _seriesCacheKey(seriesCoordinate);
 
     final cached = await _readCachedSeries(key);
     if (cached != null) {
-      if (cached.seriesEpisodes.contains(episodeCoordinate)) return cached;
+      if (cached.isPublic &&
+          cached.isSeries &&
+          cached.seriesEpisodes.contains(episodeCoordinate)) {
+        return cached;
+      }
       await _forgetCachedSeries(key);
     }
 
-    final series = await _readSeriesOnce(
+    return _readSeriesOnce(
       key,
       pubkey: address[1]!,
       dTag: address[2]!,
     );
-    if (series == null || !series.seriesEpisodes.contains(episodeCoordinate)) {
-      return null;
-    }
-    return series;
   }
 
   /// Drops the cached copy of the series at [seriesCoordinate], so the next
-  /// [fetchSeriesContaining] reads it from relays. Call it once this device
+  /// [fetchSeriesRevision] reads it from relays. Call it once this device
   /// has changed the series.
   ///
   /// A relay read already in flight still answers the lookups waiting on it,
@@ -1001,7 +1315,7 @@ class CuratedListRepository {
   }
 
   /// Reads the newest revision of the list by [pubkey] with [dTag] from
-  /// relays and caches it under [key] when it is marked as a series, unless
+  /// relays and caches it under [key] when it is a public series, unless
   /// [forgetSeries] ran during the read.
   Future<CuratedList?> _readSeriesFromRelays(
     String key, {
@@ -1033,7 +1347,7 @@ class CuratedListRepository {
           event,
     ]).firstOrNull;
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
-    if (list == null || !list.isSeries) return null;
+    if (list == null || !list.isPublic || !list.isSeries) return list;
 
     await _changeCachedSeries(key, () async {
       if (!canCache()) return;
@@ -1104,6 +1418,7 @@ class CuratedListRepository {
   ///
   /// Idempotent — safe to call multiple times.
   Future<void> dispose() async {
+    _episodeCoverReader.clear();
     _hasCompleteSubscriptionSnapshot = false;
     _subscriptionSnapshot = CuratedListSubscriptionSnapshot(
       lists: getSubscribedLists(),
@@ -1120,23 +1435,37 @@ class CuratedListRepository {
 
   /// Resolves up to [maxThumbnails] thumbnail URLs for each of [lists].
   ///
-  /// Reuses the search and discovery thumbnail pipeline for callers that
-  /// already hold their lists, such as the profile's My Lists gallery.
+  /// For callers that render plain image URLs, such as the profile's My Lists
+  /// gallery. With a `checkThumbnail` set, every URL has passed it.
   Future<List<CuratedList>> resolveListThumbnails(
     List<CuratedList> lists, {
     int maxThumbnails = 5,
-  }) => _resolveAllThumbnails(lists, maxThumbnails: maxThumbnails);
+  }) async => (await _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: maxThumbnails,
+  )).lists;
 
-  /// Resolves thumbnail URLs for a batch of [lists] together.
-  ///
-  /// Each list gets up to [maxThumbnails] thumbnail URLs from its
-  /// [CuratedList.videoEventIds], in list order, as
-  /// [CuratedListThumbnailResolver] describes. Slots no video fills stay
-  /// placeholders in the UI.
-  Future<List<CuratedList>> _resolveAllThumbnails(
+  /// Resolves one cover per row. [curatedListCoverKey] locates the video
+  /// so the row can apply community warnings while the cover is on screen.
+  Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})>
+  resolveListCovers(
+    List<CuratedList> lists,
+  ) => _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: 1,
+    includeRowCovers: true,
+  );
+
+  /// Resolves video candidates for gallery widgets that check warnings while
+  /// mounted. The result stays attached to the existing page or search.
+  Future<List<CuratedList>> _resolveGalleryThumbnails(
     List<CuratedList> lists, {
     required int maxThumbnails,
-  }) => _thumbnailResolver.resolve(lists, maxThumbnails: maxThumbnails);
+  }) async => (await _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: maxThumbnails,
+    includeGalleryVideos: true,
+  )).lists;
 
   bool _shouldHidePreview(VideoEvent video) =>
       _isBlocked(video.pubkey) || (_videoFilter?.call(video) ?? false);

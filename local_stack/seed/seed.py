@@ -25,6 +25,8 @@ import coincurve
 import websockets
 import websockets.sync.client
 
+from relay_reply import wait_for_ok
+
 # ---------------------------------------------------------------------------
 # Configuration (environment variables with defaults)
 # ---------------------------------------------------------------------------
@@ -427,29 +429,14 @@ def publish_events(events: list[dict]) -> tuple[int, int]:
             msg = json.dumps(["EVENT", event])
             ws.send(msg)
 
-            # Wait for OK response
             try:
-                raw = ws.recv(timeout=10)
-                response = json.loads(raw)
-                if (
-                    isinstance(response, list)
-                    and len(response) >= 3
-                    and response[0] == "OK"
-                ):
-                    if response[2]:
-                        ok_count += 1
-                    else:
-                        fail_count += 1
-                        reason = response[3] if len(response) > 3 else "unknown"
-                        print(
-                            f"  REJECTED event {i}: {reason}",
-                            file=sys.stderr,
-                        )
+                accepted, reason = wait_for_ok(ws.recv, event["id"], timeout=10)
+                if accepted:
+                    ok_count += 1
                 else:
-                    # Unexpected response; treat as failure
                     fail_count += 1
                     print(
-                        f"  Unexpected response for event {i}: {raw}",
+                        f"  REJECTED event {i}: {reason or 'unknown'}",
                         file=sys.stderr,
                     )
             except TimeoutError:

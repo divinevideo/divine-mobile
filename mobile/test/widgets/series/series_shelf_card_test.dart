@@ -1,19 +1,18 @@
 // ABOUTME: Tests for SeriesShelfCard: the title, the detail line, the episode
 // ABOUTME: count badge, the progress bar and what a screen reader announces.
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
-import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
+import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
-final _firstEpisode = VideoEvent(
+final _coverEpisode = VideoEvent(
   id: 'episode-1-event',
   pubkey: testPubkeyFromSeed(1),
   createdAt: 1778000000,
@@ -29,12 +28,9 @@ void main() {
       double? progress,
       VoidCallback? onTap,
       String? imageUrl,
-      VideoEvent? firstEpisode,
-      bool hideFirstEpisodeThumbnail = false,
-    }) => MaterialApp(
-      theme: VineTheme.theme,
-      localizationsDelegates: appLocalizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+      VideoEvent? coverEpisode,
+      bool withholdCover = false,
+    }) => testMaterialApp(
       home: Scaffold(
         body: Center(
           child: SizedBox(
@@ -46,8 +42,8 @@ void main() {
               progress: progress,
               onTap: onTap,
               imageUrl: imageUrl,
-              firstEpisode: firstEpisode,
-              hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
+              coverEpisode: coverEpisode,
+              withholdCover: withholdCover,
             ),
           ),
         ),
@@ -92,7 +88,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             imageUrl: 'https://example.com/cover.jpg',
-            firstEpisode: _firstEpisode,
+            coverEpisode: _coverEpisode,
           ),
         );
 
@@ -120,36 +116,63 @@ void main() {
       testWidgets('its first episode as the cover of a series without one', (
         tester,
       ) async {
-        await tester.pumpWidget(buildSubject(firstEpisode: _firstEpisode));
+        await tester.pumpWidget(buildSubject(coverEpisode: _coverEpisode));
 
         expect(
           tester
               .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
               .video,
-          same(_firstEpisode),
+          same(_coverEpisode),
         );
       });
 
       testWidgets('withholds fallback art when the first episode is warned', (
         tester,
       ) async {
-        final warnedEpisode = _firstEpisode.copyWith(
+        final warnedEpisode = _coverEpisode.copyWith(
           warnLabels: const ['nudity'],
         );
-        await tester.pumpWidget(buildSubject(firstEpisode: warnedEpisode));
+        await tester.pumpWidget(buildSubject(coverEpisode: warnedEpisode));
 
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 
-      testWidgets('withholds fallback art when hideFirstEpisodeThumbnail is '
+      testWidgets('withholds fallback art when withholdCover is '
           'set', (tester) async {
         await tester.pumpWidget(
           buildSubject(
-            firstEpisode: _firstEpisode,
-            hideFirstEpisodeThumbnail: true,
+            coverEpisode: _coverEpisode,
+            withholdCover: true,
           ),
         );
 
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets("withholds the series' own image when the first episode "
+          'is warned', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            imageUrl: 'https://example.com/cover.jpg',
+            coverEpisode: _coverEpisode.copyWith(warnLabels: const ['nudity']),
+          ),
+        );
+
+        expect(find.byType(VineCachedImage), findsNothing);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets("withholds the series' own image when withholdCover is "
+          'set', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            imageUrl: 'https://example.com/cover.jpg',
+            coverEpisode: _coverEpisode,
+            withholdCover: true,
+          ),
+        );
+
+        expect(find.byType(VineCachedImage), findsNothing);
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 

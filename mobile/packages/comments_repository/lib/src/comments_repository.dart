@@ -429,6 +429,8 @@ class CommentsRepository {
   /// - [replyToAuthorPubkey]: Public key of parent comment author
   /// - [mentionedPubkeys]: Optional full hex pubkeys to publish as generic
   ///   mention `p` tags.
+  /// - [emojiTags]: Optional NIP-30 `emoji` tags for the `:shortcode:`s in
+  ///   [content], such as a sticker's.
   ///
   /// Returns the created [Comment] with its event ID.
   ///
@@ -444,6 +446,7 @@ class CommentsRepository {
     String? replyToEventId,
     String? replyToAuthorPubkey,
     List<String> mentionedPubkeys = const [],
+    List<List<String>> emojiTags = const [],
   }) async {
     final trimmedContent = content.trim();
     if (trimmedContent.isEmpty) {
@@ -490,6 +493,7 @@ class CommentsRepository {
           ?replyToAuthorPubkey,
         ],
       ),
+      ..._emojiTagsOf(emojiTags),
     ];
 
     // Create the event
@@ -532,6 +536,7 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(sentEvent.tags),
+        emojiTags: _emojiTagsOf(sentEvent.tags),
       );
 
       // Retain so a comment-sheet reopen shows the user's own comment even
@@ -1667,6 +1672,7 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(event.tags),
+        emojiTags: _emojiTagsOf(event.tags),
       );
     } on Exception {
       return null;
@@ -1868,6 +1874,11 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(restComment.tags),
+        emojiTags: _emojiTagsOf(restComment.tags),
+        authorName: restComment.authorName,
+        authorAvatar: restComment.authorAvatar,
+        upvotes: restComment.upvotes,
+        downvotes: restComment.downvotes,
       );
     } on Exception {
       return null;
@@ -1879,6 +1890,13 @@ class CommentsRepository {
   static List<List<String>> _stickerTagsOf(List<List<String>> tags) => [
     for (final tag in tags)
       if (tag.isNotEmpty && tag.first == 'sticker') List.unmodifiable(tag),
+  ];
+
+  /// The NIP-30 `emoji` tags among [tags]: a shortcode, then the address of
+  /// its image.
+  static List<List<String>> _emojiTagsOf(List<List<String>> tags) => [
+    for (final tag in tags)
+      if (tag.length >= 3 && tag.first == 'emoji') List.unmodifiable(tag),
   ];
 
   _CommentVideoMetadata _parseVideoMetadataFromImetaTags(

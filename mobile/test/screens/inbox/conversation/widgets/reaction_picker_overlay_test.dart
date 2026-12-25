@@ -22,6 +22,7 @@ void main() {
     bool showPicker = true,
     bool isVideoShare = false,
     bool isEncryptedVideo = false,
+    bool isSticker = false,
     SenderBlockOption? senderBlock,
   }) async {
     await tester.pumpWidget(
@@ -38,6 +39,7 @@ void main() {
                       showPicker: showPicker,
                       isVideoShare: isVideoShare,
                       isEncryptedVideo: isEncryptedVideo,
+                      isSticker: isSticker,
                       senderBlock: senderBlock,
                     ),
                   );
@@ -95,6 +97,14 @@ void main() {
       // Copy text would place the ciphertext URL on the clipboard, which the
       // encrypted card deliberately never renders.
       expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
+    });
+
+    testWidgets('offers no copy action for a sticker', (tester) async {
+      await openOverlay(tester, isSticker: true);
+
+      // A sticker's content is only its shortcode.
+      expect(find.text(l10n.dmMessageActionCopyText), findsNothing);
+      expect(find.text('🔥'), findsOneWidget);
     });
 
     testWidgets('returns saveVideo after selecting Save video', (tester) async {

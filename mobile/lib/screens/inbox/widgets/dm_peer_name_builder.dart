@@ -4,6 +4,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:models/models.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -43,10 +44,16 @@ class DmPeerNameResolution {
 DmPeerNameResolution watchDmPeerName(
   BuildContext context,
   WidgetRef ref,
-  String pubkey,
-) {
-  final profile = ref.watch(fetchUserProfileProvider(pubkey)).asData?.value;
-  final isResolving = ref.watch(profileIdentityResolvingProvider(pubkey));
+  String pubkey, {
+  ProviderListenable<AsyncValue<String?>>? nameProvider,
+}) {
+  final roomName = nameProvider == null ? null : ref.watch(nameProvider);
+  final profile = nameProvider == null
+      ? ref.watch(fetchUserProfileProvider(pubkey))
+      : null;
+  final isResolving =
+      ref.watch(profileIdentityResolvingProvider(pubkey)) ||
+      (roomName != null && roomName.isLoading && !roomName.hasError);
   final isVanished = ref.watch(profileVanishedProvider(pubkey));
   final moderation = ref.watch(moderationPresentationProvider(pubkey));
 
@@ -55,7 +62,8 @@ DmPeerNameResolution watchDmPeerName(
     pubkeyHex: pubkey,
     isVanished: isVanished,
     moderation: moderation,
-    profile: profile,
+    profile: profile?.asData?.value,
+    resolvedProfileName: roomName?.asData?.value,
     isResolving: isResolving,
   );
   return DmPeerNameResolution(
@@ -70,14 +78,18 @@ class DmPeerNameBuilder extends ConsumerWidget {
   const DmPeerNameBuilder({
     required this.pubkey,
     required this.builder,
+    this.nameProvider,
     super.key,
   });
 
   final String pubkey;
+  final ProviderListenable<AsyncValue<String?>>? nameProvider;
   final Widget Function(BuildContext context, DmPeerNameResolution name)
   builder;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      builder(context, watchDmPeerName(context, ref, pubkey));
+  Widget build(BuildContext context, WidgetRef ref) => builder(
+    context,
+    watchDmPeerName(context, ref, pubkey, nameProvider: nameProvider),
+  );
 }

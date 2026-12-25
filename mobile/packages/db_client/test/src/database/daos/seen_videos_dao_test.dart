@@ -19,6 +19,43 @@ void main() {
       await database.close();
     });
 
+    test(
+      'page reads exclude unrelated history across SQLite batches',
+      () async {
+        final ids = List.generate(
+          1001,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        final unrelated = 'f' * 64;
+        await dao.upsertBatch([ids.first, ids.last, unrelated], nowMs: 500);
+
+        final rows = await dao.getByIds([...ids, ids.first]);
+
+        expect(
+          rows.map((row) => row.videoId),
+          unorderedEquals([ids.first, ids.last]),
+        );
+        expect(rows.map((row) => row.lastSeenAt), everyElement(500));
+        expect(await dao.getByIds([]), isEmpty);
+      },
+    );
+
+    test('keyset pages resume after a removed cursor without gaps', () async {
+      final a = 'a' * 64;
+      final b = 'b' * 64;
+      final c = 'c' * 64;
+      await dao.upsertBatch([b, c, a], nowMs: 500);
+
+      final first = await dao.getHistoryPage(limit: 2);
+      expect(first.map((row) => row.videoId), [a, b]);
+      await dao.remove(b);
+      final second = await dao.getHistoryPage(
+        limit: 2,
+        after: first.last.videoId,
+      );
+      expect(second.single.videoId, c);
+    });
+
     test('markSeen stores and replaces timestamps for one video', () async {
       await dao.markSeen('video-a', firstSeenAt: 100, lastSeenAt: 200);
       await dao.markSeen('video-a', firstSeenAt: 100, lastSeenAt: 300);

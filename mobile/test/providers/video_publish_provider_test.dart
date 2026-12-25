@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart'
@@ -48,15 +49,25 @@ import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show LayerRasterizer, TextLayer;
+    show
+        ExportedLayer,
+        Layer,
+        LayerRasterizer,
+        ProImageEditorConfigs,
+        TextLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/animated_sticker_fixture.dart';
 import '../helpers/test_pubkeys.dart';
 
 class MockProfileRepository extends Mock implements ProfileRepository {}
@@ -141,6 +152,31 @@ DivineVideoDraft _renderedDraft() {
       ).toJson(),
     ),
   );
+}
+
+/// Bakes every layer as the same still image.
+class _StillRasterizer extends Fake implements LayerRasterizer {
+  @override
+  bool get hasHost => true;
+
+  @override
+  Future<List<ExportedLayer>> capture({
+    required List<Layer> layers,
+    required Size editorBodySize,
+    ProImageEditorConfigs configs = const ProImageEditorConfigs(),
+    double? pixelRatio,
+    double? basePixelRatio,
+    bool applyTransforms = true,
+    ui.ImageByteFormat format = ui.ImageByteFormat.png,
+    Future<void> Function()? awaitContentReady,
+  }) async => [
+    for (final layer in layers)
+      ExportedLayer(
+        layer: layer,
+        bytes: stillTestStickerBytes,
+        logicalSize: const Size(200, 100),
+      ),
+  ];
 }
 
 void main() {
@@ -750,7 +786,8 @@ void main() {
           scheduledPostsRepositoryProvider.overrideWithValue(null),
           appendSeriesEpisodeProvider.overrideWith((ref) {
             appendReads++;
-            return (seriesId, episodeCoordinate) async {};
+            return (seriesId, episodeCoordinate) async =>
+                SeriesEpisodeOutcome.settled;
           }),
         ],
       );
@@ -843,12 +880,19 @@ void main() {
         C2paCreatorBindingFactory? bindingFactory,
         CreateSeriesForPublish? createSeries,
         bool? seriesEnabled,
+        void Function(DivineVideoDraft draft)? onDraftSaved,
       }) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
 
         final mockDraftStorage = _MockDraftStorageService();
-        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((
+          invocation,
+        ) async {
+          onDraftSaved?.call(
+            invocation.positionalArguments.single as DivineVideoDraft,
+          );
+        });
 
         final container = ProviderContainer(
           overrides: [
@@ -1056,11 +1100,16 @@ void main() {
           '30005:${testPubkeyFromSeed(1)}:existing-series-d-tag',
         );
 
-        for (final (selection, label) in <(VideoSeriesSelection, String)>[
-          (const NewVideoSeries(name: 'Meet the neighbors'), 'a new series'),
-          (existing, 'an existing series'),
-        ]) {
-          testWidgets('renders nothing and says why for $label', (
+        for (final (selection, created, label)
+            in <(VideoSeriesSelection, List<String>, String)>[
+              (
+                const NewVideoSeries(name: 'Meet the neighbors'),
+                ['Meet the neighbors'],
+                'a new series',
+              ),
+              (existing, <String>[], 'an existing series'),
+            ]) {
+          testWidgets('renders it for its post time in $label', (
             tester,
           ) async {
             var renderCalls = 0;
@@ -1080,6 +1129,7 @@ void main() {
                   taskId,
                 }) async {
                   renderCalls++;
+                  // Stop the publish here; reaching the render is the point.
                   throw const VideoRenderFailedException(
                     VideoRenderFailureReason.nativeRender,
                   );
@@ -1096,63 +1146,10 @@ void main() {
                 .publishVideo(context, scheduled);
             await tester.pump();
 
-            final message = lookupAppLocalizations(
-              const Locale('en'),
-            ).videoSeriesScheduled;
-            expect(renderCalls, 0);
-            expect(creations, isEmpty);
-            verifyNever(
-              () =>
-                  container.read(draftStorageServiceProvider).saveDraft(any()),
-            );
-            expect(find.widgetWithText(SnackBar, message), findsOneWidget);
-            expect(
-              container.read(videoPublishProvider).errorMessage,
-              equals(message),
-            );
+            expect(creations, created);
+            expect(renderCalls, 1);
           });
         }
-
-        testWidgets('renders it for its post time while series are off', (
-          tester,
-        ) async {
-          var renderCalls = 0;
-          final container = await pumpHarness(tester, seriesEnabled: false);
-          VideoEditorRenderService.renderVideoToClipOverride =
-              ({
-                required clips,
-                required editorStateHistory,
-                parameters,
-                taskId,
-              }) async {
-                renderCalls++;
-                // Stop the publish here; reaching the render is the point.
-                throw const VideoRenderFailedException(
-                  VideoRenderFailureReason.nativeRender,
-                );
-              };
-
-          final context = tester.element(find.byType(SizedBox));
-          await container
-              .read(videoPublishProvider.notifier)
-              .publishVideo(
-                context,
-                draft().copyWith(
-                  seriesSelection: existing,
-                  scheduledAt: postTime,
-                ),
-              );
-          await tester.pump();
-
-          expect(renderCalls, 1);
-          expect(
-            find.widgetWithText(
-              SnackBar,
-              lookupAppLocalizations(const Locale('en')).videoSeriesScheduled,
-            ),
-            findsNothing,
-          );
-        });
       });
 
       testWidgets('never signs the rendered video as a fresh capture', (
@@ -1194,6 +1191,136 @@ void main() {
         // must not sign it as a camera capture after all (#9893).
         expect(proofCalls, hasLength(1));
         expect(proofCalls.single, isEmpty);
+      });
+
+      group('an unsigned video', () {
+        /// Publishes a draft whose render left [renderedProof], and returns
+        /// the proof it is published with.
+        ///
+        /// [manifestId] is the manifest the file turns out to carry when the
+        /// proof is refreshed; by default it has none.
+        Future<NativeProofData> publishedProof(
+          WidgetTester tester,
+          NativeProofData? renderedProof, {
+          String? manifestId,
+        }) async {
+          final saved = <DivineVideoDraft>[];
+          final container = await pumpHarness(
+            tester,
+            bindingFactory: _FixedBindingFactory(),
+            onDraftSaved: saved.add,
+          );
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async => (
+                clip(),
+                renderedProof == null ? null : jsonEncode(renderedProof),
+              );
+          // What proofFile returns for a video nothing signed before: it is
+          // given no sources, so it takes the footage for unproven. A signed
+          // one is reported by its manifest alone.
+          NativeProofModeService.proofFileOverride =
+              (
+                videoFile, {
+                required enableAdvancedCawgEmbedding,
+                creatorBindingAssertion,
+                cawgIdentityAssertion,
+                verifiedIdentityBundle,
+                clips,
+                editorStateHistory,
+                derivedFrom,
+              }) async => NativeProofData(
+                videoHash: 'hash',
+                pgpSignature: 'signature',
+                creatorBindingAssertionLabel:
+                    creatorBindingAssertion?.assertionLabel,
+                c2paManifestId: manifestId,
+                unattestedSources: manifestId == null,
+                missingC2paReason: manifestId == null
+                    ? 'sourceUnattested.noSourceVideo'
+                    : null,
+              );
+          addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, draft());
+
+          final json = saved
+              .map((draft) => draft.proofManifestJson)
+              .nonNulls
+              .last;
+          return NativeProofData.fromJson(
+            jsonDecode(json) as Map<String, dynamic>,
+          );
+        }
+
+        testWidgets('keeps the reason its render could not sign it', (
+          tester,
+        ) async {
+          final proof = await publishedProof(
+            tester,
+            const NativeProofData(
+              videoHash: 'hash',
+              missingC2paReason: 'network.timeout',
+            ),
+          );
+
+          expect(proof.creatorBindingAssertionLabel, isNotNull);
+          expect(proof.missingC2paReason, equals('network.timeout'));
+          expect(proof.unattestedSources, isFalse);
+          expect(proof.verificationLevel, equals('verified_web'));
+        });
+
+        testWidgets('stays footage without a camera proof', (tester) async {
+          final proof = await publishedProof(
+            tester,
+            const NativeProofData(
+              videoHash: 'hash',
+              unattestedSources: true,
+              missingC2paReason: 'sourceUnattested.notARecording',
+            ),
+          );
+
+          expect(
+            proof.missingC2paReason,
+            equals('sourceUnattested.notARecording'),
+          );
+          expect(proof.unattestedSources, isTrue);
+        });
+
+        testWidgets('claims no reason when its render left no proof', (
+          tester,
+        ) async {
+          final proof = await publishedProof(tester, null);
+
+          expect(proof.missingC2paReason, equals('notRecorded'));
+          expect(proof.unattestedSources, isFalse);
+          // Nothing says what the video was made from, so it is not verified.
+          expect(proof.verificationLevel, equals('basic_proof'));
+        });
+
+        testWidgets('is told apart from a signed one, which gives no reason', (
+          tester,
+        ) async {
+          const signed = NativeProofData(
+            videoHash: 'hash',
+            c2paManifestId: 'urn:c2pa:edit',
+          );
+          final proof = await publishedProof(
+            tester,
+            signed,
+            manifestId: signed.c2paManifestId,
+          );
+
+          expect(proof.c2paManifestId, equals('urn:c2pa:edit'));
+          expect(proof.missingC2paReason, isNull);
+        });
       });
 
       testWidgets('renders a take still waiting on its recorded key keyed', (
@@ -1416,6 +1543,131 @@ void main() {
               'a retry walks into the same full disk; the copy has to say '
               'what actually helps',
         );
+      });
+
+      group('when an animated sticker could not be downloaded', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        DivineVideoDraft animatedStickerDraft() => draft().copyWith(
+          editorEditingParameters: const {
+            'bodySize': {'width': 300.0, 'height': 500.0},
+          },
+          editorStateHistory: {
+            'position': 0,
+            'history': [
+              {
+                'layers': [
+                  WidgetLayer(
+                    id: 'sticker-1',
+                    widget: const SizedBox(),
+                    meta: animatedTestSticker.toJson(),
+                    exportConfigs: WidgetLayerExportConfigs(
+                      id: 'sticker-1',
+                      meta: animatedTestSticker.toJson(),
+                    ),
+                  ).toMap(),
+                ],
+              },
+            ],
+          },
+        );
+
+        /// Starts a publish whose first render misses the sticker, and waits
+        /// for the question. [renders] collects the sticker layer each render
+        /// was given.
+        Future<ProviderContainer> publish(
+          WidgetTester tester,
+          List<ExportedLayer> renders,
+        ) async {
+          serveAnimatedStickers();
+          addTearDown(stopServingAnimatedStickers);
+          final container = await pumpHarness(
+            tester,
+            rasterizer: _StillRasterizer(),
+          );
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renders.add(parameters!.capturedLayers.single);
+                // Stop the publish at the second one; what it was given is
+                // the assertion.
+                throw renders.length == 1
+                    ? const StickersUnavailableException([animatedTestSticker])
+                    : const VideoRenderFailedException(
+                        VideoRenderFailureReason.nativeRender,
+                      );
+              };
+          final context = tester.element(find.byType(SizedBox).first);
+          unawaited(
+            container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(context, animatedStickerDraft()),
+          );
+          await tester.pumpAndSettle();
+          return container;
+        }
+
+        testWidgets('names it and renders again on Retry', (tester) async {
+          final renders = <ExportedLayer>[];
+          await publish(tester, renders);
+          expect(
+            find.text(l10n.videoMetadataAnimatedStickersMissingBody('Heart')),
+            findsOneWidget,
+          );
+
+          await tester.tap(find.text(l10n.commonRetry));
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(2));
+          expect(renders.last, isNot(isA<StillStickerExportedLayer>()));
+        });
+
+        testWidgets('goes on with the still version when asked to', (
+          tester,
+        ) async {
+          final renders = <ExportedLayer>[];
+          await publish(tester, renders);
+
+          await tester.tap(
+            find.text(l10n.videoMetadataAnimatedStickersMissingUseStill),
+          );
+          // Painting the still image happens outside the test's own clock.
+          for (var i = 0; i < 100 && renders.length < 2; i++) {
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.runAsync(pumpEventQueue);
+          }
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(2));
+          expect(renders.last, isA<StillStickerExportedLayer>());
+        });
+
+        testWidgets('ends the publish and says why once dismissed', (
+          tester,
+        ) async {
+          final renders = <ExportedLayer>[];
+          final container = await publish(tester, renders);
+
+          NavigatorKeys.root.currentState!.pop();
+          await tester.pumpAndSettle();
+
+          expect(renders, hasLength(1));
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              l10n.videoMetadataAnimatedStickersMissingTitle,
+            ),
+            findsOneWidget,
+          );
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.error,
+          );
+        });
       });
 
       testWidgets('tells the user to put detached clips back when the device '

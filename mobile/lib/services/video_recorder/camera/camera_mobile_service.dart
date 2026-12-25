@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:divine_camera/divine_camera.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
@@ -19,6 +20,7 @@ import 'package:unified_logger/unified_logger.dart';
 class CameraMobileService extends CameraService
     implements
         DualCameraCapture,
+        SlowMotionCapture,
         CameraLevelSensor,
         LowLightBoostControl,
         AudioInputSelection {
@@ -181,7 +183,11 @@ class CameraMobileService extends CameraService
       }
       _isInitialized = true;
     } catch (e, stackTrace) {
-      _initializationError = CameraInitializationError.failed;
+      _initializationError =
+          e is PlatformException &&
+              e.code == DivineCameraErrorCode.noAllowedCamera
+          ? CameraInitializationError.noAllowedCamera
+          : CameraInitializationError.failed;
       Log.error(
         '📷 Failed to initialize camera: $e',
         name: 'CameraMobileService',
@@ -580,6 +586,36 @@ class CameraMobileService extends CameraService
     } catch (e) {
       Log.error(
         '📷 Failed to change dual camera: $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      onUpdateState(forceCameraRebuild: true);
+      return false;
+    }
+  }
+
+  @override
+  List<int> get slowMotionFrameRates => _camera.slowMotionFrameRates;
+
+  @override
+  int? get slowMotionFrameRate => _camera.slowMotionFrameRate;
+
+  @override
+  Future<bool> setSlowMotionFrameRate(int? frameRate) async {
+    if (!_isInitialized) return false;
+    try {
+      final applied = await _camera.setSlowMotionFrameRate(frameRate);
+      Log.info(
+        '📷 Slow motion ${frameRate == null ? 'off' : 'at $frameRate fps'}: '
+        'applied=$applied',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      onUpdateState(forceCameraRebuild: true);
+      return applied;
+    } catch (e) {
+      Log.error(
+        '📷 Failed to change slow motion: $e',
         name: 'CameraMobileService',
         category: .video,
       );

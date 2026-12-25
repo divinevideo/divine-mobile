@@ -9,6 +9,60 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+typedef _SeedMediaCleanupResult = ({
+  bool hadMarker,
+  int deletedCount,
+  int deletedBytes,
+  int failedCount,
+});
+
+_SeedMediaCleanupResult _cleanUpStrandedSeedMediaInBackground(
+  String cacheDirPath,
+) {
+  final cacheDir = Directory(cacheDirPath);
+  final marker = File(
+    path.join(cacheDir.path, SeedMediaCleanupService._markerName),
+  );
+  if (!marker.existsSync()) {
+    return (
+      hadMarker: false,
+      deletedCount: 0,
+      deletedBytes: 0,
+      failedCount: 0,
+    );
+  }
+
+  var deletedCount = 0;
+  var deletedBytes = 0;
+  var failedCount = 0;
+  for (final entity in cacheDir.listSync(followLinks: false)) {
+    if (entity is! File) continue;
+    final name = path.basename(entity.path);
+    if (!SeedMediaCleanupService._seedVideoPattern.hasMatch(name) &&
+        !SeedMediaCleanupService._seedThumbnailPattern.hasMatch(name)) {
+      continue;
+    }
+    try {
+      final size = entity.statSync().size;
+      entity.deleteSync();
+      deletedCount++;
+      deletedBytes += size;
+    } on Object {
+      failedCount++;
+    }
+  }
+
+  if (failedCount == 0) {
+    marker.deleteSync();
+  }
+  return (
+    hadMarker: true,
+    deletedCount: deletedCount,
+    deletedBytes: deletedBytes,
+    failedCount: failedCount,
+  );
+}
+
 /// Removes the stranded seed media the retired `SeedMediaPreloadService`
 /// wrote into the video cache directory on first launch.
 ///
@@ -49,39 +103,19 @@ class SeedMediaCleanupService {
   Future<void> cleanUpStrandedSeedMediaIfNeeded() async {
     try {
       final tempDir = await _tempDirectoryProvider();
-      final cacheDir = Directory(
-        path.join(tempDir.path, kVideoCacheDirectoryName),
-      );
-      final marker = File(path.join(cacheDir.path, _markerName));
+      final cacheDirPath = path.join(tempDir.path, kVideoCacheDirectoryName);
+      // Most installs never ran the retired preloader; skip spawning a
+      // background isolate when the gate marker is absent.
+      final marker = File(path.join(cacheDirPath, _markerName));
       if (!marker.existsSync()) return;
+      final result = !kIsWeb && IOOverrides.current == null
+          ? await compute(_cleanUpStrandedSeedMediaInBackground, cacheDirPath)
+          : _cleanUpStrandedSeedMediaInBackground(cacheDirPath);
+      if (!result.hadMarker) return;
 
-      var deletedCount = 0;
-      var deletedBytes = 0;
-      var failedCount = 0;
-      await for (final entity in cacheDir.list(followLinks: false)) {
-        if (entity is! File) continue;
-        final name = path.basename(entity.path);
-        if (!_seedVideoPattern.hasMatch(name) &&
-            !_seedThumbnailPattern.hasMatch(name)) {
-          continue;
-        }
-        try {
-          final size = entity.statSync().size;
-          await entity.delete();
-          deletedCount++;
-          deletedBytes += size;
-        } on Object {
-          // Leave the marker in place below so the next launch retries.
-          failedCount++;
-        }
-      }
-
-      if (failedCount == 0) {
-        await marker.delete();
-      }
       Log.info(
-        'SeedMediaCleanup: removed $deletedCount stranded seed files '
-        '($deletedBytes bytes, $failedCount failed)',
+        'SeedMediaCleanup: removed ${result.deletedCount} stranded seed files '
+        '(${result.deletedBytes} bytes, ${result.failedCount} failed)',
         name: 'SeedMediaCleanup',
         category: LogCategory.system,
       );

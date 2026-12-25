@@ -5,7 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/library_screen.dart';
+import 'package:openvine/screens/series/new_series_screen.dart';
+import 'package:openvine/screens/series/series_guide_screen.dart';
 import 'package:openvine/screens/sounds/add_sound_page.dart';
 
 part 'library_routes.g.dart';
@@ -109,4 +112,30 @@ class AddSoundRouteData extends GoRouteData with $AddSoundRouteData {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const AddSoundPage();
+}
+
+@TypedGoRoute<LibrarySeriesGuideRouteData>(
+  path: RoutePaths.librarySeriesGuide,
+  name: 'librarySeriesGuide',
+)
+class LibrarySeriesGuideRouteData extends GoRouteData
+    with $LibrarySeriesGuideRouteData {
+  const LibrarySeriesGuideRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const SeriesGuideScreen();
+}
+
+@TypedGoRoute<LibraryNewSeriesRouteData>(
+  path: RoutePaths.libraryNewSeries,
+  name: 'libraryNewSeries',
+)
+class LibraryNewSeriesRouteData extends GoRouteData
+    with $LibraryNewSeriesRouteData {
+  const LibraryNewSeriesRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const NewSeriesScreen();
 }

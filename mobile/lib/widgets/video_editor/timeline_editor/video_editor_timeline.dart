@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +91,18 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   final _playheadPosition = ValueNotifier<Duration>(Duration.zero);
   final _volumePreviewNotifier = ValueNotifier<double?>(null);
 
+  /// Built once: the timeline rebuilds on every zoom step and on every clip
+  /// change of a trim drag, and the header follows its own state.
+  late final Widget _header = VideoEditorTimelineHeader(
+    playheadPosition: _playheadPosition,
+    volumePreviewNotifier: _volumePreviewNotifier,
+  );
+
+  TimelineControlsBar? _controlsBar;
+
+  /// Whether a canvas tool was open when [_controlsBar] was built.
+  bool? _controlsBarCanvasToolOpen;
+
   /// Scope notifier for the fine editor play time, cached in
   /// [didChangeDependencies]. Driven from the scroll offset while the user
   /// scrubs so canvas overlays (the CC caption pill) follow the scrub live.
@@ -106,6 +119,10 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   double _pinchBasePps = 0;
 
   bool get _isPinching => _pointerPositions.length >= 2;
+
+  /// Whether a zoom step waits for the next frame. Both fingers report
+  /// several moves per frame; the zoom follows the latest of them once.
+  bool _isPinchZoomScheduled = false;
 
   /// Throttle timestamp — limits BLoC event frequency during scrubbing.
   /// The native seek backpressure is handled by the canvas.
@@ -160,6 +177,36 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   double _contentWidth(Duration totalDuration) =>
       totalDuration.inMilliseconds / 1000.0 * _pixelsPerSecond;
+
+  /// The controls bar for these inputs, reused while they stay the same so
+  /// the controls do not rebuild on every frame of a zoom or a trim drag.
+  ///
+  /// A canvas tool opening or closing builds a new bar. Some overlay
+  /// controls read the editor's history in build, such as whether an effect
+  /// has a shape mask, and a tool like the mask editor changes that history
+  /// without changing the selected item the bar selects.
+  TimelineControlsBar _controlsBarFor({
+    required bool isEditing,
+    required bool isMarkerMode,
+    required bool showEditingTools,
+    required bool isCanvasToolOpen,
+  }) {
+    final bar = _controlsBar;
+    if (bar != null &&
+        bar.isEditing == isEditing &&
+        bar.isMarkerMode == isMarkerMode &&
+        bar.showEditingTools == showEditingTools &&
+        _controlsBarCanvasToolOpen == isCanvasToolOpen) {
+      return bar;
+    }
+    _controlsBarCanvasToolOpen = isCanvasToolOpen;
+    return _controlsBar = TimelineControlsBar(
+      isEditing: isEditing,
+      isMarkerMode: isMarkerMode,
+      showEditingTools: showEditingTools,
+      playheadPosition: _playheadPosition,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -368,7 +415,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             state.currentPosition,
             isPlaying: state.isPlaying,
             isShortLoop: state.isShortLoop,
-            isHidden: state.isEditingClipMotion,
+            isHidden: state.isTimelineCovered,
           ),
         ),
         BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
@@ -466,10 +513,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               child: Column(
                 crossAxisAlignment: .stretch,
                 children: [
-                  VideoEditorTimelineHeader(
-                    playheadPosition: _playheadPosition,
-                    volumePreviewNotifier: _volumePreviewNotifier,
-                  ),
+                  _header,
                   Padding(
                     padding: const .only(top: 12),
                     child: Divider(
@@ -493,11 +537,11 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               ),
             ),
 
-            TimelineControlsBar(
+            _controlsBarFor(
               isEditing: isEditing,
               isMarkerMode: isMarkerMode,
               showEditingTools: showEditingTools,
-              playheadPosition: _playheadPosition,
+              isCanvasToolOpen: isCanvasToolOpen,
             ),
           ],
         ),
@@ -1153,9 +1197,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     }
   }
 
-  /// Once a gesture ends, lets a flashing effect replace any other flashing
-  /// effect it now overlaps, and an effect that reads earlier frames any other
-  /// such effect, and says why.
+  /// Once a gesture ends, lets an effect that reads earlier frames replace any
+  /// other such effect it now overlaps, and says why.
   void _separateExclusiveEffects(ProImageEditorState editor, String id) {
     if (editor.separateExclusiveVideoEffects(id) case final group?) {
       showExclusiveEffectReplacedSnackBar(context, group);
@@ -1195,8 +1238,18 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     if (!_pointerPositions.containsKey(event.pointer)) return;
     _pointerPositions[event.pointer] = event.position;
     if (_pointerPositions.length >= 2 && _pinchBaseDistance > 0) {
-      _updatePinchZoom();
+      _schedulePinchZoom();
     }
+  }
+
+  void _schedulePinchZoom() {
+    if (_isPinchZoomScheduled) return;
+    _isPinchZoomScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _isPinchZoomScheduled = false;
+      if (!mounted || !_isPinching || _pinchBaseDistance <= 0) return;
+      _updatePinchZoom();
+    });
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -1280,7 +1333,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     // paused/seeking player can stall). During playback the canvas playhead
     // ticker owns this notifier, so leave it untouched.
     final mainState = context.read<VideoEditorMainBloc>().state;
-    if (!mainState.isPlaying && !mainState.isEditingClipMotion) {
+    if (!mainState.isPlaying && !mainState.isTimelineCovered) {
       _scopePlayTimeNotifier?.value = position;
     }
   }

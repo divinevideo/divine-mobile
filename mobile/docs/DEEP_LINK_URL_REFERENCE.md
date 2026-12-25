@@ -431,7 +431,7 @@ URL.
 | `/original-sound/:pubkey` | source video | Creator resolves from the pubkey; the source-video card is omitted |
 | `/video-edit/:videoId`, `/subtitle-edit/:videoId` | prefetched video | Loaded by id |
 | `/creator-analytics/:videoId` | `VideoPerformance` | Recomputed for that video |
-| `/profile-view/:npub` | display name, avatar url | Read from the profile; the hint only covers accounts with no kind-0 |
+| `/profile-view/:npub` | display name, avatar url; or the profile card it grows from (`ProfileCardExpansion`) | Read from the profile; the hint only covers accounts with no kind-0. Without the card it opens with the usual page transition rather than growing from it |
 | `/followers/:pubkey`, `/following/:pubkey` | display name | Title falls back until the profile loads |
 | `/pooled-video-feed` | in-memory feed args | Redirects to `/video/:id` from the `?video=` parameter, else to the home feed |
 | `/video-recorder` | preselected sound (`RecorderSoundSelection`) | Opens with no sound selected; the entry point and auto-record still come from the query string |

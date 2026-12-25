@@ -49,8 +49,9 @@ extension VideoEventAppExtensions on VideoEvent {
   /// - stream.divine.video (BunnyStream HLS)
   /// - media.divine.video (default Blossom server)
   /// - blossom.divine.video (Blossom protocol server)
-  bool get isFromDivineServer {
-    final url = videoUrl;
+  bool get isFromDivineServer => _isDivineServerUrl(videoUrl);
+
+  static bool _isDivineServerUrl(String? url) {
     if (url == null || url.isEmpty) return false;
 
     try {
@@ -65,12 +66,13 @@ extension VideoEventAppExtensions on VideoEvent {
   ///
   /// Shows badge for content that is:
   /// - NOT from Divine servers
-  /// - AND does NOT have ProofMode verification (those show ProofMode badge)
+  /// - AND has no accepted proof ([VideoEvent.hasAcceptedProof]; those show
+  ///   the ProofMode badge)
   /// - AND is NOT an archived Vine ([VideoEvent.countsAsArchiveVine]; a
   ///   self-applied `platform=vine` tag counts only while funnelcake cannot
   ///   check its archive)
   bool get shouldShowNotDivineBadge {
-    return !isFromDivineServer && !hasProofMode && !countsAsArchiveVine;
+    return !isFromDivineServer && !hasAcceptedProof && !countsAsArchiveVine;
   }
 
   // ---------------------------------------------------------------------------
@@ -111,6 +113,22 @@ extension VideoEventAppExtensions on VideoEvent {
     return null;
   }
 
+  /// The SHA-256 of the uploaded file that [url] is about, or null when [url]
+  /// is not on a Divine server or names no file by its hash.
+  static String? divineBlobHashOf(String? url) =>
+      _isDivineServerUrl(url) ? _extractVideoHash(url) : null;
+
+  /// The URL of the file the creator uploaded.
+  ///
+  /// Divine's server renditions ([getOptimalVideoUrlForPlatform]) are
+  /// re-encodes without the upload's C2PA manifest, so anything that checks
+  /// where a video came from needs this file. A video hosted elsewhere has no
+  /// renditions, so its own playable URL is returned.
+  Future<String?> getOriginalUrl() async {
+    final hash = divineBlobHashOf(videoUrl);
+    return hash == null ? getPlayableUrl() : '$_divineMediaBase/$hash';
+  }
+
   /// Get HLS streaming URL for Divine videos.
   ///
   /// All Divine videos are automatically transcoded to HLS format with
@@ -138,6 +156,13 @@ extension VideoEventAppExtensions on VideoEvent {
   /// skip this single-file cache path so inline/background callers do not widen
   /// storage use further.
   bool get shouldSkipFileCaching => isOriginalVine;
+
+  /// Whether nothing in the tags at hand declines using this video as a clip.
+  ///
+  /// Classic Vines stay open whatever their imported tag says. A video from a
+  /// compact REST list carries no tags, so for it this says nothing about what
+  /// the creator chose; `RemixConsentRepository.consentForVideo` finds out.
+  bool get isOpenToRemix => isOriginalVine || allowVideoReuse;
 
   /// Get HLS URL with optional quality override.
   ///

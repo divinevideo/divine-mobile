@@ -1,6 +1,7 @@
 // ABOUTME: The series a video is published into: one of its creator's series,
 // ABOUTME: or a new one that is created just before the video goes out.
 
+import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 
 /// The series a video in the editor is published into (#8105).
@@ -29,11 +30,13 @@ sealed class VideoSeriesSelection {
     final name = json[_nameKey];
     if (name is! String || name.trim().isEmpty) return null;
     final description = json[_descriptionKey];
+    final tags = json[_tagsKey];
     return NewVideoSeries(
       name: name,
       description: description is String && description.trim().isNotEmpty
           ? description
           : null,
+      tags: tags is List ? [...tags.whereType<String>()] : const [],
     );
   }
 
@@ -41,6 +44,7 @@ sealed class VideoSeriesSelection {
   static const _seriesNameKey = 'name';
   static const _nameKey = 'newName';
   static const _descriptionKey = 'newDescription';
+  static const _tagsKey = 'newTags';
 
   /// A series address, `30005:<64 hex pubkey>:<d-tag>`, as a video's series
   /// tag carries it.
@@ -62,6 +66,12 @@ final class ExistingVideoSeries extends VideoSeriesSelection {
 
   /// The series' name when it was chosen, shown until its list is read.
   final String? name;
+
+  /// The series owner's hex pubkey, from [coordinate].
+  String get pubkey => coordinate.split(':')[1];
+
+  /// The series' `d` tag, from [coordinate]; it may hold colons itself.
+  String get listId => coordinate.split(':').skip(2).join(':');
 
   @override
   Map<String, dynamic> toJson() => {
@@ -88,27 +98,37 @@ final class ExistingVideoSeries extends VideoSeriesSelection {
 /// [ExistingVideoSeries] for its address, so a retry adds the video to that
 /// series rather than creating another one.
 final class NewVideoSeries extends VideoSeriesSelection {
-  const NewVideoSeries({required this.name, this.description});
+  const NewVideoSeries({
+    required this.name,
+    this.description,
+    this.tags = const [],
+  });
 
   final String name;
 
   /// What the series is about, or null when the creator wrote nothing.
   final String? description;
 
+  /// The tags every new episode of the series starts with.
+  final List<String> tags;
+
   @override
   Map<String, dynamic> toJson() => {
     VideoSeriesSelection._nameKey: name,
     if (description != null) VideoSeriesSelection._descriptionKey: description,
+    if (tags.isNotEmpty) VideoSeriesSelection._tagsKey: tags,
   };
 
   @override
   bool operator ==(Object other) =>
       other is NewVideoSeries &&
       other.name == name &&
-      other.description == description;
+      other.description == description &&
+      const ListEquality<String>().equals(other.tags, tags);
 
   @override
-  int get hashCode => Object.hash(name, description);
+  int get hashCode =>
+      Object.hash(name, description, const ListEquality<String>().hash(tags));
 
   @override
   String toString() => 'NewVideoSeries($name)';

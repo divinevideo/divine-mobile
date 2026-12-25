@@ -677,6 +677,37 @@ void main() {
       );
 
       test(
+        'dispatches recipient: withheld / self: failed rows to '
+        'recoverSelfWrap, never re-sending to the recipient (#8353)',
+        () async {
+          final row = _row(
+            id: 'rumor-withheld',
+            recipient: OutgoingWrapStatus.withheld,
+            self: OutgoingWrapStatus.failed,
+          );
+          when(
+            () => dao.getRetryableForOwner(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              maxRetries: any(named: 'maxRetries'),
+            ),
+          ).thenAnswer((_) async => [row]);
+          when(
+            () => dmRepository.recoverSelfWrap(rumorId: any(named: 'rumorId')),
+          ).thenAnswer((_) async => _successResult('rumor-withheld'));
+
+          final service = buildService();
+          await service.sweep();
+
+          verify(
+            () => dmRepository.recoverSelfWrap(rumorId: 'rumor-withheld'),
+          ).called(1);
+          verifyNever(
+            () => dmRepository.recoverFullSend(rumorId: any(named: 'rumorId')),
+          );
+        },
+      );
+
+      test(
         'dispatches recipient: failed rows to recoverFullSend (not '
         'recoverSelfWrap)',
         () async {

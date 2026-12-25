@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -23,6 +24,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   DraftsLibraryBloc({
     required DraftStorageService draftStorageService,
     this.includeAutosaveDraft = true,
+    this.onlyShareable = false,
     Stream<void>? changes,
   }) : _draftStorageService = draftStorageService,
        super(const DraftsLibraryInitial()) {
@@ -60,19 +62,53 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   /// session as something to reopen.
   final bool includeAutosaveDraft;
 
+  /// Whether only drafts that can be sent in a message may appear in the list.
+  ///
+  /// A draft with no clips has nothing to send, so the message composer's
+  /// draft picker leaves it out rather than offering a dead choice.
+  final bool onlyShareable;
+
   /// Whether [draft] belongs in the library list.
   ///
   /// Drops published, publishing and scheduled drafts (the last belong to
   /// the Scheduled tab), plus the autosave when it holds nothing yet or
-  /// [includeAutosaveDraft] is off.
+  /// [includeAutosaveDraft] is off, and drafts that cannot be sent when
+  /// [onlyShareable] is on.
   bool _isListable(DraftSummary draft) {
     if (draft.id == VideoEditorConstants.autoSaveId &&
         (!includeAutosaveDraft || draft.clipCount == 0)) {
       return false;
     }
+    if (onlyShareable && !draft.canPost) return false;
     return draft.publishStatus != PublishStatus.published &&
         draft.publishStatus != PublishStatus.publishing &&
         draft.publishStatus != PublishStatus.scheduled;
+  }
+
+  /// The Series tab can be opened before the Drafts tab has loaded.
+  Future<List<DraftSummary>> loadSeriesCandidates(String owner) async {
+    if (isClosed || _draftStorageService.ownerPubkey != owner) return const [];
+    final drafts = await _draftStorageService.getDraftSummaries();
+    return drafts.where((d) => d.canAddToSeries && _isListable(d)).toList();
+  }
+
+  /// The storage service is bound to the account that opened the Library.
+  /// The draft table change will refresh any visible rows.
+  ///
+  /// The drafts also get [episodeTags], the tags the series gives its new
+  /// episodes.
+  Future<bool> addToSeries({
+    required String owner,
+    required Set<String> ids,
+    required VideoSeriesSelection series,
+    List<String> episodeTags = const [],
+  }) async {
+    if (isClosed || _draftStorageService.ownerPubkey != owner) return false;
+    return _draftStorageService.addToSeries(
+      ids,
+      series,
+      episodeTags: episodeTags,
+    );
   }
 
   /// Fetch current content only when Post is selected; never retain it in state.
@@ -114,7 +150,8 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryLoadRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    emit(const DraftsLibraryLoading());
+    // Every draft write reloads the list; what it shows stays until then.
+    if (state.listedDrafts == null) emit(const DraftsLibraryLoading());
 
     try {
       final allDrafts = await _draftStorageService.getDraftSummaries();
@@ -144,14 +181,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDuplicateRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     DraftSummary? summary;
@@ -209,14 +239,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDeleteRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     try {

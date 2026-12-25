@@ -33,6 +33,7 @@ class VideoSeriesPickerState extends Equatable {
     this.series = const [],
     this.pick,
     this.page = VideoSeriesPickerPage.series,
+    this.isScheduled = false,
   });
 
   final VideoSeriesPickerStatus status;
@@ -45,6 +46,10 @@ class VideoSeriesPickerState extends Equatable {
 
   /// The page the sheet shows.
   final VideoSeriesPickerPage page;
+
+  /// Whether the post the sheet is open for has a post time. Which episode it
+  /// becomes is only known once it goes live, so the sheet names no number.
+  final bool isScheduled;
 
   /// The listed series at [coordinate] (`30005:<pubkey>:<d-tag>`), or null.
   CuratedList? seriesAt(String coordinate) =>
@@ -79,13 +84,15 @@ class VideoSeriesPickerState extends Equatable {
     VideoSeriesSelection? pick,
     bool clearPick = false,
     VideoSeriesPickerPage? page,
+    bool? isScheduled,
   }) => VideoSeriesPickerState(
     status: status ?? this.status,
     series: series ?? this.series,
     pick: clearPick ? null : (pick ?? this.pick),
     page: page ?? this.page,
+    isScheduled: isScheduled ?? this.isScheduled,
   );
 
   @override
-  List<Object?> get props => [status, series, pick, page];
+  List<Object?> get props => [status, series, pick, page, isScheduled];
 }

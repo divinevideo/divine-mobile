@@ -2,6 +2,7 @@
 // ABOUTME: Public so both callers can reach them across libraries (#3337)
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -14,6 +15,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/live_account_container.dart';
 import 'package:openvine/providers/native_proofmode_hooks.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/services/c2pa_debris_janitor.dart';
 import 'package:openvine/services/classic_viner_seed_preload_service.dart';
@@ -26,11 +28,14 @@ import 'package:openvine/services/seed_media_cleanup_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 import 'package:openvine/startup/timed_startup_task.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/library_audio_migration.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/startup_timing.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -107,18 +112,28 @@ Future<void> initializeCoreServices(ProviderContainer container) async {
 
 /// Restore the email-verification screen on a plain cold reopen (no deep link).
 ///
-/// Registration persists the deviceCode/verifier/email (24h TTL) but nothing
-/// consults it on a normal startup, so a user who killed the app to read the
-/// 6-digit PIN from their email would otherwise land on Welcome. When the user
-/// has an unexpired pending record belonging to the current startup identity,
-/// route them back to the polling-mode verification screen (PIN field visible)
-/// so they can finish. Verification deep links (token mode) are handled by
-/// [EmailVerificationListener]; this only fires from the Welcome landing and
-/// never overrides a screen a deep link already opened.
+/// When the user has an unexpired pending record belonging to the current
+/// startup identity, route them back to the PIN screen so they can finish.
+/// Verification deep links (token mode) are handled by
+/// [EmailVerificationListener]. This only fires while the router is still on
+/// Welcome or the landing Welcome redirects to, as
+/// [pendingEmailVerificationStartupLocation] checks, and leaves any other
+/// location alone. A signed-in account still on the minor-account review
+/// loading screen is not restored.
 Future<void> restorePendingEmailVerificationOnStartup(
   ProviderContainer container,
 ) async {
   final authService = container.read(authServiceProvider);
+  // An account that can own no pending record never goes back to
+  // verification. Skip the load: on Android it is a delete and five secure
+  // storage reads, and the rest of startup waits for this phase (#11991).
+  if (!mayRestorePendingEmailVerification(
+    authState: authService.authState,
+    isAnonymous: authService.isAnonymous,
+    currentPublicKeyHex: authService.currentPublicKeyHex,
+  )) {
+    return;
+  }
   final pending = await container
       .read(pendingVerificationServiceProvider)
       .load();
@@ -131,7 +146,28 @@ Future<void> restorePendingEmailVerificationOnStartup(
     currentPublicKeyHex: authService.currentPublicKeyHex,
     currentPath: currentPath,
   );
-  if (target == null) return;
+  if (target == null) {
+    if (pending != null) {
+      // Only report known startup destinations, not dynamic deep-link paths.
+      final startupPath =
+          currentPath == RoutePaths.welcome ||
+              isAuthEntryRedirectLanding(currentPath)
+          ? currentPath
+          : 'other';
+      Log.info(
+        'Pending email verification not restored from '
+        '$startupPath: '
+        'authState=${authService.authState.name}, '
+        'anonymous=${authService.isAnonymous}, '
+        'ownerBound=${pending.ownerPublicKeyHex != null}, '
+        'ownerMatches='
+        '${pending.ownerPublicKeyHex == authService.currentPublicKeyHex}',
+        name: 'Main',
+        category: LogCategory.auth,
+      );
+    }
+    return;
+  }
 
   Log.info(
     'Restoring pending email verification on cold start',
@@ -186,13 +222,16 @@ Future<void> initializeVideoCacheManifest({
     task: () async {
       try {
         await initializeMediaCache();
-        // Reclaim leaked files, trim both caches under their budgets, then
-        // size them to the disk — detached so it never blocks startup.
+        // Reclaim leaked files, trim the caches under their budgets, then
+        // size the video and image ones to the disk — detached so it never
+        // blocks startup.
         runDetached(
           sweepThenBudgetMediaCaches(
             sweeps: [
               openVineMediaCache.enforceCacheLimits,
               openVineImageCache.enforceCacheLimits,
+              if (offersAnimatedStickers)
+                openVineStickerCache.enforceCacheLimits,
             ],
             refreshBudget: refreshMediaCacheBudget,
           ),
@@ -216,13 +255,44 @@ Future<void> sweepC2paDebris() async {
     getApplicationDocumentsDirectory(),
     getTemporaryDirectory(),
   ]);
-  directories.forEach(C2paDebrisJanitor.deleteStaleDebris);
+  await Future.wait([
+    for (final directory in directories)
+      C2paDebrisJanitor.deleteStaleDebrisInBackground(directory),
+  ]);
+}
+
+/// Tries again to delete the files that the deletion of an account left behind.
+Future<void> retryUndeletedAccountFiles(ProviderContainer container) =>
+    container.read(accountMediaCleanupServiceProvider).retryUndeletedFiles();
+
+// TODO(#12209): Remove once builds that wrote divine-parent-consent have aged out.
+/// Removes private recordings and upload snapshots abandoned by older builds.
+Future<void> sweepRetiredGreenlightFiles() async {
+  try {
+    final temporary = await getTemporaryDirectory();
+    final legacy = Directory(p.join(temporary.path, 'divine-parent-consent'));
+    if (legacy.existsSync()) {
+      await legacy.delete(recursive: true);
+    }
+  } catch (e, stackTrace) {
+    Log.warning(
+      'Could not remove retired Greenlight temporary files',
+      name: 'AppBootstrap',
+      category: LogCategory.storage,
+      // Filesystem exceptions can include private recording paths.
+      error: e is FileSystemException
+          ? 'FileSystemException (OS error ${e.osError?.errorCode ?? 'unknown'})'
+          : e.runtimeType,
+      stackTrace: stackTrace,
+    );
+  }
 }
 
 Future<void> initializeSeedDataPreload(
   ProviderContainer container, {
   required StartupPerformanceService startupPerformance,
   required CrashReportingService crashReporting,
+  ClassicVinerSeedPreloadService? classicVinerService,
 }) async {
   await runTimedStartupTask(
     startupPerformance: startupPerformance,
@@ -232,7 +302,10 @@ Future<void> initializeSeedDataPreload(
     task: () async {
       try {
         final db = container.read(databaseProvider);
-        await SeedDataPreloadService.loadSeedDataIfNeeded(db);
+        await SeedDataPreloadService.loadSeedDataIfNeeded(
+          db,
+          classicVinerService: classicVinerService,
+        );
       } catch (e, stack) {
         Log.error(
           '[SEED] Data preload failed (non-critical): $e',
@@ -252,6 +325,7 @@ Future<void> initializeSeedDataPreload(
 Future<void> initializeSeedMediaMaintenance({
   required StartupPerformanceService startupPerformance,
   required CrashReportingService crashReporting,
+  ClassicVinerSeedPreloadService? classicVinerService,
 }) async {
   await runTimedStartupTask(
     startupPerformance: startupPerformance,
@@ -261,7 +335,9 @@ Future<void> initializeSeedMediaMaintenance({
     task: () async {
       try {
         await SeedMediaCleanupService().cleanUpStrandedSeedMediaIfNeeded();
-        await ClassicVinerSeedPreloadService().preloadAvatarImagesIfNeeded(
+        final vinerService =
+            classicVinerService ?? ClassicVinerSeedPreloadService();
+        await vinerService.preloadAvatarImagesIfNeeded(
           cacheWriter:
               ({
                 required String cacheKey,
@@ -299,26 +375,29 @@ Future<void> initializeZendeskSupport({
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     phaseName: 'zendesk',
-    initializationStep: 'Initializing Zendesk Support SDK',
+    initializationStep: 'Configuring Zendesk Support SDK',
     task: () async {
       try {
-        final zendeskInitialized = await ZendeskSupportService.initialize(
+        // Configure credentials only; defer native SDK initialization until
+        // the user opens support or files a report so the native main thread
+        // is not blocked during startup.
+        final zendeskConfigured = ZendeskSupportService.configure(
           appId: ZendeskConfig.appId,
           clientId: ZendeskConfig.clientId,
           zendeskUrl: ZendeskConfig.zendeskUrl,
         );
-        if (zendeskInitialized) {
+        if (zendeskConfigured) {
           Log.info(
-            '[STARTUP] Zendesk Support SDK initialized successfully',
+            '[STARTUP] Zendesk Support SDK configured for lazy initialization',
             name: 'Main',
             category: LogCategory.system,
           );
           crashReporting.logInitializationStep(
-            '✓ Zendesk initialized',
+            '✓ Zendesk configured (lazy init)',
           );
         } else {
           Log.info(
-            '[STARTUP] Zendesk Support SDK not initialized (credentials not configured)',
+            '[STARTUP] Zendesk Support SDK not configured (credentials missing)',
             name: 'Main',
             category: LogCategory.system,
           );
@@ -328,7 +407,7 @@ Future<void> initializeZendeskSupport({
         }
       } catch (e) {
         Log.warning(
-          '[STARTUP] Zendesk initialization failed: $e',
+          '[STARTUP] Zendesk configuration failed: $e',
           name: 'Main',
           category: LogCategory.system,
         );

@@ -20,6 +20,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/comments/comments.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../builders/comment_builder.dart';
 
@@ -85,6 +86,14 @@ void main() {
           addressableId: any(named: 'addressableId'),
         ),
       ).thenAnswer((_) async {});
+      when(
+        () => likes.getVoteCountCorrections(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer(
+        (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
+      );
       when(
         () => likes.getUserVoteStatuses(
           any(),
@@ -248,6 +257,86 @@ void main() {
         (w) => w is Semantics && w.properties.identifier == id,
       ),
     );
+
+    testWidgets('stream backfill keeps a painted single comment visible', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      final pending =
+          Completer<({Map<String, int> upvotes, Map<String, int> downvotes})>();
+      final live = StreamController<Comment>();
+      when(
+        () => commentsRepository.watchComments(
+          rootEventId: any(named: 'rootEventId'),
+          rootEventKind: any(named: 'rootEventKind'),
+          rootAddressableId: any(named: 'rootAddressableId'),
+          includeVideoReplies: any(named: 'includeVideoReplies'),
+          onEose: any(named: 'onEose'),
+        ),
+      ).thenAnswer((_) => live.stream);
+      when(
+        () => likes.getVoteCounts(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer((_) => pending.future);
+      addTearDown(() {
+        if (!pending.isCompleted) {
+          pending.complete((
+            upvotes: <String, int>{},
+            downvotes: <String, int>{},
+          ));
+        }
+        if (!live.isClosed) unawaited(live.close());
+      });
+      await pumpSheet(tester, [older], readsSettle: false);
+      expect(order(tester), [older.id]);
+
+      // Closing the real stream flushes its backfill batch without a timer.
+      live.add(newer);
+      unawaited(live.close());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(listBloc.state.commentsById.keys, contains(newer.id));
+      expect(reactions.state.isLoadingFirstVoteTotals, isTrue);
+      expect(find.byType(CommentsSkeletonLoader), findsNothing);
+      expect(order(tester), contains(older.id));
+
+      pending.complete((
+        upvotes: {older.id: 10, newer.id: 0},
+        downvotes: {older.id: 0, newer.id: 0},
+      ));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      expect(order(tester), [older.id, newer.id]);
+      expect(listBloc.state.topOrder, [older.id, newer.id]);
+    });
+
+    testWidgets('coordinate comments use relay totals instead of REST seeds', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      const coordinate = '34236:$_videoAuthor:edited-reply';
+      final reply = older.copyWith(
+        addressableId: coordinate,
+        upvotes: 0,
+        downvotes: 0,
+      );
+      stubCounts({older.id: 10});
+      await pumpSheet(tester, [
+        newer.copyWith(upvotes: 2, downvotes: 0),
+        reply,
+      ]);
+      expect(order(tester), [older.id, newer.id]);
+      verify(
+        () => likes.getVoteCounts(
+          [older.id],
+          addressableIds: {older.id: coordinate},
+        ),
+      ).called(1);
+    });
 
     testWidgets('an upvote leaves the voted row in place', (tester) async {
       final [newer, older] = comments(2);
@@ -460,5 +549,199 @@ void main() {
       expect(reactions.state.commentUpvoteCounts[older.id], 1);
       expect(order(tester), [newer.id, older.id]);
     });
+
+    testWidgets('REST totals freeze Top before delayed viewer arrows arrive', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      final viewer =
+          Completer<
+            ({
+              Set<String> upvotedIds,
+              Set<String> downvotedIds,
+              Set<String> unknownIds,
+            })
+          >();
+      when(
+        () => likes.getUserVoteStatuses(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer((_) => viewer.future);
+      addTearDown(() {
+        if (!viewer.isCompleted) {
+          viewer.complete((
+            upvotedIds: <String>{},
+            downvotedIds: <String>{},
+            unknownIds: <String>{},
+          ));
+        }
+      });
+      await pumpSheet(tester, [
+        newer.copyWith(upvotes: 0, downvotes: 0),
+        older.copyWith(upvotes: 1, downvotes: 0),
+      ], readsSettle: false);
+      expect(reactions.state.isLoadingVoteTotals, isFalse);
+      expect(reactions.state.isLoadingVoteCounts, isTrue);
+      expect(listBloc.state.topOrder, [older.id, newer.id]);
+      expect(order(tester), [older.id, newer.id]);
+
+      viewer.complete((
+        upvotedIds: {newer.id},
+        downvotedIds: <String>{},
+        unknownIds: <String>{},
+      ));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(reactions.state.commentUpvoteCounts[newer.id], 1);
+      expect(order(tester), [older.id, newer.id]);
+    });
+
+    testWidgets('refreshing totals never hides rows that already painted', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      stubCounts({newer.id: 1, older.id: 2});
+      await pumpSheet(tester, [newer, older]);
+      expect(order(tester), [older.id, newer.id]);
+      final refresh =
+          Completer<({Map<String, int> upvotes, Map<String, int> downvotes})>();
+      when(
+        () => likes.getVoteCounts(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer((_) => refresh.future);
+      addTearDown(() {
+        if (!refresh.isCompleted) {
+          refresh.complete((upvotes: {older.id: 2}, downvotes: {older.id: 0}));
+        }
+      });
+      reactions.add(CommentVoteCountsFetchRequested([older.id]));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+      }
+      expect(reactions.state.isLoadingVoteTotals, isTrue);
+      expect(order(tester), [older.id, newer.id]);
+      refresh.complete((upvotes: {older.id: 2}, downvotes: {older.id: 0}));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+      }
+      expect(order(tester), [older.id, newer.id]);
+    });
+
+    testWidgets('mixed REST and relay totals wait before Top paints rows', (
+      tester,
+    ) async {
+      final visibilityInterval =
+          VisibilityDetectorController.instance.updateInterval;
+      VisibilityDetectorController.instance.updateInterval = Duration.zero;
+      addTearDown(
+        () => VisibilityDetectorController.instance.updateInterval =
+            visibilityInterval,
+      );
+      tester.view.physicalSize = const Size(400, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final [newer, older] = comments(2);
+      final pending =
+          Completer<({Map<String, int> upvotes, Map<String, int> downvotes})>();
+      when(
+        () => likes.getVoteCounts(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer((_) => pending.future);
+      addTearDown(() {
+        if (!pending.isCompleted) {
+          pending.complete((
+            upvotes: <String, int>{},
+            downvotes: <String, int>{},
+          ));
+        }
+      });
+      await pumpSheet(tester, [
+        newer.copyWith(upvotes: 1, downvotes: 0),
+        older.copyWith(videoUrl: 'https://example.com/video.mp4'),
+      ], readsSettle: false);
+      expect(reactions.state.isLoadingFirstVoteTotals, isTrue);
+      expect(
+        order(tester),
+        isEmpty,
+        reason: 'A partial REST seed cannot rank an uncounted video reply',
+      );
+
+      pending.complete((upvotes: {older.id: 5}, downvotes: {older.id: 0}));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(reactions.state.isLoadingFirstVoteTotals, isFalse);
+      expect(order(tester), [older.id, newer.id]);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(order(tester), [older.id, newer.id]);
+    });
+
+    testWidgets(
+      'renders a single comment immediately without waiting on vote totals',
+      (tester) async {
+        final [only] = comments(1);
+        final pendingCounts =
+            Completer<
+              ({Map<String, int> upvotes, Map<String, int> downvotes})
+            >();
+        when(
+          () => likes.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        ).thenAnswer((_) => pendingCounts.future);
+        addTearDown(() {
+          if (!pendingCounts.isCompleted) {
+            pendingCounts.complete((
+              upvotes: <String, int>{},
+              downvotes: <String, int>{},
+            ));
+          }
+        });
+
+        await pumpSheet(tester, [only], readsSettle: false);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(order(tester), [only.id]);
+      },
+    );
+
+    testWidgets(
+      'renders the empty state immediately without waiting on vote totals',
+      (tester) async {
+        stubCounts({});
+        await pumpSheet(tester, const []);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(find.byType(CommentsEmptyState), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ranks comments from REST vote totals without calling getVoteCounts',
+      (tester) async {
+        final [newer, older] = comments(2);
+        final seededNewer = newer.copyWith(upvotes: 1, downvotes: 0);
+        final seededOlder = older.copyWith(upvotes: 5, downvotes: 0);
+
+        await pumpSheet(tester, [seededNewer, seededOlder]);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(order(tester), [seededOlder.id, seededNewer.id]);
+        verifyNever(
+          () => likes.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        );
+      },
+    );
   });
 }

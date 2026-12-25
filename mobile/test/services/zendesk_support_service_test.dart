@@ -12,6 +12,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 const _rawNsec =
     'nsec1qqqsyrhq4p4d8hf40q7tlujzw87hqhz9axhfnm35s2a3u3rrnwsq9sp5p6';
 const _rawNcryptsec = 'ncryptsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
@@ -115,6 +117,640 @@ void main() {
       expect(second, true);
       expect(ZendeskSupportService.isAvailable, true);
     });
+  });
+
+  group('structured support form identity', () {
+    for (final (name, submit) in <(String, Future<bool> Function())>[
+      (
+        'bug report',
+        () => ZendeskSupportService.createStructuredBugReport(
+          subject: 'Upload failed',
+          description: 'The progress bar stopped.',
+          reportId: 'test-report',
+          appVersion: '1.0.0',
+          deviceInfo: const {},
+        ),
+      ),
+      (
+        'feature request',
+        () => ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+        ),
+      ),
+    ]) {
+      test(
+        'cancels a $name when its account changes during SDK startup',
+        () async {
+          final started = Completer<void>();
+          final initialize = Completer<bool>();
+          var tickets = 0;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'initialize') {
+                  started.complete();
+                  return initialize.future;
+                }
+                if (call.method == 'setAnonymousIdentity') return true;
+                if (call.method == 'createTicket') {
+                  tickets++;
+                  return true;
+                }
+                return null;
+              });
+          ZendeskSupportService.configure(
+            appId: 'test-app',
+            clientId: 'test-client',
+            zendeskUrl: 'https://example.test',
+          );
+          ZendeskSupportService.setUserIdentity(npub: 'first-test-account');
+          final submitted = submit();
+          await started.future;
+          ZendeskSupportService.setUserIdentity(npub: 'second-test-account');
+          initialize.complete(true);
+
+          expect(await submitted, isFalse);
+          expect(tickets, 0);
+          expect(await submit(), isTrue);
+          expect(tickets, 1);
+        },
+      );
+    }
+
+    test(
+      'keeps a form when the signer is replaced during SDK startup',
+      () async {
+        final started = Completer<void>();
+        final initialize = Completer<bool>();
+        var tickets = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'initialize') {
+                started.complete();
+                return initialize.future;
+              }
+              if (call.method == 'createTicket') tickets++;
+              return true;
+            });
+        ZendeskSupportService.configure(
+          appId: 'test-app',
+          clientId: 'test-client',
+          zendeskUrl: 'https://example.test',
+        );
+        ZendeskSupportService.setTestHooks(
+          jwtIdentityRefresh: ({
+            required nip98Service,
+            required relayManagerUrl,
+          }) async => true,
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey(syntheticTestPubkey),
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
+
+        final submitted = ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+          userPubkey: syntheticTestPubkey,
+        );
+        await started.future;
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
+        initialize.complete(true);
+
+        expect(await submitted, isTrue);
+        expect(tickets, 1);
+      },
+    );
+
+    test('cancels a form when its account signs out', () async {
+      final started = Completer<void>();
+      final initialize = Completer<bool>();
+      var tickets = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'initialize') {
+              started.complete();
+              return initialize.future;
+            }
+            if (call.method == 'createTicket') tickets++;
+            return true;
+          });
+      ZendeskSupportService.configure(
+        appId: 'test-app',
+        clientId: 'test-client',
+        zendeskUrl: 'https://example.test',
+      );
+      ZendeskSupportService.setUserIdentity(
+        npub: Nip19.encodePubKey(syntheticTestPubkey),
+      );
+
+      final submitted = ZendeskSupportService.createFeatureRequest(
+        subject: 'Drag to reorder',
+        description: 'Let me change the order of these items.',
+        userPubkey: syntheticTestPubkey,
+      );
+      await started.future;
+      final cleared = ZendeskSupportService.clearUserIdentity();
+      initialize.complete(true);
+
+      expect(await submitted, isFalse);
+      await cleared;
+      expect(tickets, 0);
+    });
+  });
+
+  group('ZendeskSupportService.configure (lazy init)', () {
+    test(
+      'does not invoke native initialize until a support action runs',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'setAnonymousIdentity') return true;
+              if (call.method == 'showTicketList') return true;
+              return null;
+            });
+
+        final configured = ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+
+        expect(configured, isTrue);
+        expect(calls, isEmpty);
+        expect(ZendeskSupportService.isAvailable, isFalse);
+
+        final opened = await ZendeskSupportService.showTicketListScreen();
+
+        expect(opened, isTrue);
+        expect(ZendeskSupportService.isAvailable, isTrue);
+        expect(
+          calls,
+          equals([
+            'initialize',
+            'clearUserIdentity',
+            'setAnonymousIdentity',
+            'showTicketList',
+          ]),
+        );
+      },
+    );
+
+    test(
+      'deduplicates concurrent lazy initialization across support calls',
+      () async {
+        var initCalls = 0;
+        final gate = Completer<void>();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              if (call.method == 'initialize') {
+                initCalls++;
+                await gate.future;
+                return true;
+              }
+              if (call.method == 'setAnonymousIdentity') return true;
+              if (call.method == 'showTicketList') return true;
+              return null;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+
+        final first = ZendeskSupportService.showTicketListScreen();
+        final second = ZendeskSupportService.showTicketListScreen();
+        await pumpEventQueue();
+        expect(initCalls, 1);
+
+        gate.complete();
+        final results = await Future.wait([first, second]);
+        expect(results, equals([true, true]));
+        expect(initCalls, 1);
+      },
+    );
+
+    test('returns false and unlocks gate when credentials are empty', () async {
+      final configured = ZendeskSupportService.configure(
+        appId: '',
+        clientId: '',
+        zendeskUrl: '',
+      );
+
+      expect(configured, isFalse);
+      expect(ZendeskSupportService.isAvailable, isFalse);
+      expect(await ZendeskSupportService.showTicketListScreen(), isFalse);
+    });
+
+    test(
+      'wakes callers waiting before configure() and initializes lazily',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'clearUserIdentity') return true;
+              if (call.method == 'setAnonymousIdentity') return true;
+              if (call.method == 'showTicketList') return true;
+              return null;
+            });
+
+        final opening = ZendeskSupportService.showTicketListScreen();
+        await pumpEventQueue();
+        expect(calls, isEmpty);
+
+        final configured = ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+        expect(configured, isTrue);
+
+        expect(await opening, isTrue);
+        expect(ZendeskSupportService.isAvailable, isTrue);
+        expect(calls, containsAllInOrder(['initialize', 'showTicketList']));
+      },
+    );
+
+    test(
+      'retries lazy native initialization after a transient failure',
+      () async {
+        var initAttempts = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              if (call.method == 'initialize') {
+                initAttempts++;
+                if (initAttempts == 1) {
+                  throw PlatformException(
+                    code: 'NO_CONTROLLER',
+                    message: 'Root view controller unavailable',
+                  );
+                }
+                return true;
+              }
+              if (call.method == 'clearUserIdentity') return true;
+              if (call.method == 'setAnonymousIdentity') return true;
+              if (call.method == 'showTicketList') return true;
+              return null;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+
+        expect(await ZendeskSupportService.showTicketListScreen(), isFalse);
+        expect(ZendeskSupportService.isAvailable, isFalse);
+        expect(initAttempts, 1);
+
+        expect(await ZendeskSupportService.showTicketListScreen(), isTrue);
+        expect(ZendeskSupportService.isAvailable, isTrue);
+        expect(initAttempts, 2);
+      },
+    );
+
+    test(
+      'clears persisted native identity on first lazy init after logout',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'clearUserIdentity') return true;
+              if (call.method == 'setAnonymousIdentity') return true;
+              if (call.method == 'showNewTicket') return true;
+              return null;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+
+        // Logout before native SDK ever initialized.
+        await ZendeskSupportService.clearUserIdentity();
+        expect(calls, isEmpty);
+
+        final opened = await ZendeskSupportService.showNewTicketScreen();
+
+        expect(opened, isTrue);
+        expect(
+          calls,
+          containsAllInOrder([
+            'initialize',
+            'clearUserIdentity',
+            'showNewTicket',
+          ]),
+        );
+      },
+    );
+
+    test(
+      'showNewTicketScreen falls back to anonymous user info under lazy init '
+      'when JWT refresh fails',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'setUserIdentity') return true;
+              if (call.method == 'showNewTicket') return true;
+              return null;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('a' * 64),
+          displayName: 'Account A',
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example',
+        );
+
+        final opened = await ZendeskSupportService.showNewTicketScreen();
+
+        expect(opened, isTrue);
+        expect(
+          calls,
+          containsAllInOrder([
+            'initialize',
+            'setUserIdentity',
+            'showNewTicket',
+          ]),
+        );
+      },
+    );
+
+    test(
+      'replaces native identity on same-session account switch when JWT fails',
+      () async {
+        final calls = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call);
+              return true;
+            });
+
+        await ZendeskSupportService.initialize(
+          appId: 'app',
+          clientId: 'client',
+          zendeskUrl: 'https://test.zendesk.com',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('a' * 64),
+          displayName: 'User A',
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example',
+        );
+        ZendeskSupportService.setTestHooks(
+          jwtIdentityRefresh: ({
+            required Nip98AuthService nip98Service,
+            required String relayManagerUrl,
+          }) async => true,
+        );
+        expect(await ZendeskSupportService.showTicketListScreen(), isTrue);
+
+        // Switch directly to User B without AuthState.unauthenticated and
+        // fail JWT refresh. Native identity must be overwritten with User B
+        // before creating a ticket so it cannot file under User A's JWT.
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('b' * 64),
+          displayName: 'User B',
+        );
+        ZendeskSupportService.setTestHooks(
+          jwtIdentityRefresh: ({
+            required Nip98AuthService nip98Service,
+            required String relayManagerUrl,
+          }) async => false,
+        );
+        calls.clear();
+
+        final outcome = await ZendeskSupportService.createTicketWithOutcome(
+          subject: 'Switched account ticket',
+          description: 'Must not use User A identity',
+        );
+
+        expect(outcome, ZendeskTicketOutcome.created);
+        expect(
+          calls.map((c) => c.method).toList(),
+          equals(['setUserIdentity', 'createTicket']),
+        );
+        expect((calls.first.arguments as Map)['name'], 'User B');
+      },
+    );
+
+    test(
+      'createStructuredBugReport and createFeatureRequest lazily initialize '
+      'native SDK after configure()',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              return true;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('c' * 64),
+          displayName: 'Reporter',
+        );
+
+        final bugSent = await ZendeskSupportService.createStructuredBugReport(
+          subject: 'Lazy bug',
+          description: 'Bug desc',
+          reportId: 'rep-1',
+          appVersion: '1.0.42+1000',
+          deviceInfo: {'platform': 'ios'},
+        );
+        final featureSent = await ZendeskSupportService.createFeatureRequest(
+          subject: 'Lazy feature',
+          description: 'Feature desc',
+        );
+
+        expect(bugSent, isTrue);
+        expect(featureSent, isTrue);
+        expect(calls.where((m) => m == 'initialize').length, 1);
+        expect(calls.where((m) => m == 'createTicket').length, 2);
+      },
+    );
+
+    test(
+      'fails closed on cold-start lazy init when both JWT and anonymous '
+      'identity setup fail',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'setUserIdentity') {
+                throw PlatformException(code: 'ERR', message: 'set failed');
+              }
+              if (call.method == 'clearUserIdentity') return true;
+              return true;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('d' * 64),
+          displayName: 'User D',
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example',
+        );
+
+        expect(await ZendeskSupportService.showNewTicketScreen(), isFalse);
+        expect(await ZendeskSupportService.showTicketListScreen(), isFalse);
+        expect(
+          await ZendeskSupportService.createTicketWithOutcome(
+            subject: 'Should fail closed',
+            description: 'Cannot risk prior session identity',
+          ),
+          ZendeskTicketOutcome.failed,
+        );
+        expect(calls, isNot(contains('showNewTicket')));
+        expect(calls, isNot(contains('showTicketList')));
+        expect(calls, isNot(contains('createTicket')));
+      },
+    );
+
+    test(
+      'concurrent caller waits for post-init clearUserIdentity before '
+      'invoking native SDK',
+      () async {
+        final clearStarted = Completer<void>();
+        final releaseClear = Completer<void>();
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              if (call.method == 'initialize') return true;
+              if (call.method == 'clearUserIdentity') {
+                if (!clearStarted.isCompleted) clearStarted.complete();
+                await releaseClear.future;
+                return true;
+              }
+              return true;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+        await ZendeskSupportService.clearUserIdentity();
+
+        final first = ZendeskSupportService.showTicketListScreen();
+        await clearStarted.future;
+
+        // Second caller arrives after native `initialize` returned true, while
+        // post-init `clearUserIdentity` is still in flight.
+        final second = ZendeskSupportService.showTicketListScreen();
+        await pumpEventQueue();
+        expect(calls, isNot(contains('showTicketList')));
+
+        releaseClear.complete();
+        expect(await Future.wait([first, second]), equals([true, true]));
+        expect(
+          calls.indexOf('clearUserIdentity'),
+          lessThan(calls.indexOf('showTicketList')),
+        );
+      },
+    );
+
+    test(
+      'proactively sets anonymous identity after logout and re-login when '
+      'JWT fails',
+      () async {
+        final calls = <String>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              calls.add(call.method);
+              return true;
+            });
+
+        await ZendeskSupportService.initialize(
+          appId: 'app',
+          clientId: 'client',
+          zendeskUrl: 'https://test.zendesk.com',
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('a' * 64),
+          displayName: 'User A',
+        );
+        await ZendeskSupportService.clearUserIdentity();
+
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey('b' * 64),
+          displayName: 'User B',
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example',
+        );
+        calls.clear();
+
+        expect(await ZendeskSupportService.showNewTicketScreen(), isTrue);
+        expect(calls, equals(['setUserIdentity', 'showNewTicket']));
+      },
+    );
+
+    test(
+      'disarms repeated lazy native init attempts on MissingPluginException',
+      () async {
+        var initAttempts = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+              if (call.method == 'initialize') {
+                initAttempts++;
+                throw MissingPluginException('No native Zendesk plugin');
+              }
+              return null;
+            });
+
+        ZendeskSupportService.configure(
+          appId: 'lazy_app',
+          clientId: 'lazy_client',
+          zendeskUrl: 'https://lazy.zendesk.com',
+        );
+
+        expect(await ZendeskSupportService.showTicketListScreen(), isFalse);
+        expect(await ZendeskSupportService.showTicketListScreen(), isFalse);
+        expect(initAttempts, 1);
+      },
+    );
   });
 
   group('ZendeskSupportService initialization gate', () {

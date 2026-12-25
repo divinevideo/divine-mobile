@@ -22,6 +22,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 
@@ -31,6 +43,11 @@ class _MockEvent extends Mock implements Event {
       () => createdAt,
     ).thenReturn(DateTime.now().millisecondsSinceEpoch ~/ 1000);
     when(() => id).thenReturn('e' * 64);
+    when(() => pubkey).thenReturn(
+      'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1',
+    );
+    when(() => kind).thenReturn(EventKind.contactList);
+    when(() => tags).thenReturn(const []);
     when(() => content).thenReturn('');
   }
 }
@@ -717,6 +734,109 @@ void main() {
 
       expect(repository.followingPubkeys, contains(followed));
       expect(rolledBack, isEmpty);
+    });
+  });
+
+  group('localFollowEditStream', () {
+    const followed =
+        'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
+
+    void stubPublish({bool fails = false}) {
+      final publish = when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      );
+      if (fails) {
+        publish.thenThrow(Exception('publish failed'));
+      } else {
+        publish.thenAnswer((_) async => _MockEvent());
+      }
+    }
+
+    /// The accounts named so far, each with whether the list followed it at
+    /// that moment.
+    List<({String pubkey, bool wasFollowed})> recordEdits() {
+      final edits = <({String pubkey, bool wasFollowed})>[];
+      final subscription = repository.localFollowEditStream.listen(
+        (pubkey) => edits.add((
+          pubkey: pubkey,
+          wasFollowed: repository.isFollowing(pubkey),
+        )),
+      );
+      addTearDown(subscription.cancel);
+      return edits;
+    }
+
+    test('names the account the viewer follows, before the list shows '
+        'it', () async {
+      stubPublish();
+      await repository.initialize();
+      final edits = recordEdits();
+
+      await repository.follow(followed);
+
+      expect(edits, equals([(pubkey: followed, wasFollowed: false)]));
+      expect(repository.isFollowing(followed), isTrue);
+    });
+
+    test('names the account the viewer unfollows, before the list drops '
+        'it', () async {
+      stubPublish();
+      await repository.initialize();
+      final edits = recordEdits();
+
+      await repository.unfollow(creatorPubkey);
+
+      expect(edits, equals([(pubkey: creatorPubkey, wasFollowed: true)]));
+      expect(repository.isFollowing(creatorPubkey), isFalse);
+    });
+
+    test('names a follow once when its publish fails and the list takes it '
+        'back', () async {
+      stubPublish(fails: true);
+      await repository.initialize();
+      final edits = recordEdits();
+
+      await expectLater(repository.follow(followed), throwsException);
+
+      expect(edits, equals([(pubkey: followed, wasFollowed: false)]));
+      expect(repository.isFollowing(followed), isFalse);
+    });
+
+    test('stays silent when a relay sends a list that follows someone '
+        'new', () async {
+      await repository.initialize();
+      final edits = recordEdits();
+      final event = _MockEvent();
+      when(() => event.pubkey).thenReturn(ownerPubkey);
+      when(() => event.kind).thenReturn(EventKind.contactList);
+      when(() => event.tags).thenReturn([
+        ['p', creatorPubkey],
+        ['p', followed],
+      ]);
+
+      contactListEvents.add(event);
+      await pumpEventQueue();
+
+      expect(repository.isFollowing(followed), isTrue);
+      expect(edits, isEmpty);
+    });
+
+    test('stays silent for a follow of someone already followed', () async {
+      stubPublish();
+      await repository.initialize();
+      final edits = recordEdits();
+
+      expect(
+        await repository.followWithResult(creatorPubkey),
+        equals(FollowOutcome.unchanged),
+      );
+
+      expect(edits, isEmpty);
     });
   });
 

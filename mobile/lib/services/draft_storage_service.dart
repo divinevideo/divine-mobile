@@ -13,10 +13,13 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/series_episode_tags.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/local_audio_cleanup_service.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/editor_state_contents.dart';
 import 'package:openvine/utils/editor_state_history_stats.dart';
 import 'package:openvine/utils/path_resolver.dart';
@@ -211,15 +214,14 @@ class DraftStorageService {
     final previouslyOwnedFilePaths =
         ownedFilesMemo?._ownedFilePathsOf(draft.id) ??
         await _previouslyOwnedFilePaths(draft.id, documentsPath);
-    final detachedOwnedFilePaths =
-        DetachedClipLayerData.ownedFilePathsInHistory(
-          draft.editorStateHistory,
-          documentsPath,
-        );
-    final newOwnedFilePaths = _ownedFilePaths(
+    final layerOwnedFilePaths = _layerOwnedFilePaths(
+      draft.editorStateHistory,
+      documentsPath,
+    );
+    final newOwnedFilePaths = ownedFilePaths(
       draft,
       documentsPath,
-      detachedOwnedFilePaths: detachedOwnedFilePaths,
+      layerOwnedFilePaths: layerOwnedFilePaths,
     );
     // Both halves diff [DivineVideoClip.ownedFilePaths]. The local list this
     // replaced had fallen behind the model — no reverse caches, no ghost
@@ -236,7 +238,7 @@ class DraftStorageService {
     // Only layer-owned assets need the JSON manifest; including indexed clip
     // media here would keep it alive after its clip rows are deliberately
     // removed (for example by a library hard-delete).
-    draftJson[draftOwnedFileBasenamesKey] = detachedOwnedFilePaths
+    draftJson[draftOwnedFileBasenamesKey] = layerOwnedFilePaths
         .map(p.basename)
         .toSet()
         .toList();
@@ -352,7 +354,7 @@ class DraftStorageService {
         documentsPath: input.documentsPath,
       );
       return (
-        ownedFilePaths: _ownedFilePaths(draft, input.documentsPath),
+        ownedFilePaths: ownedFilePaths(draft, input.documentsPath),
         parseError: null,
       );
     } catch (e) {
@@ -380,10 +382,12 @@ class DraftStorageService {
     }
   }
 
-  static Set<String> _ownedFilePaths(
+  /// The files [draft] owns, except its audio: see
+  /// [DraftLocalAudioPaths.localAudioFilePaths].
+  static Set<String> ownedFilePaths(
     DivineVideoDraft draft,
     String documentsPath, {
-    Set<String>? detachedOwnedFilePaths,
+    Set<String>? layerOwnedFilePaths,
   }) => {
     for (final clip in draft.clips)
       ...clip.ownedFilePaths.whereType<String>().where(
@@ -394,11 +398,18 @@ class DraftStorageService {
         (path) => path.isNotEmpty,
       ),
     if (draft.customThumbnailPath case final path? when path.isNotEmpty) path,
-    ...detachedOwnedFilePaths ??
-        DetachedClipLayerData.ownedFilePathsInHistory(
-          draft.editorStateHistory,
-          documentsPath,
-        ),
+    ...layerOwnedFilePaths ??
+        _layerOwnedFilePaths(draft.editorStateHistory, documentsPath),
+  };
+
+  /// The files the layers anywhere in [history] own: the media of detached
+  /// clips and the moving files of animated stickers.
+  static Set<String> _layerOwnedFilePaths(
+    Map<String, dynamic> history,
+    String documentsPath,
+  ) => {
+    ...DetachedClipLayerData.ownedFilePathsInHistory(history, documentsPath),
+    ...keptAnimatedStickerPathsInHistory(history, documentsPath),
   };
 
   /// Get total count of drafts without loading their data.
@@ -472,6 +483,55 @@ class DraftStorageService {
       publishStatus: status.name,
       publishError: publishError,
       publishAttempts: publishAttempts,
+    );
+  }
+
+  /// Saves the local publishing intent only. A new series is created by
+  /// publishing a single draft, so only existing series can take a batch.
+  ///
+  /// Each draft also gets [episodeTags], the tags the series gives its new
+  /// episodes, after its own and as many as it can still carry. They are
+  /// added now rather than when it is posted, so the creator can take one
+  /// off before posting.
+  Future<bool> addToSeries(
+    Set<String> ids,
+    VideoSeriesSelection series, {
+    List<String> episodeTags = const [],
+  }) async {
+    final owner = ownerPubkey;
+    if (owner == null ||
+        owner.isEmpty ||
+        owner == anonymousOwnerPubkey ||
+        ids.contains(VideoEditorConstants.autoSaveId) ||
+        (series is NewVideoSeries && ids.length != 1) ||
+        (series is ExistingVideoSeries &&
+            !series.coordinate.startsWith('30005:$owner:'))) {
+      return false;
+    }
+    final edits = <String, ({String source, List<String>? tags})>{};
+    if (episodeTags.isNotEmpty) {
+      final documentsPath = await getDocumentsPath();
+      for (final id in ids) {
+        final row = await _draftsDao.getDraftById(id, ownerPubkey: owner);
+        if (row == null) return false;
+        final draft = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(id),
+          documentsPath: documentsPath,
+        );
+        if (draft == null) return false;
+        final tags = draftHashtagsWithSeriesTags(draft, episodeTags);
+        edits[id] = (
+          source: row.data,
+          tags: tags.length == draft.hashtags.length ? null : [...tags],
+        );
+      }
+    }
+    return _draftsDao.addToSeries(
+      ids: ids,
+      ownerPubkey: owner,
+      series: series.toJson(),
+      edits: edits,
     );
   }
 
@@ -757,6 +817,9 @@ class DraftStorageService {
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),
             clipCount: clips.length,
+            canAddToSeries: row.canAddToSeries,
+            hasPostTime: row.hasPostTime,
+            seriesName: row.seriesName,
             coverThumbnailPath:
                 resolvePath(row.customThumbnailPath, documentsPath) ??
                 (hasUsableRender
@@ -863,13 +926,7 @@ class DraftStorageService {
         documentsPath,
       );
     } else {
-      await _cleanDeletedDraftFiles(
-        draft,
-        DetachedClipLayerData.ownedFilePathsInHistory(
-          draft.editorStateHistory,
-          documentsPath,
-        ),
-      );
+      await _cleanDeletedDraftFiles(draft, documentsPath);
     }
     return true;
   }
@@ -886,10 +943,6 @@ class DraftStorageService {
       return;
     }
     final documentsPath = await getDocumentsPath();
-    final detachedClipPaths = DetachedClipLayerData.ownedFilePathsInHistory(
-      draft.editorStateHistory,
-      documentsPath,
-    );
 
     Log.debug(
       '🗑️ Deleting draft: $id',
@@ -901,12 +954,12 @@ class DraftStorageService {
     // reference scan in FileCleanupService no longer sees this draft's clips
     // and can reclaim their media (DraftsDao.deleteDraft removes both rows).
     await _draftsDao.deleteDraft(id);
-    await _cleanDeletedDraftFiles(draft, detachedClipPaths);
+    await _cleanDeletedDraftFiles(draft, documentsPath);
   }
 
   Future<void> _cleanDeletedDraftFiles(
     DivineVideoDraft draft,
-    Set<String> detachedClipPaths,
+    String documentsPath,
   ) async {
     // Ghost frames live only in the clip `data` blob, so — like draft-local
     // audio — the indexed-column check can't tell that a surviving draft (e.g.
@@ -924,9 +977,10 @@ class DraftStorageService {
     );
 
     // Delete final rendered clip if present
-    if (draft.finalRenderedClip != null) {
+    if (draft.finalRenderedClip case final render?) {
       await FileCleanupService.deleteRecordingClipFiles(
-        draft.finalRenderedClip!,
+        // The draft stores the proof of its render.
+        render.copyWith(proofManifestJson: draft.proofManifestJson),
         draftsDao: _draftsDao,
         clipsDao: _clipsDao,
         referencedGhostFrameFilenames: referencedGhostFrames,
@@ -941,9 +995,15 @@ class DraftStorageService {
     );
 
     await FileCleanupService.deleteFilesIfUnreferenced(
-      detachedClipPaths.toList(),
+      _layerOwnedFilePaths(draft.editorStateHistory, documentsPath).toList(),
       draftsDao: _draftsDao,
       clipsDao: _clipsDao,
+      proofsByFileName: FileCleanupService.proofsByFileNameOf(
+        DetachedClipLayerData.clipsInHistory(
+          draft.editorStateHistory,
+          documentsPath,
+        ),
+      ),
     );
 
     // Delete draft-local audio (imported audio + voice-over recordings) held

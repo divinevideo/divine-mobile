@@ -70,6 +70,7 @@ class VideoPublishService {
     this.languagePreferenceService,
     this.mentionResolutionService,
     this.rerenderDraft,
+    this.checkFlashes,
     this.scheduledPostsRepository,
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
@@ -133,6 +134,11 @@ class VideoPublishService {
   /// renderer, legacy drafts fail closed rather than uploading source clips.
   final Future<DivineVideoDraft> Function(DivineVideoDraft draft)?
   rerenderDraft;
+
+  /// Measures whether the final render flashes beyond WCAG 2.3.1 when the
+  /// editor has not, so a flashing video gets its warning; see
+  /// `FlashCheckService.measureDraft`. Must not throw.
+  final Future<DivineVideoDraft> Function(DivineVideoDraft draft)? checkFlashes;
 
   /// Reports the publish phase breakdown to Firebase Performance. Optional so
   /// unit tests get the no-op monitor and never reach Firebase.
@@ -223,11 +229,10 @@ class VideoPublishService {
     required PublishTimeline timeline,
   }) async {
     var draft = originalDraft;
-    // Neither a Together post nor a series episode can wait: its room is told,
-    // and its series extended, when the video goes out. A timed post is signed
-    // now, so it would carry its series tag without ever being added (#8105).
-    if (draft.scheduledAt != null &&
-        (draft.collabRoomId != null || _seriesEpisode.includes(draft))) {
+    // A Together post cannot wait: its room is told when the video goes out.
+    // A series episode can: the scheduled-post outbox adds it to its series
+    // once it goes live.
+    if (draft.scheduledAt != null && draft.collabRoomId != null) {
       return const PublishError(PublishErrorKind.scheduleRejected);
     }
     // An account switch while the upload was in flight leaves the previous
@@ -299,6 +304,16 @@ class VideoPublishService {
           category: .video,
         );
         return PublishError(refused);
+      }
+
+      if (checkFlashes case final check?) {
+        // Like a render, it can outlive an account switch.
+        final checkPubkey = authService.currentPublicKeyHex;
+        draft = await check(draft);
+        if (authService.currentPublicKeyHex != checkPubkey) {
+          _backgroundUploadId = null;
+          return const PublishError(PublishErrorKind.accountChanged);
+        }
       }
 
       // Check if we have a background upload ID and its status.
@@ -497,8 +512,9 @@ class VideoPublishService {
         // report the post live and let the caller delete its draft; failing
         // keeps the draft for a retry.
         final signedForLater = scheduledEvent!;
-        // Collaborator invites link to the live video, so they go out when
-        // the post does, from the scheduled-post coordinator.
+        // Collaborator invites link to the live video, and a series must not
+        // list an episode no one can watch yet, so both wait for the post to
+        // go live: the scheduled-post coordinator runs them then.
         final result = await timeline.measure(
           PublishPhases.schedule,
           () => _scheduleSignedEvent(
@@ -653,6 +669,7 @@ class VideoPublishService {
       final vtt = SubtitleService.generateVtt(
         [for (final cue in track.cues) cue.toSubtitleCue()]
           ..sort((a, b) => a.start.compareTo(b.start)),
+        burnedIn: track.burnIn,
       );
       final result = await blossomService
           .uploadSubtitleVtt(bytes: Uint8List.fromList(utf8.encode(vtt)))

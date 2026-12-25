@@ -13,6 +13,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Page: bridges `BlossomUploadService` into [BlossomSettingsCubit].
@@ -130,33 +131,35 @@ class _BlossomSettingsViewState extends State<BlossomSettingsView> {
                     ),
                   ],
           ),
-          backgroundColor: context.vineColors.background,
-          body: isLoading
-              ? const Center(child: BrandedLoadingIndicator(size: 60))
-              : Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: ListView(
-                      padding: .fromLTRB(
-                        0,
-                        16,
-                        0,
-                        16 + MediaQuery.viewPaddingOf(context).bottom,
+          backgroundColor: context.vineColors.nav,
+          body: RoundedContentPanel(
+            child: isLoading
+                ? const Center(child: BrandedLoadingIndicator(size: 60))
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: ListView(
+                        padding: .fromLTRB(
+                          0,
+                          16,
+                          0,
+                          16 + MediaQuery.viewPaddingOf(context).bottom,
+                        ),
+                        children: [
+                          const _AboutCard(),
+                          const SizedBox(height: 20),
+                          const _EnableToggle(),
+                          const SizedBox(height: 20),
+                          if (state.isBlossomEnabled)
+                            _ServerUrlSection(
+                              controller: _serverController,
+                            ),
+                        ],
                       ),
-                      children: [
-                        const _AboutCard(),
-                        const SizedBox(height: 20),
-                        const _EnableToggle(),
-                        const SizedBox(height: 20),
-                        if (state.isBlossomEnabled)
-                          _ServerUrlSection(
-                            controller: _serverController,
-                          ),
-                      ],
                     ),
                   ),
-                ),
+          ),
         );
       },
     );
@@ -276,17 +279,9 @@ class _ServerOption extends StatelessWidget {
     return Card(
       color: context.vineColors.surfaceContainer,
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        title: Text(
-          name,
-          style: VineTheme.bodyLargeFont(color: context.vineColors.primaryText),
-        ),
-        subtitle: Text(
-          url,
-          style: VineTheme.bodySmallFont(
-            color: context.vineColors.onSurfaceMuted,
-          ),
-        ),
+      child: DivineListItem(
+        title: name,
+        subtitle: url,
         trailing: const DivineIcon(
           icon: DivineIconName.arrowRight,
           color: VineTheme.vineGreen,

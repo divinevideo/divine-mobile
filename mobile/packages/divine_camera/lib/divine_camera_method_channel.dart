@@ -391,6 +391,21 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   }
 
   @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setSlowMotionFrameRate',
+      {'frameRate': frameRate},
+    );
+    if (result == null) {
+      throw PlatformException(
+        code: 'SLOW_MOTION_FAILED',
+        message: 'Failed to change slow motion',
+      );
+    }
+    return CameraState.fromMap(result);
+  }
+
+  @override
   Future<bool> startRecording({
     Duration? maxDuration,
     bool useCache = true,

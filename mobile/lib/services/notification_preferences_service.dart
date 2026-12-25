@@ -2,299 +2,19 @@
 // ABOUTME: Keeps storage and remote update logic out of the settings UI
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-
-import 'package:hive_ce/hive.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
-import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/dm_ticket_registration.dart';
-import 'package:openvine/services/hive_box_opener.dart';
+import 'package:openvine/services/notification_preferences_store.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/services/dm_ticket_registration.dart';
-
-typedef NotificationPreferencesDirtyRead = ({
-  NotificationPreferences? preferences,
-  bool succeeded,
-});
-
-abstract interface class NotificationPreferencesStore {
-  Future<NotificationPreferences> loadPreferences();
-  Future<void> savePreferences(NotificationPreferences preferences);
-
-  /// Drops the cached preferences shared by every account on this device.
-  ///
-  /// Unlike the `_dirty_<pubkey>` and `_schema_<pubkey>` entries beside it,
-  /// this one carries no pubkey, so it is the departing account's choices
-  /// until something clears it (#8314).
-  Future<void> clearPreferences();
-
-  /// Reports whether the dirty snapshot was persisted, without throwing for I/O.
-  Future<bool> markDirty(
-    String pubkey,
-    NotificationPreferences preferences,
-  );
-  Future<NotificationPreferences?> loadDirty(String pubkey);
-
-  /// Distinguishes a readable empty outbox from a failed read.
-  Future<NotificationPreferencesDirtyRead> readDirty(String pubkey);
-  Future<void> clearDirty(String pubkey);
-  Future<void> clearDirtyIfMatches(
-    String pubkey,
-    NotificationPreferences preferences,
-  );
-
-  /// Schema version of the kinds list last published for [pubkey], or `null`
-  /// when nothing has been published since the marker was introduced.
-  Future<int?> loadPublishedSchemaVersion(String pubkey);
-
-  Future<void> savePublishedSchemaVersion(String pubkey, int version);
-}
-
-class HiveNotificationPreferencesStore implements NotificationPreferencesStore {
-  const HiveNotificationPreferencesStore({
-    required Future<Box<dynamic>> Function() openBox,
-    Future<Box<dynamic>> Function()? openDirtyBox,
-  }) : _openBox = openBox,
-       _openDirtyBox =
-           openDirtyBox ?? HiveNotificationPreferencesStore.openDirtyBox;
-
-  final Future<Box<dynamic>> Function() _openBox;
-  final Future<Box<dynamic>> Function() _openDirtyBox;
-
-  static const String _boxName = HiveBoxNames.notifications;
-  static const String _dirtyBoxName =
-      HiveBoxNames.pushNotificationPreferencesDirty;
-  static const _prefsKey = 'push_preferences';
-  static const _dirtyPrefix = 'push_preferences_dirty_';
-  static const _schemaVersionPrefix = 'push_preferences_schema_';
-  static const _createdAtPrefix = 'push_preferences_created_at_';
-
-  Future<NotificationPreferences?> loadExplicitPreferences() async {
-    final box = await _openBox();
-    final stored = box.get(_prefsKey);
-    if (stored is! String) return null;
-    final decoded = jsonDecode(stored);
-    if (decoded is! Map<String, dynamic>) return null;
-    return NotificationPreferences.fromJson(decoded);
-  }
-
-  @override
-  Future<NotificationPreferences> loadPreferences() async {
-    try {
-      final box = await _openBox();
-      final stored = box.get(_prefsKey) as String?;
-      if (stored == null) {
-        return const NotificationPreferences();
-      }
-
-      final json = jsonDecode(stored) as Map<String, dynamic>;
-      return NotificationPreferences.fromJson(json);
-    } on FormatException catch (error) {
-      Log.warning(
-        'Failed to decode push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return const NotificationPreferences();
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to load push notification preferences from Hive: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return const NotificationPreferences();
-    }
-  }
-
-  @override
-  Future<void> savePreferences(NotificationPreferences preferences) async {
-    try {
-      final box = await _openBox();
-      await box.put(_prefsKey, jsonEncode(preferences.toJson()));
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to persist push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  @override
-  Future<void> clearPreferences() async {
-    try {
-      final box = await _openBox();
-      await box.delete(_prefsKey);
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to clear push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      rethrow;
-    }
-  }
-
-  @override
-  Future<bool> markDirty(
-    String pubkey,
-    NotificationPreferences preferences,
-  ) async {
-    try {
-      final box = await _openDirtyBox();
-      await box.put(_dirtyKey(pubkey), jsonEncode(preferences.toJson()));
-      return true;
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to mark push notification preferences dirty: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return false;
-    }
-  }
-
-  @override
-  Future<NotificationPreferences?> loadDirty(String pubkey) async =>
-      (await readDirty(pubkey)).preferences;
-
-  @override
-  Future<NotificationPreferencesDirtyRead> readDirty(String pubkey) async {
-    try {
-      final box = await _openDirtyBox();
-      final stored = box.get(_dirtyKey(pubkey)) as String?;
-      if (stored == null) return (preferences: null, succeeded: true);
-
-      final json = jsonDecode(stored) as Map<String, dynamic>;
-      return (
-        preferences: NotificationPreferences.fromJson(json),
-        succeeded: true,
-      );
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to load dirty push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return (preferences: null, succeeded: false);
-    }
-  }
-
-  @override
-  Future<void> clearDirty(String pubkey) async {
-    try {
-      final box = await _openDirtyBox();
-      await box.delete(_dirtyKey(pubkey));
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to clear dirty push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  @override
-  Future<void> clearDirtyIfMatches(
-    String pubkey,
-    NotificationPreferences preferences,
-  ) async {
-    try {
-      final box = await _openDirtyBox();
-      final stored = box.get(_dirtyKey(pubkey)) as String?;
-      if (stored == null) return;
-
-      final json = jsonDecode(stored) as Map<String, dynamic>;
-      final currentPreferences = NotificationPreferences.fromJson(json);
-      if (currentPreferences == preferences) {
-        await box.delete(_dirtyKey(pubkey));
-      }
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to conditionally clear dirty push notification preferences: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  @override
-  Future<int?> loadPublishedSchemaVersion(String pubkey) async {
-    try {
-      final box = await _openDirtyBox();
-      return box.get(_schemaVersionKey(pubkey)) as int?;
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to load published preferences schema version: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return null;
-    }
-  }
-
-  @override
-  Future<void> savePublishedSchemaVersion(String pubkey, int version) async {
-    try {
-      final box = await _openDirtyBox();
-      await box.put(_schemaVersionKey(pubkey), version);
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to persist published preferences schema version: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  /// Highest kind-3083 `created_at` previously signed and handed to a relay
-  /// for [pubkey], or `null` when none has been recorded yet.
-  Future<int?> loadLastPublishedCreatedAt(String pubkey) async {
-    try {
-      final box = await _openDirtyBox();
-      return box.get(_createdAtKey(pubkey)) as int?;
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to load published preferences timestamp: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-      return null;
-    }
-  }
-
-  Future<void> saveLastPublishedCreatedAt(String pubkey, int createdAt) async {
-    try {
-      final box = await _openDirtyBox();
-      await box.put(_createdAtKey(pubkey), createdAt);
-    } on Object catch (error) {
-      Log.warning(
-        'Failed to persist published preferences timestamp: $error',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  static Future<Box<dynamic>> openBox() =>
-      HiveBoxOpener.open<dynamic>(_boxName);
-  static Future<Box<dynamic>> openDirtyBox() =>
-      HiveBoxOpener.open<dynamic>(_dirtyBoxName);
-
-  static String _dirtyKey(String pubkey) => '$_dirtyPrefix$pubkey';
-
-  static String _schemaVersionKey(String pubkey) =>
-      '$_schemaVersionPrefix$pubkey';
-
-  static String _createdAtKey(String pubkey) => '$_createdAtPrefix$pubkey';
-}
+export 'package:openvine/services/notification_preferences_store.dart';
 
 /// Why a ticket publish must go out even when nothing changed. Ordered: a
 /// later value overrides an earlier one when both are pending.
@@ -344,8 +64,11 @@ class _PreferenceDeliveryIntent {
 
   final NotificationPreferences preferences;
   final AccountPreferenceWriteLease? owner;
-  bool delivered = false;
+  bool? deliveredAsProtectedMinor;
   bool persisted = false;
+
+  bool isDeliveredFor({required bool isProtectedMinor}) =>
+      deliveredAsProtectedMinor == isProtectedMinor;
 
   bool get isCurrent => owner?.isCurrent ?? true;
 }
@@ -368,7 +91,9 @@ class NotificationPreferencesService {
     AccountPreferenceStore? accountPreferences,
     void Function(String pubkey)? onStillDirty,
     DmTicketRegistration? dmTickets,
+    bool Function()? isProtectedMinor,
   }) : _dmTickets = dmTickets,
+       _isProtectedMinor = isProtectedMinor ?? (() => false),
        _accountPreferences = accountPreferences,
        _store = store,
        _currentPubkey = currentPubkey,
@@ -418,6 +143,10 @@ class NotificationPreferencesService {
   }
 
   final DmTicketRegistration? _dmTickets;
+
+  /// Whether the signed-in account is a protected minor, by its last-known
+  /// status. Read only while that account is known to be the current one.
+  final bool Function() _isProtectedMinor;
   StreamSubscription<DmTicketHashes>? _ticketSubscription;
 
   /// The latest ticket state of each account, once its history drained.
@@ -1055,10 +784,13 @@ class NotificationPreferencesService {
     String pubkey,
     NotificationPreferences preferences,
   ) async {
+    final isProtectedMinor = _isProtectedMinor();
     final previous = _deliveryIntents[pubkey];
     if (previous == null ||
         !previous.isCurrent ||
-        previous.preferences != preferences) {
+        previous.preferences != preferences ||
+        (previous.deliveredAsProtectedMinor != null &&
+            previous.deliveredAsProtectedMinor != isProtectedMinor)) {
       // Hive can swallow a failed write or roll back to an older dirty value.
       // Retain the explicit intent before issuing that write, including retries.
       _deliveryIntents[pubkey] = _PreferenceDeliveryIntent(
@@ -1345,8 +1077,18 @@ class NotificationPreferencesService {
   /// * 2 — added kind 1059 for accounts that explicitly enable DM alerts.
   static const int publishedKindsSchemaVersion = 2;
 
+  /// What [NotificationPreferencesStore.savePublishedSchemaVersion] records
+  /// for an account published now. A protected minor always publishes
+  /// summarized delivery, so its version is negative: a status change makes
+  /// the last publish outdated, and no other account publishes again.
+  static int _schemaVersionFor({required bool isProtectedMinor}) =>
+      isProtectedMinor
+      ? -publishedKindsSchemaVersion
+      : publishedKindsSchemaVersion;
+
   /// Marks preferences dirty when the last published kind list predates
-  /// [publishedKindsSchemaVersion].
+  /// [publishedKindsSchemaVersion], or went out under another protected-minor
+  /// status.
   ///
   /// Without this, an upgrading user's stored preferences read back with
   /// new flags enabled locally while the push service still holds the old
@@ -1357,9 +1099,11 @@ class NotificationPreferencesService {
   /// Marking dirty rather than publishing directly reuses the caller's
   /// readiness gating and retry handling.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
+    if (_disposed) return false;
     final write = _accountPreferences?.captureWrite();
+    final expected = _schemaVersionFor(isProtectedMinor: _isProtectedMinor());
     final published = await _store.loadPublishedSchemaVersion(pubkey);
-    if (published == publishedKindsSchemaVersion) return false;
+    if (published == expected) return false;
 
     // A pending edit is already queued to publish and will record the marker
     // on success. Overwriting it here would discard the user's change in
@@ -1371,6 +1115,33 @@ class NotificationPreferencesService {
     await _markDirty(pubkey, preferences);
     write?.ensureCurrent();
     return true;
+  }
+
+  /// Publishes again when the signed-in account's protected-minor status no
+  /// longer matches what it last published. Never throws: what does not go
+  /// out here is left to the next readiness-driven drain.
+  Future<void> protectedMinorStatusChanged() async {
+    final pubkey = _currentPubkey();
+    if (pubkey == null) return;
+    try {
+      // A publish already running may carry the old status. Let it record
+      // that first.
+      await _publications[pubkey];
+      if (_disposed || pubkey != _currentPubkey()) return;
+      await markDirtyIfSchemaOutdated(pubkey);
+      final outcome = await _publishAndClearDirtyPreferences(pubkey);
+      if (!_disposed &&
+          outcome == NotificationPreferencesSyncOutcome.stillDirty) {
+        _onStillDirty?.call(pubkey);
+      }
+    } on Object catch (error) {
+      // Switching accounts midway ends here too.
+      Log.warning(
+        'Could not republish push preferences: ${error.runtimeType}',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      );
+    }
   }
 
   Future<NotificationPreferencesSyncOutcome> syncDirtyPreferencesForPubkey(
@@ -1413,9 +1184,12 @@ class NotificationPreferencesService {
         // A newer successfully stored snapshot supersedes this delivery.
         intent = null;
       }
-      if (!read.succeeded && intent?.delivered == true) {
-        // Delivery already succeeded. Do not overwrite an unread newer outbox
-        // value just to retry cleanup; wait for a readable snapshot.
+      final isProtectedMinor = _isProtectedMinor();
+      if (!read.succeeded &&
+          intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) == true) {
+        // Delivery already succeeded for the current protected-minor status.
+        // Do not overwrite an unread newer outbox value just to retry cleanup;
+        // wait for a readable snapshot.
         return NotificationPreferencesSyncOutcome.stillDirty;
       }
       final latest = intent?.preferences ?? dirty;
@@ -1424,7 +1198,9 @@ class NotificationPreferencesService {
             ? NotificationPreferencesSyncOutcome.nothingToDrain
             : NotificationPreferencesSyncOutcome.stillDirty;
       }
-      if (intent?.delivered == true && read.succeeded && dirty == null) {
+      if (intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) == true &&
+          read.succeeded &&
+          dirty == null) {
         if (identical(_deliveryIntents[pubkey], intent)) {
           _deliveryIntents.remove(pubkey);
         }
@@ -1446,8 +1222,18 @@ class NotificationPreferencesService {
     bool Function() isCurrent,
     _PreferenceDeliveryIntent? intent,
   ) async {
-    if (!(intent?.delivered ?? false)) {
-      final published = await _publishPreferences(pubkey, preferences);
+    final isProtectedMinor = _isProtectedMinor();
+    if (!(intent?.isDeliveredFor(isProtectedMinor: isProtectedMinor) ??
+        false)) {
+      // Applied here, where every publish that carries a delivery mode goes
+      // through, and never stored: the account's own choice comes back when
+      // the mark is removed.
+      final published = await _publishPreferences(
+        pubkey,
+        isProtectedMinor
+            ? preferences.copyWith(summarizedDeliveryEnabled: true)
+            : preferences,
+      );
       if (!published || !isCurrent()) {
         return NotificationPreferencesSyncOutcome.stillDirty;
       }
@@ -1460,30 +1246,35 @@ class NotificationPreferencesService {
         attempt: 0,
         force: _TicketForce.afterConsent,
       );
-      // A cleanup/read failure must not repeat an already accepted delivery,
-      // including an equal explicit choice queued while this delivery ran.
-      if (intent != null) intent.delivered = true;
+      // A cleanup/read failure must not repeat an already accepted delivery
+      // for the same protected-minor status, including an equal explicit
+      // choice queued while this delivery ran.
+      if (intent != null) {
+        intent.deliveredAsProtectedMinor = isProtectedMinor;
+      }
       final current = _deliveryIntents[pubkey];
       if (current != null &&
           current.isCurrent &&
           current.preferences == preferences) {
-        current.delivered = true;
+        current.deliveredAsProtectedMinor = isProtectedMinor;
       }
+
+      // Recorded only after the publish lands, so a failed publish leaves the
+      // marker behind and the next readiness pass retries.
+      await _store.savePublishedSchemaVersion(
+        pubkey,
+        _schemaVersionFor(isProtectedMinor: isProtectedMinor),
+      );
     }
 
-    // Recorded only after the publish lands, so a failed publish leaves the
-    // marker behind and the next readiness pass retries.
-    await _store.savePublishedSchemaVersion(
-      pubkey,
-      publishedKindsSchemaVersion,
-    );
     await _store.clearDirtyIfMatches(pubkey, preferences);
     final read = await _store.readDirty(pubkey);
     if (!read.succeeded || read.preferences != null) {
       return NotificationPreferencesSyncOutcome.stillDirty;
     }
     final current = _deliveryIntents[pubkey];
-    if (current?.delivered == true) {
+    if (current?.isDeliveredFor(isProtectedMinor: _isProtectedMinor()) ==
+        true) {
       _deliveryIntents.remove(pubkey);
     }
     return NotificationPreferencesSyncOutcome.publishedAndCleared;

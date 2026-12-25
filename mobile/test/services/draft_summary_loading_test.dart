@@ -7,11 +7,14 @@ import 'dart:io';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -65,6 +68,238 @@ void main() {
             ),
           ],
         );
+
+    group('addToSeries', () {
+      const owner =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const other =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      const selection = ExistingVideoSeries(
+        '30005:$owner:travel',
+        name: 'Travel',
+      );
+      late DraftStorageService service;
+      setUp(() {
+        service = DraftStorageService(
+          draftsDao: db.draftsDao,
+          clipsDao: db.clipsDao,
+          ownerPubkey: owner,
+        );
+      });
+
+      DivineVideoDraft makeDraft(String id) => DivineVideoDraft.create(
+        id: id,
+        clips: [
+          DivineVideoClip(
+            id: 'clip-$id',
+            video: EditorVideo.file('${directory.path}/clip.mp4'),
+            duration: const Duration(seconds: 6),
+            recordedAt: DateTime(2026),
+            originalAspectRatio: 1,
+            targetAspectRatio: .square,
+          ),
+        ],
+        title: 'Draft $id',
+        description: 'Caption',
+        hashtags: {'travel'},
+        selectedApproach: 'video',
+      );
+
+      test(
+        'preserves clips and editor data while saving multiple local choices',
+        () async {
+          for (final id in ['first', 'second']) {
+            await service.saveDraft(makeDraft(id));
+          }
+          final before = await service.getDraftSummaries();
+          expect(before.where((d) => d.canAddToSeries), hasLength(2));
+          final original = await db.draftsDao.getDraftById('first');
+          expect(
+            await service.addToSeries({'first', 'second'}, selection),
+            isTrue,
+          );
+          final updated = await db.draftsDao.getDraftById('first');
+          Map<String, dynamic> metadata(String data) =>
+              (jsonDecode(data) as Map<String, dynamic>)
+                ..remove('lastModified')
+                ..remove('series');
+          expect(metadata(updated!.data), metadata(original!.data));
+          final summaries = await service.getDraftSummaries();
+          expect(summaries, hasLength(2));
+          for (final summary in summaries) {
+            expect(summary.canAddToSeries, isFalse);
+            expect(summary.seriesName, 'Travel');
+            final saved = await service.getDraftById(summary.id);
+            expect(saved!.seriesSelection, selection);
+            expect(saved.publishStatus, PublishStatus.draft);
+            expect(saved.clips.single.id, 'clip-${summary.id}');
+          }
+        },
+      );
+
+      test(
+        'saves a new series once and refuses stale or foreign selections',
+        () async {
+          const planned = NewVideoSeries(name: 'Next');
+          await service.saveDraft(makeDraft('first'));
+          await service.saveDraft(makeDraft('second'));
+          expect(
+            await service.addToSeries({'first', 'second'}, planned),
+            isFalse,
+          );
+          expect(
+            await service.addToSeries({
+              'first',
+            }, const ExistingVideoSeries('30005:$other:travel')),
+            isFalse,
+          );
+          expect(await service.addToSeries({'first'}, planned), isTrue);
+          expect(
+            await service.addToSeries({'first', 'second'}, selection),
+            isFalse,
+          );
+          expect(
+            (await service.getDraftById('first'))!.seriesSelection,
+            planned,
+          );
+          expect(
+            (await service.getDraftById('second'))!.seriesSelection,
+            isNull,
+          );
+        },
+      );
+
+      group('episode tags', () {
+        Future<Set<String>> tagsOf(String id) async =>
+            (await service.getDraftById(id))!.hashtags;
+
+        test("adds a new series' tags after the draft's own", () async {
+          await service.saveDraft(makeDraft('first'));
+
+          expect(
+            await service.addToSeries(
+              {'first'},
+              const NewVideoSeries(name: 'Road trip', tags: ['vanlife']),
+              episodeTags: const ['vanlife', 'travel'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), orderedEquals(['travel', 'vanlife']));
+        });
+
+        test('adds the tags to every draft of a batch', () async {
+          await service.saveDraft(makeDraft('first'));
+          await service.saveDraft(
+            makeDraft('second').copyWith(hashtags: {'beach'}),
+          );
+
+          expect(
+            await service.addToSeries(
+              {'first', 'second'},
+              selection,
+              episodeTags: const ['vanlife'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), {'travel', 'vanlife'});
+          expect(await tagsOf('second'), {'beach', 'vanlife'});
+        });
+
+        test('adds only as many tags as a post can carry', () async {
+          final own = {
+            for (var i = 0; i < HashtagExtractor.maxHashtagsPerVideo - 1; i++)
+              'own$i',
+          };
+          await service.saveDraft(makeDraft('first').copyWith(hashtags: own));
+
+          expect(
+            await service.addToSeries(
+              {'first'},
+              selection,
+              episodeTags: const ['vanlife', 'roadtrip'],
+            ),
+            isTrue,
+          );
+
+          expect(await tagsOf('first'), {...own, 'vanlife'});
+        });
+
+        test('keeps a tag the creator took off before posting', () async {
+          await service.saveDraft(makeDraft('first'));
+          await service.addToSeries(
+            {'first'},
+            selection,
+            episodeTags: const ['vanlife'],
+          );
+          final assigned = (await service.getDraftById('first'))!;
+          expect(assigned.hashtags, contains('vanlife'));
+
+          await service.saveDraft(assigned.copyWith(hashtags: {'travel'}));
+          final posted = resolveDraftPublishMetadata(
+            (await service.getDraftById('first'))!,
+          );
+
+          expect(posted.hashtags, ['travel']);
+        });
+      });
+
+      test('adds a draft with a post time and keeps that time', () async {
+        final postTime = DateTime.utc(2027);
+        final timed = makeDraft('timed').copyWith(scheduledAt: postTime);
+        await service.saveDraft(timed);
+
+        for (final summary in [
+          (await service.getDraftSummaries()).single,
+          DraftSummary.fromDraft(timed),
+        ]) {
+          expect(summary.canAddToSeries, isTrue);
+          expect(summary.hasPostTime, isTrue);
+        }
+        expect(await service.addToSeries({'timed'}, selection), isTrue);
+
+        final saved = await service.getDraftById('timed');
+        expect(saved!.seriesSelection, selection);
+        expect(saved.scheduledAt, postTime);
+      });
+
+      test('rejects foreign, deleted, scheduled and publishing drafts and their sources', () async {
+        await DraftStorageService(
+          draftsDao: db.draftsDao,
+          clipsDao: db.clipsDao,
+          ownerPubkey: other,
+        ).saveDraft(makeDraft('foreign'));
+        await service.saveDraft(makeDraft('source'));
+        await service.saveDraft(
+          makeDraft('upload').copyWith(
+            publishStatus: PublishStatus.publishing,
+            sourceDraftId: 'source',
+          ),
+        );
+        await service.saveDraft(
+          makeDraft('scheduled')
+              .copyWith(publishStatus: PublishStatus.scheduled),
+        );
+        expect(
+          (await service.getDraftSummaries()).where((d) => d.canAddToSeries),
+          isEmpty,
+        );
+        for (final id in [
+          'foreign',
+          'missing',
+          'source',
+          'upload',
+          'scheduled',
+        ]) {
+          expect(
+            await service.addToSeries({id}, selection),
+            isFalse,
+            reason: id,
+          );
+        }
+      });
+    });
 
     test('lists scalar metadata without decoding editor history', () async {
       await seed();

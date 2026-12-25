@@ -14,6 +14,7 @@ import 'package:models/models.dart' show NIP17SendResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 
@@ -199,13 +200,21 @@ void main() {
         });
         when(() => signer.signEvent(any())).thenAnswer((_) async => null);
         when(
-          () => nostrClient.publishEvent(
+          () => nostrClient.publishEventAwaitOk(
             any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            diagnosticTag: any(named: 'diagnosticTag'),
             canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((call) async {
           await arrive(_Boundary.publish);
-          return PublishSuccess(event: call.positionalArguments.first as Event);
+          return PublishOutcome(
+            eventId: (call.positionalArguments.first as Event).id,
+            acceptedBy: [_poolRelays.first],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
         });
         final service = NIP17MessageService(
           signer: signer,

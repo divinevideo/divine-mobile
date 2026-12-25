@@ -249,6 +249,105 @@ def last_public_beta_release(state, platform="ios"):
     )
 
 
+def consecutive_build_failures(state, platform):
+    """Return the unbroken streak of newest terminal failed builds for `platform`."""
+    failed_states = {"failed", "canceled", "timeout", "skipped"}
+    attempts = state.get("attempts", {}).get(platform, {})
+    build_ops = [
+        (key, operation)
+        for key, operation in state.get("operations", {}).items()
+        if operation["action"]["kind"] == "build"
+        and operation["action"].get("platform") == platform
+    ]
+    build_ops.sort(
+        key=lambda entry: (
+            entry[1].get("started_at", 0),
+            entry[1]["action"].get("attempt", 0),
+        ),
+        reverse=True,
+    )
+    streak = []
+    for key, operation in build_ops:
+        action = operation["action"]
+        sha = action.get("sha")
+        if not sha:
+            continue
+        status = operation.get("build_status")
+        build_id = operation.get("build_id")
+        if status is None:
+            # Older journals recorded status only for the latest attempt of a SHA.
+            record = attempts.get(sha, {})
+            attempt = action.get("attempt")
+            if attempt == record.get("count") or (
+                build_id and build_id == record.get("build_id")
+            ):
+                status = record.get("status")
+                build_id = build_id or record.get("build_id")
+            elif (
+                build_id and attempt is not None and attempt < record.get("count", 0)
+                and record.get("status") in failed_states
+            ):
+                # A later failed retry implies this earlier build did not succeed.
+                status = "failed"
+        if status == "finished":
+            break
+        if status in failed_states:
+            streak.append(
+                {"key": key, "sha": sha, "status": status, "build_id": build_id}
+            )
+    return streak
+
+
+def _format_wait(seconds):
+    minutes = max(1, (int(seconds) + 59) // 60)
+    hours, rem = divmod(minutes, 60)
+    if hours and rem:
+        return f"{hours}h {rem}m"
+    if hours:
+        return f"{hours}h"
+    return f"{rem}m"
+
+
+def _build_skip_reasons(
+    *,
+    platform,
+    candidate,
+    ci_passed,
+    changed,
+    active,
+    already_built,
+    can_replace,
+    last_started,
+    interval,
+    now,
+    attempt,
+):
+    why = []
+    if not candidate or not ci_passed:
+        why.append("no CI-verified candidate on main")
+    elif not changed:
+        why.append("no app-affecting changes since last build")
+    if active:
+        why.append("active build in progress")
+    if already_built:
+        why.append("candidate already built")
+    if not can_replace:
+        why.append("internal soak or pending Play release")
+    remaining = interval - (now - last_started)
+    if remaining > 0:
+        why.append(f"cadence wait ({_format_wait(remaining)} remaining)")
+    status = attempt.get("status")
+    count = attempt.get("count", 0)
+    if status in {"starting", "active"}:
+        why.append(f"attempt {count} in progress")
+    elif status == "finished":
+        if "candidate already built" not in why:
+            why.append("candidate build already finished")
+    elif count >= 2:
+        why.append(f"attempt limit reached ({count}/2)")
+    return why or ["build checks not met"]
+
+
 def plan_tick(snapshot, state, levels):
     actions = []
     reasons = []
@@ -279,15 +378,117 @@ def plan_tick(snapshot, state, levels):
         if level == "off":
             reasons.append(f"{platform}: {level}")
             continue
+        if platform == "android" and snapshot.get("android_upload_errors"):
+            # Hold native builds and Play operations. Independently verified
+            # APKs still go through plan_distribution below.
+            errors.extend(snapshot["android_upload_errors"])
+            continue
         data = snapshot.get(platform, {})
+        active = any(
+            b.get("platform") == platform and b.get("status") in ACTIVE
+            for b in snapshot.get("cm", [])
+        )
+        candidate = snapshot.get("candidate")
+        attempt = state.get("attempts", {}).get(platform, {}).get(candidate, {})
+        failures = consecutive_build_failures(state, platform)
+        if len(failures) >= 2:
+            latest = failures[0]
+            build_ref = latest.get("build_id") or "unknown"
+            errors.append(
+                f"{platform}: {len(failures)} consecutive scheduled builds failed "
+                f"(latest build {build_ref} for {latest['sha'][:12]})"
+            )
+        elif len(failures) == 1:
+            latest = failures[0]
+            build_ref = latest.get("build_id") or "unknown"
+            reasons.append(
+                f"{platform}: latest scheduled build failed "
+                f"(build {build_ref} for {latest['sha'][:12]})"
+            )
+
+        play_hold = state.get("holds", {}).get(platform)
+        if (
+            platform == "android"
+            and isinstance(play_hold, str)
+            and play_hold.startswith("android-recording:")
+        ):
+            errors.append("android: waiting for the current release train to record the rejection")
+            continue
+        play_upload_hold = (
+            platform == "android"
+            and level == "production"
+            and isinstance(play_hold, str)
+            and play_hold.startswith("android-upload:")
+        )
+        play_rejected_only = (
+            platform == "android"
+            and level == "production"
+            and bool(data.get("play_rejected"))
+            and bool(data.get("lifecycle_complete"))
+        )
+        play_upload_hold_only = play_upload_hold and not data.get("error")
         if data.get("error"):
             errors.append(f"{platform}: " + data["error"])
-            continue
-        if state.get("holds", {}).get(platform):
-            hold = state["holds"][platform]
-            errors.append(
-                f"{platform}: acknowledge {hold} after resolving the provider failure"
-            )
+            if not play_rejected_only:
+                continue
+        if play_hold:
+            if platform == "android" and (platform in dry_platforms or snapshot.get("android_preview")):
+                errors.append(
+                    f"android: projected queue hold {play_hold}. Run the current train with "
+                    "dry_run off, Android enabled and acknowledge empty to confirm the saved hold."
+                )
+            else:
+                errors.append(
+                    f"{platform}: acknowledge {play_hold} after resolving the provider failure"
+                )
+            if not play_upload_hold:
+                continue
+        if play_rejected_only or play_upload_hold_only:
+            # Google Play is blocked, so never upload to or promote on Play.
+            # Keep building fresh direct-distribution candidates on a 12-hour
+            # cadence so GitHub Releases and Zapstore stay current.
+            retained_shas = {
+                b.get("sha")
+                for b in snapshot.get("distribution", {}).get("downloads", [])
+                if b.get("build_finished")
+            }
+            last_started = state.get("last_build_started", {}).get("android", 0)
+            already_built = bool(candidate and candidate in retained_shas)
+            if (
+                candidate
+                and snapshot.get("ci_passed")
+                and snapshot.get("changes", {}).get("android")
+                and not active
+                and not already_built
+                and now - last_started >= TESTFLIGHT_INTERVAL
+                and attempt.get("status") not in {"starting", "finished", "active"}
+                and attempt.get("count", 0) < 2
+            ):
+                action(
+                    "build",
+                    "android",
+                    sha=candidate,
+                    attempt=attempt.get("count", 0) + 1,
+                    skip_play_upload=True,
+                )
+                reasons.append("android: skipping Google Play upload while Play is blocked")
+            else:
+                why = _build_skip_reasons(
+                    platform="android",
+                    candidate=candidate,
+                    ci_passed=bool(snapshot.get("ci_passed")),
+                    changed=bool(snapshot.get("changes", {}).get("android")),
+                    active=active,
+                    already_built=already_built,
+                    can_replace=True,
+                    last_started=last_started,
+                    interval=TESTFLIGHT_INTERVAL,
+                    now=now,
+                    attempt=attempt,
+                )
+                reasons.append(
+                    "android: no direct-distribution build (" + "; ".join(why) + ")"
+                )
             continue
         # Unknown provider states hold this platform, including its builds.
         if platform in APPLE_PLATFORMS and (
@@ -296,12 +497,6 @@ def plan_tick(snapshot, state, levels):
         ):
             errors.append(f"{platform}: unknown Apple state; inspect App Store Connect")
             continue
-        active = any(
-            b.get("platform") == platform and b.get("status") in ACTIVE
-            for b in snapshot.get("cm", [])
-        )
-        candidate = snapshot.get("candidate")
-        attempt = state.get("attempts", {}).get(platform, {}).get(candidate, {})
         interval = TESTFLIGHT_INTERVAL if platform in APPLE_PLATFORMS else 4 * HOUR
         can_replace = not (platform == "android" and data.get("internal_pending"))
         if not can_replace:
@@ -313,25 +508,52 @@ def plan_tick(snapshot, state, levels):
                 period = periods.get(str(b["number"]), {})
                 if not period.get("completed"):
                     can_replace = False
-        if platform == "android" and state.get("deferred_android"):
-            if can_replace and not active:
-                action("retry-android-upload", platform, **state["deferred_android"])
-            continue
-        if (
+        last_started = state.get("last_build_started", {}).get(platform, 0)
+        already_built = any(
+            b.get("sha") == candidate and is_production_build(platform, b)
+            for b in data.get("builds" if platform in APPLE_PLATFORMS else "internal", [])
+        )
+        can_build = (
             candidate
             and snapshot.get("ci_passed")
             and snapshot.get("changes", {}).get(platform)
             and not active
-            and not any(
-                b.get("sha") == candidate and is_production_build(platform, b)
-                for b in data.get("builds" if platform in APPLE_PLATFORMS else "internal", [])
-            )
+            and not already_built
             and can_replace
-            and now - state.get("last_build_started", {}).get(platform, 0) >= interval
+            and now - last_started >= interval
             and attempt.get("status") != "starting"
             and attempt.get("count", 0) < 2
             and attempt.get("status") not in {"finished", "active"}
-        ):
+        )
+        if platform == "android":
+            retry_upload = state.get("deferred_android")
+            if (not retry_upload and (not can_build or snapshot.get("android_publisher_unavailable"))
+                    and level == "production" and data.get("lifecycle_complete")):
+                observed_builds = data.get("internal", []) + data.get("production", [])
+                observed_builds += [
+                    b for release in data.get("releases", []) for b in release["builds"]
+                ]
+                # A rejected upload is terminal for older runners, but it
+                # cannot supersede a valid build that has yet to reach Play.
+                invalid_uploads = set(state.get("invalid_android_uploads", []))
+                uploaded = set(state.get("resolved_android_uploads", [])) - invalid_uploads
+                uploaded.update(b["number"] for b in observed_builds)
+                highest_uploaded = max(uploaded, default=0)
+                retry_upload = max(
+                    (b for b in snapshot.get("distribution", {}).get("play_upload_candidates", [])
+                     if b["number"] > highest_uploaded and b["number"] not in invalid_uploads),
+                    key=lambda b: b["number"],
+                    default=None,
+                )
+                floor = retry_upload["number"] if retry_upload else highest_uploaded
+                for number in snapshot.get("distribution", {}).get("unreadable_play", []):
+                    if number > floor and number not in invalid_uploads:
+                        errors.append(f"android: could not verify Play retry evidence for build {number}")
+            if retry_upload:
+                if can_replace and not active:
+                    action("retry-android-upload", platform, **retry_upload)
+                continue
+        if can_build:
             action(
                 "build", platform, sha=candidate, attempt=attempt.get("count", 0) + 1
             )
@@ -339,9 +561,20 @@ def plan_tick(snapshot, state, levels):
             a["kind"] == "build" and a["platform"] == platform
             for a in actions + proposed
         ):
-            reasons.append(
-                f"{platform}: no new build (CI/change/retry/active-build/cadence/exposure checks)"
+            why = _build_skip_reasons(
+                platform=platform,
+                candidate=candidate,
+                ci_passed=bool(snapshot.get("ci_passed")),
+                changed=bool(snapshot.get("changes", {}).get(platform)),
+                active=active,
+                already_built=already_built,
+                can_replace=can_replace,
+                last_started=last_started,
+                interval=interval,
+                now=now,
+                attempt=attempt,
             )
+            reasons.append(f"{platform}: no new build (" + "; ".join(why) + ")")
         if platform in APPLE_PLATFORMS and level in {"testflight", "app-store"}:
             builds = data.get("builds", [])
             dates = data.get("submissions", [])
@@ -455,6 +688,15 @@ def plan_tick(snapshot, state, levels):
                 errors.append(
                     f"{platform}: configured public group must remain external with its public link"
                 )
+            elif candidates and waiting:
+                waiting_labels = [
+                    f"{b.get('version', '?')} ({b['number']})"
+                    for b in sorted(builds, key=lambda b: b["number"])
+                    if b.get("external") in BETA_WAITING
+                ]
+                reasons.append(
+                    f"{platform} public: waiting on Apple beta review for {', '.join(waiting_labels)}"
+                )
             elif candidates and not waiting and budget:
                 action(
                     "public-beta",
@@ -505,12 +747,24 @@ def plan_tick(snapshot, state, levels):
                         f"acknowledged or superseded by a newer {platform} build that Apple passes"
                     )
                 blocked = blocked or rejected
+                # A replacement build can carry a later marketing version
+                # than its listing. Never submit it or an older build again,
+                # even when an earlier operation was acknowledged for retry.
+                live_ids = {
+                    v["build_id"] for v in versions
+                    if v["state"] in {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
+                    and v.get("build_id")
+                }
+                live_number = max(
+                    (b["number"] for b in builds if b["id"] in live_ids), default=0
+                )
                 resumable = {
                     o["action"]["build"]["number"]
                     for o in state.get("operations", {}).values()
                     if o.get("status") == "acknowledged"
                     and o["action"]["kind"] == "app-store"
                     and o["action"].get("platform", "ios") == platform
+                    and o["action"]["build"]["number"] > live_number
                 }
                 submitted = [
                     r["attributes"]["submittedDate"]
@@ -544,6 +798,7 @@ def plan_tick(snapshot, state, levels):
                         and b.get("version") == "1.0.30"
                         and str(b.get("number")) == "916"
                     )
+                    and b["number"] > live_number
                     and b.get("valid")
                     and b.get("ci_verified")
                     and is_production_build(platform, b)
@@ -584,6 +839,8 @@ def plan_tick(snapshot, state, levels):
                 b
                 for b in data.get("internal", [])
                 if b.get("ci_verified")
+                and not b.get("play_bundle_rejected")
+                and b["number"] not in state.get("invalid_android_uploads", [])
                 and periods.get(str(b["number"]), {}).get("completed")
                 and parse_version(b["version"]) > highest
             ]
@@ -600,11 +857,11 @@ def plan_tick(snapshot, state, levels):
                     "android production: wait 48 hours after the last promotion or observed publication"
                 )
             if eligible and play_budget:
-                action(
-                    "play-production",
-                    platform,
-                    build=max(eligible, key=lambda b: b["number"]),
-                )
+                selected = max(eligible, key=lambda b: b["number"])
+                if selected.get("play_bundle_unreadable"):
+                    errors.append(f"android: could not verify Play promotion for build {selected['number']}")
+                else:
+                    action("play-production", platform, build=selected)
     from release_train.android_distribution import plan_distribution
     distribution = plan_distribution(snapshot, state, levels)
     actions.extend(distribution["actions"])

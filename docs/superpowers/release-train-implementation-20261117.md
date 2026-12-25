@@ -22,10 +22,20 @@ TestFlight waiting period. New betas never replace an in-flight store review.
 
 At the `production` Android level the coordinator also observes GitHub/Zapstore
 distribution. Native candidates retain their original ARM APK digests and notes
-in `artifacts/android-downloads/<number>.json`. Only the newest actually
-published Play production candidate, verified against source CI and retained
-identity, qualifies. A pending/rejected/partial Play observation cannot authorize
-publication. Missing historical evidence is reported; do not rebuild it.
+in `artifacts/android-downloads/<number>.json`. A scheduled candidate qualifies
+on its own gates — Mobile CI passed on its exact source on `main`, its original
+build finished, and its provenance and original APKs were retained — after a
+6-hour soak and a 48-hour cadence, without consulting Google Play review or
+publication state. A Play rejection or `android-upload:*` hold still stops Play uploads and
+promotions, while allowing scheduled Android builds at the `production` level to
+continue with `SKIP_PLAY_UPLOAD=true` on a 12-hour cadence so fresh CI-verified
+APKs keep flowing to GitHub Releases and Zapstore. Once Play clears, the train
+can upload the newest eligible retained AAB without rebuilding it. Number
+allocation still needs readable Play tracks and working build-side credentials.
+An unreadable Play state or non-upload Play hold still stops new scheduled
+Android builds while direct
+distribution of already-retained candidates and Zapstore catch-up continue.
+Missing historical evidence is reported; do not rebuild it.
 
 The coordinator records an immutable, short-lived approval observation and a
 durable `android-distribution` operation before dispatching the existing
@@ -44,10 +54,14 @@ publication; it does not independently attest every downstream relay/cache.
 The next observation reconciles provider status and the exact receipt. A
 dispatch response alone does not mean distribution completed. Confirmed terminal
 failures permit at most three automatic attempts with the same original files;
-unknown acceptance, conflicting jobs/receipts and exhausted retries create an
-`android-distribution` hold without changing native attempt counts or store
-cadence. Existing Android store holds also stop new distribution. Dry runs
-propose the handoff without writes; the Android kill switch still controls it.
+unknown acceptance, conflicting jobs, a finished job whose completion receipt is
+missing and exhausted retries create an `android-distribution` hold without
+changing native attempt counts or store cadence. A receipt that conflicts with
+its build creates no hold: it makes that build's evidence unreadable (see below). Play store holds (`android`) do not stop direct distribution of
+already-retained candidates, and Play rejections or `android-upload:*` holds still allow `SKIP_PLAY_UPLOAD=true` direct-distribution builds at `production` while keeping Google Play uploads and promotions stopped. Zapstore catch-up has its own `zapstore-catch-up` hold. GitHub candidate publishing continues during that hold once no catch-up job may still be signing. If Codemagic cannot read a journaled job's status, the train names the build and waits for the next successful lookup before dispatching another signer. A candidate job publishes to GitHub and then signs for Zapstore, so a Zapstore failure inside it counts against that candidate's attempts.
+Acknowledging a distribution or catch-up hold closes the held attempt. Below three attempts, an eligible release can be retried. Catch-up only retries GitHub Latest, and a finished upload whose event reappears needs no retry. At three attempts, the train stops retrying that identity so newer releases can proceed. A plain acknowledgement leaves any Zapstore lag alert active while the download remains unconfirmed.
+
+To recover a held or previously acknowledged catch-up by hand, follow the [Zapstore publication runbook](../../release-notes/README.md#automated-android-github-and-zapstore-publication). An unreadable candidate evidence record blocks distribution only when it outranks the candidate or carries a pending retry. Reconciliation waits for the record to become readable. Dry runs propose the handoff without writes, and the Android kill switch still controls it.
 
 ## Credentials and configuration
 
@@ -89,20 +103,31 @@ time or guarantee completion before expiry. Native operations fail when their
 scoped token expires; use the partial-result recovery procedure below before
 any new dispatch. Token refresh does not repair a previous external mutation.
 
-Start manual builds through `iOS TestFlight Release` or `Android Store Release`
-on GitHub Actions `main`. Both retain `default_env`, `release_channel`, and
-`publish_to_github` inputs; production publication requires the production
-backend. The scheduled coordinator remains the Android production-promotion
-entrypoint. Direct Codemagic UI/API native starts are retired: the first source
-step requires the exact expected SHA supplied by a controlled GitHub dispatch,
-and stops with the replacement workflow names when it is absent. Do not copy
-an expected SHA into a direct start to evade this check. Other manual workflows
-(including publishing an existing release) retain their existing credentials.
+Start a [manual release](../../mobile/docs/SHOREBIRD_CODE_PUSH.md#cutting-a-release)
+on `main` from GitHub Actions or a Codemagic **Start** workflow. Each launcher
+uses the existing `github_credentials` group for GitHub repository dispatch
+(contents write permission). Only the request build ID travels in the payload.
+The GitHub driver reads that build from Codemagic and verifies the app,
+platform workflow, main commit and selected inputs. Repeated deliveries of the
+same request use the same build label. A new launcher run is a new request.
+
+Only GitHub starts signing workers. Do not supply an expected SHA manually or
+retry workers from Codemagic. The scheduled coordinator remains the Android
+production-promotion entry point.
 
 Repository variables:
 
 - `RELEASE_TRAIN_IOS`: `off`, `dry-run`, `build`, `testflight`, `app-store`.
 - `RELEASE_TRAIN_ANDROID`: `off`, `dry-run`, `build`, `production`.
+- `RELEASE_STORE_REVIEW_MODE`: `advisory` (default) or `strict`. Deterministic
+  hard stops (`2.5.4` unsupported `UIBackgroundModes`, missing provenance,
+  non-ancestor production baseline, unreadable `Info.plist`) always block store
+  submission in both modes. In `advisory` mode, path-based review checklist
+  findings are surfaced in the run summary without halting automated store
+  submissions, including the first Mac App Store submission. Restoring Mac App
+  Store distribution after a previous release requires confirmation. In `strict` mode,
+  each flagged checklist requires an exact manual `approve_store_review`
+  dispatch token.
 - `TESTFLIGHT_PUBLIC_GROUP_ID`: defaults to the existing OpenVineTesters ID.
 - `TESTFLIGHT_GROUP_IDS`: JSON array of the four existing external group IDs;
   defaults preserve every existing audience. The coordinator never changes a
@@ -117,7 +142,9 @@ The provider-supported adjustment is a dedicated mobile-scoped App token for
 candidate tag creation. Configure a creation restriction allowing that App only,
 and a separate no-bypass update/deletion ruleset for `release-candidate/*`.
 The normal workflow token has contents read, actions read, checks read,
-deployments write, and issues write for the beta-rejection issues. Third-party Actions are pinned to commit SHAs.
+deployments write, and issues write for release-train tracking issues (beta
+rejections, App Store rejections, Google Play rejections, queue holds, and
+consecutive build failure streaks). Third-party Actions are pinned to commit SHAs.
 
 ## Production store review preflight
 
@@ -149,17 +176,20 @@ submitting. TestFlight and Play internal testing stay available to test fixes.
   consent and legal/support flows. Exercise the affected flows on the selected
   build and update reviewer access instructions or disclosures as needed.
 
-Fix confirmed problems before submitting. When the flagged flows and store
-listing are ready, copy the summary’s `approve_store_review` value into a
-manual `Store release train` dispatch with `dry_run=false`. The confirmation
-applies to one platform, build, production baseline and set of findings. The
-coordinator keeps it until that store accepts the build, so a deferred or
-refused attempt is retried by later ticks without another dispatch. A different
-candidate, baseline or set of findings needs its own report. Scheduled runs and
-dry runs never accept a new value. Missing provenance, a production commit
-outside the candidate’s history, other comparison failures and known
-regressions offer no value to confirm: they stop that store’s submission until
-fixed, while builds, betas and the other store continue.
+Fix confirmed problems before submitting. In `advisory` mode (the default),
+deterministic hard stops still block submission while path-based checklist
+findings are printed in the summary without halting automated submission. In
+`strict` mode, when the flagged flows and store listing are ready, copy the
+summary’s `approve_store_review` value into a manual `Store release train`
+dispatch with `dry_run=false`. The confirmation applies to one platform, build,
+production baseline and set of findings. The coordinator keeps it until that
+store accepts the build, so a deferred or refused attempt is retried by later
+ticks without another dispatch. A different candidate, baseline or set of
+findings needs its own report. Scheduled runs and dry runs never accept a new
+value. Missing provenance, a production commit outside the candidate’s history,
+other comparison failures and known regressions offer no value to confirm: they
+stop that store’s submission in both modes until fixed, while builds, betas and
+the other store continue.
 
 Check screenshots, reviewer login and declarations changed directly in the
 store consoles as part of the console change. Exercise remotely enabled
@@ -286,12 +316,21 @@ Dispatch `acknowledge` with the exact item from the run summary: an
 `ios-build:<store-id>` or `macos-build:<store-id>` beta rejection,
 `ios-version:<store-id>` store rejection, or a failed operation identity.
 Set `dry_run=false`: a dry run does not save the acknowledgement.
-Resolve the provider failure before acknowledging. A beta rejection files a
-`release-train-rejection` issue and clears itself once Apple passes a newer
-build of that platform, so acknowledge one only to clear it without that, for
-example after Apple reverses its decision, or to let rebuilds of the rejected
-source back into review. Rebuilds of a source stay out until every beta
-rejection of it is acknowledged. When the train sees a rebuild, the run summary lists the outstanding acknowledgements.
+Resolve the provider failure before acknowledging. The train files deduplicated
+`release-train-rejection` issues for TestFlight beta rejections, App Store
+version rejections, Google Play rejections, active queue holds, and streaks of
+two or more consecutive scheduled build failures. A beta rejection clears itself
+once Apple passes a newer build of that platform, so acknowledge one only to
+clear it without that, for example after Apple reverses its decision, or to let
+rebuilds of the rejected source back into review. Rebuilds of a source stay out
+until every beta rejection of it is acknowledged. When the train sees a rebuild,
+the run summary lists the outstanding acknowledgements. For an ordinary
+upload failure, an `android-upload:<n>` hold clears when a complete Play
+read with no rejection shows build n on internal or production at n or higher.
+A Flutter library rejection uses the same hold key. Seeing that build on
+Play cannot clear it. Follow the [inspection and acknowledgement steps](../../mobile/docs/ANDROID_DEVICE_SUPPORT.md#inspecting-and-acknowledging-a-rejected-bundle)
+or verify a healthy Play read shows a strictly newer production build.
+The rejected number stays excluded after the hold clears.
 For an App Store rejection, use the [App Review reply template](../../mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection)
 to address each finding and tell the reviewer how to verify the fix. Reply in
 App Store Connect before acknowledging a rejection that requires resubmission.
@@ -310,7 +349,10 @@ only positive accepted-review evidence completes the mutation journal. When an
 error stopped after version edits, acknowledge the current rejected version and
 the named operation hold after checking the provider state. A manual accepted
 submission of the same or a newer version supersedes an older interrupted intent,
-so the old artifact is not replayed.
+so the old artifact is not replayed. The train never resubmits the live App Store
+build, or any build numbered at or below it, even after an acknowledgement. A
+rejection fix can attach a build whose marketing version is newer than the
+listing's, so the live build is matched by its App Store Connect id.
 
 A failed build is retried once. The shared allocator reuses only an unspent
 identity and verifies the previous scheduled builder is terminal; spent
@@ -326,8 +368,12 @@ build-recorded digest before upload; expired bytes stop the queue and are never
 replaced by a rebuild of that identity. Preserve Codemagic artifact retention
 longer than pending-review intervals.
 
-Set iOS to `build` to stop public/store submissions; set Android to `build` on a
-rejection email to stop production promotions. `off` stops new work. Lowering a
+Set iOS to `build` to stop public/store submissions. A Play rejection needs no
+level change: while Play reports it, the train stops Play uploads and promotions
+on its own while continuing `SKIP_PLAY_UPLOAD=true` direct-distribution builds
+and GitHub/Zapstore publishing. Setting Android to `build` stops Play promotion
+and also GitHub/Zapstore distribution, Zapstore catch-up and the direct-download
+lag alert; use it only to stop every Android channel. `off` stops new work. Lowering a
 level cannot recall a submission already accepted by a store; use the owning
 store console when an accepted release must be stopped.
 

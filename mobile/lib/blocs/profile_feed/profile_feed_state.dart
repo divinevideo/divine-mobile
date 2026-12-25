@@ -36,6 +36,20 @@ enum ProfileFeedUnavailablePinFeedback {
   failed,
 }
 
+/// How far the check of the pinned videos against the relays has got.
+enum ProfileFeedPinCheck {
+  /// No check has finished since the pin list last arrived.
+  pending,
+
+  /// Every pin shows a video or was confirmed missing, so
+  /// [ProfileFeedState.unavailablePinnedCoordinates] is the whole answer.
+  complete,
+
+  /// The pin list or a relay did not answer in full, so a pin that shows no
+  /// video may still exist. Checked again on the next retry signal.
+  incomplete,
+}
+
 /// State for [ProfileFeedCubit].
 ///
 /// [videos] is the **filtered** list the UI renders. Errors are NOT stored as
@@ -56,6 +70,7 @@ class ProfileFeedState extends Equatable {
     this.lastUpdated,
     this.pinnedCoordinates = const [],
     this.unavailablePinnedCoordinates = const [],
+    this.pinCheck = ProfileFeedPinCheck.pending,
     this.isPinMutationInFlight = false,
     this.pinFeedback = ProfileFeedPinFeedback.none,
     this.unavailablePinFeedback = ProfileFeedUnavailablePinFeedback.none,
@@ -102,8 +117,13 @@ class ProfileFeedState extends Equatable {
   /// tile to show the badge and the owner's sheet whether to offer Unpin.
   final List<String> pinnedCoordinates;
 
-  /// Stored coordinates that could not be resolved to a visible video.
+  /// Stored coordinates confirmed to show no video: every relay answered
+  /// without one, or this device knows it was deleted. A pin that merely
+  /// failed to resolve on a partial answer is not listed; see [pinCheck].
   final List<String> unavailablePinnedCoordinates;
+
+  /// How far the check behind [unavailablePinnedCoordinates] has got.
+  final ProfileFeedPinCheck pinCheck;
 
   /// A pin or unpin publish is in flight; the sheet disables the action.
   final bool isPinMutationInFlight;
@@ -133,6 +153,14 @@ class ProfileFeedState extends Equatable {
     return coordinate != null && pinnedCoordinates.contains(coordinate);
   }
 
+  /// The author's [count] newest videos among those loaded: [videos] without
+  /// its pinned-first order, which can open with an old video.
+  List<VideoEvent> newestVideos(int count) => pinnedCoordinates.isEmpty
+      ? videos.take(count).toList()
+      : ([...videos]..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
+            .take(count)
+            .toList();
+
   static const Object _unset = Object();
 
   ProfileFeedState copyWith({
@@ -149,6 +177,7 @@ class ProfileFeedState extends Equatable {
     Object? lastUpdated = _unset,
     List<String>? pinnedCoordinates,
     List<String>? unavailablePinnedCoordinates,
+    ProfileFeedPinCheck? pinCheck,
     bool? isPinMutationInFlight,
     ProfileFeedPinFeedback? pinFeedback,
     ProfileFeedUnavailablePinFeedback? unavailablePinFeedback,
@@ -174,6 +203,7 @@ class ProfileFeedState extends Equatable {
       pinnedCoordinates: pinnedCoordinates ?? this.pinnedCoordinates,
       unavailablePinnedCoordinates:
           unavailablePinnedCoordinates ?? this.unavailablePinnedCoordinates,
+      pinCheck: pinCheck ?? this.pinCheck,
       isPinMutationInFlight:
           isPinMutationInFlight ?? this.isPinMutationInFlight,
       pinFeedback: pinFeedback ?? this.pinFeedback,
@@ -197,6 +227,7 @@ class ProfileFeedState extends Equatable {
     lastUpdated,
     pinnedCoordinates,
     unavailablePinnedCoordinates,
+    pinCheck,
     isPinMutationInFlight,
     pinFeedback,
     unavailablePinFeedback,

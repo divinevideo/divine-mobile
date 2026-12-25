@@ -2284,6 +2284,76 @@ void main() {
         },
       );
 
+      // A cached direction the clip arrived with (received or restored) was
+      // never rendered from its file, so a later toggle must not swap it in.
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a forward file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(forwardVideoPath: '/elsewhere/forward.mp4'),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isTrue)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/path/clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              ),
+        ],
+      );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a reversed file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(
+              video: EditorVideo.file('/path/clip-local-reversed.mp4'),
+              reversed: true,
+              reversedVideoPath: '/elsewhere/reversed.mp4',
+            ),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isFalse)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/path/clip-local-reversed.mp4',
+              ),
+        ],
+      );
+
       // Splitting a reversed clip accumulates sourceStartOffset in
       // reversed-file coordinates and clears both cache paths, so
       // un-reversing goes through the render path. The fresh forward mirror
@@ -2969,23 +3039,30 @@ void main() {
         ],
       );
 
-      test('queues the still it replaced for cleanup', () async {
+      test('queues an earlier turn of the still for cleanup, but keeps the '
+          'photo the new one is an edit of', () async {
         final queued = <String>[];
+        var writes = 0;
         final bloc = buildBloc(
-          writeStopMotionFrame: (_) async => 'transformed.jpg',
+          writeStopMotionFrame: (_) async => 'transformed-${++writes}.jpg',
           deferFileCleanup: (paths) => queued.addAll(paths.whereType<String>()),
         )..emit(ClipEditorState(clips: [_createStopMotionClip()]));
 
-        bloc.add(
-          ClipEditorStopMotionFrameTransformed(
-            clipId: 'sm',
-            frameIndex: 1,
-            imageBytes: bytes,
-          ),
-        );
-        await pumpEventQueue();
+        for (var turn = 0; turn < 2; turn++) {
+          bloc.add(
+            ClipEditorStopMotionFrameTransformed(
+              clipId: 'sm',
+              frameIndex: 1,
+              imageBytes: bytes,
+            ),
+          );
+          await pumpEventQueue();
+        }
 
-        expect(queued, ['sm-1.jpg']);
+        expect(queued, ['transformed-1.jpg']);
+        expect(bloc.state.clips.single.stopMotionFrames![1].derivedFrom, [
+          const C2paEditSource(path: 'sm-1.jpg', kind: C2paSourceKind.image),
+        ]);
         await bloc.close();
       });
 

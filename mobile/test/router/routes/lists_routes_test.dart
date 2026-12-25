@@ -19,6 +19,7 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/add_series_episodes_screen.dart';
 import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 
@@ -207,6 +208,42 @@ void main() {
           ).location,
           equals('/people-lists/new?initialPubkey=$syntheticOtherTestPubkey'),
         );
+      });
+
+      test('the add-episodes location matches RoutePaths', () {
+        for (final id in _awkwardIds) {
+          expect(
+            AddSeriesEpisodesRouteData(
+              pubkey: syntheticOtherTestPubkey,
+              listId: id,
+            ).location,
+            equals(
+              RoutePaths.seriesAddEpisodesFor(
+                pubkey: syntheticOtherTestPubkey,
+                listId: id,
+              ),
+            ),
+            reason: id,
+          );
+        }
+      });
+
+      test('the manage-episodes location matches RoutePaths', () {
+        for (final id in _awkwardIds) {
+          expect(
+            ManageSeriesEpisodesRouteData(
+              pubkey: syntheticOtherTestPubkey,
+              listId: id,
+            ).location,
+            equals(
+              RoutePaths.seriesManageEpisodesFor(
+                pubkey: syntheticOtherTestPubkey,
+                listId: id,
+              ),
+            ),
+            reason: id,
+          );
+        }
       });
 
       test("a creator's series location matches RoutePaths", () {
@@ -595,6 +632,7 @@ void main() {
       WidgetTester tester,
       String location, {
       bool seriesPlayer = true,
+      String? signedInAs,
     }) async {
       final router = GoRouter(
         initialLocation: location,
@@ -619,6 +657,9 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         testProviderScope(
+          mockAuthService: createMockAuthService(
+            currentPublicKeyHex: signedInAs,
+          ),
           additionalOverrides: [
             isFeatureEnabledProvider(
               FeatureFlag.seriesPlayer,
@@ -637,6 +678,39 @@ void main() {
 
     testWidgets('rejects a creator that is not a key', (tester) async {
       await pumpRoute(tester, '/series/hello');
+
+      expect(_selected, isA<RouteErrorScreen>());
+    });
+
+    testWidgets('opens the episode picker of an own series by npub', (
+      tester,
+    ) async {
+      await pumpRoute(
+        tester,
+        '/series/$syntheticOtherTestNpub/road-trip/add-episodes',
+        signedInAs: syntheticOtherTestPubkey,
+      );
+
+      expect(
+        _selected,
+        isA<AddSeriesEpisodesScreen>()
+            .having(
+              (screen) => screen.ownerPubkey,
+              'ownerPubkey',
+              syntheticOtherTestPubkey,
+            )
+            .having((screen) => screen.listId, 'listId', 'road-trip'),
+      );
+    });
+
+    testWidgets("rejects the episode picker of someone else's series", (
+      tester,
+    ) async {
+      await pumpRoute(
+        tester,
+        '/series/$syntheticOtherTestNpub/road-trip/add-episodes',
+        signedInAs: testPubkeyFromSeed(1),
+      );
 
       expect(_selected, isA<RouteErrorScreen>());
     });

@@ -1536,6 +1536,16 @@ class OutgoingDms extends Table {
   BoolColumn get isVideoShare =>
       boolean().named('is_video_share').withDefault(const Constant(false))();
 
+  /// The signed self-addressed gift wrap (kind 1059, as JSON) of the latest
+  /// attempt whose own copy no relay accepted (#11524). A relay may still hold
+  /// it, so the next attempt sends this same event again: a relay that has it
+  /// answers `OK` without storing a second copy. Null until an own copy goes
+  /// unaccepted; cleared when a relay refuses it for a reason sending it again
+  /// cannot get past, and ignored once the own copy is sent. Separate from
+  /// [unconfirmedRecipientWrapJson], the recipient's.
+  TextColumn get unconfirmedSelfWrapJson =>
+      text().nullable().named('unconfirmed_self_wrap_json')();
+
   @override
   Set<Column> get primaryKey => {id};
 
@@ -2308,6 +2318,53 @@ class SavedTitleStyles extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Combinations of video effects the user saved from the video editor's
+/// effects editor (#11695), so a signature look, several effects with their
+/// intensity, settings and on-beat choice, can be applied to later videos
+/// with one tap.
+///
+/// The third saved-style table beside [SavedCaptionStyles] and
+/// [SavedTitleStyles], with the same shape: the effects are a JSON blob
+/// (`EffectStyle.toJson`), so a new effect or setting is an app-level change
+/// rather than a migration.
+///
+/// Unbounded on purpose: every row is one the user saved by hand and can
+/// delete in the picker, so the table only grows as fast as someone names
+/// styles. It is cleared with the account's other styles on destructive
+/// sign-out.
+@TableIndex.sql(
+  'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey '
+  'ON saved_effect_styles (owner_pubkey)',
+)
+@DataClassName('SavedEffectStyleRow')
+class SavedEffectStyles extends Table {
+  @override
+  String get tableName => 'saved_effect_styles';
+
+  /// Unique style identifier.
+  TextColumn get id => text()();
+
+  /// User-entered display name. Not localized — it is the user's own text.
+  TextColumn get name => text()();
+
+  /// JSON-serialized `EffectStyle` payload.
+  TextColumn get style => text()();
+
+  /// Position of this style in the picker (0-based).
+  IntColumn get orderIndex =>
+      integer().withDefault(const Constant(0)).named('order_index')();
+
+  /// When the style was saved.
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  /// Hex public key of the account that owns this style.
+  /// NULL for styles saved before an account was known.
+  TextColumn get ownerPubkey => text().nullable().named('owner_pubkey')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Outbox of posts scheduled for a future publish time (#3538).
 ///
 /// One row per pre-signed kind-34236 event. The event is signed on the device
@@ -2729,4 +2786,30 @@ class DmNotifyRequests extends Table {
 
   @override
   Set<Column> get primaryKey => {ownerPubkey, wrapId};
+}
+
+/// When each account last visited other people's profiles, so the profile card
+/// can show what someone posted since.
+///
+/// Local only: nothing is published about a visit. Rows are kept across an
+/// account switch, since every read names its owner, and are deleted when the
+/// account leaves the device. They expire after a
+/// year (`ProfileVisitsDao.deleteExpired`, called from
+/// `AppDatabase.runStartupCleanup`).
+@DataClassName('ProfileVisitRow')
+class ProfileVisits extends Table {
+  @override
+  String get tableName => 'profile_visits';
+
+  /// Hex public key of the account that made the visit.
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// Hex public key of the person visited.
+  TextColumn get profilePubkey => text().named('profile_pubkey')();
+
+  /// Unix milliseconds of the latest visit.
+  IntColumn get visitedAt => integer().named('visited_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, profilePubkey};
 }

@@ -42,6 +42,7 @@ class ForYouFeed extends _$ForYouFeed {
     // Watch content filter version — rebuilds when preferences change.
     ref.watch(contentFilterVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
+    ref.watch(videoProvenanceFilterVersionProvider);
     ref.watch(languagePreferenceVersionProvider);
 
     // Watch blocklist version — rebuilds when block/unblock actions occur.
@@ -135,6 +136,9 @@ class ForYouFeed extends _$ForYouFeed {
             skipCache: skipCache,
             preferredLanguages: hints.preferredLanguages,
             viewerCountry: hints.viewerCountry,
+            // The Explore grid loads more only on scroll, so a short first
+            // page would stay short.
+            readFirstPageRestInBackground: false,
           );
 
       Log.info(

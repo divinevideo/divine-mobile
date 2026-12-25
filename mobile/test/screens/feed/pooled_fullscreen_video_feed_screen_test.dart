@@ -10,6 +10,8 @@ import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController;
@@ -25,15 +27,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/view_traffic_source.dart';
@@ -75,6 +80,7 @@ import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart'
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/reel_dm_reply_bar.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -420,6 +426,8 @@ void main() {
       bool fromMessage = false,
       VoidCallback? onBack,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
+      bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       return MultiBlocProvider(
         providers: [
@@ -441,6 +449,8 @@ void main() {
           fromMessage: fromMessage,
           onBack: onBack,
           bottomBarBuilder: bottomBarBuilder,
+          replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+          autoAdvance: autoAdvance,
         ),
       );
     }
@@ -465,6 +475,8 @@ void main() {
       VoidCallback? onBack,
       Widget Function(Widget)? wrapContent,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
+      bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -481,6 +493,8 @@ void main() {
         fromMessage: fromMessage,
         onBack: onBack,
         bottomBarBuilder: bottomBarBuilder,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        autoAdvance: autoAdvance,
       );
       Widget subject = content;
       if (scrollPlatform != null) {
@@ -1108,6 +1122,112 @@ void main() {
       }
     }
 
+    group('year in review permalink', () {
+      Future<void> pumpSingleVideo(
+        WidgetTester tester, {
+        required VideoEvent video,
+        required bool staticFeed,
+      }) async {
+        final videoService = createMockVideoEventService();
+        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              additionalOverrides: [
+                pendingActionServiceProvider.overrideWithValue(null),
+                videoEventServiceProvider.overrideWithValue(videoService),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: SingleVideoViewSource(video),
+                feedRepository: staticFeed
+                    ? StaticFeedRepository()
+                    : StreamFeedRepository(videos: Stream.value([video])),
+                initialIndex: 0,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      const recapTag = [yearInReviewVideoHashtag];
+      const feedCap = AppConstants.maxFeedPlaybackDuration;
+      for (final (label, kind, hashtags, staticFeed, cap, loadsMore)
+          in const <(String, int, List<String>, bool, Duration, bool)>[
+            (
+              'a recap permalink',
+              NIP71VideoKinds.addressableNormalVideo,
+              recapTag,
+              true,
+              yearInReviewMaxPlaybackDuration,
+              false,
+            ),
+            (
+              'a recap in a paginated feed',
+              NIP71VideoKinds.addressableNormalVideo,
+              recapTag,
+              false,
+              feedCap,
+              true,
+            ),
+            (
+              'an untagged normal video',
+              NIP71VideoKinds.addressableNormalVideo,
+              <String>[],
+              true,
+              feedCap,
+              true,
+            ),
+            (
+              'a tagged short video',
+              NIP71VideoKinds.addressableShortVideo,
+              recapTag,
+              true,
+              feedCap,
+              true,
+            ),
+          ]) {
+        final video = createTestVideoEvent(
+          eventKind: kind,
+          hashtags: hashtags,
+          duration: 73,
+        );
+
+        testWidgets(
+          'caps $label at ${cap.inSeconds} seconds',
+          (tester) async {
+            await pumpSingleVideo(tester, video: video, staticFeed: staticFeed);
+
+            expect(nativeFeed(tester).maxPlaybackDuration, cap);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+
+        testWidgets(
+          '${loadsMore ? 'loads' : 'does not load'} more after $label on an '
+          'end swipe',
+          (tester) async {
+            await pumpSingleVideo(tester, video: video, staticFeed: staticFeed);
+
+            expect(
+              tester
+                  .widget<FullscreenFeedContent>(
+                    find.byType(FullscreenFeedContent),
+                  )
+                  .loadMoreOnEndSwipe,
+              loadsMore,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+    });
+
     testWidgets('traces its frames as the fullscreen feed', (tester) async {
       final videoService = createMockVideoEventService();
       when(() => videoService.shouldHideVideo(any())).thenReturn(false);
@@ -1265,6 +1385,80 @@ void main() {
         },
       );
     }
+
+    group('a video the viewer chose to see past a filter', () {
+      final opened = createTestVideoEvent(
+        id: 'd' * 64,
+        pubkey: testPubkeyFromSeed(21),
+        videoUrl: 'https://videos.example.com/opened.mp4',
+      );
+      final recommended = createTestVideoEvent(
+        id: 'c' * 64,
+        pubkey: testPubkeyFromSeed(22),
+        videoUrl: 'https://videos.example.com/recommended.mp4',
+      );
+
+      // The viewer's source choices hide both videos, as the shared feed
+      // policy reports while the choice is on.
+      Future<List<VideoEvent>> playable(
+        WidgetTester tester, {
+        required bool chosen,
+        bool blocked = false,
+      }) async {
+        final videoService = createMockVideoEventService();
+        when(() => videoService.shouldHideVideo(any())).thenReturn(true);
+        final blocklist = _MockOverrideBlocklist();
+        when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(blocked);
+        when(
+          () => blocklist.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              additionalOverrides: [
+                pendingActionServiceProvider.overrideWithValue(null),
+                contentBlocklistRepositoryProvider.overrideWithValue(
+                  blocklist,
+                ),
+                videoEventServiceProvider.overrideWithValue(videoService),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: SingleVideoViewSource(opened),
+                feedRepository: StreamFeedRepository(
+                  videos: Stream.value([opened, recommended]),
+                ),
+                initialIndex: 0,
+                filterOverriddenVideoId: chosen ? opened.id : null,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final videos = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state
+            .videos;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        return videos;
+      }
+
+      testWidgets('plays, while other hidden videos stay out', (tester) async {
+        expect(await playable(tester, chosen: true), [opened]);
+      });
+
+      testWidgets('stays out without that choice', (tester) async {
+        expect(await playable(tester, chosen: false), isEmpty);
+      });
+
+      testWidgets('stays out when its author is blocked', (tester) async {
+        expect(await playable(tester, chosen: true, blocked: true), isEmpty);
+      });
+    });
 
     group('ranked playback gates', () {
       final sources = <ViewSource>[
@@ -2002,6 +2196,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2069,6 +2266,9 @@ void main() {
         ).thenAnswer((_) => page.future);
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -2130,6 +2330,9 @@ void main() {
         });
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(
+          () => videoService.isHiddenByHostingPreference(any()),
+        ).thenReturn(false);
         when(() => videoService.filterVideoList(any())).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
@@ -3456,6 +3659,37 @@ void main() {
         await tester.pump();
       });
 
+      testWidgets('lets Auto go on from the video it asks for', (tester) async {
+        late ValueChanged<int> jumpTo;
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+        final auto = tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>();
+        expect(auto.state.isEffectivelyActive, isTrue);
+
+        auto.suppressForInteraction();
+        expect(auto.state.isEffectivelyActive, isFalse);
+        jumpTo(2);
+
+        expect(auto.state.isEffectivelyActive, isTrue);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets("counts a move it asks for as the viewer's own", (
         tester,
       ) async {
@@ -4075,6 +4309,45 @@ void main() {
         },
       );
 
+      testWidgets('a series cuts straight to the pending skip target', (
+        tester,
+      ) async {
+        final videos = createTestVideos();
+        final initialState = FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: videos,
+        );
+        await tester.pumpWidget(
+          buildSubject(state: initialState, replaceInPlaceOnAdvance: true),
+        );
+        await tester.pump();
+        final feed = tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+        final positions = <double>[];
+        feed.pagePositionListenable.addListener(
+          () => positions.add(feed.pagePositionListenable.value),
+        );
+
+        stateController.add(
+          FullscreenFeedState(
+            status: FullscreenFeedStatus.ready,
+            videos: videos,
+            removedVideoIds: {videos.first.id},
+            pendingSkipTarget: 1,
+          ),
+        );
+        await tester.pump();
+
+        expect(feed.currentIndex, equals(1));
+        expect(positions, equals([1.0]));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(positions, equals([1.0]));
+        verify(
+          () => mockBloc.add(const FullscreenFeedSkipAcknowledged()),
+        ).called(1);
+      });
+
       testWidgets(
         'verify age retries playback with viewer auth headers',
         (tester) async {
@@ -4264,6 +4537,77 @@ void main() {
         expect(find.byType(FeedSettingsMenu), findsOneWidget);
       });
 
+      testWidgets('series settings offer Auto under reduced motion', (
+        tester,
+      ) async {
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            replaceInPlaceOnAdvance: true,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final toggle = find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance);
+        expect(toggle, findsOneWidget);
+        await tester.tap(toggle);
+        await tester.pump();
+        final cubit = BlocProvider.of<FeedAutoAdvanceCubit>(
+          tester.element(find.byType(FeedSettingsMenu)),
+        );
+        expect(cubit.state.enabled, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('only turning reactions on turns Auto off', (tester) async {
+        SharedPreferences.setMockInitialValues({
+          FeedReactionsCubit.prefsKey: true,
+        });
+        final reactions = FeedReactionsCubit(
+          sharedPreferences: await SharedPreferences.getInstance(),
+        );
+        addTearDown(reactions.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            wrapContent: (content) => BlocProvider<FeedReactionsCubit>.value(
+              value: reactions,
+              child: content,
+            ),
+          ),
+        );
+        await tester.pump();
+        final auto = BlocProvider.of<FeedAutoAdvanceCubit>(
+          tester.element(find.byType(FeedSettingsMenu)),
+        )..toggle();
+
+        await reactions.setEnabled(enabled: false);
+        await tester.pump();
+        expect(auto.state.enabled, isTrue);
+
+        await reactions.setEnabled(enabled: true);
+        await tester.pump();
+        expect(auto.state.enabled, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets('shows owner edit and delete actions in the more menu', (
         tester,
       ) async {
@@ -4357,6 +4701,126 @@ void main() {
         verify(
           () => mockBloc.add(const FullscreenFeedLoadMoreRequested()),
         ).called(1);
+      });
+
+      testWidgets('reduced motion holds a sliding feed opened with Auto on', (
+        tester,
+      ) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        verifyNever(() => mockBloc.add(const FullscreenFeedIndexChanged(1)));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets(
+        'reduced motion lets an in-place series opened with Auto on advance',
+        (tester) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: createTestVideos(),
+              ),
+              replaceInPlaceOnAdvance: true,
+              autoAdvance: true,
+            ),
+          );
+          await tester.pump();
+          nativeFeed(tester).onVideoLoopCompleted!(0);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          verify(
+            () => mockBloc.add(const FullscreenFeedIndexChanged(1)),
+          ).called(1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+
+      for (final autoAdvance in [true, false]) {
+        testWidgets(
+          autoAdvance
+              ? 'a feed opened with Auto on moves on when a video ends'
+              : 'a feed opened without Auto stays on a video that ends',
+          (tester) async {
+            await tester.pumpWidget(
+              buildSubject(
+                state: FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: createTestVideos(),
+                ),
+                autoAdvance: autoAdvance,
+              ),
+            );
+            await tester.pump();
+
+            nativeFeed(tester).onVideoLoopCompleted?.call(0);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+            if (autoAdvance) {
+              verify(movedOn).called(1);
+            } else {
+              verifyNever(movedOn);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
+      testWidgets('Auto holds an episode while its settings menu is open', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            replaceInPlaceOnAdvance: true,
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+        verifyNever(movedOn);
+
+        await tester.tapAt(const Offset(10, 300));
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        verify(movedOn).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       });
 
       testWidgets('non-swipe interactions suppress auto advance', (
@@ -4905,3 +5369,6 @@ class _SessionedConsumptionAnalytics extends RecordingConsumptionAnalytics {
   @override
   String get productAnalyticsSessionId => sessionId;
 }
+
+class _MockOverrideBlocklist extends Mock
+    implements ContentBlocklistRepository {}

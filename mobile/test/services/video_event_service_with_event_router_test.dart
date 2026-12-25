@@ -47,6 +47,7 @@ class MockNostrService implements NostrClient {
     bool handleDeletionRequests = true,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     _subscriptionFilters.addAll(filters);
 

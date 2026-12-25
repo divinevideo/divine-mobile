@@ -29,6 +29,7 @@ import pro_video_editor
 /// and again; see ``BassHits`` for how they play out. `fadeInUs`, `fadeOutUs`
 /// and `durationUs` soften the hits towards the ends of the effect's window, at
 /// each moment by as far as it has faded; see ``EffectFade``.
+/// `centerPath` moves the centre along a followed object; see ``EffectCenter``.
 final class BassHitVideoEffect: ShaderVideoEffect {
   /// How the hit lands; the raw value is what the shader mixes by.
   enum Style: Double, CaseIterable {
@@ -81,8 +82,9 @@ final class BassHitVideoEffect: ShaderVideoEffect {
       let age = BassHits.age(
         hitsUs: hitsUs, hitUs: hitUs, animationUs: BassHits.hitUs, effectTimeUs: effectTimeUs)
     else { return nil }
+    let center = look.center.at(effectTimeUs)
     return [
-      strength, age, style.rawValue, look.reach, look.centerX, look.centerY, look.shake,
+      strength, age, style.rawValue, look.reach, center[0], center[1], look.shake,
       look.punch, look.fringe,
     ]
   }
@@ -169,15 +171,19 @@ enum BassHits {
 
   /// Seconds into an animation of `animationUs` that the last of `hitsUs` at
   /// or before `effectTimeUs` has reached, with each hit lasting `hitUs`;
-  /// `nil` before the first hit and once that one is over.
-  static func age(hitsUs: [Int64], hitUs: Int64, animationUs: Int64, effectTimeUs: Int64)
-    -> Double?
-  {
+  /// `nil` before the first hit and once that one is over. With `fitToNextHit`,
+  /// a closer hit shortens the animation so it finishes before the next starts.
+  static func age(
+    hitsUs: [Int64], hitUs: Int64, animationUs: Int64, effectTimeUs: Int64,
+    fitToNextHit: Bool = false
+  ) -> Double? {
     guard let index = LightningStrikes.index(strikesUs: hitsUs, effectTimeUs: effectTimeUs)
     else { return nil }
     let sinceUs = effectTimeUs - hitsUs[index]
-    guard sinceUs < hitUs else { return nil }
-    return Double(sinceUs) / Double(hitUs) * Double(animationUs) / 1_000_000
+    let durationUs =
+      fitToNextHit && index + 1 < hitsUs.count ? min(hitUs, hitsUs[index + 1] - hitsUs[index]) : hitUs
+    guard sinceUs < durationUs else { return nil }
+    return Double(sinceUs) / Double(durationUs) * Double(animationUs) / 1_000_000
   }
 }
 
@@ -185,7 +191,8 @@ enum BassHits {
 /// the Dart effect settings catalog stores them. Mirrors the Android `HitLook`.
 ///
 /// `centerX` and `centerY` are where it hits, in shares of the frame from its
-/// top left; `reach` how far it spreads, 0.2 to 1; `shake`, `punch` and
+/// top left, and `center` moves it along a followed object (see
+/// ``EffectCenter``); `reach` how far it spreads, 0.2 to 1; `shake`, `punch` and
 /// `fringe` scale the rattle, the punch in and the colour fringes, 0 to 2;
 /// `color` is the colour of a blast's glow, liquid or smoke, red, green and
 /// blue from 0 to 1, read from an ARGB integer and `defaultColor` without
@@ -193,6 +200,7 @@ enum BassHits {
 struct HitLook {
   let centerX: Double
   let centerY: Double
+  let center: EffectCenter
   let reach: Double
   let shake: Double
   let punch: Double
@@ -205,6 +213,7 @@ struct HitLook {
     }
     centerX = number("centerX", 0.5, 0, 1)
     centerY = number("centerY", 0.5, 0, 1)
+    center = EffectCenter.read(params, fixed: [centerX, centerY])
     reach = number("reach", 1, 0.2, 1)
     shake = number("shake", 1, 0, 2)
     punch = number("punch", 1, 0, 2)

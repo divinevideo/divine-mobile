@@ -13,6 +13,8 @@ extension CameraInitializationErrorL10n on AppLocalizations {
     switch (error) {
       case CameraInitializationError.failed:
         return cameraCouldNotStart;
+      case CameraInitializationError.noAllowedCamera:
+        return cameraNotAllowedOnMac;
       case CameraInitializationError.unsupportedPlatform:
         return cameraUnsupportedPlatform;
     }

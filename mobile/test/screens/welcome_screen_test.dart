@@ -6,7 +6,6 @@ import 'dart:async';
 
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -31,6 +30,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
 import 'package:openvine/services/auth/account_session_store.dart';
@@ -173,8 +173,14 @@ void main() {
               ),
               GoRoute(
                 path: 'login-options',
-                builder: (context, state) =>
-                    const Scaffold(body: Text('Sign in')),
+                builder: (context, state) => Scaffold(
+                  body: Text(
+                    state.uri.toString() ==
+                            const LoginOptionsRouteData.nostr().location
+                        ? 'Nostr sign-in'
+                        : 'Sign in',
+                  ),
+                ),
               ),
             ],
           ),
@@ -343,8 +349,89 @@ void main() {
 
           expect(loads, 0);
           expect(find.text(l10n.authWatchClassicsAsGuest), findsOneWidget);
+          expect(
+            tester
+                .widget<DivineButton>(
+                  find.widgetWithText(DivineButton, l10n.authContinueWithNostr),
+                )
+                .onPressed,
+            isNull,
+          );
         },
       );
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets(
+          '$label failure does not finish pending account discovery',
+          (tester) async {
+            await useTallSurface(tester);
+            final accounts = Completer<List<KnownAccount>>();
+            when(() => mockUserProfilesDao.getProfile(_testPubkeyHex))
+                .thenAnswer((_) async => _testProfile);
+            when(() => mockAuthService.getKnownAccounts())
+                .thenAnswer((_) => accounts.future);
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget(guestEntry: true));
+            await tester.pump();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            accounts.complete([_testKnownAccount]);
+            await tester.pumpAndSettle();
+            expect(find.text('Watch Classics as a guest'), findsNothing);
+            expect(find.text('Continue as Test User'), findsOneWidget);
+          },
+        );
+      }
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets('$label failure restores consent-gated guest entry', (
+          tester,
+        ) async {
+          await useTallSurface(tester);
+          when(() => mockAuthService.acceptTerms()).thenThrow(
+            const AccountStorageException(
+              'Terms acceptance readback did not match',
+            ),
+          );
+          var loads = 0;
+          await tester.pumpWidget(
+            createTestWidget(
+              guestEntry: true,
+              guestLoader: (_, {required muted}) async {
+                loads++;
+                return null;
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+          expect(loads, 0);
+          expect(find.text('Watch Classics as a guest'), findsOneWidget);
+
+          final persisted = Completer<void>();
+          when(() => mockAuthService.acceptTerms())
+              .thenAnswer((_) => persisted.future);
+          await tester.tap(find.text('Watch Classics as a guest'));
+          await tester.pump();
+          expect(loads, 0);
+          persisted.complete();
+          await tester.pumpAndSettle();
+          expect(loads, 1);
+          verify(() => mockAuthService.acceptTerms()).called(2);
+        });
+      }
 
       testWidgets(
         'a failed consent write leaves the guest catalog untouched',
@@ -472,6 +559,64 @@ void main() {
         expect(find.text('Sign in with an existing account'), findsOneWidget);
       });
 
+      testWidgets('opens Nostr sign-in once Welcome consent is saved', (
+        tester,
+      ) async {
+        await useTallSurface(tester);
+        final saved = Completer<void>();
+        when(() => mockAuthService.acceptTerms())
+            .thenAnswer((_) => saved.future);
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final action = find.bySemanticsIdentifier(
+          SemanticIds.authContinueWithNostrButton,
+        );
+        expect(find.text('Continue with Nostr'), findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        verify(() => mockAuthService.acceptTerms()).called(1);
+        expect(find.text('Nostr sign-in'), findsNothing);
+
+        saved.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nostr sign-in'), findsOneWidget);
+        expect(find.text('Sign in'), findsNothing);
+      });
+
+      testWidgets('Nostr sign-in recovers after consent storage fails', (
+        tester,
+      ) async {
+        await useTallSurface(tester);
+        when(() => mockAuthService.acceptTerms()).thenThrow(
+          const AccountStorageException(
+            'Terms acceptance readback did not match',
+          ),
+        );
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+        final action = find.bySemanticsIdentifier(
+          SemanticIds.authContinueWithNostrButton,
+        );
+
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authSignInFailed), findsOneWidget);
+        expect(find.text('Nostr sign-in'), findsNothing);
+        expect(action, findsOneWidget);
+
+        when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nostr sign-in'), findsOneWidget);
+        expect(find.text('Sign in'), findsNothing);
+        verify(() => mockAuthService.acceptTerms()).called(2);
+      });
+
       testWidgets('primary actions carry stable test anchors', (tester) async {
         // This one wants a phone viewport rather than the headroom above.
         await tester.binding.setSurfaceSize(const Size(390, 844));
@@ -511,6 +656,7 @@ void main() {
 
         final l10n = lookupAppLocalizations(const Locale('de'));
         expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text('Mit Nostr fortfahren'), findsOneWidget);
         expect(tester.takeException(), isNull);
         final logo = tester.getRect(
           find.descendant(
@@ -521,7 +667,7 @@ void main() {
         expect(
           logo.bottom,
           lessThanOrEqualTo(
-            tester.getTopLeft(find.text(l10n.authMinAgeNotice)).dy,
+            tester.getTopLeft(find.text(l10n.authAgeRequirementNotice)).dy,
           ),
         );
       });
@@ -598,29 +744,35 @@ void main() {
       });
 
       testWidgets(
-        'renders Greenlight label, under-16 link, and terms above the auth buttons',
+        'renders the 16+ notice, family link, and terms above the auth buttons',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
-          final greenlightLabel = find.text(l10n.authMinAgeNotice);
+          final ageNotice = find.text(l10n.authAgeRequirementNotice);
           final under16Link = find.byWidgetPredicate((widget) {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
               return text.contains("Not 16 yet? That's OK. ") &&
-                  text.contains('Here are your choices.');
+                  text.contains(
+                    lookupAppLocalizations(
+                      const Locale('en'),
+                    ).authUnder16FamilyCta,
+                  );
             }
             return false;
           });
           final termsNotice = find.byWidgetPredicate((widget) {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
-              return text.contains('By selecting an option below') &&
-                  text.contains(
-                    'at least 16 years old (or have completed '
-                    'Divine age authorization) and agree',
+              // Pinned literally: this is the legal affirmation, so a copy
+              // change must fail here and get reviewed.
+              return text.contains(
+                    'By selecting an option below, you confirm you are at '
+                    'least 16 years old and agree to the ',
                   ) &&
+                  !text.contains('age authorization') &&
                   text.contains('Terms of Service');
             }
             return false;
@@ -634,24 +786,65 @@ void main() {
             'Sign in with an existing account',
           );
 
-          expect(greenlightLabel, findsOneWidget);
+          expect(ageNotice, findsOneWidget);
           expect(under16Link, findsOneWidget);
           expect(termsNotice, findsOneWidget);
           expect(createButton, findsOneWidget);
           expect(loginButton, findsOneWidget);
 
-          final greenlightTop = tester.getTopLeft(greenlightLabel).dy;
+          final ageNoticeTop = tester.getTopLeft(ageNotice).dy;
           final under16Top = tester.getTopLeft(under16Link).dy;
           final termsTop = tester.getTopLeft(termsNotice).dy;
           final createTop = tester.getTopLeft(createButton).dy;
           final loginTop = tester.getTopLeft(loginButton).dy;
 
-          expect(under16Top, greaterThan(greenlightTop));
+          expect(under16Top, greaterThan(ageNoticeTop));
           expect(termsTop, greaterThan(under16Top));
           expect(createTop, greaterThan(termsTop));
           expect(loginTop, greaterThan(createTop));
         },
       );
+
+      for (final label in [
+        'Create a new Divine account',
+        'Sign in with an existing account',
+      ]) {
+        testWidgets(
+          '$label shows an error and allows retry after storage failure',
+          (tester) async {
+            when(() => mockAuthService.acceptTerms()).thenThrow(
+              const AccountStorageException(
+                'Terms acceptance readback did not match',
+              ),
+            );
+            await tester.pumpWidget(createTestWidget());
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            expect(find.text(l10n.authSignInFailed), findsOneWidget);
+            expect(find.text('Create a new Divine account'), findsOneWidget);
+            expect(
+              find.text('Sign in with an existing account'),
+              findsOneWidget,
+            );
+            expect(find.text('Create Account'), findsNothing);
+            expect(find.text('Sign in'), findsNothing);
+
+            when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
+            await tester.tap(find.text(label));
+            await tester.pumpAndSettle();
+            expect(
+              find.text(
+                label.startsWith('Create') ? 'Create Account' : 'Sign in',
+              ),
+              findsOneWidget,
+            );
+            verify(() => mockAuthService.acceptTerms()).called(2);
+          },
+        );
+      }
 
       testWidgets(
         'tapping create account opens account creation',
@@ -681,47 +874,7 @@ void main() {
       });
 
       testWidgets(
-        'tapping "Divine age authorization" navigates to the public family guide',
-        (tester) async {
-          await tester.pumpWidget(createTestWidget());
-          await tester.pumpAndSettle();
-
-          final termsRichText = find.byWidgetPredicate((widget) {
-            if (widget is RichText) {
-              final text = widget.text.toPlainText();
-              return text.contains('Divine age authorization') &&
-                  text.contains('Terms of Service');
-            }
-            return false;
-          });
-          expect(termsRichText, findsOneWidget);
-
-          final richText = tester.widget<RichText>(termsRichText);
-          final fullText = richText.text.toPlainText();
-          final linkStart = fullText.indexOf('Divine age authorization');
-          expect(linkStart, isNonNegative);
-          final renderParagraph = tester.renderObject<RenderParagraph>(
-            termsRichText,
-          );
-          final linkBoxes = renderParagraph.getBoxesForSelection(
-            TextSelection(
-              baseOffset: linkStart,
-              extentOffset: linkStart + 'Divine age authorization'.length,
-            ),
-          );
-          expect(linkBoxes, isNotEmpty);
-          final linkCenter = renderParagraph.localToGlobal(
-            linkBoxes.first.toRect().center,
-          );
-          await tester.tapAt(linkCenter);
-          await tester.pumpAndSettle();
-
-          expect(find.text('Family Guide Page'), findsOneWidget);
-        },
-      );
-
-      testWidgets(
-        'tapping "Here are your choices." navigates to the public family guide',
+        'tapping the family link navigates to the public family guide',
         (tester) async {
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
@@ -730,7 +883,11 @@ void main() {
             if (widget is RichText) {
               final text = widget.text.toPlainText();
               return text.contains("Not 16 yet? That's OK. ") &&
-                  text.contains('Here are your choices.');
+                  text.contains(
+                    lookupAppLocalizations(
+                      const Locale('en'),
+                    ).authUnder16FamilyCta,
+                  );
             }
             return false;
           });
@@ -904,6 +1061,10 @@ void main() {
         expect(find.text('Use another account'), findsOneWidget);
         expect(find.text('Create new account'), findsOneWidget);
         expect(find.text('Sign back in'), findsNothing);
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.authContinueWithNostrButton),
+          findsNothing,
+        );
       });
 
       testWidgets('returning-user action labels fit on a phone viewport', (
@@ -997,10 +1158,10 @@ void main() {
         final termsNotice = find.byWidgetPredicate((widget) {
           if (widget is RichText) {
             final text = widget.text.toPlainText();
-            return text.contains('By selecting an option below') &&
-                text.contains(
-                  'at least 16 years old (or have completed '
-                  'Divine age authorization) and agree',
+            return text.contains(
+                  lookupAppLocalizations(
+                    const Locale('en'),
+                  ).authTermsAgeConfirmation,
                 ) &&
                 text.contains('Terms of Service');
           }

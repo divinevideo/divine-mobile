@@ -188,9 +188,11 @@ void main() {
         hasMore: true,
         recommendationPageCount: 2,
         followingPageCount: 3,
+        seenVideosHidden: true,
+        removedKeys: const {'removed-1'},
       );
 
-      expect(result.props, hasLength(9));
+      expect(result.props, hasLength(11));
       expect(result.props[0], equals([video]));
       expect(result.props[1], equals(sources));
       expect(result.props[2], equals(listOnly));
@@ -200,6 +202,8 @@ void main() {
       expect(result.props[6], isTrue);
       expect(result.props[7], 2);
       expect(result.props[8], 3);
+      expect(result.props[9], isTrue);
+      expect(result.props[10], equals(const {'removed-1'}));
     });
   });
 }

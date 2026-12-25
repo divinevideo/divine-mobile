@@ -97,7 +97,6 @@ class _ActionButton extends StatelessWidget {
           : context.l10n.videoActionRepost,
       iconColor: isReposted ? VineTheme.vineGreen : VineTheme.whiteText,
       count: totalReposts,
-      labelWhenZero: context.l10n.videoActionRepostLabel,
       onPressed: () {
         onInteracted?.call();
         final video = this.video;

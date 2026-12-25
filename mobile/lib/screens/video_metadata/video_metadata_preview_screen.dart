@@ -11,11 +11,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/screens/feed/feed_mode_switch.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/manual_video_player.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
@@ -156,7 +158,9 @@ class _VideoMetadataPreviewScreenState
         await controller.dispose();
         return;
       }
-      await controller.play();
+      await controller.playAutomatically(
+        isForeground: ref.read(playbackEligibleProvider),
+      );
       if (!mounted) {
         await controller.dispose();
         return;
@@ -362,6 +366,7 @@ class _VideoPreviewContent extends StatelessWidget {
             BlurredVideoBackdrop(
               filePath: thumbnailPath,
               videoAspectRatio: aspectRatio,
+              videoAlignment: feedLetterboxAlignment,
             ),
           if (stopMotionFrames != null)
             _FittedStopMotion(
@@ -456,9 +461,13 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
     final videoAspectRatio = _videoAspectRatio > 0
         ? _videoAspectRatio
         : widget.aspectRatio;
-    return ClipRect(
+    final surface = ClipRect(
       child: FittedBox(
         fit: widget.fit,
+        // Where the feed puts a letterboxed video; a covering one is centered.
+        alignment: widget.fit == BoxFit.contain
+            ? feedLetterboxAlignment
+            : Alignment.center,
         child: SizedBox(
           width: videoAspectRatio * 100,
           height: 100,
@@ -471,6 +480,9 @@ class _FittedVideoSurfaceState extends State<_FittedVideoSurface> {
         ),
       ),
     );
+    final controller = widget.controller;
+    if (controller == null) return surface;
+    return ManualPlaybackGate(controller: controller, child: surface);
   }
 }
 
@@ -505,7 +517,8 @@ class _FittedStopMotion extends StatelessWidget {
               .round(),
     );
     if (coversViewport) return player;
-    return Center(
+    return Align(
+      alignment: feedLetterboxAlignment,
       child: AspectRatio(aspectRatio: aspectRatio, child: player),
     );
   }

@@ -18,8 +18,13 @@ class MentionOverlay extends ConsumerWidget {
     required this.suggestions,
     required this.onSelect,
     this.canSelect,
+    this.backgroundColor,
     super.key,
   });
+
+  /// The panel's fill, for a host whose own surface it should match.
+  /// Defaults to the card color.
+  final Color? backgroundColor;
 
   /// List of mention suggestions to display.
   final List<MentionSuggestion> suggestions;
@@ -46,7 +51,7 @@ class MentionOverlay extends ConsumerWidget {
         constraints: const BoxConstraints(maxHeight: 240),
         margin: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: context.vineColors.card,
+          color: backgroundColor ?? context.vineColors.card,
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(

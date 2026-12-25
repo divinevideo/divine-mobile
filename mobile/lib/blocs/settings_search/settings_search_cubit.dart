@@ -1,7 +1,7 @@
 import 'package:bloc/bloc.dart';
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
-import 'package:unorm_dart/unorm_dart.dart' as unicode;
+import 'package:openvine/utils/search_text_normalization.dart';
 
 /// Localized, available settings supplied by the presentation layer.
 class SettingsSearchEntry extends Equatable {
@@ -36,7 +36,7 @@ class SettingsSearchState extends Equatable {
   final List<SettingsSearchEntry> results;
 
   /// Whether [query] has any searchable text.
-  bool get isSearching => _normalize(query).isNotEmpty;
+  bool get isSearching => normalizeSearchText(query).isNotEmpty;
 
   /// Whether empty [results] mean nothing matched, rather than that the
   /// catalog has not arrived yet.
@@ -63,7 +63,7 @@ class SettingsSearchCubit extends Cubit<SettingsSearchState> {
   void search(String query) => _match(query, state.entries);
 
   void _match(String query, List<SettingsSearchEntry> entries) {
-    final normalized = _normalize(query);
+    final normalized = normalizeSearchText(query);
     if (normalized.isEmpty) {
       emit(SettingsSearchState(query: query, entries: entries));
       return;
@@ -71,8 +71,8 @@ class SettingsSearchCubit extends Cubit<SettingsSearchState> {
     final words = normalized.split(' ');
     final matches = <({SettingsSearchEntry entry, int rank, int order})>[];
     for (final (order, entry) in entries.indexed) {
-      final title = _normalize(entry.title);
-      final searchable = '$title ${_normalize(entry.keywords)}';
+      final title = normalizeSearchText(entry.title);
+      final searchable = '$title ${normalizeSearchText(entry.keywords)}';
       if (!words.every(searchable.contains)) continue;
       final rank = title == normalized
           ? 0
@@ -96,19 +96,3 @@ class SettingsSearchCubit extends Cubit<SettingsSearchState> {
     );
   }
 }
-
-// Letters with no decomposition, folded so they match like accented ones.
-const _undecomposable = {'đ': 'd', 'ł': 'l', 'ø': 'o', 'ß': 'ss', 'ı': 'i'};
-
-// Decomposes, then drops U+0300-U+036F: Latin and Cyrillic letters lose their
-// accents and breves, while Indic, Arabic, Hebrew and kana marks are kept.
-String _normalize(String value) => unicode
-    .nfd(
-      _undecomposable.entries.fold(
-        value.toLowerCase(),
-        (text, letter) => text.replaceAll(letter.key, letter.value),
-      ),
-    )
-    .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();

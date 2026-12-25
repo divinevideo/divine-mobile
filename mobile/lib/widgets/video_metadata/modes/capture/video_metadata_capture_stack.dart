@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_app_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_flashing_notice.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_layout.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_render_failure_banner.dart';
@@ -25,6 +26,10 @@ class VideoMetadataCaptureStack extends StatelessWidget {
         details: const [
           // Why the render failed, when the card is too small to say
           VideoMetadataRenderFailureBanner(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
+          ),
+          // The flashing lights warning the flash check added
+          VideoMetadataFlashingNotice(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
           ),
           VideoMetadataFormFields(enableIdeas: true),

@@ -29,6 +29,9 @@ enum WelcomeStatus {
   /// Transient: navigate to login options, then auto-resets to [loaded].
   navigatingToLoginOptions,
 
+  /// Transient: show the Nostr sign-in methods, then auto-resets to [loaded].
+  navigatingToNostrLogin,
+
   /// Transient: navigate to create account, then auto-resets to [loaded].
   navigatingToCreateAccount,
 

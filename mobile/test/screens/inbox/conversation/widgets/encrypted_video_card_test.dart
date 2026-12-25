@@ -100,20 +100,6 @@ void main() {
       expect(size.height, 350);
     });
 
-    testWidgets('labels a clip shared from a library', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          EncryptedVideoCard(
-            fileMetadata: _videoMetadata(),
-            isSent: false,
-            isClip: true,
-          ),
-        ),
-      );
-
-      expect(find.text(strings.dmClipBadge), findsOneWidget);
-    });
-
     testWidgets(
       'draws a play icon over a blurhash preview, so it still reads as a '
       'video to tap',
@@ -230,16 +216,6 @@ void main() {
         expect(find.byType(Placeholder), findsNothing);
       },
     );
-
-    testWidgets('does not label a plain video as a clip', (tester) async {
-      await tester.pumpWidget(
-        _host(
-          EncryptedVideoCard(fileMetadata: _videoMetadata(), isSent: false),
-        ),
-      );
-
-      expect(find.text(strings.dmClipBadge), findsNothing);
-    });
 
     group('held back', () {
       const framePath = '/kept/dm_videos/owner/clip.preview.jpg';

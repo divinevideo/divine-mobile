@@ -26,8 +26,10 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_overlay_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline.dart';
@@ -614,8 +616,10 @@ void main() {
         required Duration position,
         required bool isShortLoop,
         bool isEditingClipMotion = false,
+        bool isEditingCaptions = false,
         bool isPlaying = false,
       }) async {
+        final isCovered = isEditingClipMotion || isEditingCaptions;
         final states = StreamController<VideoEditorMainState>.broadcast();
         addTearDown(states.close);
         whenListen(
@@ -630,7 +634,7 @@ void main() {
         final playTime = VideoEditorScope.of(
           tester.element(find.byType(VideoEditorTimelineScaffold)),
         ).playTimeNotifier;
-        if (isEditingClipMotion) {
+        if (isCovered) {
           playTime.value = position;
         }
 
@@ -639,13 +643,18 @@ void main() {
             currentPosition: position,
             isShortLoop: isShortLoop,
             isEditingClipMotion: isEditingClipMotion,
+            openSubEditor: isEditingCaptions ? .captions : null,
             isPlaying: isPlaying,
           ),
         );
         await tester.pump();
         final onArrival = scrollOffset(tester);
-        await tester.pump(const Duration(milliseconds: 300));
-        if (isEditingClipMotion) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (isCovered) {
+          expect(playTime.value, position);
+        }
+        await tester.pump(const Duration(milliseconds: 200));
+        if (isCovered) {
           expect(playTime.value, position);
         }
         return (onArrival, scrollOffset(tester));
@@ -704,6 +713,21 @@ void main() {
           position: const Duration(seconds: 2),
           isShortLoop: false,
           isEditingClipMotion: true,
+        );
+
+        expect(settled, greaterThan(0));
+        expect(onArrival, settled);
+      });
+
+      testWidgets('jumps while the captions editor covers it', (tester) async {
+        // Gliding there ran the play time back through every caption between
+        // the old position and the new one.
+        final (onArrival, settled) = await followTo(
+          tester,
+          clip: _createTestClip(id: 'a', seconds: 6),
+          position: const Duration(seconds: 2),
+          isShortLoop: false,
+          isEditingCaptions: true,
         );
 
         expect(settled, greaterThan(0));
@@ -1155,6 +1179,7 @@ void main() {
       setUp(() {
         editor = _MockProImageEditorState();
         stateManager = _MockStateManager();
+        when(() => stateManager.activeFilters).thenReturn(const []);
         when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
 
         when(() => editor.stateManager).thenReturn(stateManager);
@@ -1508,6 +1533,78 @@ void main() {
         ).called(1);
       });
     });
+
+    testWidgets(
+      'shows a shape mask set in the mask editor on the selected effect',
+      (tester) async {
+        final editor = _MockProImageEditorState();
+        final stateManager = _MockStateManager();
+        when(() => editor.stateManager).thenReturn(stateManager);
+        const plain = EditorVideoEffect(id: 'fx', effect: VideoEffect.vhs());
+        var meta = <String, dynamic>{
+          VideoEditorConstants.effectsStateHistoryKey: [plain.toMap()],
+        };
+        when(() => stateManager.activeMeta).thenAnswer((_) => meta);
+        when(() => mockOverlayBloc.state).thenReturn(
+          const TimelineOverlayState(
+            items: [
+              TimelineOverlayItem(
+                id: 'fx',
+                type: TimelineOverlayType.effect,
+                startTime: Duration.zero,
+                endTime: Duration(seconds: 2),
+              ),
+            ],
+            selectedItemId: 'fx',
+          ),
+        );
+        final mainStates = StreamController<VideoEditorMainState>.broadcast();
+        addTearDown(mainStates.close);
+        whenListen(
+          mockMainBloc,
+          mainStates.stream,
+          initialState: const VideoEditorMainState(),
+        );
+
+        await tester.pumpWidget(
+          buildWidget(
+            editor: editor,
+            clipState: ClipEditorState(clips: [_createTestClip(id: 'a')]),
+          ),
+        );
+        await tester.pump();
+        bool hasShapeMask() => tester
+            .widget<VideoEditorTimelineControls>(
+              find.byType(VideoEditorTimelineControls),
+            )
+            .hasShapeMask;
+        expect(hasShapeMask(), isFalse);
+
+        // The mask editor opens, a mask without keyframes is confirmed, and
+        // the editor closes. The effect's timeline item does not change.
+        const editing = VideoEditorMainState(isEditingMask: true);
+        when(() => mockMainBloc.state).thenReturn(editing);
+        mainStates.add(editing);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        meta = {
+          VideoEditorConstants.effectsStateHistoryKey: [
+            plain
+                .withShapeMask(
+                  const LayerShapeMask(shape: LayerShapeMaskShape.ellipse),
+                )
+                .toMap(),
+          ],
+        };
+        const closed = VideoEditorMainState();
+        when(() => mockMainBloc.state).thenReturn(closed);
+        mainStates.add(closed);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(hasShapeMask(), isTrue);
+      },
+    );
   });
 }
 

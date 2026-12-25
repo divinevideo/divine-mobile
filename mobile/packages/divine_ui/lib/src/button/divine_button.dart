@@ -80,6 +80,12 @@ enum DivineButtonSize {
   /// height matches whether the button is present or not).
   tiny,
 
+  /// Compact button: the [small] button with no outer tap-padding, so its
+  /// visual height and its tap target are both 40px. For mouse and trackpad
+  /// screens (desktop, web); it is below the 48px touch target, so use
+  /// [small] or [base] on touch screens.
+  compact,
+
   /// Small button: 4px outer padding, 16px horizontal / 8px vertical
   /// inner padding (8px symmetric when stretched or icon-only),
   /// 16px border radius, 16px `titleMediumFont` text,
@@ -270,7 +276,7 @@ class _DivineButtonContent extends StatelessWidget {
       ? 16
       : switch (size) {
           DivineButtonSize.tiny => 20,
-          DivineButtonSize.small => 24,
+          DivineButtonSize.compact || DivineButtonSize.small => 24,
           DivineButtonSize.base => 24,
         };
 
@@ -311,13 +317,14 @@ class _DivineButtonContent extends StatelessWidget {
     if (type == DivineButtonType.quiet) {
       return switch (size) {
         DivineButtonSize.tiny => _noLabel ? 8 : 6,
+        DivineButtonSize.compact ||
         DivineButtonSize.small => _noLabel ? 12 : 10,
         DivineButtonSize.base => _noLabel ? 16 : 14,
       };
     }
     return switch (size) {
           DivineButtonSize.tiny => 6,
-          DivineButtonSize.small => 8,
+          DivineButtonSize.compact || DivineButtonSize.small => 8,
           DivineButtonSize.base => 12,
         } -
         _borderInset;
@@ -329,7 +336,7 @@ class _DivineButtonContent extends StatelessWidget {
   double get _looseHorizontalPadding =>
       switch (size) {
         DivineButtonSize.tiny => 12,
-        DivineButtonSize.small => 16,
+        DivineButtonSize.compact || DivineButtonSize.small => 16,
         DivineButtonSize.base => 24,
       } -
       _borderInset;
@@ -344,7 +351,7 @@ class _DivineButtonContent extends StatelessWidget {
     // a tiny button sitting next to a 32px avatar shares its corner
     // curvature exactly.
     DivineButtonSize.tiny => 12.8,
-    DivineButtonSize.small => 16,
+    DivineButtonSize.compact || DivineButtonSize.small => 16,
     DivineButtonSize.base => 20,
   };
 

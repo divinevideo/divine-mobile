@@ -1,6 +1,8 @@
 // ABOUTME: Widget tests for OthersFollowersScreen startup behavior
 // ABOUTME: Ensures the followers list renders correctly with CacheSync integration
 
+import 'dart:async';
+
 import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -129,6 +131,64 @@ void main() {
 
       expect(find.byType(UserProfileTile), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets('shows one progress bar while a search runs during a refresh', (
+      tester,
+    ) async {
+      // A cached list whose background refresh is still running.
+      final followers = StreamController<CacheResult<FollowersSnapshot>>();
+      // Not awaited: a stream nobody listened to never finishes closing.
+      addTearDown(() => unawaited(followers.close()));
+      when(
+        () => mockFollowRepository.watchOthersFollowersCached(
+          targetPubkey,
+          forceRefresh: any(named: 'forceRefresh'),
+        ),
+      ).thenAnswer((_) => followers.stream);
+      when(
+        () => mockFollowRepository.searchFollowList(
+          pubkey: any(named: 'pubkey'),
+          query: any(named: 'query'),
+          kind: FollowListKind.followers,
+        ),
+      ).thenAnswer((_) => Completer<List<String>?>().future);
+
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: const OthersFollowersScreen(
+            pubkey: targetPubkey,
+            displayName: 'Alice',
+          ),
+          mockProfileRepository: createMockProfileRepository(),
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: currentUserPubkey,
+          ),
+          mockNostrService: mockNostrClient,
+          mockFollowRepository: mockFollowRepository,
+          additionalOverrides: [
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+          ],
+        ),
+      );
+      followers.add(
+        const CacheResult.cached(
+          FollowersSnapshot(pubkeys: [followerPubkey], count: 1),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(UserProfileTile), findsOneWidget);
+      expect(find.byType(DivineLinearProgressIndicator), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'zz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+
+      expect(find.byType(DivineLinearProgressIndicator), findsOneWidget);
     });
 
     testWidgets("hides the viewer's own row once the session learns who the "

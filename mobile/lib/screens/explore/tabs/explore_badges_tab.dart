@@ -383,6 +383,7 @@ class _BadgeClips extends StatelessWidget {
           child: Stack(
             children: [
               DivineListMedia.videos(
+                placeholderSeed: video.id,
                 thumbnailUrls: [
                   for (final clip in videos)
                     if (isUsableNetworkImageUrl(clip.thumbnail))

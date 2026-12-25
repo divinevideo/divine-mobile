@@ -20,6 +20,7 @@ class NativeProofData {
     this.creatorBindingPayloadJson,
     this.verifiedIdentityBundleJson,
     this.unattestedSources = false,
+    this.missingC2paReason,
   });
 
   /// Create from JSON
@@ -39,12 +40,14 @@ class NativeProofData {
     creatorBindingPayloadJson: json['creatorBindingPayloadJson'] as String?,
     verifiedIdentityBundleJson: json['verifiedIdentityBundleJson'] as String?,
     unattestedSources: json['unattestedSources'] as bool? ?? false,
+    missingC2paReason: json['missingC2paReason'] as String?,
   );
 
   /// Create from raw proof metadata map (from NativeProofModeService)
   factory NativeProofData.fromMetadata(
     Map<String, String> metadata, {
     bool unattestedSources = false,
+    String? missingC2paReason,
   }) => NativeProofData(
     videoHash: metadata[metadataHashKey]!,
     sensorDataCsv: metadata[metadataSensorDataCsvKey],
@@ -53,6 +56,7 @@ class NativeProofData {
     c2paManifestId: metadata[metadataC2paManifestIdKey],
     deviceAttestation: metadata[metadataDeviceAttestationKey],
     unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
   );
 
   static const metadataHashKey = 'hash';
@@ -68,13 +72,15 @@ class NativeProofData {
   /// CSV sensor data (location, network, device info, etc.)
   final String? sensorDataCsv;
 
-  /// OpenPGP signature of the video file
+  /// OpenPGP signature of the video file. Never published.
   final String? pgpSignature;
 
-  /// PGP public key used for signing
+  /// PGP public key used for signing. Never published.
   final String? publicKey;
 
-  /// Device attestation token (Google SafetyNet on Android)
+  /// Device attestation: the App Attest payload on iOS, a key attestation
+  /// certificate chain on Android. Clips recorded by earlier Android versions
+  /// hold a text no verifier can read, so treat the value as opaque.
   final String? deviceAttestation;
 
   /// Timestamp of proof generation
@@ -103,6 +109,21 @@ class NativeProofData {
   /// retry.
   final bool unattestedSources;
 
+  /// The [missingC2paReason] of a video whose render recorded no outcome, for
+  /// example because it left no proof at all.
+  ///
+  /// Nothing says then whether the footage has a camera proof, so
+  /// [unattestedSources] stays false and signing can still be retried, but the
+  /// video gets no verified [verificationLevel].
+  static const missingC2paReasonNotRecorded = 'notRecorded';
+
+  /// Why the video has no [c2paManifestId], from a fixed set of words such as
+  /// `network.timeout`, or null when it has one or the reason is not known.
+  ///
+  /// Published with the video, so it never holds an error message, a path or
+  /// anything else about the device.
+  final String? missingC2paReason;
+
   /// Convert to JSON for storage
   Map<String, dynamic> toJson() => {
     'videoHash': videoHash,
@@ -121,6 +142,7 @@ class NativeProofData {
     if (verifiedIdentityBundleJson != null)
       'verifiedIdentityBundleJson': verifiedIdentityBundleJson,
     if (unattestedSources) 'unattestedSources': true,
+    if (missingC2paReason != null) 'missingC2paReason': missingC2paReason,
   };
 
   /// Copy carrying exactly [attestation] as its device attestation.
@@ -141,24 +163,28 @@ class NativeProofData {
     creatorBindingPayloadJson: creatorBindingPayloadJson,
     verifiedIdentityBundleJson: verifiedIdentityBundleJson,
     unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
   );
 
-  /// Copy reporting [unattested] as [unattestedSources].
-  NativeProofData withUnattestedSources({required bool unattested}) =>
-      NativeProofData(
-        videoHash: videoHash,
-        sensorDataCsv: sensorDataCsv,
-        pgpSignature: pgpSignature,
-        publicKey: publicKey,
-        deviceAttestation: deviceAttestation,
-        timestamp: timestamp,
-        c2paManifestId: c2paManifestId,
-        creatorBindingAssertionLabel: creatorBindingAssertionLabel,
-        cawgIdentityAssertionLabel: cawgIdentityAssertionLabel,
-        creatorBindingPayloadJson: creatorBindingPayloadJson,
-        verifiedIdentityBundleJson: verifiedIdentityBundleJson,
-        unattestedSources: unattested,
-      );
+  /// Copy reporting [unattestedSources] and [missingC2paReason] as given.
+  NativeProofData withMissingC2paReason(
+    String? missingC2paReason, {
+    required bool unattestedSources,
+  }) => NativeProofData(
+    videoHash: videoHash,
+    sensorDataCsv: sensorDataCsv,
+    pgpSignature: pgpSignature,
+    publicKey: publicKey,
+    deviceAttestation: deviceAttestation,
+    timestamp: timestamp,
+    c2paManifestId: c2paManifestId,
+    creatorBindingAssertionLabel: creatorBindingAssertionLabel,
+    cawgIdentityAssertionLabel: cawgIdentityAssertionLabel,
+    creatorBindingPayloadJson: creatorBindingPayloadJson,
+    verifiedIdentityBundleJson: verifiedIdentityBundleJson,
+    unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
+  );
 
   /// Check if creator identity metadata was attached to the proof payload
   bool get hasCreatorIdentityMetadata =>
@@ -176,25 +202,26 @@ class NativeProofData {
       deviceAttestation != null || c2paManifestId != null;
 
   /// Get verification level for Nostr tags
+  ///
+  /// An edit of footage without a camera proof ([unattestedSources]) is never
+  /// called verified: the signature and the device attestation only show that
+  /// this app rendered it, not that anyone recorded what it shows. Neither is
+  /// one whose footage nobody checked ([missingC2paReasonNotRecorded]).
   String get verificationLevel {
-    if (hasMobileAttestation && pgpSignature != null) {
+    final footageIsProven =
+        c2paManifestId != null ||
+        (!unattestedSources &&
+            missingC2paReason != missingC2paReasonNotRecorded);
+    if (footageIsProven && hasMobileAttestation && pgpSignature != null) {
       return 'verified_mobile';
     }
-    if (pgpSignature != null) {
+    if (footageIsProven && pgpSignature != null) {
       return 'verified_web';
     }
-    if (sensorDataCsv != null) {
+    if (sensorDataCsv != null || pgpSignature != null) {
       return 'basic_proof';
     }
     return 'unverified';
-  }
-
-  /// Get PGP fingerprint from public key (simplified)
-  String? get pgpFingerprint {
-    if (publicKey == null) return null;
-    // TODO(any): Extract actual fingerprint from PGP public key.
-    // For now, return first 40 chars of key as placeholder
-    return publicKey!.length > 40 ? publicKey!.substring(0, 40) : publicKey;
   }
 
   @override

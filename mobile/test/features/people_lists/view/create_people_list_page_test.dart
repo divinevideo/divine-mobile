@@ -231,6 +231,31 @@ void main() {
       expect(CreatePeopleListPage.path, equals('/people-lists/new'));
     });
 
+    testWidgets('says what a list does when creating one, not when editing', (
+      tester,
+    ) async {
+      final explainer = find.text(
+        lookupAppLocalizations(const Locale('en')).peopleListsExplainer,
+      );
+      await tester.pumpWidget(buildSubject());
+      expect(explainer, findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        buildSubject(
+          editingList: UserList(
+            id: 'crew',
+            name: 'Original',
+            pubkeys: const [targetPubkey],
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          ),
+        ),
+      );
+      expect(find.byType(CreatePeopleListPage), findsOneWidget);
+      expect(explainer, findsNothing);
+    });
+
     testWidgets('renders name field and create button', (tester) async {
       await tester.pumpWidget(buildSubject());
 

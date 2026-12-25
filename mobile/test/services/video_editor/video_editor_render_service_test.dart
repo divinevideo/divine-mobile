@@ -1,6 +1,5 @@
-// ABOUTME: Tests VideoEditorRenderService.buildImageLayers and
-// ABOUTME: buildColorFilters — the overlay-layer scaling and editor→output
-// ABOUTME: timeline mapping applied to layers, tune adjustments and filters at
+// ABOUTME: Tests VideoEditorRenderService.buildImageLayers — the overlay-layer
+// ABOUTME: scaling and editor→output timeline mapping applied to layers at
 // ABOUTME: export.
 
 import 'dart:async';
@@ -12,7 +11,10 @@ import 'dart:ui' show BlendMode, Color, Offset, Size;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart' show FileInfo;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_cache/media_cache.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
@@ -29,6 +31,7 @@ import 'package:openvine/services/video_editor/render_cancellation_registry.dart
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/utils/animated_sticker.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -54,6 +57,8 @@ import 'package:pro_video_editor/pro_video_editor.dart'
         VideoQualityConfig,
         VideoRenderData,
         VideoSegment;
+
+import '../../helpers/animated_sticker_fixture.dart';
 
 void main() {
   DivineVideoClip clip(
@@ -812,6 +817,125 @@ void main() {
       expect(built.audioVisualizer!.bandCount, data.bandCount);
     });
 
+    group('a text whose effect plays', () {
+      pie.ExportedLayer glitching({List<Uint8List>? effectFrames}) =>
+          pie.ExportedLayer(
+            layer: pie.TextLayer(
+              text: 'Glitch',
+              startTime: const Duration(seconds: 1),
+              endTime: const Duration(seconds: 3),
+              effect: const pie.TextLayerEffect(
+                type: pie.TextLayerEffectType.glitch,
+              ),
+            ),
+            bytes: Uint8List.fromList(const [3]),
+            logicalSize: const Size(10, 20),
+            effectFrames:
+                effectFrames ??
+                [
+                  for (var i = 0; i < 24; i++) Uint8List.fromList([i]),
+                ],
+          );
+
+      test('loops the frames of the effect from one layer', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching()],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final sequence = layers.single;
+        expect(sequence.frames.map((f) => f.image.byteArray!.single), [
+          for (var i = 0; i < 24; i++) i,
+        ]);
+        // 12 frames a second, as in the editor.
+        expect(
+          sequence.frames.map((f) => f.duration).toSet(),
+          {const Duration(microseconds: 83333)},
+        );
+        expect(sequence.loop, isTrue);
+        expect(sequence.startTime, const Duration(seconds: 1));
+        expect(sequence.endTime, const Duration(seconds: 3));
+      });
+
+      // The loop is built from the still's layer, so it must sit, move and
+      // blend exactly as the still would.
+      test('keeps the place, the motion and the blend of the text', () {
+        pie.ExportedLayer moving(List<Uint8List> effectFrames) =>
+            pie.ExportedLayer(
+              layer: pie.TextLayer(
+                text: 'Glitch',
+                offset: const Offset(20, -30),
+                startTime: const Duration(seconds: 1),
+                endTime: const Duration(seconds: 3),
+                blendMode: BlendMode.screen,
+                animations: const [
+                  pie.LayerAnimation(
+                    type: pie.LayerAnimationType.fade,
+                    phase: pie.AnimationPhase.animateIn,
+                    duration: Duration(milliseconds: 300),
+                  ),
+                ],
+                keyframes: const [
+                  pie.LayerKeyframe(time: Duration.zero, offset: Offset.zero),
+                  pie.LayerKeyframe(
+                    time: Duration(seconds: 1),
+                    offset: Offset(10, 0),
+                    scale: 2,
+                  ),
+                ],
+                effect: const pie.TextLayerEffect(
+                  type: pie.TextLayerEffectType.glitch,
+                ),
+              ),
+              bytes: Uint8List.fromList(const [3]),
+              logicalSize: const Size(10, 20),
+              effectFrames: effectFrames,
+            );
+        ImageLayer exported(pie.ExportedLayer item) =>
+            VideoEditorRenderService.buildImageLayers(
+              capturedLayers: [item],
+              bodySize: const Size(100, 200),
+              videoSize: const Size(300, 600),
+              targetAspectRatio: vertical,
+              timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+            )!.single;
+
+        final still = exported(moving(const []));
+        final sequence = exported(
+          moving([
+            for (var i = 0; i < 24; i++) Uint8List.fromList([i]),
+          ]),
+        );
+
+        expect(sequence.frames, hasLength(24));
+        expect(still.animations, isNotEmpty);
+        expect(still.keyframes, isNotEmpty);
+        expect(sequence.offset, still.offset);
+        expect(sequence.size, still.size);
+        expect(sequence.animations, still.animations);
+        expect(sequence.keyframes, still.keyframes);
+        expect(sequence.keyframeClock, still.keyframeClock);
+        expect(sequence.blendMode, LayerBlendMode.screen);
+      });
+
+      test('exports the captured image when the effect does not play', () {
+        final layers = VideoEditorRenderService.buildImageLayers(
+          capturedLayers: [glitching(effectFrames: const [])],
+          bodySize: const Size(100, 200),
+          videoSize: const Size(300, 600),
+          targetAspectRatio: vertical,
+          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
+        )!;
+
+        final layer = layers.single;
+        expect(layer.frames, isEmpty);
+        expect(layer.image.byteArray, [3]);
+      });
+    });
+
     group('word-highlighted captions', () {
       pie.ExportedLayer karaoke() => pie.ExportedLayer(
         layer: pie.TextLayer(
@@ -1099,97 +1223,6 @@ void main() {
     });
   });
 
-  group('buildColorFilters', () {
-    pie.TuneAdjustmentMatrix tune({Duration? startTime, Duration? endTime}) =>
-        pie.TuneAdjustmentMatrix(
-          id: 'brightness',
-          value: 0.5,
-          matrix: const [1, 0, 0],
-          startTime: startTime,
-          endTime: endTime,
-        );
-
-    test('returns an empty list when there are no adjustments or filters', () {
-      expect(
-        VideoEditorRenderService.buildColorFilters(
-          tuneAdjustments: const [],
-          filterStates: const [],
-          timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
-        ),
-        isEmpty,
-      );
-    });
-
-    test('passes tune times through unchanged when there is no overlap '
-        'transition', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [
-          tune(startTime: Duration.zero, endTime: const Duration(seconds: 4)),
-        ],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(noTransitionClips),
-      );
-
-      expect(filters.single.matrix, const [1, 0, 0]);
-      expect(filters.single.startTime, Duration.zero);
-      expect(filters.single.endTime, const Duration(seconds: 4));
-    });
-
-    test('maps a full-length tune window onto the shorter output axis when an '
-        'overlap transition compresses the timeline', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [
-          tune(startTime: Duration.zero, endTime: const Duration(seconds: 4)),
-        ],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters.single.startTime, Duration.zero);
-      expect(filters.single.endTime, const Duration(milliseconds: 3600));
-    });
-
-    test('emits one filter per matrix and maps each window onto the output '
-        'axis', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: const [],
-        filterStates: [
-          pie.FilterState(
-            name: 'sepia',
-            matrices: const [
-              [1, 0, 0],
-              [0, 1, 0],
-            ],
-            startTime: Duration.zero,
-            endTime: const Duration(seconds: 4),
-          ),
-        ],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters, hasLength(2));
-      expect(filters.map((f) => f.matrix), [
-        const [1, 0, 0],
-        const [0, 1, 0],
-      ]);
-      for (final filter in filters) {
-        expect(filter.startTime, Duration.zero);
-        expect(filter.endTime, const Duration(milliseconds: 3600));
-      }
-    });
-
-    test('leaves null tune times un-anchored', () {
-      final filters = VideoEditorRenderService.buildColorFilters(
-        tuneAdjustments: [tune()],
-        filterStates: const [],
-        timelineMap: TransitionTimelineMap.fromClips(overlapClips),
-      );
-
-      expect(filters.single.startTime, isNull);
-      expect(filters.single.endTime, isNull);
-    });
-  });
-
   group('proofRenderedVideo', () {
     List<C2paEditSource>? signedFrom;
 
@@ -1250,6 +1283,21 @@ void main() {
       await VideoEditorRenderService.proofRenderedVideo(
         output,
         clips: noTransitionClips,
+      );
+
+      expect(signedFrom, clipSources);
+    });
+
+    test('re-signs an export against the clips it shows', () async {
+      // c starts at 8 s, after the export stops at 6.3 s.
+      await VideoEditorRenderService.reproofRenderedClip(
+        clip: clip('export', const Duration(milliseconds: 6300)),
+        clips: [
+          clip('a', const Duration(seconds: 4)),
+          clip('b', const Duration(seconds: 4)),
+          clip('c', const Duration(seconds: 4)),
+        ],
+        editorStateHistory: const {},
       );
 
       expect(signedFrom, clipSources);
@@ -1713,6 +1761,71 @@ void main() {
         ),
       );
     });
+
+    test(
+      'canceling an export stops waiting for a shared sticker download',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final cache = MockStickerCache();
+        final documents = keepAnimatedStickersFrom(cache);
+        addTearDown(stopServingAnimatedStickers);
+        final downloaded = File('${documents.path}/download.webp')
+          ..writeAsBytesSync(animatedTestStickerBytes);
+        final started = Completer<void>();
+        final lookup = Completer<FileInfo?>();
+        when(() => cache.getFileFromCache(any())).thenAnswer((_) {
+          if (!started.isCompleted) started.complete();
+          return lookup.future;
+        });
+        when(() => cache.removeCachedFile(any())).thenAnswer((_) async {});
+        when(
+          () => cache.cacheFileCancellable(any(), key: any(named: 'key')),
+        ).thenAnswer((_) => CancellableCacheOperation.completed(downloaded));
+
+        final canvas = keepAnimatedSticker(animatedTestSticker);
+        final render = VideoEditorRenderService.renderVideoToClip(
+          taskId: 'export-with-stalled-sticker',
+          clips: [clip('a', const Duration(seconds: 1))],
+          editorStateHistory: const {},
+          parameters: pie.CompleteParameters.fromMap({}).copyWith(
+            capturedLayers: [
+              pie.ExportedLayer(
+                layer: pie.WidgetLayer(
+                  widget: const SizedBox(),
+                  meta: animatedTestSticker.toJson(),
+                ),
+                bytes: stillTestStickerBytes,
+                logicalSize: const Size(2, 1),
+              ),
+            ],
+          ),
+        );
+        Object? renderError;
+        unawaited(
+          render.then<void>((_) {}, onError: (Object e) => renderError = e),
+        );
+        await started.future;
+        await VideoEditorRenderService.cancelTask(
+          'export-with-stalled-sticker',
+        );
+        await pumpEventQueue();
+        final errorBeforeDownloadSettled = renderError;
+
+        lookup.complete(null);
+        final kept = await canvas;
+        expect(kept.readAsBytesSync(), animatedTestStickerBytes);
+        verify(() => cache.cacheFileCancellable(any(), key: any(named: 'key')))
+            .called(1);
+        expect(
+          errorBeforeDownloadSettled,
+          isA<VideoRenderFailedException>().having(
+            (e) => e.reason,
+            'reason',
+            VideoRenderFailureReason.canceled,
+          ),
+        );
+      },
+    );
 
     test('renderVideoToClip maps a cancelled stop-motion assembly to canceled, '
         'not stop_motion_assembly', () async {

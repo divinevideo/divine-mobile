@@ -32,8 +32,12 @@ void main() {
     setUp(() {
       mockHashtagService = _MockHashtagService();
       mockVideosRepository = _MockVideosRepository();
-      when(() => mockHashtagService.subscribeToHashtagVideos(any()))
-          .thenAnswer((_) async {});
+      when(
+        () => mockHashtagService.subscribeToHashtagVideos(
+          any(),
+          refresh: any(named: 'refresh'),
+        ),
+      ).thenAnswer((_) async {});
 
       when(() => mockHashtagService.getVideosByHashtags(any())).thenReturn([]);
     });
@@ -130,6 +134,27 @@ void main() {
       await tester.pump();
       expect(find.text('Failed to load videos'), findsNothing);
       expect(find.text('No videos found for #nostr'), findsOneWidget);
+    });
+
+    testWidgets('Retry asks the relays again', (tester) async {
+      when(
+        () => mockVideosRepository.getHashtagFeedVideos(
+          hashtag: any(named: 'hashtag'),
+        ),
+      ).thenAnswer((_) async => const HashtagFeedVideosResult.failure());
+      Future<void> refresh() => mockHashtagService.subscribeToHashtagVideos([
+        'nostr',
+      ], refresh: true);
+      await tester.pumpWidget(buildTestWidget('nostr'));
+      await tester.pump();
+      await tester.pump();
+      verifyNever(refresh);
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pump();
+
+      verify(refresh).called(1);
     });
 
     testWidgets('logs a failed initial load instead of leaking it', (

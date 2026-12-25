@@ -90,6 +90,11 @@ enum DmDeliveryStatus {
   /// through). The bubble stays for the members who have the message and says
   /// so; there is nothing to retry.
   notSentToEveryone,
+
+  /// The sender hid the recipient of this 1:1 message from DMs before it
+  /// reached them, so it never will; only the sender's own copy goes out
+  /// (#8353). There is nothing to retry.
+  notSent,
 }
 
 /// Snapshot of the rumor ids whose recipient publish landed but whose
@@ -180,19 +185,17 @@ class ConversationState extends Equatable {
   /// a request time, so among equal times the later request sits lower: the
   /// batch reads top to bottom in the order it was picked.
   ///
-  /// A sent entry is dropped once its row is in [messages]: from then on the
-  /// row is the bubble. Until the row arrives the entry keeps the slot, so
-  /// the handoff never leaves the video off screen. The row can land while the
-  /// entry is still publishing, since its commit comes before the send
-  /// returns; both then show until the outbox marks the entry sent.
+  /// An entry is dropped once its row is in [messages]: from then on the row
+  /// is the bubble. Until the row arrives the entry keeps the slot, so the
+  /// handoff never leaves the video off screen. The row can land a moment
+  /// before the outbox marks the entry sent; it takes the entry's place then
+  /// too, so the video never shows twice.
   List<OutgoingVideoDm> get displayedVideoSends {
     if (pendingVideoSends.isEmpty) return const [];
     final messageIds = {for (final message in messages) message.id};
     final displayed = [
       for (final entry in pendingVideoSends.reversed)
-        if (entry.phase != OutgoingVideoDmPhase.sent ||
-            !messageIds.contains(entry.rumorEventId))
-          entry,
+        if (!messageIds.contains(entry.rumorEventId)) entry,
     ];
     // Stable, so equal request times keep the reversed request order.
     mergeSort(
@@ -200,6 +203,58 @@ class ConversationState extends Equatable {
       compare: (a, b) => b.requestedAt.compareTo(a.requestedAt),
     );
     return List.unmodifiable(displayed);
+  }
+
+  /// [displayedVideoSends] with their places in the thread, from its newest
+  /// end.
+  ///
+  /// A send dated ahead, as one sent from the field is, sits where its
+  /// message is dated, so the text sent after it stays below it while it
+  /// uploads and its row lands in the same place.
+  ///
+  /// An undated send on its way sits below every message, where its row lands
+  /// once it is published. One that waits on the sender, failed or held for a
+  /// clip that failed its check, stays where it stopped: messages that come
+  /// after it go below it.
+  List<PendingVideoSlot> get displayedVideoSlots {
+    final sends = displayedVideoSends;
+    if (sends.isEmpty) return const [];
+    final messages = displayedMessages;
+    int newerThan(int seconds) {
+      var count = 0;
+      for (final message in messages) {
+        if (message.createdAt <= seconds) break;
+        count++;
+      }
+      return count;
+    }
+
+    final slots = [
+      for (final entry in sends)
+        PendingVideoSlot(
+          entry,
+          newerMessageCount: switch ((entry.createdAt, entry.stalledAt)) {
+            (final createdAt?, _) => newerThan(createdAt),
+            (null, final stalledAt?) => newerThan(
+              stalledAt.millisecondsSinceEpoch ~/ 1000,
+            ),
+            (null, null) => 0,
+          },
+        ),
+    ];
+    // Stable: a send on its way goes below one that waits, and equal places
+    // keep the order of [displayedVideoSends].
+    mergeSort(
+      slots,
+      compare: (a, b) {
+        final byPlace = a.newerMessageCount.compareTo(b.newerMessageCount);
+        if (byPlace != 0) return byPlace;
+        return (a.entry.stalledAt == null ? 0 : 1).compareTo(
+          b.entry.stalledAt == null ? 0 : 1,
+        );
+      },
+    );
+    return List.unmodifiable(slots);
   }
 
   /// Lookup by either the durable queue handle or the wire rumor id.
@@ -293,7 +348,8 @@ class ConversationState extends Equatable {
   List<String> undeliveredSiblingRumorIdsFor(String id) => [
     for (final q in _siblingRowsFor(id))
       if (q.recipientWrapStatus != OutgoingWrapStatus.sent &&
-          q.recipientWrapStatus != OutgoingWrapStatus.cancelled)
+          q.recipientWrapStatus != OutgoingWrapStatus.cancelled &&
+          q.recipientWrapStatus != OutgoingWrapStatus.withheld)
         q.id,
   ];
 
@@ -304,7 +360,8 @@ class ConversationState extends Equatable {
   ///
   /// Group bubbles aggregate their whole fan-out batch, worst first:
   /// any sibling blocked → [DmDeliveryStatus.blocked]; else any sibling
-  /// hard-failed → [DmDeliveryStatus.failed]; else any sibling the sender
+  /// hard-failed → [DmDeliveryStatus.failed]; a withheld 1:1 row →
+  /// [DmDeliveryStatus.notSent]; else any sibling the sender
   /// stopped → [DmDeliveryStatus.notSentToEveryone]; else any still pending →
   /// [DmDeliveryStatus.pending]; else any self-wrap failure →
   /// [DmDeliveryStatus.deliveredSelfFailed]. Failed outranks stopped because
@@ -329,6 +386,11 @@ class ConversationState extends Equatable {
       }
       if (q.recipientWrapStatus == OutgoingWrapStatus.failed) {
         return DmDeliveryStatus.failed;
+      }
+      // Only a 1:1 row is ever withheld (#8353), so it is the bubble's only
+      // row.
+      if (q.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+        return DmDeliveryStatus.notSent;
       }
       if (q.recipientWrapStatus == OutgoingWrapStatus.cancelled) {
         anyStopped = true;
@@ -391,10 +453,13 @@ class ConversationState extends Equatable {
   /// ([_batchKeyOf]) against persisted messages, not surviving queue-row
   /// ids; [statusFor] then surfaces remaining sibling failures on the
   /// persisted bubble.
+  static bool _isSettledRecordOnly(OutgoingDm row) =>
+      row.recipientWrapStatus == OutgoingWrapStatus.cancelled ||
+      (row.recipientWrapStatus == OutgoingWrapStatus.withheld &&
+          row.selfWrapStatus == OutgoingWrapStatus.sent);
+
   List<DmMessage> get displayedMessages {
-    if (pendingOutgoing.every(
-      (q) => q.recipientWrapStatus == OutgoingWrapStatus.cancelled,
-    )) {
+    if (pendingOutgoing.every(_isSettledRecordOnly)) {
       return messages;
     }
     final persistedIds = messages.map((m) => m.id).toSet();
@@ -405,10 +470,11 @@ class ConversationState extends Equatable {
     final grouped = <String, List<OutgoingDm>>{};
     final pendingBubbles = <DmMessage>[];
     for (final q in pendingOutgoing) {
-      // A stopped row is a record for a stored bubble, never a bubble of its
-      // own: once that bubble has left the thread (a confirmed delete for
-      // everyone) projecting the row would put the message back on screen.
-      if (q.recipientWrapStatus == OutgoingWrapStatus.cancelled) continue;
+      // A stopped or settled-withheld row is a record for a stored bubble,
+      // never a bubble of its own: once that bubble has left the thread (a
+      // confirmed delete for everyone) projecting the row would put the
+      // message back on screen.
+      if (_isSettledRecordOnly(q)) continue;
       if (persistedIds.contains(q.rumorId)) continue;
       if (_isGroupRow(q)) {
         grouped.putIfAbsent(_batchKeyOf(q), () => []).add(q);
@@ -430,13 +496,49 @@ class ConversationState extends Equatable {
       ..sort((a, b) {
         final byTime = b.createdAt.compareTo(a.createdAt);
         if (byTime != 0) return byTime;
-        // Stable tiebreak when two rows share `createdAt` (second
-        // resolution collides on rapid sends): lex-sort by id so the
-        // pending row and the persisted row land deterministically next
-        // to each other.
-        return a.id.compareTo(b.id);
+        // Two rows can share a `createdAt` second on rapid sends. Break the
+        // tie by id descending, as `DirectMessagesDao` orders the stored
+        // thread: a sticker and the text sent with it then keep their places
+        // when their pending rows give way to the stored ones, instead of
+        // swapping as the last pending row lands.
+        return b.id.compareTo(a.id);
       });
     return List.unmodifiable(merged);
+  }
+
+  /// The group's name: the newest name among [displayedMessages], or null
+  /// when none of them carries one.
+  ///
+  /// NIP-17 names a room with its newest `subject`, so a rename shows in the
+  /// thread's title as soon as it is sent or received. An unpersisted rename
+  /// does not retitle the thread while it is [DmDeliveryStatus.failed],
+  /// [DmDeliveryStatus.blocked] or [DmDeliveryStatus.notSent], even a failed
+  /// one the retry service will replay. Ties on `createdAt` go to the larger
+  /// id to match `DirectMessagesDao.newestSubject`.
+  String? get newestSubject {
+    final persistedIds = {for (final m in messages) m.id};
+    DmMessage? best;
+    String? bestSubject;
+    for (final message in displayedMessages) {
+      final subject = message.subject?.trim();
+      if (subject == null || subject.isEmpty) continue;
+      if (!persistedIds.contains(message.id)) {
+        final delivery = statusFor(message.id);
+        if (delivery == DmDeliveryStatus.failed ||
+            delivery == DmDeliveryStatus.blocked ||
+            delivery == DmDeliveryStatus.notSent) {
+          continue;
+        }
+      }
+      if (best == null ||
+          message.createdAt > best.createdAt ||
+          (message.createdAt == best.createdAt &&
+              message.id.compareTo(best.id) > 0)) {
+        best = message;
+        bestSubject = subject;
+      }
+    }
+    return bestSubject;
   }
 
   ConversationState copyWith({
@@ -475,6 +577,7 @@ class ConversationState extends Equatable {
 }
 
 DmMessage _outgoingToBubble(OutgoingDm row) {
+  final tags = _rumorTags(row.rumorEventJson);
   return DmMessage(
     // Message actions (reaction, reply, delete) must address the wire rumor,
     // never the per-recipient durable queue handle used by group sends.
@@ -490,5 +593,43 @@ DmMessage _outgoingToBubble(OutgoingDm row) {
     replyToId: row.replyToId,
     // Keep the projected group bubble's own batch key well-formed.
     sendBatchId: row.sendBatchId,
+    // A sticker is told apart by its `emoji` tag, so the bubble shows it as a
+    // sticker from the moment it is sent.
+    tags: tags,
+    // A rename is a message with no text that carries the group's new name,
+    // so the pending row names it too, or it would render as an empty bubble.
+    subject: dmSubjectOfTags(tags),
   );
+}
+
+/// The tags of the rumor a queue row will send, or none when its JSON cannot
+/// be read. Legacy rows store no rumor JSON, and carry no tags.
+List<List<String>> _rumorTags(String rumorEventJson) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(rumorEventJson);
+  } on FormatException {
+    return const [];
+  }
+  if (decoded is! Map<String, dynamic>) return const [];
+  final tags = decoded['tags'];
+  if (tags is! List) return const [];
+  return [
+    for (final tag in tags)
+      if (tag is List) tag.whereType<String>().toList(),
+  ];
+}
+
+/// A pending video bubble and its place in the thread: above the
+/// [newerMessageCount] newest messages.
+class PendingVideoSlot extends Equatable {
+  const PendingVideoSlot(this.entry, {required this.newerMessageCount});
+
+  final OutgoingVideoDm entry;
+
+  /// How many of [ConversationState.displayedMessages] sit below it.
+  final int newerMessageCount;
+
+  @override
+  List<Object?> get props => [entry, newerMessageCount];
 }

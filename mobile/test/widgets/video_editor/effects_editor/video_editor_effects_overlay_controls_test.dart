@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -12,13 +13,16 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
+import 'package:openvine/models/video_editor/saved_effect_style.dart';
+import 'package:openvine/providers/saved_effect_style_repository_provider.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/repositories/saved_effect_style_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffect, VideoEffectType;
+import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -33,6 +37,9 @@ class _MockProImageEditorState extends Mock implements ProImageEditorState {
 }
 
 class _MockStateManager extends Mock implements StateManager {}
+
+class _MockSavedEffectStyleRepository extends Mock
+    implements SavedEffectStyleRepository {}
 
 /// A preference store whose writes can wait, or be turned down, as a slow or
 /// failing platform does.
@@ -339,6 +346,13 @@ void main() {
           EditorEffectType.outroGlitch: l10n.videoEditorEffectShapeGlitchBlocks,
           EditorEffectType.introPixelate:
               l10n.videoEditorEffectShapePixelateSize,
+          EditorEffectType.outroShutter:
+              l10n.videoEditorEffectShapeShutterBlades,
+          EditorEffectType.introBlinds: l10n.videoEditorEffectShapeBlindsSlats,
+          EditorEffectType.outroEyes: l10n.videoEditorEffectShapeFocusBlur,
+          EditorEffectType.introInk: l10n.videoEditorEffectShapeInkDrops,
+          EditorEffectType.outroZipper: l10n.videoEditorEffectShapeZipperTeeth,
+          EditorEffectType.introBurn: l10n.videoEditorEffectShapeTvGlow,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {
@@ -549,6 +563,88 @@ void main() {
       });
     });
 
+    group('styles button', () {
+      final stylesLabel = l10n.videoEditorEffectStylesButtonSemanticLabel;
+
+      Widget buildWithStyles(SavedEffectStyleRepository repository) =>
+          ProviderScope(
+            overrides: [
+              savedEffectStyleRepositoryProvider.overrideWithValue(repository),
+            ],
+            child: buildWidget(),
+          );
+
+      testWidgets("takes the star's place while no effect is picked", (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWithStyles(_MockSavedEffectStyleRepository()),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel(stylesLabel), findsOneWidget);
+
+        cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsLabel(stylesLabel), findsNothing);
+      });
+
+      testWidgets('puts a picked style on the video as one history entry and '
+          'closes the editor', (tester) async {
+        final repository = _MockSavedEffectStyleRepository();
+        when(repository.getStyles).thenAnswer(
+          (_) async => [
+            SavedEffectStyle(
+              id: 'retro',
+              name: 'Retro',
+              style: EffectStyle(
+                effects: [
+                  EditorVideoEffect.of(
+                    id: 'vhs',
+                    type: const EditorEffectType.builtIn(VideoEffectType.vhs),
+                    intensity: 0.4,
+                  ),
+                ],
+              ),
+              createdAt: DateTime(2026, 12, 9),
+            ),
+          ],
+        );
+        await tester.pumpWidget(buildWithStyles(repository));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel(stylesLabel));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsLabel(
+            RegExp(
+              '^${RegExp.escape(l10n.videoEditorCaptionsSavedStyleApplySemanticLabel('Retro'))}',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final meta =
+            verify(
+                  () => editor.addHistory(meta: captureAny(named: 'meta')),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(meta[VideoEditorConstants.effectsStateHistoryKey], [
+          {
+            'type': 'vhs',
+            'intensity': 0.4,
+            'startTime': null,
+            'endTime': null,
+            'id': 'effect-1',
+          },
+        ]);
+        verify(
+          () => mainBloc.add(const VideoEditorMainSubEditorClosed()),
+        ).called(1);
+        expect(cubit.state.isEditing, isFalse);
+      });
+    });
+
     group('at a large text size', () {
       // The preview left above the effects picker on a small phone, which
       // gets shorter as the picker grows with the text.
@@ -629,27 +725,25 @@ void main() {
         ]);
       });
 
-      testWidgets('done explains when a flashing effect replaced another', (
+      testWidgets('done explains when a Time effect replaced another', (
         tester,
       ) async {
         cubit
-          ..syncApplied(const [
-            EditorVideoEffect(
-              id: 'negative',
-              effect: VideoEffect.negativeFlash(),
+          ..syncApplied([
+            EditorVideoEffect.of(
+              id: 'echo',
+              type: EditorEffectType.echo,
+              intensity: 0.5,
             ),
           ])
-          ..selectType(const EditorEffectType.builtIn(VideoEffectType.strobe));
+          ..selectType(EditorEffectType.timeWarp);
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
         await tester.tap(find.bySemanticsLabel(doneLabel));
         await tester.pump();
 
-        expect(
-          find.text(l10n.videoEditorEffectsFlashingReplaced),
-          findsOneWidget,
-        );
+        expect(find.text(l10n.videoEditorEffectsTimeReplaced), findsOneWidget);
       });
 
       testWidgets('close discards the pick without touching the history', (

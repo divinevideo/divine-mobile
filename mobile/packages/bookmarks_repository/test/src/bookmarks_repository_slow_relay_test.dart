@@ -206,6 +206,8 @@ _harness(
     () => relayManager.statusStream,
   ).thenAnswer((_) => const Stream.empty());
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
+  // This fixture has no relay suspended by app lifecycle.
+  when(() => relayManager.needsBackgroundPublishRecovery).thenReturn(false);
   when(() => relayManager.diagnosticsSink).thenReturn(null);
   when(relayManager.dispose).thenAnswer((_) async {});
   when(relayManager.retryDisconnectedRelays).thenAnswer((_) async {

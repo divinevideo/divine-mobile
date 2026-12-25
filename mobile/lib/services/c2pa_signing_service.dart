@@ -3,14 +3,20 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:c2pa_flutter/c2pa.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
+import 'package:openvine/services/c2pa_creator_binding_signer.dart';
 import 'package:openvine/services/c2pa_identity_manifest_service.dart';
+import 'package:openvine/services/c2pa_trust_anchor_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/c2pa_edit_source.dart';
@@ -33,9 +39,15 @@ abstract class C2paEditActions {
 enum C2paSigningFailureReason {
   inputMissing,
 
-  /// A video the output was made from carries no manifest, so the output's
-  /// history cannot be shown and nothing is signed.
+  /// A video the output was made from carries no manifest, or one no
+  /// ProofSign signer made, so the output's history cannot be shown and
+  /// nothing is signed.
   sourceUnattested,
+
+  /// Whether a video the output was made from carries a ProofSign manifest
+  /// could not be checked, for example offline without the trust anchors.
+  /// Nothing is signed; signing again later can succeed.
+  sourceUnverifiable,
 
   /// Signing produced no usable output: nothing was written, the file it
   /// wrote was empty, or that file carries no readable active C2PA manifest.
@@ -65,6 +77,7 @@ class C2paSigningResult {
     required this.success,
     this.error,
     this.failureReason,
+    this.failureDetail,
     this.manifest,
   });
 
@@ -80,6 +93,23 @@ class C2paSigningResult {
   /// Machine-readable reason when signing failed.
   final C2paSigningFailureReason? failureReason;
 
+  /// [failureDetail] of an edit refused because a source video has no manifest.
+  static const noManifest = 'noManifest';
+
+  /// [failureDetail] of an edit refused because it names no source video.
+  static const noSourceVideo = 'noSourceVideo';
+
+  /// Narrows [failureReason] down, from a fixed set of words. It is published
+  /// with the video, so it never holds an error message or a path.
+  final String? failureDetail;
+
+  /// [failureReason] with its [failureDetail], such as `network.timeout`, as
+  /// `NativeProofData.missingC2paReason` publishes it. Null when signing
+  /// succeeded.
+  String? get missingC2paReason => success
+      ? null
+      : [failureReason?.name ?? 'unknown', ?failureDetail].join('.');
+
   /// The manifest read back out of the signed file, when signing succeeded.
   ///
   /// [C2paSigningService.signVideoInPlace] has to read this before it may
@@ -87,6 +117,13 @@ class C2paSigningResult {
   /// making them read the same manifest off the same file a second time.
   final ManifestStoreInfo? manifest;
 }
+
+/// Checks whose credentials a source video carries, as
+/// [ClipProvenanceVerifier.verify] does.
+typedef C2paSourceCheck = Future<ClipProvenanceResult> Function(
+  String path, {
+  required bool unsettledSignerIsUnavailable,
+});
 
 /// Service for signing videos with C2PA content credentials.
 ///
@@ -99,17 +136,46 @@ class C2paSigningService {
     C2paIdentityManifestService? manifestService,
     Duration? signingTimeout,
     String? signingToken,
+    C2paSourceCheck? checkSource,
+    C2paCreatorBindingSigner? creatorBindingSigner,
   }) : _c2pa = c2pa ?? C2pa(),
        _manifestService = manifestService ?? C2paIdentityManifestService(),
        _signingTimeout = signingTimeout ?? defaultSigningTimeout,
-       _signingToken = signingToken ?? signingServerToken;
+       _signingToken = signingToken ?? signingServerToken,
+       _checkSource = checkSource {
+    _creatorBindingSigner =
+        creatorBindingSigner ?? C2paCreatorBindingSigner(c2pa: _c2pa);
+  }
 
   final C2pa _c2pa;
+  late final C2paCreatorBindingSigner _creatorBindingSigner;
   final C2paIdentityManifestService _manifestService;
   final Duration _signingTimeout;
 
   /// ProofSign bearer token; defaults to [signingServerToken].
   final String _signingToken;
+
+  /// Checks each video an edit is signed against (see [signEditInPlace]);
+  /// [_defaultSourceVerifier] when null.
+  final C2paSourceCheck? _checkSource;
+
+  /// The check every service shares unless given its own, so the trust
+  /// anchors are fetched once for all of them.
+  static final ClipProvenanceVerifier _defaultSourceVerifier =
+      ClipProvenanceVerifier(trustAnchors: C2paTrustAnchorService());
+
+  /// Optional test override for [_defaultSourceVerifier] so provider tests can
+  /// observe [forgetFailedSourceChecks] without hitting the network.
+  @visibleForTesting
+  static ClipProvenanceVerifier? defaultSourceVerifierOverride;
+
+  static ClipProvenanceVerifier get _activeSourceVerifier =>
+      defaultSourceVerifierOverride ?? _defaultSourceVerifier;
+
+  /// Lets the next source check fetch the trust anchors again right after a
+  /// failed fetch, for a re-sign the user asked for.
+  static void forgetFailedSourceChecks() =>
+      _activeSourceVerifier.forgetFailedAnchorFetch();
 
   /// ProofSign rejects every request without a token, yet each attempt still
   /// pays its network round trips, so a token-less build does not try at all.
@@ -176,11 +242,88 @@ class C2paSigningService {
   /// mining) is embedded unconditionally as a matter of Divine policy.
   /// See `mobile/docs/AI_TRAINING_POLICY.md`.
   ///
+  /// [creatorBinding] is signed for this one manifest first (see
+  /// [C2paCreatorBindingSigner]) and left out when that fails.
+  ///
   /// Signing is best-effort and never throws: on failure the result carries
   /// the original path, `success: false`, and a [C2paSigningFailureReason].
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
+    Map<String, dynamic>? cawgIdentityAssertion,
+    bool enableAdvancedCawgEmbedding = false,
+  }) => _signCaptureInPlace(
+    videoPath,
+    format: _videoMimeType,
+    extension: 'mp4',
+    creatorBinding: creatorBinding,
+    cawgIdentityAssertion: cawgIdentityAssertion,
+    enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
+  );
+
+  /// Signs the photo at [photoPath] as a camera capture and replaces it with
+  /// the signed bytes, as [signVideoInPlace] does for a recording.
+  ///
+  /// Only a JPEG, PNG, WebP or HEIC photo is signed; any other file is left
+  /// as it is and reported as [C2paSigningFailureReason.other].
+  ///
+  /// Signing is best-effort and never throws.
+  Future<C2paSigningResult> signPhotoInPlace({
+    required String photoPath,
+    PendingCreatorBinding? creatorBinding,
+  }) {
+    final extension = p.extension(photoPath).replaceFirst('.', '');
+    final format = photoMimeTypeFor(photoPath);
+    if (format == null) {
+      return Future.value(
+        C2paSigningResult(
+          signedFilePath: photoPath,
+          success: false,
+          error: 'Not a photo this app signs',
+          failureReason: C2paSigningFailureReason.other,
+        ),
+      );
+    }
+    return _signCaptureInPlace(
+      photoPath,
+      format: format,
+      extension: extension,
+      creatorBinding: creatorBinding,
+    );
+  }
+
+  static int _lastSignedStamp = 0;
+
+  /// A name for a signed copy, `c2pa_signed_<ms><extension>`, that no other
+  /// signing in this process has used. Photos are signed several at a time
+  /// in one folder, so the time alone could name two copies the same.
+  static String _signedFileName(String extension) {
+    _lastSignedStamp = max(
+      clock.now().millisecondsSinceEpoch,
+      _lastSignedStamp + 1,
+    );
+    return 'c2pa_signed_$_lastSignedStamp$extension';
+  }
+
+  /// The MIME type of the photo at [path] by its extension, or null when it
+  /// is not a photo this app signs.
+  static String? photoMimeTypeFor(String path) =>
+      switch (p.extension(path).toLowerCase()) {
+        '.jpg' || '.jpeg' => 'image/jpeg',
+        '.png' => 'image/png',
+        '.webp' => 'image/webp',
+        '.heic' => 'image/heic',
+        _ => null,
+      };
+
+  /// Signs the file at [videoPath] in place as a camera capture of
+  /// [format], writing the signed copy with [extension] before it replaces
+  /// the input.
+  Future<C2paSigningResult> _signCaptureInPlace(
+    String videoPath, {
+    required String format,
+    required String extension,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {
@@ -230,18 +373,33 @@ class C2paSigningService {
 
       // Generate output path for signed video
       final directory = inputFile.parent.path;
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      signedPath = '$directory/c2pa_signed_$timestamp.mp4';
+      signedPath = '$directory/${_signedFileName('.$extension')}';
 
       final filename = inputFile.path.split('/').last;
-      final manifestResult = _manifestService.buildCreatedVideoManifest(
+      final createdAt = clock.now();
+      C2paIdentityManifestBuildResult manifestWith(
+        NostrCreatorBindingAssertion? binding,
+      ) => _manifestService.buildCreatedVideoManifest(
         claimGenerator: claimGenerator,
         title: filename,
+        format: format,
         sourceType: DigitalSourceType.digitalCapture,
-        creatorBindingAssertion: creatorBindingAssertion,
+        createdAt: createdAt,
+        creatorBindingAssertion: binding,
         cawgIdentityAssertion: cawgIdentityAssertion,
         enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
       );
+
+      final signer = _createSigner();
+      final bound = creatorBinding == null
+          ? null
+          : await _creatorBindingSigner.bind(
+              creatorBinding,
+              sourcePath: videoPath,
+              signer: signer,
+              manifestJson: (binding) => manifestWith(binding).manifestJson,
+            );
+      final manifestResult = manifestWith(bound?.assertion);
       if (manifestResult.requiresAdvancedEmbedding) {
         Log.warning(
           'Full CAWG identity embedding requires advanced placeholder support; '
@@ -255,9 +413,6 @@ class C2paSigningService {
         name: 'C2paSigningService',
         category: LogCategory.video,
       );
-
-      // Create signer for RemoteSigning against proofsign
-      final signer = await _createSigner();
 
       // Sign the file. Bounded so a network hang surfaces as a best-effort
       // failure instead of wedging the generation (#6058).
@@ -321,6 +476,10 @@ class C2paSigningService {
         );
       }
 
+      if (bound != null) {
+        await _creatorBindingSigner.reportIfUnbound(signedPath, bound);
+      }
+
       final sFileNew = signedFile.renameSync(inputFile.path);
       Log.debug(
         'Signed file renamed: ${sFileNew.path}',
@@ -362,6 +521,7 @@ class C2paSigningService {
         success: false,
         error: e.toString(),
         failureReason: failureReason,
+        failureDetail: _failureDetailOf(e),
       );
     }
   }
@@ -382,26 +542,35 @@ class C2paSigningService {
     actions: [action],
   );
 
-  /// Signs [outputPath] in place as a video made from [sources].
+  /// Signs [outputPath] in place as a video, or a still, made from
+  /// [sources].
   ///
   /// The output is recorded as what it is rather than as a fresh camera
   /// capture. Made from one video, it is an edit of that video: the source is
   /// its `parentOf` ingredient, [actions] record what was done, and C2PA adds
-  /// a `c2pa.opened` action for the source. Made from several videos, it is a
-  /// composite: it is `c2pa.created` and every video is a `componentOf`
-  /// ingredient. Its source type is `compositeCapture` when every history it
-  /// embeds names nothing but captures, and the plain `composite` otherwise,
-  /// so footage another tool generated is never relabelled as captured.
+  /// a `c2pa.opened` action for the source. Made from one signed photo and
+  /// no video, it is an edit of that photo, which is checked like a video
+  /// source. Made from several videos, it is a composite: it is
+  /// `c2pa.created` and every video is a `componentOf` ingredient. Its source
+  /// type is `compositeCapture` when every history it embeds names nothing
+  /// but captures, and the plain `composite` otherwise, so footage another
+  /// tool generated is never relabelled as captured.
   /// Either way, each video's own manifest is embedded with it, so a verifier
   /// can follow the history back to the recordings.
   ///
-  /// Every video source must carry a manifest that validates, apart from its
-  /// signer not being among this app's (empty) trust anchors; when one does
-  /// not, nothing is signed and the result is
+  /// Every video source must carry a valid manifest that a ProofSign signer
+  /// made, so the app vouches only for footage it recorded or edited itself;
+  /// anyone can sign a capture claim with a self-made certificate. When one
+  /// does not, nothing is signed and the result is
   /// [C2paSigningFailureReason.sourceUnattested], so no history is
-  /// fabricated. Images and sounds are added as `componentOf`
+  /// fabricated; when the check cannot run, nothing is signed either and the
+  /// result is [C2paSigningFailureReason.sourceUnverifiable]. Images and
+  /// sounds are added as `componentOf`
   /// ingredients, with their own manifest when they have one and as a plain
   /// declaration when they do not.
+  ///
+  /// [creatorBinding] names the account that made the output. It is signed for
+  /// this one manifest, and the output is signed without it when that fails.
   ///
   /// Files are streamed on the native side, so large sources never pass
   /// through Dart memory. As with [signVideoInPlace], the output is replaced
@@ -412,7 +581,7 @@ class C2paSigningService {
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
     String? signedPath;
     try {
@@ -453,6 +622,8 @@ class C2paSigningService {
       final attested = <C2paEditSource>[];
       final declared = <Ingredient>[];
       var onlyCaptures = true;
+      C2paSigningResult? missingManifestFailure;
+      C2paSigningResult? unverifiableFailure;
       for (final source in sources) {
         // A sound streamed from the library is declared by its URL; only a
         // local file can carry a manifest.
@@ -468,12 +639,34 @@ class C2paSigningService {
               name: 'C2paSigningService',
               category: LogCategory.video,
             );
-            return C2paSigningResult(
+            final failure = C2paSigningResult(
               signedFilePath: outputPath,
               success: false,
               error: 'A source video $rejection',
               failureReason: C2paSigningFailureReason.sourceUnattested,
+              failureDetail: manifest?.activeManifest == null
+                  ? C2paSigningResult.noManifest
+                  : 'brokenManifest',
             );
+            // A broken manifest can never be cured by signing an own
+            // recording later, so it takes precedence over a missing one.
+            if (failure.failureDetail != C2paSigningResult.noManifest) {
+              return failure;
+            }
+            missingManifestFailure ??= failure;
+            continue;
+          }
+          final unsigned = await _unsignedBySourceCheck(source, outputPath);
+          if (unsigned != null) {
+            // A definitively unattested source takes precedence over both a
+            // missing manifest (which may be a pending own recording) and an
+            // unavailable trust-anchor check.
+            if (unsigned.failureReason ==
+                C2paSigningFailureReason.sourceUnattested) {
+              return unsigned;
+            }
+            unverifiableFailure ??= unsigned;
+            continue;
           }
           videos.add(source);
           onlyCaptures = onlyCaptures && _namesOnlyCaptures(manifest!);
@@ -490,29 +683,48 @@ class C2paSigningService {
           );
         }
       }
+      if (missingManifestFailure != null) return missingManifestFailure;
+      if (unverifiableFailure != null) return unverifiableFailure;
+      // With one signed photo and no video among the sources, such as a still
+      // turned on its side or a photo held as a still video, the output is an
+      // edit of that photo, which has to be a capture this app signed, like a
+      // video source.
+      if (videos.isEmpty &&
+          attested.length == 1 &&
+          attested.single.kind == C2paSourceKind.image) {
+        final photo = attested.removeLast();
+        final unsigned = await _unsignedBySourceCheck(photo, outputPath);
+        if (unsigned != null) return unsigned;
+        videos.add(photo);
+      }
       if (videos.isEmpty) {
         return C2paSigningResult(
           signedFilePath: outputPath,
           success: false,
           error: 'No source video to derive from',
           failureReason: C2paSigningFailureReason.sourceUnattested,
+          failureDetail: C2paSigningResult.noSourceVideo,
         );
       }
 
+      // A still keeps its picture format; anything else is a video.
+      final photoFormat = photoMimeTypeFor(outputPath);
       final packageInfo = await PackageInfo.fromPlatform();
       final claimGenerator = '${packageInfo.appName}/${packageInfo.version}';
-      final manifestJson = _manifestService
-          .buildDerivedVideoManifest(
-            claimGenerator: claimGenerator,
-            title: outputFile.path.split('/').last,
-            creatorBindingAssertion: creatorBindingAssertion,
-            declaredIngredients: declared,
-          )
-          .manifestJson;
+      String manifestJsonWith(NostrCreatorBindingAssertion? binding) =>
+          _manifestService
+              .buildDerivedVideoManifest(
+                claimGenerator: claimGenerator,
+                title: outputFile.path.split('/').last,
+                format: photoFormat ?? _videoMimeType,
+                creatorBindingAssertion: binding,
+                declaredIngredients: declared,
+              )
+              .manifestJson;
 
       final isEdit = videos.length == 1;
-      final builder = await _c2pa.createBuilder(manifestJson);
-      try {
+      final editedAt = clock.now().toUtc();
+      Future<void> configure(ManifestBuilder builder) async {
         if (isEdit) {
           await builder.setIntent(ManifestIntent.edit);
         } else {
@@ -547,18 +759,37 @@ class C2paSigningService {
             ActionConfig(
               action: action,
               softwareAgent: claimGenerator,
-              when: DateTime.now().toUtc(),
+              when: editedAt,
             ),
           );
         }
+      }
 
-        signedPath =
-            '${outputFile.parent.path}/'
-            'c2pa_signed_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final signer = _createSigner();
+      final bound = creatorBinding == null
+          ? null
+          : await _creatorBindingSigner.bind(
+              creatorBinding,
+              sourcePath: outputPath,
+              signer: signer,
+              manifestJson: manifestJsonWith,
+              configure: configure,
+            );
+
+      final builder = await _c2pa.createBuilder(
+        manifestJsonWith(bound?.assertion),
+      );
+      try {
+        await configure(builder);
+
+        final extension = photoFormat == null
+            ? '.mp4'
+            : p.extension(outputPath).toLowerCase();
+        signedPath = '${outputFile.parent.path}/${_signedFileName(extension)}';
         final signFuture = builder.signFile(
           sourcePath: outputPath,
           destPath: signedPath,
-          signer: await _createSigner(),
+          signer: signer,
         );
         try {
           await signFuture.timeout(_signingTimeout);
@@ -604,6 +835,10 @@ class C2paSigningService {
         );
       }
 
+      if (bound != null) {
+        await _creatorBindingSigner.reportIfUnbound(signedPath, bound);
+      }
+
       final signed = signedFile.renameSync(outputPath);
       Log.info(
         'C2PA ${isEdit ? 'edit' : 'composite'} signed from '
@@ -631,6 +866,7 @@ class C2paSigningService {
         success: false,
         error: e.toString(),
         failureReason: failureReason,
+        failureDetail: _failureDetailOf(e),
       );
     }
   }
@@ -687,6 +923,49 @@ class C2paSigningService {
         C2paSourceKind.video => _videoMimeType,
       },
     };
+  }
+
+  /// The result of leaving [outputPath] unsigned when [source] carries no
+  /// valid ProofSign manifest or that cannot be checked, or null when it
+  /// carries one.
+  ///
+  /// [ClipProvenanceStatus.notCameraCapture] passes: an edit the app signed
+  /// with an image in it names more than captures, and what counts here is
+  /// only that a ProofSign signer made the manifest.
+  Future<C2paSigningResult?> _unsignedBySourceCheck(
+    C2paEditSource source,
+    String outputPath,
+  ) async {
+    // A signer the cached anchors reject that a failed refresh could not
+    // settle stays retryable, so a later attempt against fresh anchors signs.
+    final check = _checkSource ?? _activeSourceVerifier.verify;
+    final result = await check(
+      source.path,
+      unsettledSignerIsUnavailable: true,
+    );
+    final reason = switch (result.status) {
+      ClipProvenanceStatus.verified ||
+      ClipProvenanceStatus.notCameraCapture => null,
+      ClipProvenanceStatus.unavailable =>
+        C2paSigningFailureReason.sourceUnverifiable,
+      ClipProvenanceStatus.noCredentials ||
+      ClipProvenanceStatus.untrustedSigner ||
+      ClipProvenanceStatus.invalid => C2paSigningFailureReason.sourceUnattested,
+    };
+    if (reason == null) return null;
+    Log.info(
+      'Not signing "$outputPath": source "${source.path}" is '
+      '${result.status.name}',
+      name: 'C2paSigningService',
+      category: LogCategory.video,
+    );
+    return C2paSigningResult(
+      signedFilePath: outputPath,
+      success: false,
+      error: 'A source video is ${result.status.name}',
+      failureReason: reason,
+      failureDetail: result.status.name,
+    );
   }
 
   /// Why [manifest] does not establish that signing worked, or null when it
@@ -802,6 +1081,14 @@ class C2paSigningService {
     return C2paSigningFailureReason.other;
   }
 
+  /// The [C2paSigningResult.failureDetail] of a thrown [error]: whether the
+  /// time limit ended the signing, or the plugin's own error code.
+  static String? _failureDetailOf(Object error) => switch (error) {
+    TimeoutException() => 'timeout',
+    C2paException(:final code) => code,
+    _ => null,
+  };
+
   static bool _containsAny(String message, List<String> needles) {
     return needles.any(message.contains);
   }
@@ -859,7 +1146,7 @@ class C2paSigningService {
   ///
   /// Always a [RemoteSigner]: #2161 deleted the local `HardwareSigner`
   /// branch in favour of the authenticated ProofSign server.
-  Future<C2paSigner> _createSigner() async {
+  RemoteSigner _createSigner() {
     var args = '?platform=';
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       // Android-specific code

@@ -354,13 +354,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Named for the other member alone: the moderation account is not
+        // one of the names listed.
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsOneWidget,
         );
         expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -566,14 +563,28 @@ void main() {
         expect(find.text('Alice'), findsNothing);
       });
 
-      testWidgets('names an untitled room for who is in it', (tester) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        await pumpTile(tester, groupConversation());
-
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Alice', 1)),
-          findsOneWidget,
+      testWidgets("names an untitled room with its members' names", (
+        tester,
+      ) async {
+        await pumpTile(
+          tester,
+          groupConversation(),
+          extraOverrides: [
+            userProfileReactiveProvider(third).overrideWith(
+              (ref) => Stream.value(
+                UserProfile(
+                  pubkey: third,
+                  displayName: 'Bob',
+                  rawData: const {},
+                  createdAt: now,
+                  eventId: 'c' * 64,
+                ),
+              ),
+            ),
+          ],
         );
+
+        expect(find.text('Alice, Bob'), findsOneWidget);
       });
 
       testWidgets('leaves a 1:1 row naming its peer', (tester) async {
@@ -586,7 +597,6 @@ void main() {
       // follows the viewer's lists as they change, like every other title.
       testWidgets('names an untitled room for a member the viewer has not '
           'blocked', (tester) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
         final blocklist = ContentBlocklistRepository();
         addTearDown(blocklist.dispose);
         await tester.runAsync(
@@ -613,10 +623,8 @@ void main() {
           ],
         );
 
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Bob', 1)),
-          findsOneWidget,
-        );
+        // The blocked member is not listed either.
+        expect(find.text('Bob'), findsOneWidget);
         expect(find.textContaining('Alice'), findsNothing);
       });
     });

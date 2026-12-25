@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 
 class _MockVideoRecorderBloc
@@ -53,6 +54,10 @@ void main() {
 
     late _MockVideoRecorderBloc recorderBloc;
 
+    setUpAll(() {
+      registerFallbackValue(const VideoRecorderCaptureFilterStepped(0));
+    });
+
     setUp(() async {
       recorderBloc = _MockVideoRecorderBloc();
       when(() => recorderBloc.state).thenReturn(
@@ -70,7 +75,10 @@ void main() {
       DivineCameraPlatform.instance = initialPlatform;
     });
 
-    Widget buildSubject({required bool enableTapToFocus}) {
+    Widget buildSubject({
+      required bool enableTapToFocus,
+      bool enableFilterSwipe = false,
+    }) {
       return BlocProvider<VideoRecorderBloc>.value(
         value: recorderBloc,
         child: MaterialApp(
@@ -79,6 +87,7 @@ void main() {
           home: Scaffold(
             body: VideoRecorderMobilePreview(
               enableTapToFocus: enableTapToFocus,
+              enableFilterSwipe: enableFilterSwipe,
             ),
           ),
         ),
@@ -144,6 +153,121 @@ void main() {
       } finally {
         semanticsHandle.dispose();
       }
+    });
+    group('filter swipe', () {
+      final preview = find.byType(CameraPreviewWidget);
+
+      setUp(() {
+        when(
+          () => recorderBloc.state,
+        ).thenReturn(const VideoRecorderBlocState(showFilters: true));
+      });
+
+      testWidgets('steps the filter on a sideways swipe', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(enableTapToFocus: true, enableFilterSwipe: true),
+        );
+
+        await tester.drag(preview, const Offset(-150, 0));
+        await tester.drag(preview, const Offset(150, 0));
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderCaptureFilterStepped(1)),
+        ).called(1);
+        verify(
+          () => recorderBloc.add(const VideoRecorderCaptureFilterStepped(-1)),
+        ).called(1);
+      });
+
+      testWidgets('leaves the filter alone in a mode without filters', (
+        tester,
+      ) async {
+        when(() => recorderBloc.state).thenReturn(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            showFilters: true,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(enableTapToFocus: true, enableFilterSwipe: true),
+        );
+
+        await tester.drag(preview, const Offset(-150, 0));
+
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCaptureFilterStepped>()),
+          ),
+        );
+      });
+
+      testWidgets('leaves the filter alone while the filters are off', (
+        tester,
+      ) async {
+        when(
+          () => recorderBloc.state,
+        ).thenReturn(const VideoRecorderBlocState());
+        await tester.pumpWidget(
+          buildSubject(enableTapToFocus: true, enableFilterSwipe: true),
+        );
+
+        await tester.drag(preview, const Offset(-150, 0));
+
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCaptureFilterStepped>()),
+          ),
+        );
+      });
+
+      testWidgets('leaves the filter alone where swiping is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(enableTapToFocus: true));
+
+        await tester.drag(preview, const Offset(-150, 0));
+
+        verifyNever(
+          () => recorderBloc.add(
+            any(that: isA<VideoRecorderCaptureFilterStepped>()),
+          ),
+        );
+      });
+
+      testWidgets('offers screen readers the next and previous filter', (
+        tester,
+      ) async {
+        final semanticsHandle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            buildSubject(enableTapToFocus: true, enableFilterSwipe: true),
+          );
+
+          final node = tester.getSemantics(
+            find.bySemanticsLabel(l10n.videoRecorderCameraPreviewLabel),
+          );
+          // The tap hint is a custom action too, one without a label.
+          final actions = {
+            for (final id in node.getSemanticsData().customSemanticsActionIds!)
+              ?CustomSemanticsAction.getAction(id)!.label: id,
+          };
+          expect(actions.keys, {
+            l10n.videoRecorderNextFilterAction,
+            l10n.videoRecorderPreviousFilterAction,
+          });
+
+          node.owner!.performAction(
+            node.id,
+            SemanticsAction.customAction,
+            actions[l10n.videoRecorderNextFilterAction],
+          );
+          verify(
+            () => recorderBloc.add(const VideoRecorderCaptureFilterStepped(1)),
+          ).called(1);
+        } finally {
+          semanticsHandle.dispose();
+        }
+      });
     });
   });
 }

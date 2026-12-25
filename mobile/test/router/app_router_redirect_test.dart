@@ -265,6 +265,79 @@ void main() {
       },
     );
 
+    test('allows account recovery without an email in the location', () async {
+      final container = await buildContainer();
+      expect(
+        appRouterRedirect(
+          container.read(_refProbeProvider),
+          stateFor('/welcome/login-options?recovery=true'),
+        ),
+        isNull,
+      );
+    });
+
+    test('recovery marker does not bypass the minor review gate', () async {
+      final container = await buildContainer(
+        reviewStatus: const MinorAccountReviewStatus(
+          restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
+        ),
+      );
+      expect(
+        appRouterRedirect(
+          container.read(_refProbeProvider),
+          stateFor('/welcome/login-options?recovery=true'),
+        ),
+        MinorAccountReviewScreen.path,
+      );
+    });
+
+    test(
+      'unrecognized recovery marker does not prevent signed-out sign in',
+      () async {
+        when(() => authService.authState).thenReturn(AuthState.unauthenticated);
+        final container = await buildContainer();
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?recovery=1'),
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'unrecognized recovery marker grants no anonymous exception',
+      () async {
+        final container = await buildContainer();
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?recovery=1'),
+          ),
+          VideoFeedPage.pathForIndex(0),
+        );
+      },
+    );
+
+    test('repeated recovery markers grant no anonymous exception', () async {
+      final container = await buildContainer();
+      for (final query in [
+        'recovery=false&recovery=true',
+        'recovery=true&recovery=false',
+        'recovery=true&recovery=true',
+      ]) {
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?$query'),
+          ),
+          VideoFeedPage.pathForIndex(0),
+          reason: query,
+        );
+      }
+    });
+
     test(
       'still bounces an anonymous authenticated user to the feed on plain '
       'login options with no recovery param',

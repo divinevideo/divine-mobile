@@ -3,7 +3,7 @@
 Status: Current
 Validated against: `mobile/lib/services/video_event_service.dart`,
 `mobile/lib/services/feed_load_trace.dart`, and
-`mobile/lib/services/performance_monitoring_service.dart` on 2026-09-14.
+`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-23.
 
 The `feed_load_*` custom traces measure how long a newly created feed load
 takes to reach its first terminal milestone. They cover the cache lookup and
@@ -42,25 +42,27 @@ removes cold-start samples without leaving a trace of its own.
 
 `VideoEventService` starts one trace for each new subscription load that gets
 past duplicate-subscription detection. The name is
-`feed_load_${subscriptionType.name}`, and production subscribes only four of
-the eight `SubscriptionType` values:
+`feed_load_${subscriptionType.name}`, one for each `SubscriptionType` value:
 
 - `feed_load_homeFeed`
 - `feed_load_discovery`
 - `feed_load_profile`
 - `feed_load_hashtag`
 
-`editorial`, `popularNow`, `trending` and `search` exist on the enum and own
-event lists, but nothing under `mobile/lib` or `mobile/packages` passes them to
-`subscribeToVideoFeed`. Search in particular runs its own path,
-`VideoEventService.searchVideos`, which registers a subscription without
-starting a trace at all. So do not expect `feed_load_editorial`,
-`feed_load_popularNow`, `feed_load_trending` or `feed_load_search` samples in
-Firebase — zero of them is the correct reading, not missing instrumentation. If
-one does appear, a new call site added it and this list needs updating.
+`feed_load_homeFeed` has no samples today, and that is not a fault:
+`VideosRepository` loads the home feed, and nothing opens it through this
+service (#8688).
+
+`feed_load_discovery` has almost none either. The Explore feed it measured is
+gone (#8984), so only **Retry Connection** on the relay diagnostics screen
+still opens that feed.
+
+Video search does not go through this service either. `VideosRepository` owns
+it, so there is no `feed_load_search` trace.
 
 Each load owns its own trace handle, even when concurrent loads have the same
-trace name. Reusing an identical subscription does not start another trace.
+trace name. Reusing an identical subscription does not start another trace. A
+refresh does: it ends the open subscription and starts a new load.
 
 ### The `feed_load_*` glob is shared with Analytics
 
@@ -87,9 +89,8 @@ preconditions, and each of them returns or throws first:
 | Precondition | Outcome |
 | --- | --- |
 | `NostrService` not initialized | returns early, retries when it becomes ready |
-| Device offline | throws `VideoEventServiceException` |
-| No connected relays | throws `RelayNotReadyException` |
-| `NostrService` still not initialized at subscription time | throws |
+| No relay reachable, including an offline device | throws `RelayNotReadyException` |
+| `NostrService` still not initialized at subscription time | sets `error` and returns |
 
 None of these reaches `startOperationTrace`, so they are absent from Firebase
 rather than counted as `error` or `setup_error`. A relay outage therefore shows
@@ -105,14 +106,21 @@ callers with no user in front of them start traces under the same names:
 
 - `resetAndResubscribeAll()` when the relay set changes, from the relay
   providers and the relay-settings cubit.
-- `_scheduleReconnection`, five seconds after a relay stream closes.
 - `_scheduleRetryWhenRelayReady`, once relays reconnect.
 - `FeedRetryScheduler`, which re-issues a failed subscribe up to
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
+- `FeedRetryScheduler.retryAfterRefusal`, after every relay refused the feed
+  (a `CLOSED` answer, recorded as `error`). It asks again after 2 seconds, then
+  after pauses that double up to a minute, until the relays accept the feed or
+  its page closes. Nothing closes the discovery feed, so its retries end only
+  once the relays accept it. Once a retry has stayed open for a minute, the next
+  refusal starts over at 2 seconds.
 
 Each attempt forces past duplicate-subscription detection and starts its own
-trace, so one user-visible failed load can leave several samples behind. Treat
-a `feed_load_*` percentile as latency of *a subscribe*, not as time a person
+trace. For the hashtag feed that is one per open hashtag that no relay has
+answered, except after a refusal, which asks only for the refused hashtag. So
+one user-visible failed load can leave several samples behind. Treat a
+`feed_load_*` percentile as latency of *a subscribe*, not as time a person
 spent waiting — the background traffic is in there too, and it is the traffic
 most likely to be slow.
 
@@ -139,16 +147,12 @@ completes the same trace as `first_relay_event`. By the time EOSE can report a
 positive relay count, that earlier completion has already won. An EOSE with no
 listener-delivered events reports `eose_empty` instead.
 
-`timeout` also undercounts, because the 30-second fuse is keyed by
-`SubscriptionType` rather than by load: starting a load of a given type cancels
-the previous load's fuse, and the handler additionally does nothing if the
-subscription it belongs to is no longer the active one. That is normally
-harmless, since a replacing load completes the one it replaced as `cancelled`.
-It is not harmless where loads of one type run concurrently —
-`HashtagService.subscribeToHashtagVideos` passes `replace: false` so several
-hashtag subscriptions can be live at once. The earlier load loses its fuse and
-stays pending until unsubscribe or teardown, reporting `cancelled` or
-`disposed`. So `timeout` is a floor on 30-second stalls, not a count of them.
+`timeout` counts a load that has no other result when its 30-second fuse fires,
+also a hashtag's while another hashtag is open on top of it
+(`HashtagService.subscribeToHashtagVideos` passes `replace: false`, so several
+can be live at once). A load that showed cached videos has already reported
+`cache`, and one that was left or replaced reports `cancelled`, so `timeout` is
+still a floor on 30-second stalls.
 
 ## Durations are not interchangeable
 
@@ -231,8 +235,8 @@ attempt, and already-initialized calls do not emit another initialization trace.
 | `preferences_ms` | Obtaining SharedPreferences |
 | `preferences_decode_ms` | Reading and decoding saved metrics or legacy IDs and building their in-memory maps |
 | `legacy_migration_ms` | Saving the legacy ID list as metrics and removing the old key, when needed |
-| `database_read_ms` | Awaiting all stored seen rows, including database opening, queueing, query execution, and row materialization |
-| `database_merge_ms` | Merging returned rows into the in-memory history |
+| `database_read_ms` | Total time awaiting batches of stored seen rows, including database opening, queueing, query execution, and row materialization |
+| `database_merge_ms` | Total time merging batches into the in-memory history and yielding between them |
 | `database_migration_ms` | Copying preference metrics into the database and recording the migration marker, when needed |
 | `migration_marker_ms` | Writing only the migration marker when database rows already exist |
 
@@ -253,6 +257,10 @@ ready/fallback behavior; this instrumentation does not change recovery policy.
 One trace for each caller that reaches freshness ordering before history is
 initialized. `wait_ms` measures that caller's wait, which may overlap the
 initialization trace and other callers' waits. Do not add those durations.
+When `page_rows` is present, it counts database matches for that page.
+The caller waits for the page lookup and bounded preferences together. It can
+finish while later batches of history are still loading. A failed page query
+falls back to full initialization, as do callers without a database or page IDs.
 Already-ready callers emit no wait trace, so these samples cannot establish the
 percentage of all feed loads that waited. `initialization_state` is `not_started`
 or `in_progress`; `completion` is `ready` or `not_ready` on return. A partial

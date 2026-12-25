@@ -6,17 +6,11 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 
 class BuildConfiguration {
   const BuildConfiguration({
-    this.consentDeliveryVerified = const bool.fromEnvironment(
-      'PARENT_CONSENT_DELIVERY_VERIFIED',
-    ),
     this.songCatalogConfigured = SongCatalogConfig.isConfigured,
     this.newDivinersBackendVerified = const bool.fromEnvironment(
       'NEW_DIVINERS_BACKEND_VERIFIED',
     ),
   });
-
-  /// Enabled only in builds targeting a verified consent deployment.
-  final bool consentDeliveryVerified;
 
   /// Whether this build carries the developer token the song catalog needs.
   final bool songCatalogConfigured;
@@ -34,7 +28,7 @@ class BuildConfiguration {
       case FeatureFlag.publishingIdeas:
         return const bool.fromEnvironment('FF_PUBLISHING_IDEAS');
       case FeatureFlag.debugTools:
-        return const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true);
+        return const bool.fromEnvironment('FF_DEBUG_TOOLS');
       case FeatureFlag.blueskyPublishing:
         return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
       case FeatureFlag.integratedApps:
@@ -76,6 +70,10 @@ class BuildConfiguration {
         // else starts as a room.
         return const bool.fromEnvironment('FF_GROUP_MESSAGES');
       case FeatureFlag.bunnyPlayback:
+        // Default OFF. With it on, eligible videos wait on a lookup and skip
+        // disk prefetch even at a 0% server rollout, and during the lookup
+        // pause, network playback goes ahead without the lookup's policy
+        // check. See the feature flag README before turning it on for a build.
         return const bool.fromEnvironment('FF_BUNNY_PLAYBACK');
       case FeatureFlag.b2PlaybackCanary:
       case FeatureFlag.bunnyPlaybackCanary:
@@ -94,10 +92,27 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.yearInReview:
+        return const bool.fromEnvironment('FF_YEAR_IN_REVIEW');
       case FeatureFlag.seriesPlayer:
-        // Off until watching and finding series are ready, so creating series
-        // never ships without them (#11402).
-        return const bool.fromEnvironment('FF_SERIES_PLAYER');
+        // On: the episode strip and Explore's Series tab let people watch and
+        // find series (#11402). Turning it off also stops posting into a
+        // series, whatever videoSeries says (canPostIntoSeriesProvider).
+        return const bool.fromEnvironment(
+          'FF_SERIES_PLAYER',
+          defaultValue: true,
+        );
+      case FeatureFlag.seriesCover:
+        return const bool.fromEnvironment('FF_SERIES_COVER');
+      case FeatureFlag.seriesEpisodeTags:
+        return const bool.fromEnvironment('FF_SERIES_EPISODE_TAGS');
+      case FeatureFlag.seriesContinuousPlayback:
+        // On: a series plays straight through with no gap (#8105). Off, its
+        // episodes play page by page, each advancing to the next.
+        return const bool.fromEnvironment(
+          'FF_SERIES_CONTINUOUS_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -110,26 +125,36 @@ class BuildConfiguration {
         // Default OFF until at least two other NIP-17 clients are checked to
         // ignore the hidden kind-30078 handoff rumor.
         return const bool.fromEnvironment('FF_DM_PUSH_TICKET_HANDOFF');
-      case FeatureFlag.minorConsentInAppRecording:
-        // A preference cannot override the build's verified-deployment gate.
-        return consentDeliveryVerified &&
-            const bool.fromEnvironment('FF_MINOR_CONSENT_IN_APP_RECORDING');
-      case FeatureFlag.largeScreenLayout:
-        // On by default (#11472): in a window at least 600 pt across the phone
-        // layout only stretches, and phones lay out the same either way. The
-        // flag stays as the way to turn the layouts off. The iOS app delegate
-        // and the Android activity assume this default until Dart reports the
-        // resolved value, so a build that changes it may turn once at launch.
+      case FeatureFlag.dmTypingSend:
+        // Default OFF until the Divine relay gives a typing wrap only to the
+        // person it is for (#11819, divinevideo/divine-funnelcake#1810).
+        return const bool.fromEnvironment('FF_DM_TYPING_SEND');
+      case FeatureFlag.manageSeriesEpisodes:
+        // Both Library and the creator's series page open the same editor.
         return const bool.fromEnvironment(
-          'FF_LARGE_SCREEN_LAYOUT',
+          'FF_MANAGE_SERIES_EPISODES',
+          defaultValue: true,
+        );
+      case FeatureFlag.seriesTabSelector:
+        // Popular reads Funnelcake's weekly series popularity
+        // (divine-funnelcake#1865).
+        return const bool.fromEnvironment(
+          'FF_SERIES_TAB_SELECTOR',
           defaultValue: true,
         );
       case FeatureFlag.videoSeries:
-        // Default OFF until posting into a series is ready to ship (#11402).
-        return const bool.fromEnvironment('FF_VIDEO_SERIES');
-      case FeatureFlag.libraryBackup:
-        // Default OFF until backups were tested on devices (#11841).
-        return const bool.fromEnvironment('FF_LIBRARY_BACKUP');
+        // On: creators can post a video into a series (#11402), while
+        // seriesPlayer is on too (canPostIntoSeriesProvider).
+        return const bool.fromEnvironment(
+          'FF_VIDEO_SERIES',
+          defaultValue: true,
+        );
+      case FeatureFlag.thirtyDaysOfDivine:
+        // Default OFF until the quest service is deployed (#11627).
+        return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
+      case FeatureFlag.desktopLayout:
+        // Default OFF until every screen has its desktop layout.
+        return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
     }
   }
 
@@ -184,22 +209,34 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.yearInReview:
+        return 'FF_YEAR_IN_REVIEW';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
+      case FeatureFlag.seriesCover:
+        return 'FF_SERIES_COVER';
+      case FeatureFlag.seriesEpisodeTags:
+        return 'FF_SERIES_EPISODE_TAGS';
+      case FeatureFlag.seriesContinuousPlayback:
+        return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:
         return 'FF_DM_PUSH_NOTIFY';
       case FeatureFlag.dmPushTicketIssuance:
         return 'FF_DM_PUSH_TICKET_ISSUANCE';
       case FeatureFlag.dmPushTicketHandoff:
         return 'FF_DM_PUSH_TICKET_HANDOFF';
-      case FeatureFlag.minorConsentInAppRecording:
-        return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
-      case FeatureFlag.largeScreenLayout:
-        return 'FF_LARGE_SCREEN_LAYOUT';
+      case FeatureFlag.dmTypingSend:
+        return 'FF_DM_TYPING_SEND';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
-      case FeatureFlag.libraryBackup:
-        return 'FF_LIBRARY_BACKUP';
+      case FeatureFlag.manageSeriesEpisodes:
+        return 'FF_MANAGE_SERIES_EPISODES';
+      case FeatureFlag.seriesTabSelector:
+        return 'FF_SERIES_TAB_SELECTOR';
+      case FeatureFlag.thirtyDaysOfDivine:
+        return 'FF_THIRTY_DAYS_OF_DIVINE';
+      case FeatureFlag.desktopLayout:
+        return 'FF_DESKTOP_LAYOUT';
     }
   }
 }

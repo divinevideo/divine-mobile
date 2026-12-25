@@ -391,14 +391,6 @@ transliteration breaks it and cannot be typed back.
 Bare Latin script is allowed in every locale precisely so these survive —
 that is what `_allowedScripts` in `arb_script_integrity_test.dart` encodes.
 
-The casing rule is currently broken at the source: four keys in `app_en.arb`
-(`nostrInfoIntroBuiltOn`, `listCollaboratorSearchHint`,
-`collaboratorInviteDmBody`, `collaboratorInviteDmBodyUntitled`) write
-`DiVine` or `diVine`, and every locale faithfully mirrored it. Fix that in
-English first — a translator copying the source is doing the right thing.
-The source-side correction and locale mirrors are tracked in
-[#7904](https://github.com/divinevideo/divine-mobile/issues/7904).
-
 ### Everything else: consistent within a locale
 
 Words like *loop*, *relay*, *repost*, *feed* are common nouns describing what

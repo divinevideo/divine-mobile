@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockRelayManager extends Mock implements RelayManager {}
 
@@ -37,20 +38,25 @@ const _timeout = Duration(seconds: 2);
 /// A relay connection that answers every REQ with [events] and EOSE after
 /// [answerAfter], or never when it is null. One with a [refusal] answers with
 /// `CLOSED` and that reason instead. An unreachable one neither connects nor
-/// takes a REQ.
+/// takes a REQ. With [signInFirst] it answers with a challenge and an `auth`
+/// hint until the user has signed in.
 class _Connection extends Relay {
   _Connection(
     String url, {
     required this.events,
     this.answerAfter,
     this.refusal,
+    this.eoseHints = const [],
     this.reachable = true,
+    this.signInFirst = false,
   }) : super(url, RelayStatus(url));
 
   final List<Event> events;
   final Duration? answerAfter;
   final String? refusal;
+  final List<String> eoseHints;
   final bool reachable;
+  final bool signInFirst;
   final List<List<Map<String, dynamic>>> reqFilters = [];
 
   @override
@@ -72,6 +78,10 @@ class _Connection extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
+    if (message[0] == 'AUTH') {
+      final id = (message[1] as Map<String, dynamic>)['id'];
+      Timer(answerAfter!, () => _deliver(['OK', id, true, '']));
+    }
     if (message.length > 2 && message[0] == 'REQ') {
       if (!reachable) return false;
       final subId = message[1] as String;
@@ -80,7 +90,16 @@ class _Connection extends Relay {
       ]);
       final after = answerAfter;
       final refusal = this.refusal;
-      if (after != null && refusal != null) {
+      if (signInFirst && !relayStatus.authed) {
+        Timer(after!, () {
+          _deliver(['AUTH', 'challenge']);
+          _deliver([
+            'EOSE',
+            subId,
+            ['auth'],
+          ]);
+        });
+      } else if (after != null && refusal != null) {
         Timer(after, () => _deliver(['CLOSED', subId, refusal]));
       } else if (after != null) {
         for (final event in events) {
@@ -88,7 +107,7 @@ class _Connection extends Relay {
         }
         Timer(
           after + const Duration(milliseconds: 1),
-          () => _deliver(['EOSE', subId]),
+          () => _deliver(['EOSE', subId, if (eoseHints.isNotEmpty) eoseHints]),
         );
       }
     }
@@ -115,9 +134,14 @@ _harness(
   Set<String> silentShared = const {},
   Set<String> silentFresh = const {},
   Set<String> unreachable = const {},
+  Set<String> unreachableShared = const {},
   Map<String, String> refusing = const {},
   Map<String, List<Event>>? freshHeld,
   Map<String, List<Event>> extra = const {},
+  Set<String> disallowed = const {},
+  Map<String, List<String>> sharedHints = const {},
+  Map<String, List<String>> freshHints = const {},
+  Set<String> signInFirst = const {},
   AppDbClient? dbClient,
 }) {
   final fresh = <_Connection>[];
@@ -129,6 +153,7 @@ _harness(
       events: (freshHeld ?? held)[bare] ?? extra[bare] ?? const [],
       answerAfter: silentFresh.contains(bare) ? null : _freshAnswer,
       refusal: refusing[bare],
+      eoseHints: freshHints[bare] ?? const [],
       reachable: !unreachable.contains(bare),
     );
     fresh.add(connection);
@@ -141,7 +166,10 @@ _harness(
         events: events,
         answerAfter: silentShared.contains(url) ? null : _sharedAnswer,
         refusal: refusing[url],
-        reachable: !unreachable.contains(url),
+        eoseHints: sharedHints[url] ?? const [],
+        reachable:
+            !unreachable.contains(url) && !unreachableShared.contains(url),
+        signInFirst: signInFirst.contains(url),
       ),
   };
   for (final connection in pooled.values) {
@@ -152,9 +180,11 @@ _harness(
   when(() => relayManager.configuredRelays).thenReturn(held.keys.toList());
   when(() => relayManager.connectedRelays).thenReturn([
     for (final url in held.keys)
-      if (!unreachable.contains(url)) url,
+      if (!unreachable.contains(url) && !unreachableShared.contains(url)) url,
   ]);
-  when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
+  when(() => relayManager.isRelayAllowed(any())).thenAnswer(
+    (call) => !disallowed.contains(call.positionalArguments.single),
+  );
   when(() => relayManager.diagnosticsSink).thenReturn(null);
   when(relayManager.dispose).thenAnswer((_) async {});
   when(relayManager.retryDisconnectedRelays).thenAnswer((_) async {});
@@ -202,6 +232,12 @@ Event _version(
 
 String? _foundId(CurrentVersionRead read) =>
     read is CurrentVersionFound ? read.event.id : null;
+
+/// The one line the log holds about a refused read.
+String _refusalLine() => LogCaptureService()
+    .getRecentLogs()
+    .map((entry) => entry.message)
+    .singleWhere((message) => message.contains('is unknown'));
 
 void main() {
   setUpAll(() {
@@ -448,6 +484,9 @@ void main() {
 
           expect(read, isA<CurrentVersionFailed>());
           expect((read as CurrentVersionFailed).noRelay, isFalse);
+          // As the user's list spells them: the pool adds a trailing slash.
+          expect(read.unansweredRelays, [_bUrl]);
+          expect(read.answeredRelays, [_aUrl]);
         });
       });
 
@@ -470,6 +509,8 @@ void main() {
 
           expect(read, isA<CurrentVersionFailed>());
           expect((read as CurrentVersionFailed).noRelay, isFalse);
+          expect(read.unansweredRelays, [_bUrl]);
+          expect(read.answeredRelays, [_aUrl]);
         });
       });
 
@@ -488,6 +529,48 @@ void main() {
           final read = _read(async, h.client, kind: 10000);
 
           expect(read, isA<CurrentVersionFailed>());
+          expect((read as CurrentVersionFailed).unansweredRelays, [_bUrl]);
+          expect(read.answeredRelays, [_aUrl]);
+        });
+      });
+
+      test('names no relay as answering when all of them stay silent', () {
+        fakeAsync((async) {
+          final h = _harness(
+            async,
+            held: {_aUrl: const [], _bUrl: const []},
+            silentShared: {_aUrl, _bUrl},
+            silentFresh: {_aUrl, _bUrl},
+          );
+
+          final read = _read(async, h.client, kind: 10000);
+
+          expect(read, isA<CurrentVersionFailed>());
+          expect((read as CurrentVersionFailed).noRelay, isFalse);
+          expect(read.answeredRelays, isEmpty);
+          expect(read.unansweredRelays, [_aUrl, _bUrl]);
+        });
+      });
+
+      test('logs which relay never answered, without its credentials', () {
+        const private = 'wss://me:hunter2@b.example/in?key=hunter2';
+        fakeAsync((async) {
+          unawaited(LogCaptureService().clearAllLogs());
+          final h = _harness(
+            async,
+            held: {_aUrl: const [], private: const []},
+            silentShared: {private},
+            silentFresh: {private},
+          );
+
+          final read = _read(async, h.client, kind: 10002);
+
+          expect(
+            (read as CurrentVersionFailed).unansweredRelays,
+            const [private],
+          );
+          expect(_refusalLine(), contains('no answer from wss://b.example'));
+          expect(_refusalLine(), isNot(contains('hunter2')));
         });
       });
 
@@ -499,6 +582,8 @@ void main() {
 
           expect(read, isA<CurrentVersionFailed>());
           expect((read as CurrentVersionFailed).noRelay, isTrue);
+          expect(read.answeredRelays, isEmpty);
+          expect(read.unansweredRelays, isEmpty);
         });
       });
     });
@@ -551,6 +636,104 @@ void main() {
         });
       });
 
+      test('asks an extra relay the user already has once, over its open '
+          'connection', () {
+        fakeAsync((async) {
+          final version = _version(10002, createdAt: 1000);
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [version],
+              _bUrl: const [],
+            },
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const [_aUrl],
+          );
+
+          expect(_foundId(read), version.id);
+          expect(h.pooled[_aUrl]!.reqFilters, hasLength(1));
+          expect(h.fresh, isEmpty);
+        });
+      });
+
+      test('counts a relay once when the caller spells it with a slash', () {
+        fakeAsync((async) {
+          final version = _version(10002, createdAt: 1000);
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [version],
+              _bUrl: const [],
+            },
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const ['$_aUrl/'],
+          );
+
+          expect(_foundId(read), version.id);
+          expect(h.fresh, isEmpty);
+        });
+      });
+
+      test('counts a relay once when it is spelled two ways, on a retry '
+          'too', () {
+        const typed = 'wss://A.example';
+        fakeAsync((async) {
+          final version = _version(10002, createdAt: 1000);
+          final h = _harness(
+            async,
+            held: {
+              typed: [version],
+              _bUrl: const [],
+            },
+            extra: {
+              _aUrl: [version],
+            },
+            silentShared: {typed},
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const [_aUrl],
+          );
+
+          expect(_foundId(read), version.id);
+        });
+      });
+
+      test('names a silent relay once when it is spelled two ways', () {
+        fakeAsync((async) {
+          final h = _harness(
+            async,
+            held: {_aUrl: const [], _bUrl: const []},
+            silentShared: {_bUrl},
+            silentFresh: {_bUrl},
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const ['$_aUrl/', '$_bUrl/'],
+          );
+
+          expect(read, isA<CurrentVersionFailed>());
+          expect((read as CurrentVersionFailed).unansweredRelays, [_bUrl]);
+          expect(read.answeredRelays, [_aUrl]);
+        });
+      });
+
       test('fails when an extra relay never answers', () {
         fakeAsync((async) {
           final h = _harness(
@@ -570,11 +753,216 @@ void main() {
           );
 
           expect(read, isA<CurrentVersionFailed>());
+          expect(
+            (read as CurrentVersionFailed).unansweredRelays,
+            [_indexerUrl],
+          );
+          expect(read.answeredRelays, [_aUrl]);
+        });
+      });
+
+      test('names an extra relay this build may not connect to once, however '
+          'it is spelled', () {
+        fakeAsync((async) {
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [_version(10002, createdAt: 1000)],
+            },
+            disallowed: {_indexerUrl, '$_indexerUrl/'},
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const [_indexerUrl, '$_indexerUrl/'],
+          );
+
+          expect(read, isA<CurrentVersionFailed>());
+          expect(
+            (read as CurrentVersionFailed).unansweredRelays,
+            [_indexerUrl],
+          );
+        });
+      });
+    });
+
+    group('explicitly incomplete relay answers', () {
+      for (final hint in ['auth', 'more']) {
+        for (final sendsVersion in [false, true]) {
+          test(
+            'refuses $hint with ${sendsVersion ? 'a version' : 'no events'}',
+            () {
+              fakeAsync((async) {
+                final h = _harness(
+                  async,
+                  held: {
+                    _aUrl: const [],
+                    _bUrl: [
+                      if (sendsVersion)
+                        _version(
+                          30009,
+                          createdAt: 1000,
+                          tags: [
+                            ['d', 'badge'],
+                          ],
+                        ),
+                    ],
+                  },
+                  sharedHints: {
+                    _bUrl: [hint],
+                  },
+                  freshHints: {
+                    _bUrl: [hint],
+                  },
+                );
+
+                final read = _read(async, h.client, kind: 30009, dTag: 'badge');
+
+                expect(read, isA<CurrentVersionFailed>());
+                final failed = read as CurrentVersionFailed;
+                expect(failed.answeredRelays, [_aUrl, _bUrl]);
+                expect(failed.unansweredRelays, isEmpty);
+                expect(failed.incompleteRelays, [_bUrl]);
+              });
+            },
+          );
+        }
+      }
+
+      test(
+        'retries an incomplete answer and accepts an unrestricted reply',
+        () {
+          fakeAsync((async) {
+            final version = _version(
+              30009,
+              createdAt: 1000,
+              tags: [
+                ['d', 'badge'],
+              ],
+            );
+            final h = _harness(
+              async,
+              held: {_aUrl: const []},
+              sharedHints: {
+                _aUrl: ['auth'],
+              },
+              freshHeld: {
+                _aUrl: [version],
+              },
+            );
+
+            final read = _read(async, h.client, kind: 30009, dTag: 'badge');
+
+            expect(_foundId(read), version.id);
+          });
+        },
+      );
+
+      test('accepts the full answer a relay gives after the sign-in it asks '
+          'for', () {
+        fakeAsync((async) {
+          final version = _version(
+            30009,
+            createdAt: 1000,
+            tags: [
+              ['d', 'badge'],
+            ],
+          );
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: const [],
+              _bUrl: [version],
+            },
+            signInFirst: {_bUrl},
+          );
+
+          final read = _read(async, h.client, kind: 30009, dTag: 'badge');
+
+          expect(_foundId(read), version.id);
+          expect(h.fresh, isEmpty);
+        });
+      });
+
+      test('refuses an extra relay that withholds events, however it is '
+          'spelled', () {
+        fakeAsync((async) {
+          final h = _harness(
+            async,
+            held: {_aUrl: const []},
+            extra: {_indexerUrl: const []},
+            freshHints: {
+              _indexerUrl: ['more'],
+            },
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const ['$_indexerUrl/'],
+          );
+
+          expect(read, isA<CurrentVersionFailed>());
+          expect(
+            (read as CurrentVersionFailed).incompleteRelays,
+            ['$_indexerUrl/'],
+          );
+        });
+      });
+
+      test('logs which relay withheld events, without its credentials', () {
+        const private = 'wss://me:hunter2@b.example/in?key=hunter2';
+        fakeAsync((async) {
+          unawaited(LogCaptureService().clearAllLogs());
+          final h = _harness(
+            async,
+            held: {_aUrl: const [], private: const []},
+            sharedHints: {
+              private: ['more'],
+            },
+            freshHints: {
+              private: ['more'],
+            },
+          );
+
+          final read = _read(async, h.client, kind: 10002);
+
+          expect(
+            (read as CurrentVersionFailed).incompleteRelays,
+            const [private],
+          );
+          expect(
+            _refusalLine(),
+            contains('incomplete answer from wss://b.example'),
+          );
+          expect(_refusalLine(), isNot(contains('hunter2')));
         });
       });
     });
 
     group('retry over fresh connections', () {
+      test('answers when every shared connection is unavailable', () {
+        fakeAsync((async) {
+          final list = _version(10011, createdAt: 1000);
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [list],
+            },
+            unreachableShared: {_aUrl},
+          );
+
+          expect(h.client.connectedRelays, isEmpty);
+          final read = _read(async, h.client, kind: 10011);
+
+          expect(_foundId(read), list.id);
+          expect(h.fresh.single.reqFilters, isNotEmpty);
+        });
+      });
+
       // A relay behind a load balancer can answer a new connection from a
       // replica that has not caught up.
       test('keeps a newer version the first read saw', () {

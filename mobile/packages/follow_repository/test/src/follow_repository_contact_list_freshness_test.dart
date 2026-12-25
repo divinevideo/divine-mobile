@@ -26,6 +26,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 
@@ -123,6 +135,86 @@ void main() {
       );
       when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
     });
+
+    test('a cache-enabled feed refresh never confirms membership', () async {
+      SharedPreferences.setMockInitialValues({});
+      final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      await repository.initialize();
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [remote], timedOut: false, noRelays: false),
+      );
+
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      expect(repository.followingPubkeys, [alice, bob]);
+      expect(repository.confirmedFollowingSnapshot, isNull);
+
+      liveContactLists.add(remote);
+      await pumpEventQueue();
+      expect(repository.confirmedFollowingSnapshot?.eventId, remote.id);
+    });
+
+    test(
+      'confirmation emits for unchanged cached membership and excludes optimistic edits',
+      () async {
+        final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner': FollowingCacheRecord(
+            pubkeys: [alice, bob],
+            createdAt: remote.createdAt,
+            eventId: remote.id,
+          ).encode(),
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        expect(repository.confirmedFollowingSnapshot, isNull);
+        final confirmations = <ConfirmedFollowingSnapshot?>[];
+        final subscription = repository.confirmedFollowingStream.listen(
+          confirmations.add,
+        );
+        addTearDown(subscription.cancel);
+        liveContactLists.add(remote);
+        await pumpEventQueue();
+        final confirmed = repository.confirmedFollowingSnapshot!;
+        expect(confirmed.ownerPubkey, owner);
+        expect(confirmed.eventId, remote.id);
+        expect(confirmed.pubkeys, [alice, bob]);
+        expect(
+          confirmations.whereType<ConfirmedFollowingSnapshot>(),
+          isNotEmpty,
+        );
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: [remote], timedOut: false, noRelays: false),
+        );
+        final sent = Completer<Event?>();
+        when(
+          () => mockNostrClient.sendContactList(any(), any()),
+        ).thenAnswer((_) => sent.future);
+        final unfollow = repository.unfollow(bob);
+        await pumpEventQueue();
+        expect(repository.followingPubkeys, [alice]);
+        expect(repository.confirmedFollowingSnapshot!.pubkeys, [alice, bob]);
+        final failed = expectLater(unfollow, throwsA(isA<StateError>()));
+        sent.completeError(StateError('sandbox publish refused'));
+        await failed;
+        expect(repository.followingPubkeys, contains(bob));
+        expect(repository.confirmedFollowingSnapshot!.pubkeys, [alice, bob]);
+      },
+    );
 
     for (final (unfollow, subscriptionFirst) in [
       (false, false),

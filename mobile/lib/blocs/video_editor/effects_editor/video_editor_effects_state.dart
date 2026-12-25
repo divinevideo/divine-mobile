@@ -20,21 +20,39 @@ enum VideoEditorBeatStatus {
 }
 
 /// What the beats of the video come from, and how they land on it.
+///
+/// Up to [exportEnd] the beats are read from [exportParts], as the export
+/// reads them, so they fall where the export's do; past it, from [parts].
+/// While the clips end before the export would stop, both are the same.
 class VideoEditorBeatInput extends Equatable {
   const VideoEditorBeatInput({
     required this.parts,
     required this.videoEnd,
+    required this.exportParts,
+    required this.exportEnd,
   });
 
   /// The stretches of music, or of the clips' own sound, the beats are read
-  /// from.
+  /// from through every clip.
   final List<BeatSourcePart> parts;
 
-  /// Where the exported video ends and loops.
+  /// Where the clips end, as the preview plays them: the beats are read up to
+  /// here, also past where the exported video ends.
   final Duration videoEnd;
 
+  /// The stretches the export reads the beats from.
+  final List<BeatSourcePart> exportParts;
+
+  /// Where the exported video ends and loops.
+  final Duration exportEnd;
+
+  /// Every stretch the beats are read from, the export's first, each once.
+  List<BeatSourcePart> get partsToRead => [
+    ...{...exportParts, ...parts},
+  ];
+
   @override
-  List<Object?> get props => [parts, videoEnd];
+  List<Object?> get props => [parts, videoEnd, exportParts, exportEnd];
 }
 
 /// State of the video effects (glitch, VHS, old film, …) in the editor.
@@ -49,6 +67,7 @@ class VideoEditorEffectsState extends Equatable {
     this.settingValues = const {},
     this.onBeat = false,
     this.soundBand,
+    this.stopsFollowing = false,
     this.isSettingsOpen = false,
     this.isPickingFromPicture = false,
     this.startedPlayback = false,
@@ -97,6 +116,11 @@ class VideoEditorEffectsState extends Equatable {
   /// [EditorEffectType.canFollowSound].
   final EffectSoundBand? soundBand;
 
+  /// Whether the user stopped the centre of the edited effect following the
+  /// object it was pinned to, so it stays where its `centerX` and `centerY`
+  /// settings put it; see [selectionCenterPath].
+  final bool stopsFollowing;
+
   /// Whether the settings of the picked effect show in place of the effects
   /// picker.
   final bool isSettingsOpen;
@@ -114,14 +138,16 @@ class VideoEditorEffectsState extends Equatable {
   /// What the beats come from, or `null` before the editor said.
   final VideoEditorBeatInput? beatInput;
 
-  /// The beats of the video's music on the exported video, in order.
+  /// The beats of the video's music on the exported video's time, in order,
+  /// through every clip as the preview plays them; before where the export
+  /// stops, the export's own (see [VideoEditorBeatInput]).
   final List<Duration> beats;
 
   /// Where finding [beats] stands.
   final VideoEditorBeatStatus beatStatus;
 
-  /// Where the video ends and loops, on the editor timeline, which an outro
-  /// is placed against; `null` before the editor said.
+  /// Where the exported video ends and loops, on the editor timeline, which
+  /// an outro is placed against; `null` before the editor said.
   final Duration? timelineEnd;
 
   /// Whether the picked effect fires on the beat.
@@ -131,6 +157,20 @@ class VideoEditorEffectsState extends Equatable {
   /// The part of the video's sound the picked effect follows, or `null`.
   EffectSoundBand? get selectionSoundBand =>
       selectedType?.canFollowSound ?? false ? soundBand : null;
+
+  /// The path the centre of the picked effect follows an object along, or
+  /// `null` when it stays put: the edited effect's (see
+  /// [EditorVideoEffect.centerPath]), with its times from the edited
+  /// effect's start, while the picked type's centre can follow one (see
+  /// [EditorEffectType.canFollowObject]) and the user has not
+  /// [stopsFollowing]. Like the part of the sound an effect follows, it says
+  /// what the video does rather than how one effect looks, so it stays when
+  /// another effect is picked.
+  EffectCenterPath? get selectionCenterPath {
+    final type = selectedType;
+    if (type == null || !type.canFollowObject || stopsFollowing) return null;
+    return applied.where((e) => e.id == editingId).firstOrNull?.centerPath;
+  }
 
   /// Every setting of the picked effect, the user's or its default; empty
   /// when nothing is picked.
@@ -163,12 +203,14 @@ class VideoEditorEffectsState extends Equatable {
     final type = selectedType;
     if (type == null) return null;
     final window = _selectionWindow(type);
-    // An edited effect keeps the shape it is limited to, its motion on the
-    // frames it was set on wherever the preview places the selection.
+    // An edited effect keeps the shape it is limited to, and the path its
+    // centre follows, their motion on the frames they were set on wherever
+    // the preview places the selection.
     final edited = applied.where((e) => e.id == editingId).firstOrNull;
-    final mask = edited?.shapeMask?.shiftedBy(
-      (edited.startTime ?? Duration.zero) - (window.startTime ?? Duration.zero),
-    );
+    final shift =
+        (edited?.startTime ?? Duration.zero) -
+        (window.startTime ?? Duration.zero);
+    final mask = edited?.shapeMask?.shiftedBy(shift);
     return EditorVideoEffect.of(
       id: editingId ?? _pickedId,
       type: type,
@@ -178,7 +220,7 @@ class VideoEditorEffectsState extends Equatable {
       onBeat: selectionOnBeat,
       soundBand: selectionSoundBand,
       settings: settingsFor(type),
-    ).withShapeMask(mask);
+    ).withShapeMask(mask).withCenterPath(selectionCenterPath?.shiftedBy(shift));
   }
 
   ({Duration? startTime, Duration? endTime}) _selectionWindow(
@@ -227,10 +269,16 @@ class VideoEditorEffectsState extends Equatable {
     return leadIn.isNegative ? Duration.zero : leadIn;
   }
 
-  /// What a new date stamp shows: the day the video's first clip was
-  /// recorded on, written the way the creator's locale writes dates; `null`
-  /// before the editor said, when a new one has no day.
+  /// What a new date stamp shows: the day and time of day the video's first
+  /// clip was recorded at, the day written the way the creator's locale
+  /// writes dates; `null` before the editor said, when a new one has no day
+  /// and a new security cam's clock starts at midnight.
   final DateStampDefaults? dateStamp;
+
+  /// The committed effects as a style to save, to put on another video; see
+  /// [EffectStyle.of].
+  EffectStyle get appliedStyle =>
+      EffectStyle.of(applied, videoEnd: timelineEnd, dateStamp: dateStamp);
 
   /// The settings a picked effect of [type] stores next to its intensity:
   /// the user's for the picked type, and otherwise what a new one starts at
@@ -262,11 +310,7 @@ class VideoEditorEffectsState extends Equatable {
   ///
   /// While editing, the selection takes the edited effect's place, or joins
   /// the others as a new one. It shows over the whole video, so the pick is
-  /// visible wherever the playhead is. A flashing pick hides the other
-  /// flashing effects, which would otherwise flash along with it while the
-  /// video plays, and a pick that reads earlier frames the other effects that
-  /// do; confirming replaces them where they overlap anyway (see
-  /// [EditorEffectType.exclusiveGroup]). While [isPickingFromPicture], the
+  /// visible wherever the playhead is. While [isPickingFromPicture], the
   /// selection shows nowhere.
   ///
   /// Only built-in effects: `VideoEffectPreview` cannot show a custom one,
@@ -276,15 +320,13 @@ class VideoEditorEffectsState extends Equatable {
     final picked = selection?.effect == null || isPickingFromPicture
         ? null
         : selection;
-    final hidden = selection?.type.exclusiveGroup;
     final effects = <EditorVideoEffect>[];
     var edited = false;
     for (final entry in applied) {
       if (isEditing && entry.id == editingId) {
         edited = true;
         if (picked != null) effects.add(picked);
-      } else if (entry.effect != null &&
-          (hidden == null || entry.type.exclusiveGroup != hidden)) {
+      } else if (entry.effect != null) {
         effects.add(entry);
       }
     }
@@ -294,9 +336,9 @@ class VideoEditorEffectsState extends Equatable {
 
   /// The effects Divine renders itself that the preview shows, placed like
   /// [previewEffects], except a picked intro or outro, which shows over its
-  /// own window (see [selection]): the native player draws these. A flashing
-  /// pick hides the flashing ones among them, and a pick that reads earlier
-  /// frames the others that do, as in [previewEffects]. While
+  /// own window (see [selection]): the native player draws these. A pick that
+  /// reads earlier frames hides the others that do, which confirming replaces
+  /// where they overlap anyway (see [EditorEffectType.exclusiveGroup]). While
   /// [isPickingFromPicture], neither the selection nor any committed effect
   /// of its type shows, so another colour splash cannot grey the colour the
   /// eyedropper is after.
@@ -337,6 +379,7 @@ class VideoEditorEffectsState extends Equatable {
     bool? onBeat,
     EffectSoundBand? soundBand,
     bool clearSoundBand = false,
+    bool? stopsFollowing,
     bool? isSettingsOpen,
     bool? isPickingFromPicture,
     bool? startedPlayback,
@@ -359,6 +402,7 @@ class VideoEditorEffectsState extends Equatable {
       settingValues: settingValues ?? this.settingValues,
       onBeat: onBeat ?? this.onBeat,
       soundBand: clearSoundBand ? null : (soundBand ?? this.soundBand),
+      stopsFollowing: stopsFollowing ?? this.stopsFollowing,
       isSettingsOpen: isSettingsOpen ?? this.isSettingsOpen,
       isPickingFromPicture: isPickingFromPicture ?? this.isPickingFromPicture,
       startedPlayback: startedPlayback ?? this.startedPlayback,
@@ -382,6 +426,7 @@ class VideoEditorEffectsState extends Equatable {
     settingValues,
     onBeat,
     soundBand,
+    stopsFollowing,
     isSettingsOpen,
     isPickingFromPicture,
     startedPlayback,

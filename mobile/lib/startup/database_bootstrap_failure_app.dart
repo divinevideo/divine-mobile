@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:db_client/db_client.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
@@ -13,27 +15,35 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// Result of resolving the DB cipher key during app startup.
 class DatabaseBootstrapStartupResult {
-  const DatabaseBootstrapStartupResult._({
-    required this.cipherKey,
-    required this.didRenderFailureApp,
-  });
+  const DatabaseBootstrapStartupResult.ready(this._cipherKey) : _failure = null;
 
-  const DatabaseBootstrapStartupResult.ready(String? cipherKey)
-    : this._(cipherKey: cipherKey, didRenderFailureApp: false);
+  DatabaseBootstrapStartupResult.failure(Object error, StackTrace stack)
+    : _cipherKey = null,
+      _failure = AsyncError(error, stack);
 
-  const DatabaseBootstrapStartupResult.failure()
-    : this._(cipherKey: null, didRenderFailureApp: true);
+  final String? _cipherKey;
+  final AsyncError? _failure;
 
-  final String? cipherKey;
-  final bool didRenderFailureApp;
+  bool get didRenderFailureApp => _failure != null;
+
+  String? get cipherKey {
+    if (_failure case final failure?) {
+      Error.throwWithStackTrace(failure.error, failure.stackTrace);
+    }
+    return _cipherKey;
+  }
 }
 
 /// Resolves the DB cipher key and renders a visible fail-closed startup screen
 /// when bootstrap cannot complete.
+///
+/// On a fresh Android launch, [firstFrameRasterized] lets the app display
+/// its first frame before starting the keystore work.
 Future<DatabaseBootstrapStartupResult> resolveDatabaseBootstrapForAppStart({
   required Future<String?> Function() resolveCipherKey,
   required void Function(Widget app) runApp,
   required VoidCallback removeNativeSplash,
+  Future<void>? firstFrameRasterized,
   Locale? locale,
   Future<void> Function(Object error, StackTrace stack)?
   repairLocalDatabaseCache,
@@ -41,6 +51,7 @@ Future<DatabaseBootstrapStartupResult> resolveDatabaseBootstrapForAppStart({
   Future<void> Function(DatabaseBootstrapDiagnosis diagnosis)?
   resetLocalDatabase,
 }) async {
+  if (firstFrameRasterized != null) await firstFrameRasterized;
   try {
     return DatabaseBootstrapStartupResult.ready(await resolveCipherKey());
   } catch (error, stack) {
@@ -63,7 +74,7 @@ Future<DatabaseBootstrapStartupResult> resolveDatabaseBootstrapForAppStart({
         onResetLocalDatabase: resetLocalDatabase,
       ),
     );
-    return const DatabaseBootstrapStartupResult.failure();
+    return DatabaseBootstrapStartupResult.failure(error, stack);
   }
 }
 

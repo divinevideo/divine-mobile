@@ -13,18 +13,39 @@ import 'package:infinite_video_feed/infinite_video_feed.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
+import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/video_feed_item/pooled_video_error_overlay.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+import 'package:riverpod/misc.dart' show Override;
 
 import '../builders/test_video_event_builder.dart';
 import '../helpers/test_provider_overrides.dart'
-    show createMockMediaCacheManager;
+    show createMockMediaCacheManager, getStandardTestOverrides;
 
 Finder _findDivineIcon(DivineIconName name) =>
     find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
+
+/// Answers each lookup when the test completes the next entry of [answers].
+class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
+  final answers = <Completer<Set<String>>>[];
+
+  @override
+  Future<Set<String>> communityLabelsForVideo(VideoEvent video) {
+    final answer = Completer<Set<String>>();
+    answers.add(answer);
+    return answer.future;
+  }
+}
 
 /// The single blurhash layer rendered beneath the error scrim.
 BlurhashDisplay _blurhashOf(WidgetTester tester) =>
@@ -69,9 +90,13 @@ void main() {
       VoidCallback? onSkip,
       bool isVerifying = false,
       bool isAuthRetryExhausted = false,
+      bool isSquare = false,
+      FeedStageStyle? stageStyle,
+      Alignment? letterboxAlignment,
       VideoPlaybackStatusCubit? playbackStatusCubit,
+      List<Override> overrides = const [],
     }) {
-      final overlay = PooledVideoErrorOverlay(
+      final errorOverlay = PooledVideoErrorOverlay(
         video: video ?? divineVideo,
         onRetry: () => retryPressed = true,
         onSkip: onSkip,
@@ -79,12 +104,21 @@ void main() {
         errorType: errorType,
         isVerifying: isVerifying,
         isAuthRetryExhausted: isAuthRetryExhausted,
+        isSquare: isSquare,
+        stageStyle: stageStyle,
       );
+      final Widget overlay = letterboxAlignment == null
+          ? errorOverlay
+          : FeedLetterboxAlignment(
+              alignment: letterboxAlignment,
+              child: errorOverlay,
+            );
       return ProviderScope(
         overrides: [
           videoModerationStatusProvider.overrideWith(
             (ref, sha256) async => null,
           ),
+          ...overrides,
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -172,6 +206,56 @@ void main() {
         ),
       );
     }
+
+    group('desktop error controls', () {
+      testWidgets('the message stays outside a portrait video clip', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(952, 500);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildWidget(
+            video: divineVideo.copyWith(dimensions: '1080x1920'),
+            errorType: VideoErrorType.forbidden,
+            stageStyle: const FeedStageStyle(),
+          ),
+        );
+
+        final message = find.text(l10n.videoErrorContentRestrictedBody);
+        expect(message, findsOneWidget);
+        expect(find.byType(FeedStageVideoFrame), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: message,
+            matching: find.byType(FeedStageVideoFrame),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('skip stays reachable in a short landscape window', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(952, 240);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildWidget(
+            video: divineVideo.copyWith(dimensions: '1920x1080'),
+            errorType: VideoErrorType.forbidden,
+            onSkip: () => skipPressed = true,
+            stageStyle: const FeedStageStyle(),
+          ),
+        );
+
+        final skip = find.text(l10n.videoErrorSkip);
+        await tester.ensureVisible(skip);
+        await tester.pump();
+        await tester.tap(skip);
+        expect(skipPressed, isTrue);
+      });
+    });
 
     group('forbidden', () {
       testWidgets('shows shield icon and "Content restricted"', (tester) async {
@@ -691,6 +775,53 @@ void main() {
         },
       );
 
+      testWidgets('puts a square poster where the feed letterboxes it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(errorType: VideoErrorType.notFound, isSquare: true),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.contain));
+        expect(image.alignment, equals(feedLetterboxAlignment));
+      });
+
+      testWidgets('centers a square poster in a feed that centers its videos', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            errorType: VideoErrorType.notFound,
+            isSquare: true,
+            letterboxAlignment: Alignment.center,
+          ),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.contain));
+        expect(image.alignment, equals(Alignment.center));
+      });
+
+      testWidgets('keeps a covering poster centered', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(errorType: VideoErrorType.notFound),
+        );
+        await tester.pump();
+
+        final image = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(image.fit, equals(BoxFit.cover));
+        expect(image.alignment, equals(Alignment.center));
+      });
+
       testWidgets('renders a blurhash when the thumbnail URL is missing', (
         tester,
       ) async {
@@ -822,6 +953,114 @@ void main() {
           await tester.pumpAndSettle();
         },
       );
+    });
+
+    group('desktop community warnings', () {
+      late _CommunityLabels labels;
+
+      setUp(() {
+        labels = _CommunityLabels();
+        debugImageCacheOverride = createMockMediaCacheManager();
+      });
+      tearDown(() => debugImageCacheOverride = null);
+
+      Future<void> pumpError(WidgetTester tester) => tester.pumpWidget(
+        buildWidget(
+          errorType: VideoErrorType.generic,
+          stageStyle: const FeedStageStyle(),
+          video: TestVideoEventBuilder.create(
+            id: 'community-video',
+            videoUrl: 'https://blossom.divine.video/$testSha256.mp4',
+            thumbnailUrl: 'https://blossom.divine.video/$testSha256.jpg',
+            blurhash: _eventBlurhash,
+          ),
+          overrides: [
+            ...getStandardTestOverrides(),
+            isFeatureEnabledProvider(
+              FeatureFlag.communityContentWarnings,
+            ).overrideWithValue(true),
+            communityContentLabelServiceProvider.overrideWith(
+              (ref) => CommunityContentLabelService(
+                repository: labels,
+                contentFilterService: ref.watch(contentFilterServiceProvider),
+                now: tester.binding.clock.now,
+              ),
+            ),
+          ],
+        ),
+      );
+
+      void expectPreview({required bool isShown}) {
+        final matcher = isShown ? findsOneWidget : findsNothing;
+        expect(find.byType(VineCachedImage), matcher);
+        expect(find.byType(FeedStageBackdrop), matcher);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is BlurhashDisplay && widget.blurhash == _eventBlurhash,
+          ),
+          isShown ? findsWidgets : findsNothing,
+        );
+        expect(find.text(l10n.videoErrorPlayback), findsOneWidget);
+        expect(find.text(l10n.videoErrorRetry), findsOneWidget);
+      }
+
+      Future<void> answer(WidgetTester tester, Set<String> values) async {
+        labels.answers.last.complete(values);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('withholds the media while the lookup is pending', (
+        tester,
+      ) async {
+        await pumpError(tester);
+        await tester.pump();
+
+        expect(labels.answers, hasLength(1));
+        expectPreview(isShown: false);
+
+        await tester.tap(find.text(l10n.videoErrorRetry));
+        expect(retryPressed, isTrue);
+      });
+
+      testWidgets('keeps the media withheld for a warned video', (
+        tester,
+      ) async {
+        await pumpError(tester);
+        await tester.pump();
+        await answer(tester, {'gambling'});
+
+        expectPreview(isShown: false);
+      });
+
+      testWidgets('shows the media once the lookup finds no warning', (
+        tester,
+      ) async {
+        await pumpError(tester);
+        await tester.pump();
+        await answer(tester, const {});
+
+        expectPreview(isShown: true);
+      });
+
+      testWidgets('withholds the media again when the result expires', (
+        tester,
+      ) async {
+        await pumpError(tester);
+        await tester.pump();
+        await answer(tester, const {});
+        expectPreview(isShown: true);
+
+        await tester.pump(const Duration(minutes: 5));
+        await tester.pump();
+
+        expect(labels.answers, hasLength(2));
+        expectPreview(isShown: false);
+
+        await answer(tester, const {});
+        expectPreview(isShown: true);
+      });
     });
 
     group('retry', () {

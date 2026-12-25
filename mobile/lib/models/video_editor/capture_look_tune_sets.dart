@@ -8,12 +8,13 @@ import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show TuneAdjustmentMatrix;
 
-/// The `meta` key under which every member of a look's Adjust set records the
-/// takes the set follows; see [CaptureLookAnchor].
+/// The `meta` key under which every member of a look's Adjust set, and the
+/// filter made from a look's filter, records the takes it follows; see
+/// [CaptureLookAnchor].
 const captureLookAnchorMetaKey = 'captureLookAnchor';
 
-/// The takes an Adjust set made from their look follows, and where following
-/// last put the set.
+/// The takes an Adjust set or a filter made from their look follows, and
+/// where following last put it.
 class CaptureLookAnchor {
   /// Creates an anchor to [clipIds], last placed over [start] to [end].
   const CaptureLookAnchor({
@@ -62,64 +63,165 @@ class CaptureLookAnchor {
 
   /// The anchor [adjustment] carries, or null.
   static CaptureLookAnchor? of(TuneAdjustmentMatrix adjustment) =>
-      fromJson(adjustment.meta[captureLookAnchorMetaKey]);
+      fromMeta(adjustment.meta);
+
+  /// The anchor stored in [meta], the `meta` of an adjustment or a filter,
+  /// or null.
+  static CaptureLookAnchor? fromMeta(Map<String, dynamic> meta) =>
+      fromJson(meta[captureLookAnchorMetaKey]);
+
+  /// Whether [other] follows the same takes and sits at the same place.
+  bool matches(CaptureLookAnchor other) =>
+      other.isAt(start, end) &&
+      const ListEquality<String>().equals(other.clipIds, clipIds);
 }
 
-/// The Adjust sets for the looks of [clips], leaving out the takes in
-/// [placedClipIds].
-///
-/// Takes that follow each other on the timeline with the same look share one
-/// set, so a look set once for a whole session is one bar on the timeline
-/// and one edit in the Adjust editor. Each set covers its takes' stretch of
-/// the timeline and carries a [CaptureLookAnchor], so it follows them; see
-/// [captureLookTuneSetsFollowingClips]. [newSetId] names each set.
-List<({List<String> clipIds, List<TuneAdjustmentMatrix> members})>
-captureLookTuneSets({
+/// The stretches of [clips] that follow each other on the timeline with the
+/// same value of their looks, as [valueOf] reads it, each with an anchor
+/// over its stretch. Takes in [placedClipIds], and takes whose look
+/// [valueOf] reads as null, belong to none.
+List<({T value, List<String> clipIds, CaptureLookAnchor anchor})>
+captureLookRuns<T extends Object>({
   required List<DivineVideoClip> clips,
-  required String Function() newSetId,
+  required T? Function(CaptureLook look) valueOf,
   Set<String> placedClipIds = const {},
 }) {
-  final sets = <({List<String> clipIds, List<TuneAdjustmentMatrix> members})>[];
-  CaptureLook? runLook;
+  final runs = <({T value, List<String> clipIds, CaptureLookAnchor anchor})>[];
+  T? runValue;
   var runIds = <String>[];
   var runStart = Duration.zero;
   var slotStart = Duration.zero;
 
   void closeRun(Duration end) {
-    final look = runLook;
-    if (look != null && runIds.isNotEmpty) {
-      sets.add((
+    final value = runValue;
+    if (value != null && runIds.isNotEmpty) {
+      runs.add((
+        value: value,
         clipIds: runIds,
-        members: _members(
-          look,
-          setId: newSetId(),
-          anchor: CaptureLookAnchor(
-            clipIds: runIds,
-            start: _wholeMilliseconds(runStart),
-            end: _wholeMilliseconds(end),
-          ),
+        anchor: CaptureLookAnchor(
+          clipIds: runIds,
+          start: _wholeMilliseconds(runStart),
+          end: _wholeMilliseconds(end),
         ),
       ));
     }
-    runLook = null;
+    runValue = null;
     runIds = [];
   }
 
   for (final clip in clips) {
     final look = placedClipIds.contains(clip.id) ? null : clip.captureLook;
-    if (look != runLook) {
+    final value = look == null ? null : valueOf(look);
+    if (value != runValue) {
       closeRun(slotStart);
-      if (look != null) {
-        runLook = look;
+      if (value != null) {
+        runValue = value;
         runStart = slotStart;
       }
     }
-    if (look != null) runIds.add(clip.id);
+    if (value != null) runIds.add(clip.id);
     slotStart += clip.playbackDuration;
   }
   closeRun(slotStart);
-  return sets;
+  return runs;
 }
+
+/// Where the takes of a timeline sit after an edit, for moving what was
+/// placed from their looks along with them; see
+/// [captureLookTuneSetsFollowingClips].
+class CaptureLookFollowing {
+  /// Lays out [clips]. Takes in [removedClipIds] left the timeline;
+  /// [copiedClipIds] maps each clip the edit duplicated to its source.
+  CaptureLookFollowing({
+    required List<DivineVideoClip> clips,
+    Set<String> removedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
+  }) : _clips = clips,
+       _removedClipIds = removedClipIds {
+    var slotStart = Duration.zero;
+    for (final (index, clip) in clips.indexed) {
+      _indexById[clip.id] = index;
+      final end = slotStart + clip.playbackDuration;
+      _slots.add((start: slotStart, end: end));
+      slotStart = end;
+    }
+    for (final MapEntry(key: copy, value: source) in copiedClipIds.entries) {
+      (_copiesBySource[source] ??= []).add(copy);
+    }
+  }
+
+  final List<DivineVideoClip> _clips;
+  final Set<String> _removedClipIds;
+  final _indexById = <String, int>{};
+  final _slots = <({Duration start, Duration end})>[];
+  final _copiesBySource = <String, List<String>>{};
+
+  /// Where what [anchor] placed between [start] and [end] goes: one anchor
+  /// per stretch of its takes still next to each other, in timeline order,
+  /// with the copies of its takes among them.
+  ///
+  /// Empty when none of its takes is left, so it goes too. Null when it no
+  /// longer follows: it does not sit where following last put it, because
+  /// the creator moved or trimmed it, or one of its takes is gone from the
+  /// timeline without having been removed, as a split take is.
+  List<CaptureLookAnchor>? stretchesOf(
+    CaptureLookAnchor anchor, {
+    required Duration? start,
+    required Duration? end,
+  }) {
+    if (!anchor.isAt(start, end)) return null;
+    final ids = [
+      for (final id in anchor.clipIds)
+        if (!_removedClipIds.contains(id)) ...[id, ...?_copiesBySource[id]],
+    ];
+    if (ids.isEmpty) return const [];
+    final indices = [for (final id in ids) ?_indexById[id]]..sort();
+    if (indices.length != ids.length) return null;
+    final stretches = <List<int>>[];
+    for (final index in indices) {
+      if (stretches.isNotEmpty && stretches.last.last == index - 1) {
+        stretches.last.add(index);
+      } else {
+        stretches.add([index]);
+      }
+    }
+    return [
+      for (final stretch in stretches)
+        CaptureLookAnchor(
+          clipIds: [for (final index in stretch) _clips[index].id],
+          start: _wholeMilliseconds(_slots[stretch.first].start),
+          end: _wholeMilliseconds(_slots[stretch.last].end),
+        ),
+    ];
+  }
+}
+
+/// The Adjust sets for the looks of [clips], leaving out the takes in
+/// [placedClipIds].
+///
+/// Takes that follow each other on the timeline with the same contrast,
+/// saturation and sharpness share one set, whatever their filters, so a look
+/// set once for a whole session is one bar on the timeline and one edit in
+/// the Adjust editor. Each set covers its takes' stretch of the timeline and
+/// carries a [CaptureLookAnchor], so it follows them; see
+/// [captureLookTuneSetsFollowingClips]. [newSetId] names each set. A look
+/// with only a filter makes no set; see `captureLookFilters`.
+List<({List<String> clipIds, List<TuneAdjustmentMatrix> members})>
+captureLookTuneSets({
+  required List<DivineVideoClip> clips,
+  required String Function() newSetId,
+  Set<String> placedClipIds = const {},
+}) => [
+  for (final run in captureLookRuns(
+    clips: clips,
+    valueOf: (look) => look.adjustLook,
+    placedClipIds: placedClipIds,
+  ))
+    (
+      clipIds: run.clipIds,
+      members: _members(run.value, setId: newSetId(), anchor: run.anchor),
+    ),
+];
 
 /// [tunes] with each Adjust set made from a look moved along with its takes
 /// in [clips], so the look stays on the footage it was recorded with however
@@ -146,19 +248,11 @@ List<TuneAdjustmentMatrix> captureLookTuneSetsFollowingClips(
 }) {
   if (!tunes.any((tune) => CaptureLookAnchor.of(tune) != null)) return tunes;
 
-  final indexById = <String, int>{};
-  final slots = <({Duration start, Duration end})>[];
-  var slotStart = Duration.zero;
-  for (final (index, clip) in clips.indexed) {
-    indexById[clip.id] = index;
-    final end = slotStart + clip.playbackDuration;
-    slots.add((start: slotStart, end: end));
-    slotStart = end;
-  }
-  final copiesBySource = <String, List<String>>{};
-  for (final MapEntry(key: copy, value: source) in copiedClipIds.entries) {
-    (copiesBySource[source] ??= []).add(copy);
-  }
+  final following = CaptureLookFollowing(
+    clips: clips,
+    removedClipIds: removedClipIds,
+    copiedClipIds: copiedClipIds,
+  );
 
   // Every member of a set shares its window and anchor, so the first one
   // decides for the set. A followed set gets one anchor per stretch of its
@@ -171,42 +265,21 @@ List<TuneAdjustmentMatrix> captureLookTuneSetsFollowingClips(
     if (followed.containsKey(setId) || removedSets.contains(setId)) continue;
     final anchor = CaptureLookAnchor.of(tune);
     if (anchor == null) continue;
-    if (!anchor.isAt(tune.startTime, tune.endTime)) {
+    final stretches = following.stretchesOf(
+      anchor,
+      start: tune.startTime,
+      end: tune.endTime,
+    );
+    if (stretches == null) {
       followed[setId] = null;
-      continue;
-    }
-    final ids = [
-      for (final id in anchor.clipIds)
-        if (!removedClipIds.contains(id)) ...[id, ...?copiesBySource[id]],
-    ];
-    if (ids.isEmpty) {
+    } else if (stretches.isEmpty) {
       removedSets.add(setId);
-      continue;
+    } else {
+      followed[setId] = [
+        for (final (number, stretch) in stretches.indexed)
+          (setId: number == 0 ? setId : newSetId(), anchor: stretch),
+      ];
     }
-    final indices = [for (final id in ids) ?indexById[id]]..sort();
-    if (indices.length != ids.length) {
-      followed[setId] = null;
-      continue;
-    }
-    final stretches = <List<int>>[];
-    for (final index in indices) {
-      if (stretches.isNotEmpty && stretches.last.last == index - 1) {
-        stretches.last.add(index);
-      } else {
-        stretches.add([index]);
-      }
-    }
-    followed[setId] = [
-      for (final (number, stretch) in stretches.indexed)
-        (
-          setId: number == 0 ? setId : newSetId(),
-          anchor: CaptureLookAnchor(
-            clipIds: [for (final index in stretch) clips[index].id],
-            start: _wholeMilliseconds(slots[stretch.first].start),
-            end: _wholeMilliseconds(slots[stretch.last].end),
-          ),
-        ),
-    ];
   }
 
   var changed = false;
@@ -224,9 +297,7 @@ List<TuneAdjustmentMatrix> captureLookTuneSetsFollowingClips(
     final stretches = followed[setId];
     if (stretches == null) {
       result.add(
-        tune.copyWith(
-          meta: {...tune.meta}..remove(captureLookAnchorMetaKey),
-        ),
+        tune.copyWith(meta: {...tune.meta}..remove(captureLookAnchorMetaKey)),
       );
       changed = true;
       continue;
@@ -234,13 +305,7 @@ List<TuneAdjustmentMatrix> captureLookTuneSetsFollowingClips(
     for (final (setId: stretchSetId, :anchor) in stretches) {
       final current = CaptureLookAnchor.of(tune);
       final isOwnSet = stretchSetId == setId;
-      if (isOwnSet &&
-          current != null &&
-          current.isAt(anchor.start, anchor.end) &&
-          const ListEquality<String>().equals(
-            current.clipIds,
-            anchor.clipIds,
-          )) {
+      if (isOwnSet && current != null && current.matches(anchor)) {
         result.add(tune);
         continue;
       }

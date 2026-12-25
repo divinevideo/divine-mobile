@@ -19,6 +19,7 @@ import 'package:openvine/features/confirmation/confirmation_access_providers.dar
 import 'package:openvine/features/creator_highlights/creator_highlights_repository.dart';
 import 'package:openvine/features/hashtag_follows/data/shared_preferences_hashtag_subscription_store.dart';
 import 'package:openvine/models/known_account.dart';
+import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
 import 'package:openvine/services/account_label_service.dart';
@@ -30,7 +31,6 @@ import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/content_deletion_service.dart';
-import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/content_reporting_service.dart';
 import 'package:openvine/services/creator_sync/prefs_sync_state_store.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -41,6 +41,7 @@ import 'package:openvine/services/curated_lists/curated_list_relay_evidence.dart
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
+import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/find_people_dismissal_store.dart';
@@ -94,7 +95,9 @@ class UserDataCleanupService {
   /// Parameters:
   /// - [userPubkey]: the signing-out user's pubkey for scoped deletion.
   /// - [deleteUserData]: when true, per-user DAO rows (drafts, clips,
-  ///   uploads, reactions, reposts, pending actions) are deleted.
+  ///   uploads, reactions, reposts, pending actions) are deleted, and before
+  ///   them the files that they and My Sounds name, if this device asked for
+  ///   the deletion.
   ///   False on non-destructive sign-out (account switch) to preserve data.
   /// - [preserveActiveSession]: skips device-wide teardown while deleting a
   ///   different account from the device.
@@ -147,9 +150,14 @@ class UserDataCleanupService {
   /// account nothing can present or register them. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onDmPushTicketSweep;
 
+  /// Optional callback that deletes the profile visits made by every account
+  /// except the given pubkeys, and returns how many it deleted. A switch keeps
+  /// an account's visits for its return. Set by the provider layer.
+  Future<int> Function(Set<String> keepOwnerPubkeys)? onProfileVisitSweep;
+
   /// Deletes what is kept for accounts this device no longer knows: DM
   /// conversations, queued retractions, queued view events, received video
-  /// DMs and DM push tickets.
+  /// DMs, DM push tickets and profile visits.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the
@@ -189,6 +197,7 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onQueuedViewSweep, keep, 'queued view events');
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
     await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
+    await _sweepUnknownOwners(onProfileVisitSweep, keep, 'profile visits');
   }
 
   /// Removes ticket publication flags and moderation journals outside [keep].
@@ -297,9 +306,9 @@ class UserDataCleanupService {
     // Per-category filter choices. The migration flag travels with the
     // preferences it guards: clearing one without the other leaves the next
     // account with an empty map instead of the defaults.
-    ContentFilterService.filterPrefsStorageKey,
-    ContentFilterService.filterMigratedStorageKey,
-    ContentFilterService.legacyAdultContentPreferenceStorageKey,
+    LegacyContentFilterPreferences.storageKey,
+    LegacyContentFilterPreferences.migrationStorageKey,
+    LegacyContentFilterPreferences.adultPreferenceStorageKey,
     // Feed filters. showDivineHostedOnly defaults to ON, so inheriting a
     // relaxed value would leave the incoming account less protected than a
     // fresh one.
@@ -335,11 +344,11 @@ class UserDataCleanupService {
   static bool hasRetainedUserSpecificDataAfterReset(SharedPreferences prefs) {
     return _userSpecificKeysIn(prefs).any((key) {
       if (!prefs.containsKey(key)) return false;
-      return key != ContentFilterService.filterMigratedStorageKey ||
+      return key != LegacyContentFilterPreferences.migrationStorageKey ||
           prefs.get(key) != true ||
-          prefs.containsKey(ContentFilterService.filterPrefsStorageKey) ||
+          prefs.containsKey(LegacyContentFilterPreferences.storageKey) ||
           prefs.containsKey(
-            ContentFilterService.legacyAdultContentPreferenceStorageKey,
+            LegacyContentFilterPreferences.adultPreferenceStorageKey,
           );
     });
   }
@@ -356,6 +365,7 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    AccountPreferenceStore.legacyImportStoragePrefix,
     ContentBlocklistRepository.moderationJournalPrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
@@ -546,8 +556,10 @@ class UserDataCleanupService {
     if (!await CuratedListRelayEvidence.removeOwner(_prefs, userPubkey)) {
       throw const CuratedListRecoveryException();
     }
+    for (final key in ContentBlocklistRepository.localAccountKeys(userPubkey)) {
+      await remove(key);
+    }
     await remove(ClassicsWarmup.storageKey(userPubkey));
-    await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
     );
@@ -564,6 +576,7 @@ class UserDataCleanupService {
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
     await remove(MessagesPreferenceService.storageKey(userPubkey));
     await remove(DmVideoBlurPreferenceService.storageKey(userPubkey));
+    await remove(DmTypingPreferenceService.storageKey(userPubkey));
     await remove(EmailConfirmationRepository.storageKey(userPubkey));
     for (final key in AccountStateRepository.localAccountKeys(
       _prefs,
@@ -587,6 +600,7 @@ class UserDataCleanupService {
     );
     await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
+    await remove(AccountPreferenceStore.legacyImportStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
     );
@@ -601,6 +615,8 @@ class UserDataCleanupService {
       deleteUserData: true,
       preserveActiveSession: preserveActiveSession,
     );
+    // The database cleanup reads it to find the sound files to delete.
+    await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await sweepRowsOfUnknownAccounts();
     try {
       await requiredCleanup.complete(_prefs);
@@ -885,8 +901,12 @@ class UserDataCleanupService {
       await remove(ClassicsWarmup.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
+      for (final key in ContentBlocklistRepository.localAccountKeys(
+        userPubkey,
+      )) {
+        await remove(key);
+      }
       await remove(PrefsCuratedListStore.pendingDefaultDeletionKey(userPubkey));
-      await remove(SavedSoundsService.accountStorageKey(userPubkey));
       for (final kind in SyncItemKind.values) {
         await remove(PrefsSyncStateStore.appliedStorageKey(kind, userPubkey));
       }
@@ -942,6 +962,10 @@ class UserDataCleanupService {
       await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
       await remove(
+        AccountPreferenceStore.legacyImportStorageKey(userPubkey),
+        diagnosticKey: AccountPreferenceStore.legacyImportStoragePrefix,
+      );
+      await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
       );
       if (_prefs.getString(AccountPreferenceStore.projectionOwnerStorageKey) ==
@@ -982,6 +1006,11 @@ class UserDataCleanupService {
         databaseCleanupFailed = true;
         await _clearSharedStoresAfterFailedSignOut();
       }
+    }
+
+    if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
+      // The database cleanup reads it to find the sound files to delete.
+      await remove(SavedSoundsService.accountStorageKey(userPubkey));
     }
 
     await sweepRowsOfUnknownAccounts();

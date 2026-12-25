@@ -1,0 +1,147 @@
+{
+  "stack": "flutter",
+  "instance": "standard-4",
+  "lockfiles": [
+    "mobile/pubspec.yaml",
+    "mobile/pubspec.lock"
+  ],
+  "installCommand": "flutter pub get --enforce-lockfile",
+  "checks": [
+    {
+      "name": "divine-ui-format",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "command": "dart format --output=none --set-exit-if-changed ."
+    },
+    {
+      "name": "divine-ui-analyze",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "timeoutMs": 300000,
+      "command": "flutter analyze --no-pub --fatal-infos --fatal-warnings"
+    },
+    {
+      "name": "divine-ui-test",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**", "mobile/assets/icon/**"],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub --test-randomize-ordering-seed random"
+    },
+    {
+      "name": "mobile-format",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/**",
+        "mobile/test/**",
+        "mobile/integration_test/**",
+        "mobile/tools/**"
+      ],
+      "command": "dart format --output=none --set-exit-if-changed lib test/ integration_test tools"
+    },
+    {
+      "name": "mobile-analyze",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/**",
+        "mobile/test/**",
+        "mobile/integration_test/**",
+        "mobile/tools/**",
+        "mobile/packages/divine_ui/lib/**"
+      ],
+      "timeoutMs": 600000,
+      "command": "flutter analyze --no-pub lib test/ integration_test tools"
+    },
+    {
+      "name": "mobile-apps-test",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/screens/apps/**",
+        "mobile/lib/blocs/app_detail/**",
+        "mobile/lib/blocs/apps_directory/**",
+        "mobile/lib/blocs/apps_permissions/**",
+        "mobile/lib/blocs/sandbox_route/**",
+        "mobile/lib/widgets/apps/**",
+        "mobile/lib/router/routes/apps_routes*.dart",
+        "mobile/lib/router/widgets/resolved_app_route_screen.dart",
+        "mobile/lib/services/web_iframe_nostr_bridge*.dart",
+        "mobile/lib/utils/nostr_apps_platform_support.dart",
+        "mobile/lib/providers/nostr_apps_providers.dart",
+        "mobile/lib/router/widgets/missing_sandbox_app_screen.dart",
+        "mobile/test/screens/apps/**",
+        "mobile/test/blocs/app_detail/**",
+        "mobile/test/blocs/apps_directory/**",
+        "mobile/test/blocs/apps_permissions/**",
+        "mobile/test/blocs/sandbox_route/**",
+        "mobile/test/widgets/apps/**",
+        "mobile/test/router/apps_sandbox_route_test.dart",
+        "mobile/test/router/routes/apps_routes_test.dart",
+        "mobile/test/services/web_iframe_nostr_bridge_test.dart",
+        "mobile/test/utils/nostr_apps_platform_support_test.dart"
+      ],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/screens/apps test/blocs/app_detail test/blocs/apps_directory test/blocs/apps_permissions test/blocs/sandbox_route test/widgets/apps test/router/apps_sandbox_route_test.dart test/router/routes/apps_routes_test.dart test/services/web_iframe_nostr_bridge_test.dart test/utils/nostr_apps_platform_support_test.dart"
+    },
+    {
+      "name": "mobile-l10n-test",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/**",
+        "mobile/test/l10n/**",
+        "mobile/l10n.yaml",
+        "mobile/android/app/src/main/res/xml/locales_config.xml",
+        "mobile/ios/Runner/Info.plist",
+        "mobile/ios/Runner.xcodeproj/project.pbxproj",
+        "mobile/macos/Runner/Info.plist"
+      ],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/l10n"
+    }
+  ],
+  "rules": [
+    {
+      "path": ".coding-box/rules.md",
+      "description": "Repo-wide rules: what the box tests, test flags and coverage, state management, rules the box does not check, scope and PRs"
+    },
+    {
+      "path": "docs/STATE_MANAGEMENT.md",
+      "paths": ["mobile/lib/**", "mobile/test/**"],
+      "description": "BLoC/Cubit vs Riverpod ownership and the Page/View bridge; the full allowed/disallowed table is in docs/BLOC_UI_MIGRATION_PRD.md"
+    },
+    {
+      "path": "mobile/packages/divine_ui/README.md",
+      "paths": ["mobile/packages/divine_ui/**", "mobile/assets/icon/**"],
+      "description": "divine_ui purpose, its local test command, and regenerating icon .vec files after an SVG change"
+    }
+  ],
+  "protectedTestPaths": [
+    "mobile/**/flutter_test_config.dart",
+    "mobile/**/dart_test.yaml",
+    "mobile/**/analysis_options.yaml",
+    "mobile/**/pubspec.yaml",
+    "mobile/**/pubspec_overrides.yaml",
+    "mobile/pubspec.lock",
+    "mobile/test/test_setup.dart",
+    "mobile/test/helpers/cache_sync_isolation.dart",
+    "mobile/test/helpers/shared_channel_override.dart",
+    "mobile/test/helpers/shared_hive_box_guard.dart",
+    "mobile/test/helpers/test_helpers.dart",
+    "mobile/test/mocks/mock_path_provider_platform.dart",
+    "mobile/test/l10n/arb_consistency_test.dart",
+    "mobile/test/helpers/observe_until.dart",
+    "mobile/test/helpers/service_init_helper.dart",
+    "mobile/test/vgv_tag_baseline.txt",
+    "mobile/tools/check_product_analytics_contract.dart",
+    "mobile/e2e/maestro/scripts/check_refs.sh",
+    "mobile/scripts/**",
+    "mobile/mise.toml",
+    "scripts/**",
+    ".github/**",
+    "codemagic.yaml",
+    "zapstore.yaml",
+    "docs/STATE_MANAGEMENT.md",
+    "mobile/packages/divine_ui/README.md"
+  ]
+}

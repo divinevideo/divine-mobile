@@ -121,7 +121,7 @@ void main() {
         final outbox = container.read(videoDmOutboxProvider);
         outbox.sendVideo(
           conversationId: 'c',
-          recipientPubkey: second,
+          recipientPubkeys: [second],
           file: File('/v/a.mp4'),
         );
         await pumpEventQueue();
@@ -200,7 +200,7 @@ void main() {
 
       outbox.sendVideo(
         conversationId: 'c',
-        recipientPubkey: second,
+        recipientPubkeys: [second],
         file: File('/v/a.mp4'),
       );
 
@@ -242,7 +242,7 @@ void main() {
         container.read(_signedIn.notifier).state = second;
         outbox.sendVideo(
           conversationId: 'c',
-          recipientPubkey: first,
+          recipientPubkeys: [first],
           file: File('/v/a.mp4'),
         );
         await pumpEventQueue();
@@ -293,7 +293,7 @@ void main() {
           final entries = recordConversation(outbox, 'c');
           outbox.sendVideo(
             conversationId: 'c',
-            recipientPubkey: second,
+            recipientPubkeys: [second],
             file: File('/v/a.mp4'),
           );
           await pumpEventQueue();
@@ -322,7 +322,7 @@ void main() {
 
           outbox.sendVideo(
             conversationId: 'c',
-            recipientPubkey: second,
+            recipientPubkeys: [second],
             file: File('/v/a.mp4'),
           );
           // No time passes: the signer readiness deadline cannot be what

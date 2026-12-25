@@ -34,6 +34,7 @@ import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_publish_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
@@ -60,11 +61,13 @@ import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show RenderCanceledException;
@@ -149,20 +152,39 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
   @visibleForTesting
   bool shouldAttachCreatorIdentityProof(String? proofManifestJson) {
-    if (proofManifestJson == null || proofManifestJson.isEmpty) {
-      return true;
-    }
+    return !(_decodeProof(proofManifestJson)?.hasCreatorIdentityMetadata ??
+        false);
+  }
 
+  /// [refreshed] saying why the video has no C2PA manifest as the render
+  /// did, whose proof is [renderedProofJson].
+  ///
+  /// Refreshing never signs the video, so on its own it calls every unsigned
+  /// video footage without a camera proof, one that was only offline while
+  /// rendering included.
+  static NativeProofData _withRenderedC2paOutcome(
+    NativeProofData refreshed,
+    String? renderedProofJson,
+  ) {
+    if (refreshed.c2paManifestId != null) return refreshed;
+    final rendered = _decodeProof(renderedProofJson);
+    return refreshed.withMissingC2paReason(
+      rendered?.missingC2paReason ??
+          NativeProofData.missingC2paReasonNotRecorded,
+      unattestedSources: rendered?.unattestedSources ?? false,
+    );
+  }
+
+  static NativeProofData? _decodeProof(String? json) {
+    if (json == null || json.isEmpty) return null;
     try {
-      final decoded = jsonDecode(proofManifestJson);
-      if (decoded is! Map<String, dynamic>) {
-        return true;
-      }
-
-      final proofData = NativeProofData.fromJson(decoded);
-      return !proofData.hasCreatorIdentityMetadata;
-    } catch (_) {
-      return true;
+      final decoded = jsonDecode(json);
+      return decoded is Map<String, dynamic>
+          ? NativeProofData.fromJson(decoded)
+          : null;
+    } on Object {
+      // A proof that does not parse says nothing about the render.
+      return null;
     }
   }
 
@@ -194,6 +216,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             .read(clipManagerProvider.notifier)
             .bakeCapturedChromaKey,
       ).renderDraft,
+      checkFlashes: ref.read(flashCheckServiceProvider).measureDraft,
       uploadManager: ref.read(uploadManagerProvider),
       authService: ref.read(authServiceProvider),
       videoEventPublisher: ref.read(videoEventPublisherProvider),
@@ -566,28 +589,13 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
 
-      // An episode is added to its series when it goes out, so it cannot
-      // wait for a post time. Refused here, before anything renders or the
-      // screen moves on, so the creator sees why (#8105). The provider is
-      // null while series are off, when a kept series is not published.
-      final createSeries = ref.read(createSeriesForPublishProvider);
-      if (draft.seriesSelection != null &&
-          draft.scheduledAt != null &&
-          createSeries != null) {
-        final message = currentAppL10n(sharedPreferences).videoSeriesScheduled;
-        setError(message);
-        _showPublishError(message);
-        await creationTracker.publishFailed(
-          publishAttempt,
-          reason: 'series_scheduled',
-        );
-        return;
-      }
-
       // A draft posted from the library can still ask for a new series. It
       // is created before anything renders, and the draft is saved pointing
       // at it, so a retry after it was created reuses it (#8105). While
       // series are off it is not created, and the video goes out in none.
+      // A scheduled episode creates it now too: the video is signed now, and
+      // joins the series when it goes live.
+      final createSeries = ref.read(createSeriesForPublishProvider);
       if (draft.seriesSelection case final NewVideoSeries series
           when createSeries != null) {
         final created = await createSeries(series);
@@ -678,7 +686,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
         final (DivineVideoClip, String?) result;
         try {
-          result = await VideoEditorRenderService.renderVideoToClip(
+          result = await _renderAskingAboutStickers(
             clips: await bakePendingCapturedChromaKeys(
               draft.clips,
               ref.read(clipManagerProvider.notifier).bakeCapturedChromaKey,
@@ -693,9 +701,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           // A draft whose stop-motion assembly failed has its own copy, a
           // device out of storage gets the same message an upload would
           // (#7125), a sound that could not be fetched gets the
-          // server-unreachable one, and more detached clips than the device
-          // can decode send the user to the editor to put some back: there is
-          // no timeline here (#10141).
+          // server-unreachable one, an animated sticker the user chose neither
+          // to retry nor to keep still says it is missing, and more detached
+          // clips than the device can decode send the user to the editor to put
+          // some back: there is no timeline here (#10141).
           final l10n = currentAppL10n(sharedPreferences);
           final (message, analyticsReason) = switch (error.reason) {
             VideoRenderFailureReason.stopMotionAssembly => (
@@ -710,6 +719,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             VideoRenderFailureReason.audioUnavailable => (
               l10n.publishErrorMessage(PublishErrorKind.serverUnreachable),
               'render_audio_unavailable',
+            ),
+            VideoRenderFailureReason.stickerUnavailable => (
+              l10n.videoMetadataAnimatedStickersMissingTitle,
+              'render_sticker_unavailable',
             ),
             VideoRenderFailureReason.tooManyDetachedClips => (
               l10n.publishErrorDraftTooManyDetachedClips,
@@ -941,6 +954,32 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     }
   }
 
+  /// Renders the draft, asking what to do each time animated stickers did not
+  /// download: try again, or go on with their still version.
+  ///
+  /// Throws as [VideoEditorRenderService.renderVideoToClip] does. The
+  /// [StickersUnavailableException] only gets through once the user dismissed
+  /// the question, or where there is no screen to ask on.
+  Future<(DivineVideoClip, String?)> _renderAskingAboutStickers({
+    required List<DivineVideoClip> clips,
+    required Map<String, dynamic> editorStateHistory,
+    required CompleteParameters? parameters,
+    required String taskId,
+  }) => renderWithStickerFallback(
+    parameters: parameters,
+    render: (parameters) => VideoEditorRenderService.renderVideoToClip(
+      clips: clips,
+      parameters: parameters,
+      editorStateHistory: editorStateHistory,
+      taskId: taskId,
+    ),
+    choose: (missing) async {
+      final context = NavigatorKeys.root.currentContext;
+      if (context == null || !context.mounted) return null;
+      return showAnimatedStickersMissingSheet(context, missing);
+    },
+  );
+
   /// Surfaces a publish failure the user would otherwise not see — the catch
   /// path clears the `.preparing` overlay but has no on-screen consumer of the
   /// error state, so without this the spinner just vanishes silently (#6058).
@@ -1100,7 +1139,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       );
 
       final proofManifestJson = proofData != null
-          ? jsonEncode(proofData)
+          ? jsonEncode(
+              _withRenderedC2paOutcome(proofData, existingProofManifestJson),
+            )
           : null;
       if (proofManifestJson != null) {
         Log.info(

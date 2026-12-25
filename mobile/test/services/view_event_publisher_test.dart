@@ -388,6 +388,53 @@ void main() {
         expect(tags.where((t) => t[0] == 'client'), isEmpty);
       });
 
+      // Covers views an older build queued with the search text still in them.
+      test('never publishes the detail of a search view', () async {
+        await publisher.publishViewEvent(
+          video: createTestVideoEvent(pubkey: creatorPubkey),
+          startSeconds: 0,
+          endSeconds: 5,
+          source: ViewTrafficSource.search,
+          sourceDetail: 'cats',
+        );
+
+        final tags =
+            verify(
+                  () => mockAuth.createAndSignEvent(
+                    kind: any(named: 'kind'),
+                    content: any(named: 'content'),
+                    tags: captureAny(named: 'tags'),
+                  ),
+                ).captured.single
+                as List<List<String>>;
+        expect(tags.firstWhere((t) => t[0] == 'source'), ['source', 'search']);
+      });
+
+      test('publishes the detail of any other view', () async {
+        await publisher.publishViewEvent(
+          video: createTestVideoEvent(pubkey: creatorPubkey),
+          startSeconds: 0,
+          endSeconds: 5,
+          source: ViewTrafficSource.home,
+          sourceDetail: 'following',
+        );
+
+        final tags =
+            verify(
+                  () => mockAuth.createAndSignEvent(
+                    kind: any(named: 'kind'),
+                    content: any(named: 'content'),
+                    tags: captureAny(named: 'tags'),
+                  ),
+                ).captured.single
+                as List<List<String>>;
+        expect(tags.firstWhere((t) => t[0] == 'source'), [
+          'source',
+          'home',
+          'following',
+        ]);
+      });
+
       test('tags the event with the shipped app version', () async {
         await publisher.publishViewEvent(
           video: createTestVideoEvent(pubkey: creatorPubkey),

@@ -51,6 +51,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 
@@ -69,6 +81,11 @@ class _MockEvent extends Mock implements Event {
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
     );
     when(() => id).thenReturn('e' * 64);
+    when(() => pubkey).thenReturn(
+      'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012',
+    );
+    when(() => kind).thenReturn(EventKind.contactList);
+    when(() => tags).thenReturn(const []);
   }
 }
 
@@ -144,6 +161,35 @@ class _FakeRelay extends RelayBase {
   Future<void> disconnect() async {
     if (neverDisconnects) return Completer<void>().future;
     if (throwOnDisconnect) throw Exception('Disconnect failed');
+  }
+}
+
+/// An indexer that delivers its responses only once [answer] completes.
+class _SlowRelay extends _FakeRelay {
+  _SlowRelay(super.url, super.relayStatus, this.answer);
+
+  final Future<void> answer;
+
+  @override
+  Future<bool> doConnect() async {
+    await answer;
+    return super.doConnect();
+  }
+}
+
+/// An indexer with no preloaded NIP-11 info whose [getRelayInfo] hangs forever
+/// so tests can prove it is never awaited after `CLOSED`.
+class _HangingInfoRelay extends _FakeRelay {
+  _HangingInfoRelay(super.url, super.relayStatus) {
+    info = null;
+  }
+
+  bool getRelayInfoCalled = false;
+
+  @override
+  Future<void> getRelayInfo(String url) {
+    getRelayInfoCalled = true;
+    return Completer<void>().future;
   }
 }
 
@@ -2213,6 +2259,13 @@ void main() {
             limit: any(named: 'limit'),
           ),
         ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        when(() => mockFunnelcakeClient.getSocialCounts(any())).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: testTargetPubkey,
+            followerCount: apiFollowers.length,
+            followingCount: 0,
+          ),
+        );
 
         repository = FollowRepository(
           nostrClient: mockNostrClient,
@@ -2490,6 +2543,11 @@ void main() {
         required Future<List<Event>> Function() relayResult,
         List<String> apiFollowers = const [],
         bool apiAvailable = true,
+        Exception? apiError,
+        bool apiHasMore = false,
+        Map<String, bool> indexersAnswering = const {},
+        List<String> indexerReply = const ['EOSE', 'sub'],
+        bool indexersDropAfterAnswer = false,
       }) {
         final mockFunnelcakeClient = _MockFunnelcakeApiClient();
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(apiAvailable);
@@ -2498,7 +2556,10 @@ void main() {
             pubkey: any(named: 'pubkey'),
             limit: any(named: 'limit'),
           ),
-        ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        ).thenAnswer((_) async {
+          if (apiError != null) throw apiError;
+          return PaginatedPubkeys(pubkeys: apiFollowers, hasMore: apiHasMore);
+        });
         when(
           () => mockNostrClient.queryEvents(any()),
         ).thenAnswer((_) => relayResult());
@@ -2509,9 +2570,19 @@ void main() {
           getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
           cacheUserEvent: cachedUserEvents.add,
           funnelcakeApiClient: mockFunnelcakeClient,
-          indexerRelayUrls: const [],
+          indexerRelayUrls: indexersAnswering.keys.toList(),
+          relayFactory: (url, status) => _FakeRelay(
+            url,
+            status,
+            shouldConnect: indexersAnswering[url]!,
+            throwOnSend: indexersDropAfterAnswer,
+          )..fakeResponses = [indexerReply],
         );
       }
+
+      void stubRelayRead(QueryResult result) => when(
+        () => mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+      ).thenAnswer((_) async => result);
 
       Event contactListOf(String author) => Event(
         author,
@@ -2623,6 +2694,179 @@ void main() {
         final followers = await repository.streamMyFollowers().last;
 
         expect(followers, equals([follower1]));
+      });
+
+      test('emits an error when an empty relay read is incomplete', () async {
+        repository = buildRepository(
+          relayResult: () async => [],
+          apiAvailable: false,
+        );
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.noRelay,
+          ),
+        );
+
+        await expectLater(
+          repository.streamMyFollowers(),
+          emitsInOrder([emitsError(isA<Exception>()), emitsDone]),
+        );
+      });
+
+      test('completes empty when the REST API names nobody and a relay falls '
+          'short', () async {
+        repository = buildRepository(relayResult: () async => []);
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+          ),
+        );
+
+        await expectLater(repository.streamMyFollowers(), emitsDone);
+      });
+
+      group('when nobody was found and the REST API gave no full answer', () {
+        final isIncomplete = isA<IncompleteFollowerLookupException>().having(
+          (error) => '$error',
+          'message',
+          contains('nobody was found'),
+        );
+
+        test('reports an incomplete lookup when the relays answered', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiError: Exception('api down'),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('reports an incomplete lookup when one relay answered', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+          );
+          stubRelayRead(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test(
+          'reports an incomplete lookup when one indexer answered',
+          () async {
+            repository = buildRepository(
+              relayResult: () async => [],
+              apiError: Exception('api down'),
+              indexersAnswering: {
+                'wss://silent.test': false,
+                'wss://answers.test': true,
+              },
+            );
+            stubRelayRead(
+              const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+            );
+
+            await expectLater(
+              repository.streamMyFollowers(),
+              emitsInOrder([emitsError(isIncomplete), emitsDone]),
+            );
+          },
+        );
+
+        test('reports an incomplete lookup when an indexer dropped right '
+            'after its answer', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+            indexersAnswering: {'wss://answers.test': true},
+            indexersDropAfterAnswer: true,
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('reports an incomplete lookup when the REST list was cut '
+            'short', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiHasMore: true,
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('passes the source error on when nobody answered', () async {
+          final apiError = Exception('api down');
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiError: apiError,
+            indexersAnswering: {'wss://silent.test': false},
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(same(apiError)), emitsDone]),
+          );
+        });
+
+        test('reports a failed lookup when there is no REST API and every '
+            'relay is silent or refuses', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+            indexersAnswering: {
+              'wss://silent.test': false,
+              'wss://refuses.test': true,
+            },
+            indexerReply: const ['CLOSED', 'sub', 'error: shutting down'],
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([
+              emitsError(isNot(isA<IncompleteFollowerLookupException>())),
+              emitsDone,
+            ]),
+          );
+        });
       });
 
       test(
@@ -3691,7 +3935,7 @@ void main() {
         );
       }
 
-      test('returns the matching followers from the API', () async {
+      test('returns the matching followers in the API order', () async {
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
         when(
           () => mockFunnelcakeClient.getFollowers(
@@ -3700,8 +3944,8 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => const PaginatedPubkeys(
-            pubkeys: [testTargetPubkey],
-            total: 1,
+            pubkeys: [testTargetPubkey3, testTargetPubkey, testTargetPubkey2],
+            total: 3,
             appliedQuery: 'ali',
           ),
         );
@@ -3713,7 +3957,10 @@ void main() {
               kind: FollowListKind.followers,
             );
 
-        expect(result, equals({testTargetPubkey}));
+        expect(
+          result,
+          equals([testTargetPubkey3, testTargetPubkey, testTargetPubkey2]),
+        );
       });
 
       test('queries the following endpoint for the following kind', () async {
@@ -3738,7 +3985,7 @@ void main() {
               kind: FollowListKind.following,
             );
 
-        expect(result, equals({testTargetPubkey}));
+        expect(result, equals([testTargetPubkey]));
         verifyNever(
           () => mockFunnelcakeClient.getFollowers(
             pubkey: any(named: 'pubkey'),
@@ -3772,24 +4019,55 @@ void main() {
         ).called(1);
       });
 
-      test('returns empty without calling the API for a blank query', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-
-        final result = await buildRepository(client: mockFunnelcakeClient)
-            .searchFollowList(
+      test(
+        'returns an empty set when the API searched and found no one',
+        () async {
+          // An answer without matches, unlike the null of a search that could
+          // not run: the caller can stop waiting for other sources.
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getFollowers(
               pubkey: testCurrentUserPubkey,
-              query: '   ',
-              kind: FollowListKind.followers,
-            );
+              query: 'zzz',
+            ),
+          ).thenAnswer(
+            (_) async =>
+                const PaginatedPubkeys(pubkeys: [], appliedQuery: 'zzz'),
+          );
 
-        expect(result, isEmpty);
-        verifyNever(
-          () => mockFunnelcakeClient.getFollowers(
-            pubkey: any(named: 'pubkey'),
-            query: any(named: 'query'),
-          ),
-        );
-      });
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: 'zzz',
+                kind: FollowListKind.followers,
+              );
+
+          expect(result, isNotNull);
+          expect(result, isEmpty);
+        },
+      );
+
+      test(
+        'gives no answer without calling the API for a blank query',
+        () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: '   ',
+                kind: FollowListKind.followers,
+              );
+
+          expect(result, isNull);
+          verifyNever(
+            () => mockFunnelcakeClient.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+            ),
+          );
+        },
+      );
 
       test(
         'ignores a page from a server that did not apply the filter',
@@ -3817,7 +4095,7 @@ void main() {
                 kind: FollowListKind.followers,
               );
 
-          expect(result, isEmpty);
+          expect(result, isNull);
         },
       );
 
@@ -3843,44 +4121,47 @@ void main() {
               kind: FollowListKind.followers,
             );
 
-        expect(result, isEmpty);
+        expect(result, isNull);
       });
 
-      test('returns empty when no API client is configured', () async {
+      test('gives no answer when no API client is configured', () async {
         final result = await buildRepository().searchFollowList(
           pubkey: testCurrentUserPubkey,
           query: 'ali',
           kind: FollowListKind.followers,
         );
 
-        expect(result, isEmpty);
+        expect(result, isNull);
       });
 
-      test('swallows API errors so the caller can fall back', () async {
-        // A deployment without the `q` parameter answers 404 here; the caller
-        // still has its local filter, so this must not throw.
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcakeClient.getFollowers(
-            pubkey: any(named: 'pubkey'),
-            query: any(named: 'query'),
-          ),
-        ).thenThrow(
-          FunnelcakeNotFoundException(
-            resource: 'Followers',
-            url: 'https://example.com/api/users/x/followers',
-          ),
-        );
+      test(
+        'swallows API errors and gives no answer so the caller can fall back',
+        () async {
+          // A deployment without the `q` parameter answers 404 here; the caller
+          // still has its local filter, so this must not throw.
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              query: any(named: 'query'),
+            ),
+          ).thenThrow(
+            FunnelcakeNotFoundException(
+              resource: 'Followers',
+              url: 'https://example.com/api/users/x/followers',
+            ),
+          );
 
-        final result = await buildRepository(client: mockFunnelcakeClient)
-            .searchFollowList(
-              pubkey: testCurrentUserPubkey,
-              query: 'ali',
-              kind: FollowListKind.followers,
-            );
+          final result = await buildRepository(client: mockFunnelcakeClient)
+              .searchFollowList(
+                pubkey: testCurrentUserPubkey,
+                query: 'ali',
+                kind: FollowListKind.followers,
+              );
 
-        expect(result, isEmpty);
-      });
+          expect(result, isNull);
+        },
+      );
     });
 
     group('getFollowersFromApi', () {
@@ -6689,6 +6970,34 @@ void main() {
           },
         );
 
+        test(
+          'stops waiting when an indexer closes the count request',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(false);
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: fakeRelayFactory(
+                responses: const [
+                  ['CLOSED', 'sub1', 'error: shutting down'],
+                ],
+              ),
+            );
+
+            final stats = await repository
+                .getFollowerStats(testTargetPubkey)
+                .timeout(const Duration(milliseconds: 200));
+
+            expect(stats, FollowerStats.zero);
+          },
+        );
+
         test('bounds CLOSE and disconnect after a count response', () async {
           repository = FollowRepository(
             nostrClient: mockNostrClient,
@@ -7145,6 +7454,470 @@ void main() {
           expect(followers, [followerPubkey1]);
         });
 
+        group('watchOthersFollowersCached', () {
+          late _MockFunnelcakeApiClient api;
+          late Completer<void> indexersAnswer;
+
+          setUp(() {
+            api = _MockFunnelcakeApiClient();
+            indexersAnswer = Completer<void>();
+            when(() => api.isAvailable).thenReturn(true);
+            when(() => api.getSocialCounts(testTargetPubkey)).thenAnswer(
+              (_) async => const SocialCounts(
+                pubkey: testTargetPubkey,
+                followerCount: 2,
+                followingCount: 3,
+              ),
+            );
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) async => []);
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [indexerUrl],
+              relayFactory: (url, status) =>
+                  _SlowRelay(url, status, indexersAnswer.future)
+                    ..fakeResponses = const [
+                      [
+                        'EVENT',
+                        'sub1',
+                        {'pubkey': followerPubkey2, 'created_at': 1000},
+                      ],
+                      ['EOSE', 'sub1'],
+                    ],
+            );
+          });
+
+          Future<List<CacheResult<FollowersSnapshot>>> collect(
+            Future<void> Function(List<CacheResult<FollowersSnapshot>>) during,
+          ) async {
+            final results = <CacheResult<FollowersSnapshot>>[];
+            final done = repository
+                .watchOthersFollowersCached(testTargetPubkey)
+                .listen(results.add)
+                .asFuture<void>();
+            await during(results);
+            await done;
+            return results;
+          }
+
+          test('shows the REST followers before the indexers answer', () async {
+            when(
+              () => api.getFollowers(
+                pubkey: testTargetPubkey,
+                limit: any(named: 'limit'),
+              ),
+            ).thenAnswer(
+              (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+            );
+
+            final results = await collect((results) async {
+              await pumpEventQueue();
+              expect(results, hasLength(1));
+              expect(results.single.isLive, isTrue);
+              expect(results.single.data.pubkeys, [followerPubkey1]);
+              expect(results.single.data.count, 2);
+              // The service lists followers newest first.
+              expect(results.single.data.datedCount, 1);
+              indexersAnswer.complete();
+            });
+
+            expect(results, hasLength(2));
+            expect(results.last.isLive, isTrue);
+            expect(results.last.data.pubkeys, [
+              followerPubkey2,
+              followerPubkey1,
+            ]);
+          });
+
+          test(
+            'shows the REST followers before the connected relays answer',
+            () async {
+              final relaysAnswer = Completer<List<Event>>();
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) => relaysAnswer.future);
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+              indexersAnswer.complete();
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, hasLength(1));
+                expect(results.single.data.pubkeys, [followerPubkey1]);
+                relaysAnswer.complete(const []);
+              });
+
+              expect(results, hasLength(2));
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test('waits for the indexers when the REST list failed', () async {
+            when(
+              () => api.getFollowers(
+                pubkey: testTargetPubkey,
+                limit: any(named: 'limit'),
+              ),
+            ).thenAnswer((_) async => throw Exception('REST unavailable'));
+
+            final results = await collect((results) async {
+              await pumpEventQueue();
+              expect(results, isEmpty);
+              indexersAnswer.complete();
+            });
+
+            expect(results.single.data.pubkeys, [followerPubkey2]);
+          });
+
+          test(
+            'shows one list when every relay source answers first',
+            () async {
+              final restAnswer = Completer<PaginatedPubkeys>();
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer((_) => restAnswer.future);
+              indexersAnswer.complete();
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, isEmpty);
+                restAnswer.complete(
+                  const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+                );
+              });
+
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'does not cache the early REST list when the listener leaves early',
+            () async {
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final early = await repository
+                  .watchOthersFollowersCached(testTargetPubkey)
+                  .first;
+              expect(early.isLive, isTrue);
+              expect(early.data.pubkeys, [followerPubkey1]);
+
+              // Reopening within the TTL must fetch again rather than serving
+              // the REST-only list from cache as fresh.
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, hasLength(1));
+                expect(results.single.isLive, isTrue);
+                expect(results.single.data.pubkeys, [followerPubkey1]);
+                indexersAnswer.complete();
+              });
+
+              expect(results, hasLength(2));
+              expect(results.last.isLive, isTrue);
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'keeps a warm cached list in place under the early REST list',
+            () async {
+              // Seed an expired cache entry with the merged two-follower list.
+              await cacheDao.write(
+                key: '$testTargetPubkey:others_followers',
+                payload: const FollowersSnapshot(
+                  pubkeys: [followerPubkey2, followerPubkey1],
+                  count: 2,
+                  datedCount: 1,
+                ).toJson(),
+                ttl: const Duration(seconds: -1),
+              );
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                // The REST list lacks followerPubkey2. It must not drop that
+                // row or move the others while the indexers are answering.
+                expect(results, hasLength(2));
+                expect(results.first.isLive, isFalse);
+                expect(results.last.isLive, isTrue);
+                expect(results.last.data.pubkeys, [
+                  followerPubkey2,
+                  followerPubkey1,
+                ]);
+                expect(results.last.data.datedCount, 1);
+                indexersAnswer.complete();
+              });
+
+              expect(results, hasLength(3));
+              expect(results.last.isLive, isTrue);
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'skips the REST followers on a pull to refresh',
+            () async {
+              // A pull to refresh runs over a list already on screen, which
+              // this stream never saw. The REST list lacks followerPubkey2, so
+              // showing it would drop that row until the indexers answer.
+              await cacheDao.write(
+                key: '$testTargetPubkey:others_followers',
+                payload: const FollowersSnapshot(
+                  pubkeys: [followerPubkey2, followerPubkey1],
+                  count: 2,
+                  datedCount: 1,
+                ).toJson(),
+                ttl: const Duration(minutes: 5),
+              );
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = <CacheResult<FollowersSnapshot>>[];
+              final done = repository
+                  .watchOthersFollowersCached(
+                    testTargetPubkey,
+                    forceRefresh: true,
+                  )
+                  .listen(results.add)
+                  .asFuture<void>();
+              await pumpEventQueue();
+              expect(results, isEmpty);
+
+              indexersAnswer.complete();
+              await done;
+
+              expect(results, hasLength(1));
+              expect(results.single.isLive, isTrue);
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'skips the REST followers when the relays answer while the count '
+            'is still loading',
+            () async {
+              final countAnswer = Completer<SocialCounts>();
+              when(
+                () => api.getSocialCounts(testTargetPubkey),
+              ).thenAnswer((_) => countAnswer.future);
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = await collect((results) async {
+                indexersAnswer.complete();
+                await pumpEventQueue();
+                expect(results, isEmpty);
+                countAnswer.complete(
+                  const SocialCounts(
+                    pubkey: testTargetPubkey,
+                    followerCount: 2,
+                    followingCount: 3,
+                  ),
+                );
+              });
+
+              expect(results.single.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+        });
+
+        test('stops waiting when an indexer closes the request', () async {
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [],
+          );
+          repository = FollowRepository(
+            nostrClient: mockNostrClient,
+            isCacheInitialized: () => cacheIsInitialized,
+            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+            cacheUserEvent: cachedUserEvents.add,
+            indexerRelayUrls: const [indexerUrl],
+            indexerOperationTimeout: const Duration(seconds: 2),
+            // A refusal such as purplepag.es's "limit too high": CLOSED, and
+            // no EOSE after it.
+            relayFactory: fakeRelayFactory(
+              responses: const [
+                [
+                  'EVENT',
+                  'sub1',
+                  {'pubkey': followerPubkey1},
+                ],
+                ['CLOSED', 'sub1', 'blocked: limit too high'],
+              ],
+            ),
+          );
+
+          final followers = await repository
+              .getFollowers(testTargetPubkey)
+              .timeout(const Duration(milliseconds: 200));
+
+          expect(followers, [followerPubkey1]);
+        });
+
+        test(
+          'skips NIP-11 and CLOSE when an indexer closes the follower request',
+          () async {
+            late _HangingInfoRelay relay;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [],
+            );
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: (url, status) {
+                return relay = _HangingInfoRelay(url, status)
+                  ..fakeResponses = const [
+                    [
+                      'EVENT',
+                      'sub1',
+                      {'pubkey': followerPubkey1},
+                    ],
+                    ['CLOSED', 'sub1', 'blocked: limit too high'],
+                  ];
+              },
+            );
+
+            final followers = await repository
+                .getFollowers(testTargetPubkey)
+                .timeout(const Duration(milliseconds: 200));
+
+            expect(followers, [followerPubkey1]);
+            expect(relay.getRelayInfoCalled, isFalse);
+            expect(
+              relay.sentMessages.where((m) => m.first == 'CLOSE'),
+              isEmpty,
+            );
+          },
+        );
+
+        test(
+          'closes the request when an indexer does not finish in time',
+          () async {
+            late _FakeRelay relay;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [],
+            );
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(milliseconds: 50),
+              // An EVENT and then nothing: no EOSE, no CLOSED, and the CLOSE
+              // never goes through either.
+              relayFactory: (url, status) {
+                return relay = _FakeRelay(url, status, neverCloses: true)
+                  ..fakeResponses = const [
+                    [
+                      'EVENT',
+                      'sub1',
+                      {'pubkey': followerPubkey1},
+                    ],
+                  ];
+              },
+            );
+
+            final followers = await repository.getFollowers(testTargetPubkey);
+
+            expect(followers, [followerPubkey1]);
+            expect(
+              relay.sentMessages.where((message) => message[0] == 'CLOSE'),
+              hasLength(1),
+            );
+          },
+        );
+
+        test('asks an indexer for no more followers than it allows', () async {
+          late _FakeRelay relay;
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [],
+          );
+          repository = FollowRepository(
+            nostrClient: mockNostrClient,
+            isCacheInitialized: () => cacheIsInitialized,
+            getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+            cacheUserEvent: cachedUserEvents.add,
+            indexerRelayUrls: const [indexerUrl],
+            indexerOperationTimeout: const Duration(milliseconds: 20),
+            relayFactory: (url, status) {
+              return relay = _FakeRelay(url, status)
+                ..fakeResponses = const [
+                  ['EOSE', 'sub1'],
+                ];
+            },
+          );
+
+          await repository
+              .getFollowers(testTargetPubkey)
+              .timeout(const Duration(milliseconds: 200));
+
+          final request = relay.sentMessages.firstWhere(
+            (message) => message.first == 'REQ',
+          );
+          expect((request[2] as Map<String, dynamic>)['limit'], 500);
+        });
+
         test('uses an opaque id for the follower-list request', () async {
           late _FakeRelay relay;
           when(() => mockNostrClient.queryEvents(any())).thenAnswer(
@@ -7469,6 +8242,58 @@ void main() {
         );
 
         test(
+          'stops waiting when the indexer closes the contact-list request',
+          () async {
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
+            when(
+              () => mockNostrClient.subscribe(
+                any(),
+                subscriptionId: any(named: 'subscriptionId'),
+                tempRelays: any(named: 'tempRelays'),
+                targetRelays: any(named: 'targetRelays'),
+                relayTypes: any(named: 'relayTypes'),
+                sendAfterAuth: any(named: 'sendAfterAuth'),
+                onEose: any(named: 'onEose'),
+              ),
+            ).thenAnswer((_) => const Stream<Event>.empty());
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: fakeRelayFactory(
+                responses: [
+                  ['EVENT', 'sub1', signedList.toJson()],
+                  ['CLOSED', 'sub1', 'error: shutting down'],
+                ],
+              ),
+              queryContactList:
+                  ({
+                    required eventStream,
+                    required pubkey,
+                    fallbackTimeoutSeconds = 10,
+                  }) async => null,
+            );
+
+            await repository.initialize().timeout(
+              const Duration(milliseconds: 500),
+            );
+
+            expect(repository.isFollowing(testTargetPubkey), isTrue);
+          },
+        );
+
+        test(
           'handles indexer returning no events',
           () async {
             when(
@@ -7509,8 +8334,17 @@ void main() {
         );
 
         test(
-          'handles invalid event JSON from indexer',
+          'skips an invalid event from the indexer and uses the next one',
           () async {
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
             when(
               () => mockNostrClient.subscribe(
                 any(),
@@ -7534,8 +8368,9 @@ void main() {
                   [
                     'EVENT',
                     'sub1',
-                    {'invalid': 'json'},
+                    signedList.toJson()..['id'] = 1,
                   ],
+                  ['EVENT', 'sub1', signedList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
@@ -7547,10 +8382,10 @@ void main() {
                   }) async => null,
             );
 
-            // Should not throw — handles parse error gracefully
             await repository.initialize();
 
-            expect(repository.followingCount, 0);
+            expect(repository.followingCount, 1);
+            expect(repository.isFollowing(testTargetPubkey), isTrue);
           },
         );
 

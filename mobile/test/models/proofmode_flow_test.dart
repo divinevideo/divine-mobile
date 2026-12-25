@@ -100,16 +100,12 @@ void main() {
       final verificationLevel = parsedProof.verificationLevel;
       final manifestTag = jsonEncode(parsedProof.toJson());
       final attestationTag = parsedProof.deviceAttestation;
-      final pgpTag = parsedProof.pgpFingerprint;
 
       print('✅ Step 5: Nostr tags would be generated');
       print('   proof-verification-level: $verificationLevel');
       print('   proofmode tag length: ${manifestTag.length} chars');
       print(
         '   proof-device-attestation: ${attestationTag != null ? "present" : "missing"}',
-      );
-      print(
-        '   proof-pgp-fingerprint: ${pgpTag != null ? "present" : "missing"}',
       );
 
       expect(verificationLevel, equals('verified_mobile'));
