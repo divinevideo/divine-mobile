@@ -3893,7 +3893,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       _subscriptionParams.remove(subscriptionType);
 
       // The event list stays, so a refresh does not empty the feed on screen.
-      // Clear hashtag filter
+
       _activeHashtagFilters.remove(subscriptionType);
 
       // Proceed immediately; rely on relay/stream guarantees instead of sleeps

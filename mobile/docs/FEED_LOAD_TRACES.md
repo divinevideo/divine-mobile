@@ -110,7 +110,7 @@ callers with no user in front of them start traces under the same names:
 - `resetAndResubscribeAll()` when the relay set changes, from the relay
   providers and the relay-settings cubit. For the profile feed that is one trace
   per open profile.
-- `_scheduleRetryWhenRelayReady`, once relays reconnect.
+- `FeedRetryScheduler.retryAfterReconnect`, once relays reconnect.
 - `FeedRetryScheduler`, which re-issues a failed subscribe up to
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
 - `FeedRetryScheduler.retryAfterRefusal`, after every relay refused the feed

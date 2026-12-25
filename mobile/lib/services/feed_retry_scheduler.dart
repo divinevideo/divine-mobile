@@ -26,8 +26,9 @@ typedef FeedRelayNotReady = void Function(SubscriptionType type);
 /// never answered (#7124), need the same thing — re-issue these filters a few
 /// times, but only while a relay is reachable — and both need it to stop rather
 /// than run for the life of the process. A subscribe that finds no relay at all
-/// never comes here; it goes straight to the relay-ready retry, and so does
-/// anything waiting here once the pool reads offline.
+/// goes straight to the relay-ready retry, and so does anything waiting here
+/// once the pool reads offline. That retry comes back through
+/// [retryAfterReconnect].
 ///
 /// The two budgets are deliberately separate. [scheduleWhenOnline] counts
 /// re-subscribe *calls that threw*, which bounds a subscribe that cannot even
@@ -56,8 +57,8 @@ class FeedRetryScheduler {
   final FeedResubscribe _resubscribe;
   final FeedRelayNotReady _onRelayNotReady;
 
-  /// How many re-issues one cycle may attempt, and how many unanswered loads
-  /// in a row a feed may cost before it is left alone.
+  /// How often one request is re-issued when it cannot be sent, and how many
+  /// timed-out loads in a row still get it re-issued.
   final int maxAttempts;
 
   /// Gap between attempts within a cycle.
@@ -368,7 +369,7 @@ typedef _RetryKey = ({SubscriptionType type, String? requestId});
 class _OnlineRetry {
   int attempts = 0;
 
-  /// Whether it was sent and has neither gone out nor failed yet.
+  /// Whether its re-issue has started and has not finished yet.
   bool isOnItsWay = false;
 
   /// Whether it failed again after it was last sent.
