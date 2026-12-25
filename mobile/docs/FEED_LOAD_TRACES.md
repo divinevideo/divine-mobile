@@ -61,8 +61,9 @@ Video search does not go through this service either. `VideosRepository` owns
 it, so there is no `feed_load_search` trace.
 
 Each load owns its own trace handle, even when concurrent loads have the same
-trace name. Reusing an identical subscription does not start another trace. A
-refresh does: it ends the open subscription and starts a new load.
+trace name. Reusing an identical subscription does not start another
+`feed_load_*` trace; it records only a `duplicate` setup outcome. A refresh
+does: it ends the open subscription and starts a new load.
 
 ### The `feed_load_*` glob is shared with Analytics
 
