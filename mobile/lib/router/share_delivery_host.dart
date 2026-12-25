@@ -128,7 +128,8 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
         elevation: 0,
         padding: EdgeInsets.zero,
         onVisible: () {
-          if (!mounted || !identical(_banner, controller)) return;
+          // Each mounted Scaffold reports the same banner.
+          if (!mounted || _visible || !identical(_banner, controller)) return;
           _visible = true;
           if (_isChatOpen) {
             _withheld = true;

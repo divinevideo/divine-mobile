@@ -504,6 +504,27 @@ void main() {
         await tester.pump();
         expect(tester.testTextInput.isVisible, isTrue);
       });
+
+      testWidgets('a failure held back by a chat is announced once', (
+        tester,
+      ) async {
+        final harness = _Harness();
+        final cubit = await harness.pump(tester);
+        await harness.share(tester, cubit, [friend]);
+        await tester.tap(find.text(l10n.dmReelReplyViewChat));
+        await tester.pumpAndSettle();
+        await harness.deliver(tester, 'Friend', DmDeliveryState.failed);
+        await tester.pumpAndSettle();
+        // Drop earlier ones: this counts what leaving the chat announces.
+        tester.takeAnnouncements();
+
+        NavigatorKeys.root.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          [l10n.shareDeliveryFailed],
+        );
+      });
     });
   });
 }
