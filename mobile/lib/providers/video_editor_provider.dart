@@ -99,8 +99,8 @@ enum DraftSaveOutcome {
   /// The draft was persisted to local storage.
   saved,
 
-  /// A save was already in flight, so this call did nothing. The save button is
-  /// normally disabled while saving, so this is a defensive case.
+  /// Nothing was saved: another save or a post was running, or the screen or
+  /// the editing session ended before this save began.
   alreadyInProgress,
 
   /// The write exceeded [VideoEditorConstants.draftSaveTimeout] — typically
@@ -1527,8 +1527,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Persists clips and metadata to local storage for later editing and returns
   /// a [DraftSaveOutcome] describing the result — [DraftSaveOutcome.saved],
-  /// [DraftSaveOutcome.alreadyInProgress] (a save was already running, so this
-  /// call was a no-op), [DraftSaveOutcome.timedOut] (the write exceeded
+  /// [DraftSaveOutcome.alreadyInProgress] (another save or a post was running,
+  /// so this call was a no-op), [DraftSaveOutcome.timedOut] (the write exceeded
   /// [VideoEditorConstants.draftSaveTimeout]), or [DraftSaveOutcome.failed] (the
   /// write threw; the cause is logged and reported to Crashlytics).
   ///
