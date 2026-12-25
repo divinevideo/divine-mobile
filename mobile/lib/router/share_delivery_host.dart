@@ -30,8 +30,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// the text keeps following delivery after the banner is shown, and it
 /// dismisses itself [dismissAfter] once no recipient is still pending.
 ///
-/// It never shows over a conversation: it would float on top of the composer
-/// and take its taps, and the message there already shows its own delivery.
+/// It stays off conversations, where it would float on top of the composer and
+/// take its taps. A share that fails meanwhile is reported on leaving the chat.
 class ShareDeliveryHost extends ConsumerStatefulWidget {
   const ShareDeliveryHost({required this.child, super.key});
 
@@ -57,19 +57,24 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
   Timer? _expiry;
   bool _visible = false;
 
+  /// Whether delivery changed while a conversation kept the banner away.
+  bool _withheld = false;
+
   bool get _isChatOpen =>
+      // `state` throws with nothing matched, as on the not-found page.
+      _router.routerDelegate.currentConfiguration.isNotEmpty &&
       _router.state.uri.path.startsWith(RoutePaths.conversationForId(''));
 
   @override
   void initState() {
     super.initState();
     _router = ref.read(goRouterProvider);
-    _router.routerDelegate.addListener(_clearOverChat);
+    _router.routerDelegate.addListener(_followChat);
   }
 
   @override
   void dispose() {
-    _router.routerDelegate.removeListener(_clearOverChat);
+    _router.routerDelegate.removeListener(_followChat);
     _expiry?.cancel();
     unawaited(_delivery.close());
     super.dispose();
@@ -107,7 +112,8 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
       }
       return;
     }
-    if (feedback == null || _isChatOpen) return;
+    _withheld = feedback != null && _isChatOpen;
+    if (feedback == null || _withheld) return;
     late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
     controller;
     controller = messenger.showSnackBar(
@@ -120,7 +126,10 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
         onVisible: () {
           if (!mounted || !identical(_banner, controller)) return;
           _visible = true;
-          if (_isChatOpen) return _removeBanner();
+          if (_isChatOpen) {
+            _withheld = true;
+            return _removeBanner();
+          }
           _announceIncomplete(context, _delivery.state);
           _scheduleDismiss(messenger);
         },
@@ -148,10 +157,22 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
     );
   }
 
+  /// Clears the banner when a conversation opens, and reports a failure that
+  /// was withheld once it closes.
+  ///
   /// A banner still queued behind another snackbar is left for `onVisible`:
   /// removing the current snackbar would take the other one.
-  void _clearOverChat() {
-    if (_visible && _isChatOpen) _removeBanner();
+  void _followChat() {
+    if (_isChatOpen) {
+      if (_visible) _removeBanner();
+      return;
+    }
+    if (!_withheld) return;
+    _withheld = false;
+    final feedback = _delivery.state;
+    if (feedback != null && _describe(context.l10n, feedback).incomplete) {
+      _showFeedback(context, feedback);
+    }
   }
 
   void _removeBanner() {

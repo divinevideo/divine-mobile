@@ -416,14 +416,74 @@ void main() {
         await tester.pumpAndSettle();
 
         await harness.deliver(tester, 'Friend', DmDeliveryState.held);
-        await tester.pumpAndSettle();
+        await tester.pump();
         expect(find.byType(DivineSnackbarContainer), findsNothing);
+        await tester.pumpAndSettle();
 
         NavigatorKeys.root.currentState!.pop();
         await tester.pumpAndSettle();
         await harness.deliver(tester, 'Friend', DmDeliveryState.failed);
         await tester.pumpAndSettle();
         expect(find.text(l10n.shareDeliveryFailed), findsOneWidget);
+      });
+
+      testWidgets('a failure during another chat shows on leaving it', (
+        tester,
+      ) async {
+        final harness = _Harness();
+        final cubit = await harness.pump(tester);
+        await harness.share(tester, cubit, [friend]);
+        unawaited(
+          tester
+              .element(find.text(_home))
+              .push<void>('/inbox/conversation/chat-Pal'),
+        );
+        await tester.pumpAndSettle();
+        await harness.deliver(tester, 'Friend', DmDeliveryState.failed);
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSnackbarContainer), findsNothing);
+
+        NavigatorKeys.root.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.shareDeliveryFailed), findsOneWidget);
+      });
+
+      testWidgets('a failure cut off by an opening chat shows on leaving it', (
+        tester,
+      ) async {
+        final harness = _Harness();
+        final cubit = await harness.pump(tester);
+        cubit.track(ownerPubkey: harness.owner, recipients: [friend]);
+        await harness.deliver(tester, 'Friend', DmDeliveryState.failed);
+        // The banner is still animating in when the chat opens.
+        unawaited(
+          tester
+              .element(find.text(_home))
+              .push<void>('/inbox/conversation/chat-Pal'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSnackbarContainer), findsNothing);
+
+        NavigatorKeys.root.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.shareDeliveryFailed), findsOneWidget);
+      });
+
+      testWidgets('delivery news still shows on the not-found page', (
+        tester,
+      ) async {
+        final harness = _Harness();
+        final cubit = await harness.pump(tester);
+        await harness.share(tester, cubit, [friend]);
+
+        harness.providers.read(goRouterProvider).go('/nowhere');
+        await tester.pumpAndSettle();
+        expect(find.text(_home), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        await harness.deliver(tester, 'Friend', DmDeliveryState.accepted);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.shareSent), findsOneWidget);
       });
     });
   });
