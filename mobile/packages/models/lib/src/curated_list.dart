@@ -282,6 +282,28 @@ class CuratedList extends Equatable {
       CuratedListVisibility.fromList(this) !=
           CuratedListVisibility.fromList(localEditDraft!.desired);
 
+  /// Whether the published version of this public list already names all
+  /// [videoRefs], so one request for them tells a server nothing new.
+  ///
+  /// [isPublic] alone does not say so: it stays true while an edit, or a
+  /// version from another device, waits. A followed list can be stored without
+  /// its event, so one by someone other than [viewer], the signed-in account,
+  /// needs none.
+  bool publiclyNames(Iterable<String> videoRefs, {required String? viewer}) {
+    final published = localEditDraft?.baseline ?? this;
+    final author = published.pubkey;
+    final isBySomeoneElse =
+        viewer != null && author != null && author != viewer;
+    return isPublic &&
+        published.isPublic &&
+        !hasRelayConflict &&
+        pendingVisibility?.isPublic != false &&
+        localEditDraft?.desired.isPublic != false &&
+        !published.pendingRepublish &&
+        (published.nostrEventId != null || isBySomeoneElse) &&
+        videoRefs.every(published.videoEventIds.toSet().contains);
+  }
+
   /// Includes deletion delivery, which does not require republishing the list.
   bool get needsSync =>
       hasRelayConflict ||

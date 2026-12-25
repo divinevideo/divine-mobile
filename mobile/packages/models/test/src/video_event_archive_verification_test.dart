@@ -123,6 +123,28 @@ void main() {
       });
     });
 
+    group('isFromVineYears', () {
+      test('goes by the original publish date over the event date', () {
+        expect(
+          _video(publishedAt: '1451606400').isFromVineYears,
+          isTrue,
+        );
+        expect(
+          _video(
+            createdAt: 1451606400,
+            publishedAt: '1700000000',
+          ).isFromVineYears,
+          isFalse,
+        );
+      });
+
+      test('accepts an event date only from before Vine shut down', () {
+        expect(_video(createdAt: 1451606400).isFromVineYears, isTrue);
+        expect(_video(createdAt: 1484611200).isFromVineYears, isFalse);
+        expect(_video(createdAt: -1).isFromVineYears, isFalse);
+      });
+    });
+
     group('countsAsArchiveVine', () {
       test('is true for a video the server verified', () {
         expect(_video(verifiedArchive: true).countsAsArchiveVine, isTrue);

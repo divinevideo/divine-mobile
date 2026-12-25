@@ -256,7 +256,7 @@ void main() {
         expect(state.props, [
           FullscreenFeedStatus.ready,
           [
-            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.rawTags['views'] ?? ''}',
+            '${video.id}|${video.stableId}|${video.videoUrl ?? ''}|${video.thumbnailUrl ?? ''}|${video.originalLoops ?? ''}|${video.liveLoops ?? ''}|${video.rawTags['views'] ?? ''}|${video.isVerifiedArchive}',
           ],
           2,
           true,
@@ -683,6 +683,23 @@ void main() {
             2,
           ),
         ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'takes over a copy that the server marked as an archived Vine',
+        build: createBloc,
+        act: (bloc) async {
+          final video = createTestVideo('video1');
+
+          bloc.add(const FullscreenFeedStarted());
+          await pumpEventQueue();
+          videosController.add([video]);
+          await pumpEventQueue();
+          videosController.add([video.copyWith(isVerifiedArchive: true)]);
+          await pumpEventQueue();
+        },
+        verify: (bloc) =>
+            expect(bloc.state.currentVideo?.isVerifiedArchive, isTrue),
       );
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(

@@ -21,12 +21,14 @@ import 'package:openvine/features/people_lists/bloc/people_list_info_cubit.dart'
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../packages/people_lists_repository/test/helpers/in_memory_followed_people_lists_store.dart';
+import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
 
 class _MockPeopleListsRepository extends Mock
     implements PeopleListsRepository {}
@@ -57,7 +59,11 @@ const String _ownerB =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const String _blockedAuthor =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+const String _viewer =
+    '2222222222222222222222222222222222222222222222222222222222222222';
 // Full-length 64-char hex event ids — the plain-event-ID branch requires them.
+const String _listEventId =
+    'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 const String _blockedVideoId =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const String _allowedVideoId =
@@ -98,14 +104,20 @@ _MockVideosRepository _repositoryHidingNothing() {
       includeFeedShape: any(named: 'includeFeedShape'),
       relayOnly: any(named: 'relayOnly'),
       prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+      onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
     ),
   ).thenAnswer((_) => const Stream.empty());
   return repository;
 }
 
-/// The video settings a list follows, which these tests never change, and a
-/// block list without anyone on it.
+/// The video settings a list follows, which these tests never change, a block
+/// list without anyone on it, and [_viewer] signed in.
 final List<Override> _unchangedSettings = [
+  nostrSessionProvider.overrideWith(
+    () => FixedNostrSession(
+      const NostrSessionReadiness.identityKnown(pubkey: _viewer),
+    ),
+  ),
   contentBlocklistRepositoryProvider.overrideWith(
     (_) => ContentBlocklistRepository(),
   ),
@@ -609,45 +621,91 @@ void main() {
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     });
 
-    test('stored series editor reads uncached private episodes only from '
-        'relays', () async {
-      final refs = ['34236:$_ownerA:first', '34236:$_ownerA:next'];
-      final episode = _video(
-        id: missingVideoId,
-        pubkey: _ownerA,
-        dTag: 'first',
-      ).copyWith(eventKind: 34236);
-      when(
-        () => videosRepository.watchVideosForList(
+    final refs = ['34236:$_viewer:first', '34236:$_viewer:next'];
+    final series = CuratedList(
+      id: 'road-trip',
+      name: 'Road trip',
+      pubkey: _viewer,
+      videoEventIds: refs,
+      createdAt: _frozenNow,
+      updatedAt: _frozenNow,
+      nostrEventId: _listEventId,
+    );
+    for (final (description, stored, relayOnly) in [
+      ('of a public series from Funnelcake first', series, false),
+      (
+        'of a private series only from relays',
+        series.copyWith(isPublic: false),
+        true,
+      ),
+      (
+        'only from relays once a public series no longer holds one',
+        series.copyWith(videoEventIds: [refs.first]),
+        true,
+      ),
+      (
+        'only from relays before a public series was published',
+        series.copyWith(clearNostrEventId: true),
+        true,
+      ),
+      (
+        'from Funnelcake first for a followed series stored without its event',
+        series.copyWith(pubkey: _ownerA, clearNostrEventId: true),
+        false,
+      ),
+    ]) {
+      test('stored series editor reads uncached episodes '
+          '$description', () async {
+        final service = _MockCuratedListService();
+        when(
+          () => service.getListById(stored.authorScopedId),
+        ).thenReturn(stored);
+        final episode = _video(
+          id: missingVideoId,
+          pubkey: _viewer,
+          dTag: 'first',
+        ).copyWith(eventKind: 34236);
+        when(
+          () => videosRepository.watchVideosForList(
+            refs,
+            includeFeedShape: false,
+            relayOnly: relayOnly,
+            prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+          ),
+        ).thenAnswer((_) => Stream.value([episode]));
+        final container = ProviderContainer(
+          overrides: [
+            ..._unchangedSettings,
+            curatedListsStateProvider.overrideWith(
+              () => _StubCuratedListsState(service),
+            ),
+            videoEventServiceProvider.overrideWithValue(videoEventService),
+            videosRepositoryProvider.overrideWithValue(videosRepository),
+          ],
+        );
+        addTearDown(container.dispose);
+        final provider = storedListVideoEventsByIdsProvider(
+          stored.authorScopedId,
           refs,
-          includeFeedShape: false,
-          relayOnly: true,
-          prioritizeFirstPage: true,
-        ),
-      ).thenAnswer((_) => Stream.value([episode]));
-      final container = ProviderContainer(
-        overrides: [
-          ..._unchangedSettings,
-          videoEventServiceProvider.overrideWithValue(videoEventService),
-          videosRepositoryProvider.overrideWithValue(videosRepository),
-        ],
-      );
-      addTearDown(container.dispose);
-      final provider = storedListVideoEventsByIdsProvider(refs);
-      final subscription = container.listen(provider, (_, _) {});
-      addTearDown(subscription.close);
+        );
+        final subscription = container.listen(provider, (_, _) {});
+        addTearDown(subscription.close);
 
-      expect(await container.read(provider.future), [episode]);
-      await pumpEventQueue();
-      expect(container.read(videoEventsByIdsSettledProvider(refs)), isTrue);
-      verifyNever(
-        () => videosRepository.watchVideosForList(
-          any(),
-          includeFeedShape: any(named: 'includeFeedShape'),
-          prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
-        ),
-      );
-    });
+        expect(await container.read(provider.future), [episode]);
+        await pumpEventQueue();
+        expect(container.read(videoEventsByIdsSettledProvider(refs)), isTrue);
+        verifyNever(
+          () => videosRepository.watchVideosForList(
+            any(),
+            includeFeedShape: any(named: 'includeFeedShape'),
+            relayOnly: !relayOnly,
+            prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+          ),
+        );
+      });
+    }
 
     void answerRepository(Stream<List<VideoEvent>> answer) {
       when(
@@ -656,6 +714,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => answer);
     }
@@ -715,6 +774,7 @@ void main() {
             [missingVideoId, '34236:$_ownerB:d'],
             includeFeedShape: false,
             prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         ).called(1);
       },
@@ -770,6 +830,7 @@ void main() {
           ['34236:$_ownerA:chapter-1'],
           includeFeedShape: false,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
     });
@@ -1192,6 +1253,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       );
     });
@@ -1345,6 +1407,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) {
         final read = StreamController<List<VideoEvent>>();
@@ -1408,6 +1471,7 @@ void main() {
           includeFeedShape: false,
           relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([fromRead]));
       final container = ProviderContainer(
@@ -1472,8 +1536,8 @@ void main() {
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:part-1'],
           includeFeedShape: false,
-          relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([episode]));
       final container = ProviderContainer(
@@ -1540,8 +1604,8 @@ void main() {
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:part-1', '34236:$_ownerA:part-2'],
           includeFeedShape: false,
-          relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([ep2, ep1]));
       final container = ProviderContainer(
@@ -1566,34 +1630,96 @@ void main() {
       expect(emitted.last, equals([ep1.id, ep2.id]));
     });
 
-    test('reads the videos the pool lacks from the relays alone', () async {
+    final publicList = CuratedList(
+      id: 'repository-list',
+      name: 'Videos',
+      pubkey: _viewer,
+      videoEventIds: const [_allowedVideoId],
+      createdAt: _frozenNow,
+      updatedAt: _frozenNow,
+      nostrEventId: _listEventId,
+    );
+    for (final (description, list) in [
+      ('a private list', publicList.copyWith(isPublic: false)),
+      (
+        'a public list read with a video it no longer holds',
+        publicList.copyWith(videoEventIds: const []),
+      ),
+      (
+        'a public list that was never published',
+        publicList.copyWith(clearNostrEventId: true),
+      ),
+      ('a list that is not known here', null),
+    ]) {
+      test('reads the videos the pool lacks from the relays alone for '
+          '$description', () async {
+        const listId = 'repository-list';
+        final service = _MockCuratedListService();
+        when(() => service.getListById(listId)).thenReturn(list);
+        final fetched = _video(id: _allowedVideoId, pubkey: _ownerA);
+        final videoEventService = _MockVideoEventService();
+        final videosRepository = _repositoryHidingNothing();
+        when(() => videoEventService.discoveryVideos).thenReturn(const []);
+        when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+        when(() => videoEventService.profileVideos).thenReturn(const []);
+        when(
+          () => videoEventService.getVideoEventById(_allowedVideoId),
+        ).thenReturn(null);
+        when(() => videoEventService.shouldHideVideo(fetched))
+            .thenReturn(false);
+        when(
+          () => videosRepository.watchVideosForList(
+            [_allowedVideoId],
+            includeFeedShape: false,
+            relayOnly: true,
+            prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+          ),
+        ).thenAnswer((_) => Stream.value([fetched]));
+
+        final container = ProviderContainer(
+          overrides: [
+            ..._unchangedSettings,
+            videoEventServiceProvider.overrideWithValue(videoEventService),
+            curatedListsStateProvider.overrideWith(
+              () => _StubCuratedListsState(service),
+            ),
+            videosRepositoryProvider.overrideWithValue(videosRepository),
+            curatedListVideosProvider(
+              listId,
+            ).overrideWith((ref) => [_allowedVideoId]),
+          ],
+        );
+        addTearDown(container.dispose);
+        final provider = curatedListVideoEventsProvider(listId);
+        final subscription = container.listen(provider, (_, _) {});
+        addTearDown(subscription.close);
+
+        final result = await container.read(provider.future);
+
+        expect(result.map((video) => video.id), [_allowedVideoId]);
+      });
+    }
+
+    test('asks Funnelcake for a followed list stored without its event once '
+        'the viewer is known', () async {
       const listId = 'repository-list';
-      final fetched = _video(id: _allowedVideoId, pubkey: _ownerA);
+      final service = _MockCuratedListService();
+      when(() => service.getListById(listId)).thenReturn(
+        publicList.copyWith(pubkey: _ownerA, clearNostrEventId: true),
+      );
       final videoEventService = _MockVideoEventService();
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
-      when(
-        () => videoEventService.getVideoEventById(_allowedVideoId),
-      ).thenReturn(null);
-      when(() => videoEventService.shouldHideVideo(fetched)).thenReturn(false);
-      when(
-        () => videosRepository.watchVideosForList(
-          [_allowedVideoId],
-          includeFeedShape: false,
-          // A stored list can be the viewer's private one.
-          relayOnly: true,
-          prioritizeFirstPage: true,
-        ),
-      ).thenAnswer((_) => Stream.value([fetched]));
-
+      when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       final container = ProviderContainer(
         overrides: [
           ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           curatedListsStateProvider.overrideWith(
-            () => _StubCuratedListsState(null),
+            () => _StubCuratedListsState(service),
           ),
           videosRepositoryProvider.overrideWithValue(videosRepository),
           curatedListVideosProvider(
@@ -1602,13 +1728,34 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final provider = curatedListVideoEventsProvider(listId);
-      final subscription = container.listen(provider, (_, _) {});
+      void verifyRead({required bool relayOnly}) {
+        verify(
+          () => videosRepository.watchVideosForList(
+            [_allowedVideoId],
+            includeFeedShape: false,
+            relayOnly: relayOnly,
+            prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+          ),
+        ).called(1);
+        verifyNoMoreInteractions(videosRepository);
+      }
+
+      final session = container.read(nostrSessionProvider.notifier)
+        ..update(const NostrSessionReadiness.signedOut());
+      final subscription = container.listen(
+        curatedListVideoEventsProvider(listId),
+        (_, _) {},
+      );
       addTearDown(subscription.close);
+      await pumpEventQueue();
+      verifyRead(relayOnly: true);
 
-      final result = await container.read(provider.future);
-
-      expect(result.map((video) => video.id), [_allowedVideoId]);
+      session.update(
+        const NostrSessionReadiness.identityKnown(pubkey: _viewer),
+      );
+      await pumpEventQueue();
+      verifyRead(relayOnly: false);
     });
 
     test(

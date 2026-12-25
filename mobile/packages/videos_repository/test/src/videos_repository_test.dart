@@ -18919,6 +18919,91 @@ void main() {
             },
           );
 
+          test("hands over Funnelcake's copy of each video the content filter "
+              'hides, named by ID or coordinate', () async {
+            final api = availableApi();
+            final [byId, byCoordinate, visible] = [
+              for (final index in [1, 2, 3]) statsFor(index),
+            ];
+            when(
+              () => api.getVideosByIds([byId.id, visible.id]),
+            ).thenAnswer((_) async => [byId, visible]);
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => [byCoordinate]);
+            final withheld = <String>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  contentFilter: (video) => video.id != visible.id,
+                ).watchVideosForList(
+                  [byId.id, '34236:${byCoordinate.pubkey}:d-2', visible.id],
+                  onApiVideoWithheld: (video) => withheld.add(video.id),
+                ).last;
+
+            expect(result.map((video) => video.id), [visible.id]);
+            expect(withheld, [byId.id, byCoordinate.id]);
+          });
+
+          test('emits an answer that only withheld videos before the relays '
+              'finish', () async {
+            final api = availableApi();
+            final row = statsFor(1);
+            when(
+              () => api.getVideosByIds(any()),
+            ).thenAnswer((_) async => [row]);
+            final relays = Completer<List<Event>>();
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) => relays.future);
+            final withheld = <String>[];
+            final emitted = <List<VideoEvent>>[];
+
+            final subscription =
+                repositoryWith(
+                      api,
+                      contentFilter: (video) => video.id == row.id,
+                    )
+                    .watchVideosForList(
+                      [row.id, videoIdFor(2)],
+                      onApiVideoWithheld: (video) => withheld.add(video.id),
+                    )
+                    .listen(emitted.add);
+            addTearDown(subscription.cancel);
+            await pumpEventQueue();
+
+            expect(withheld, [row.id]);
+            expect(emitted, [isEmpty]);
+            relays.complete(const []);
+          });
+
+          test('does not hand over a video that only lacks media', () async {
+            final api = availableApi();
+            final row = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: authorFor(1),
+              dTag: 'warned',
+              videoUrl: '',
+            );
+            when(
+              () => api.getVideosByIds([row.id]),
+            ).thenAnswer((_) async => [row]);
+            final withheld = <VideoEvent>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  warningLabelsResolver: (_) => ['adult'],
+                ).watchVideosForList(
+                  [row.id],
+                  onApiVideoWithheld: withheld.add,
+                ).last;
+
+            expect(result, isEmpty);
+            expect(withheld, isEmpty);
+          });
+
           test(
             'reports an event ID with known warnings and missing media',
             () async {
