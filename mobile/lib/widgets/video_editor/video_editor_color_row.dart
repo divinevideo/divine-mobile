@@ -31,7 +31,7 @@ class VideoEditorColorRow extends StatelessWidget {
   /// Space between two tiles, each of which keeps room for its ring.
   static const double spacing = 4;
 
-  /// The color in use. A color outside the palette shows on the picker tile.
+  /// The color in use. A color outside the palette selects the picker tile.
   final Color selected;
 
   /// Called with the palette color the user tapped.
