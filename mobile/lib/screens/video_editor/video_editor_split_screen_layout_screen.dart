@@ -160,6 +160,12 @@ class _VideoEditorSplitScreenLayoutViewState
                 current.selectedCell == null,
             listener: (_, _) => setState(() => _marksCell = false),
           ),
+          BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
+            // Done was for one of the layouts shown then.
+            listenWhen: (previous, current) =>
+                previous.preset.cellCount != current.preset.cellCount,
+            listener: (_, _) => _appliesOnceStill = false,
+          ),
         ],
         child: Semantics(
           scopesRoute: true,

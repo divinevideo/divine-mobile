@@ -437,6 +437,20 @@ void main() {
         expect(layoutCubit.state.preset, SplitScreenLayoutPreset.stacked);
       });
 
+      testWidgets('is not made when another clip count is picked after Done, '
+          'while the layouts still move', (tester) async {
+        await pumpFilled(tester);
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.tap(find.text('3'));
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.status, SplitScreenLayoutStatus.editing);
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.threeColumns);
+      });
+
       testWidgets('is made when the layouts were changed on the way to '
           'another one', (tester) async {
         final rendered = Completer<DivineVideoClip>();
