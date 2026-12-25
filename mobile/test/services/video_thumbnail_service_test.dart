@@ -1127,6 +1127,76 @@ void main() {
       await videoFile.delete();
     });
 
+    test(
+      'recovers a nearby end frame without seeking back to the start',
+      () async {
+        final video = File(testVideoPath)..writeAsBytesSync([1, 2, 3, 4]);
+        addTearDown(video.deleteSync);
+        final timestamps = <int>[];
+        var metadataReads = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'getMetadata') {
+                metadataReads++;
+                return <String, Object?>{
+                  'duration': 0,
+                  'width': 1080,
+                  'height': 1920,
+                };
+              }
+              if (call.method != 'getThumbnails') return null;
+              final args = call.arguments as Map<Object?, Object?>;
+              final timestamp =
+                  (args['timestamps']! as List<Object?>).single! as int;
+              timestamps.add(timestamp);
+              return [
+                if (timestamp == 2900000) fakeJpegBytes else Uint8List(0),
+              ];
+            });
+
+        final path = await VideoThumbnailService.extractLastFrame(
+          videoPath: video.path,
+          videoDuration: const Duration(seconds: 3),
+        );
+        expect(timestamps, [3000000, 2950000, 2950000, 2900000]);
+        expect(metadataReads, 0);
+        expect(path, isNotNull);
+        expect(File(path!).readAsBytesSync(), fakeJpegBytes);
+      },
+    );
+
+    test(
+      'resolves a zero clip duration before requesting the last frame',
+      () async {
+        final video = File(testVideoPath)..writeAsBytesSync([1, 2, 3, 4]);
+        addTearDown(video.deleteSync);
+        final timestamps = <int>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'getMetadata') {
+                return <String, Object?>{
+                  'duration': 3000,
+                  'width': 1080,
+                  'height': 1920,
+                };
+              }
+              if (call.method != 'getThumbnails') return null;
+              final args = call.arguments as Map<Object?, Object?>;
+              timestamps.addAll(
+                (args['timestamps']! as List<Object?>).cast<int>(),
+              );
+              return [fakeJpegBytes];
+            });
+
+        final path = await VideoThumbnailService.extractLastFrame(
+          videoPath: video.path,
+          videoDuration: Duration.zero,
+        );
+        expect(path, isNotNull);
+        expect(timestamps, [3000000]);
+      },
+    );
+
     test('fallback computes timestamp as duration minus 50ms', () async {
       // Track the timestamps sent to getThumbnails
       final timestamps = <int>[];

@@ -1175,7 +1175,8 @@ class ClipLibraryService {
         final videoPath = await clip.video!.safeFilePath();
         // Nothing to extract from, and trying anyway reports a failed
         // extraction to Crashlytics on every library load.
-        if (!File(videoPath).existsSync()) {
+        final source = File(videoPath).statSync();
+        if (source.type != FileSystemEntityType.file || source.size == 0) {
           missingVideoClipIds.add(clip.id);
           continue;
         }
@@ -1239,7 +1240,7 @@ class ClipLibraryService {
       // log summaries, which keep warnings but drop older debug lines.
       Log.warning(
         '📚 Skipped asset recovery for ${missingVideoClipIds.length} clip(s) '
-        'whose video file is missing: ${missingVideoClipIds.join(', ')}',
+        'whose video file is missing or empty: ${missingVideoClipIds.join(', ')}',
         name: 'ClipLibraryService',
         category: LogCategory.video,
       );

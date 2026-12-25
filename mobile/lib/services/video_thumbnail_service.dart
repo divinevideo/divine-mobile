@@ -466,7 +466,8 @@ class VideoThumbnailService {
   /// 2. If that fails (e.g. "Cannot Open" on some iOS videos), fall back
   ///    to timestamp-based extraction at `duration − 50 ms`, which
   ///    avoids the seek-past-end issue while still returning a frame
-  ///    near the end.
+  ///    near the end. Retry once at that position, then step back another
+  ///    50 ms for a clip with an undecodable tail.
   ///
   /// [videoDuration] can be provided to skip an internal metadata
   /// lookup.
@@ -475,6 +476,9 @@ class VideoThumbnailService {
     Duration? videoDuration,
     int quality = _thumbnailQuality,
   }) async {
+    final knownDuration = videoDuration != null && videoDuration > Duration.zero
+        ? videoDuration
+        : null;
     // --- Attempt 1: native position-based extraction ---
     try {
       final bytes = await _proVideoEditor.getSingleThumbnail(
@@ -482,7 +486,7 @@ class VideoThumbnailService {
           video: EditorVideo.file(videoPath),
           outputSize: _thumbnailSize,
           position: ThumbnailPosition.last,
-          videoDuration: videoDuration,
+          videoDuration: knownDuration,
           jpegQuality: quality,
         ),
       );
@@ -508,7 +512,7 @@ class VideoThumbnailService {
     // --- Attempt 2: timestamp-based fallback near end ---
     try {
       final duration =
-          videoDuration ??
+          knownDuration ??
           (await _proVideoEditor.getMetadata(
             EditorVideo.file(videoPath),
           )).duration;
@@ -526,10 +530,25 @@ class VideoThumbnailService {
         category: LogCategory.video,
       );
 
-      final result = await extractThumbnailBytes(
+      // A ghost is a framing guide. The generic thumbnail retries at
+      // 50 ms from the start and at the midpoint would show a different shot.
+      final result = await _extractWithRetry(
         videoPath: videoPath,
-        timestamp: fallbackTimestamp,
         quality: quality,
+        attempts: [
+          _ThumbnailAttempt(timestamp: fallbackTimestamp, delay: .zero),
+          _ThumbnailAttempt(
+            timestamp: fallbackTimestamp,
+            delay: const Duration(milliseconds: 100),
+          ),
+          _ThumbnailAttempt(
+            timestamp: fallbackTimestamp > offset
+                ? fallbackTimestamp - offset
+                : Duration.zero,
+            delay: const Duration(milliseconds: 200),
+            logToCrashlytics: true,
+          ),
+        ],
       );
 
       if (result != null) {
