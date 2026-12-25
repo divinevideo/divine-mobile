@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/models/c2pa_edit_source.dart';
-import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_publish/creator_identity_proof.dart';
@@ -13,8 +12,6 @@ import '../../helpers/test_pubkeys.dart';
 typedef _ProofCall = ({
   String path,
   NostrCreatorBindingAssertion? binding,
-  Map<String, dynamic>? cawgIdentityAssertion,
-  Map<String, dynamic>? verifiedIdentityBundle,
   List<C2paEditSource>? derivedFrom,
 });
 
@@ -83,8 +80,6 @@ void main() {
               proofCalls.add((
                 path: videoFile.path,
                 binding: creatorBindingAssertion,
-                cawgIdentityAssertion: cawgIdentityAssertion,
-                verifiedIdentityBundle: verifiedIdentityBundle,
                 derivedFrom: derivedFrom,
               ));
               return proofResult();
@@ -93,46 +88,11 @@ void main() {
 
       tearDown(() => NativeProofModeService.proofFileOverride = null);
 
-      test(
-        'a switch during binding cannot substitute a different verifier claim',
-        () async {
-          var claim = 'first@example.com';
-          final requests = <VerifierClaimRequest>[];
-          await CreatorIdentityProof(
-            createBinding: (_) async {
-              final signed = (binding: binding, nip05: claim);
-              claim = 'next@example.com';
-              return signed;
-            },
-            verifyClaims: (request) async {
-              requests.add(request);
-              return null;
-            },
-          ).attach(
-            filePath: '/tmp/part.mp4',
-            proofManifestJson: _existingProof,
-          );
-
-          expect(requests.single.pubkey, binding.pubkey);
-          expect(requests.single.nip05, 'first@example.com');
-        },
-      );
-
       CreatorIdentityProof identityProof({
         NostrCreatorBindingAssertion? Function(String filePath)? createBinding,
-        String? nip05,
-        Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)?
-        verifyClaims,
       }) => CreatorIdentityProof(
-        createBinding: (filePath) async {
-          final signed = createBinding == null
-              ? binding
-              : createBinding(filePath);
-          return signed == null ? null : (binding: signed, nip05: nip05);
-        },
-        verifyClaims:
-            verifyClaims ??
-            (_) async => fail('asked the verifier without a NIP-05'),
+        createBinding: (filePath) async =>
+            createBinding == null ? binding : createBinding(filePath),
       );
 
       test(
@@ -157,45 +117,7 @@ void main() {
           expect(call.binding, same(binding));
           // Never signed as a fresh capture: a posted video is an edit (#9893).
           expect(call.derivedFrom, isEmpty);
-          expect(call.cawgIdentityAssertion, isNull);
-          expect(call.verifiedIdentityBundle, isNull);
           expect(proof, jsonEncode(provenWithIdentity));
-        },
-      );
-
-      test(
-        'adds the identity the verifier confirms for a claimed NIP-05',
-        () async {
-          final requests = <VerifierClaimRequest>[];
-          const bundle = VerifierClaimBundle(
-            issuer: 'https://verifyer.divine.video',
-            status: 'verified',
-            identityAssertionLabel: 'cawg.identity',
-            identityAssertionPayload: {
-              'sig_type': 'cawg.identity_claims_aggregation',
-            },
-          );
-
-          await identityProof(
-            nip05: 'alice@divine.video',
-            verifyClaims: (request) async {
-              requests.add(request);
-              return bundle;
-            },
-          ).attach(
-            filePath: '/tmp/part.mp4',
-            proofManifestJson: _existingProof,
-          );
-
-          final request = requests.single;
-          expect(request.pubkey, binding.pubkey);
-          expect(request.nip05, 'alice@divine.video');
-          expect(request.creatorBindingAssertionLabel, binding.assertionLabel);
-          expect(request.creatorBindingPayloadJson, binding.payloadJson);
-          final call = proofCalls.single;
-          expect(call.binding, same(binding));
-          expect(call.cawgIdentityAssertion, bundle.identityAssertionPayload);
-          expect(call.verifiedIdentityBundle, bundle.toJson());
         },
       );
 
@@ -224,19 +146,6 @@ void main() {
         expect(proof.creatorBindingAssertionLabel, binding.assertionLabel);
         expect(proof.missingC2paReason, 'network.timeout');
         expect(proof.unattestedSources, isFalse);
-      });
-
-      test('keeps the binding when the verifier confirms nothing', () async {
-        final proof = await identityProof(
-          nip05: 'alice@divine.video',
-          verifyClaims: (_) async => null,
-        ).attach(filePath: '/tmp/part.mp4', proofManifestJson: _existingProof);
-
-        final call = proofCalls.single;
-        expect(call.binding, same(binding));
-        expect(call.cawgIdentityAssertion, isNull);
-        expect(call.verifiedIdentityBundle, isNull);
-        expect(proof, jsonEncode(provenWithIdentity));
       });
 
       test('keeps the proof when there is no binding to give', () async {

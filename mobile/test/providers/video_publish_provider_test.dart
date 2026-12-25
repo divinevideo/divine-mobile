@@ -229,7 +229,7 @@ void main() {
       'unavailable',
     ]) {
       test(
-        'uses the same account for the binding and verifier: $scenario',
+        'binds only the NIP-05 of the account posting: $scenario',
         () async {
           final auth = _publishingAccount();
           final profiles = MockProfileRepository();
@@ -285,12 +285,8 @@ void main() {
               scenario == 'match' ? 'first@example.com' : null,
             );
           }
-          if (scenario == 'match') {
-            expect(verifier.requests.single.pubkey, owner);
-            expect(verifier.requests.single.nip05, 'first@example.com');
-          } else {
-            expect(verifier.requests, isEmpty);
-          }
+          // Posting never waits for the verifier, which has no route (#9966).
+          expect(verifier.requests, isEmpty);
         },
       );
     }

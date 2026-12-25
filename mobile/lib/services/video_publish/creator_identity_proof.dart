@@ -1,11 +1,10 @@
 // ABOUTME: Adds the poster's identity to the proof of a video about to be
-// ABOUTME: posted: the creator binding, and the identity a verifier confirms.
+// ABOUTME: posted: a creator binding signed over the file.
 
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:models/models.dart' show NativeProofData;
-import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:path/path.dart' as p;
@@ -18,27 +17,21 @@ typedef AttachCreatorIdentity = Future<String?> Function({
   required String? proofManifestJson,
 });
 
-/// The file signature and the profile claim used to make it.
-typedef BoundCreator = ({NostrCreatorBindingAssertion binding, String? nip05});
-
 /// Adds who posts a video to its proof.
 ///
-/// The proof names its creator with a binding signed over the file posted,
-/// plus the identity the verifier confirms when the account claims a NIP-05.
-/// The binding covers one file, so every video posted needs its own, each
-/// episode of a series included (#12201).
+/// The proof names its creator with a binding signed over the file posted.
+/// It covers that one file, so every video posted needs its own, each episode
+/// of a series included (#12201).
 class CreatorIdentityProof {
-  /// Resolve the signer and its claim together for each file.
+  /// Creates the step from [createBinding], which signs the binding of one
+  /// file as the account posting it.
   CreatorIdentityProof({
-    required Future<BoundCreator?> Function(String filePath) createBinding,
-    required Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)
-    verifyClaims,
-  }) : _createBinding = createBinding,
-       _verifyClaims = verifyClaims;
+    required Future<NostrCreatorBindingAssertion?> Function(String filePath)
+    createBinding,
+  }) : _createBinding = createBinding;
 
-  final Future<BoundCreator?> Function(String filePath) _createBinding;
-  final Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)
-  _verifyClaims;
+  final Future<NostrCreatorBindingAssertion?> Function(String filePath)
+  _createBinding;
 
   /// Whether [proofManifestJson] does not name the creator yet.
   static bool isMissingFrom(String? proofManifestJson) =>
@@ -50,7 +43,7 @@ class CreatorIdentityProof {
   /// Without a binding to give, such as signed out or with a signer that
   /// cannot sign one, or when proving fails, [proofManifestJson] comes back
   /// unchanged: the video is posted without the identity rather than not at
-  /// all. The verifier is optional too.
+  /// all.
   Future<String?> attach({
     required String filePath,
     required String? proofManifestJson,
@@ -59,8 +52,8 @@ class CreatorIdentityProof {
     // apart: an episode's starts with the id of its draft.
     final fileName = p.basename(filePath);
     try {
-      final creator = await _createBinding(filePath);
-      if (creator == null) {
+      final binding = await _createBinding(filePath);
+      if (binding == null) {
         Log.info(
           'Posting $fileName without the creator identity: '
           'the account gave no binding',
@@ -69,24 +62,10 @@ class CreatorIdentityProof {
         );
         return proofManifestJson;
       }
-      final (:binding, :nip05) = creator;
-
-      final verified = nip05 == null
-          ? null
-          : await _verifiedIdentity(
-              VerifierClaimRequest(
-                pubkey: binding.pubkey,
-                nip05: nip05,
-                creatorBindingAssertionLabel: binding.assertionLabel,
-                creatorBindingPayloadJson: binding.payloadJson,
-              ),
-            );
 
       final proofData = await NativeProofModeService.proofFile(
         File(filePath),
         creatorBindingAssertion: binding,
-        cawgIdentityAssertion: verified?.identityAssertionPayload,
-        verifiedIdentityBundle: verified?.toJson(),
         // A posted video is an edit. Its render signed it against its clips;
         // when that did not happen, signing it here as a fresh capture would
         // vouch for footage nobody recorded (#9893), so it stays unsigned and
@@ -121,20 +100,6 @@ class CreatorIdentityProof {
       );
       return proofManifestJson;
     }
-  }
-
-  Future<VerifierClaimBundle?> _verifiedIdentity(
-    VerifierClaimRequest request,
-  ) async {
-    final bundle = await _verifyClaims(request);
-    if (bundle == null) {
-      Log.info(
-        'Identity verifier unavailable, continuing without CAWG overlay',
-        name: 'CreatorIdentityProof',
-        category: LogCategory.video,
-      );
-    }
-    return bundle;
   }
 
   /// [refreshed] saying why the video has no C2PA manifest as its earlier

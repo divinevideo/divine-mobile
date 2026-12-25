@@ -463,6 +463,9 @@ final cawgVerifierBaseUriProvider = Provider<Uri>((ref) {
 });
 
 /// Provider for the optional CAWG identity verifier client.
+///
+/// Nothing asks it yet, because the verifier has no route for it.
+// TODO(#9966): Ask it for the NIP-05 of a posted video, or remove it.
 final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
   final baseUri = ref.watch(cawgVerifierBaseUriProvider);
   // The client's own dispose() only closes a client it created, so the
@@ -476,8 +479,8 @@ final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
 
 /// Adds the identity of the account posting a video to the video's proof.
 ///
-/// The binding, the NIP-05 and the verifier are read for each video rather
-/// than when this provider is built, so none of them is watched here.
+/// The binding and the NIP-05 it names are read for each video rather than
+/// when this provider is built, so neither is watched here.
 final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
   (ref) => CreatorIdentityProof(
     createBinding: (filePath) async {
@@ -513,14 +516,7 @@ final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
             claims: CreatorBindingClaims(nip05: nip05),
           );
       if (!current() || binding == null || binding.pubkey != owner) return null;
-      return (binding: binding, nip05: nip05);
-    },
-    verifyClaims: (request) async {
-      if (!ref.mounted ||
-          ref.read(authServiceProvider).currentPublicKeyHex != request.pubkey) {
-        return null;
-      }
-      return ref.read(cawgVerifierClientProvider).verifyClaims(request);
+      return binding;
     },
   ),
 );
