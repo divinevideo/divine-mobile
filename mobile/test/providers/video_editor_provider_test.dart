@@ -8055,6 +8055,47 @@ void main() {
         expect(calls, ['draft', 'delete autosave']);
       });
 
+      test('a render finishing meanwhile does not autosave again', () async {
+        final render = Completer<(DivineVideoClip, String?)>();
+        VideoEditorRenderService.renderVideoToClipOverride = ({
+          required clips,
+          required editorStateHistory,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) => render.future;
+        addTearDown(
+          () => VideoEditorRenderService.renderVideoToClipOverride = null,
+        );
+        final notifier = container.read(videoEditorProvider.notifier);
+        final rendering = notifier.startRenderVideo();
+        unawaited(notifier.autosaveChanges());
+        await pumpEventQueue();
+        final saved = notifier.saveAsDraft(enforceCreateNewDraft: true);
+        await pumpEventQueue();
+        expect(calls, ['draft']);
+
+        render.complete((
+          DivineVideoClip(
+            id: 'rendered',
+            video: EditorVideo.file('/docs/rendered.mp4'),
+            duration: const Duration(seconds: 6),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .square,
+            originalAspectRatio: 9 / 16,
+          ),
+          null,
+        ));
+        await pumpEventQueue();
+        writes.single.complete();
+        await pumpEventQueue();
+
+        expect(writes, hasLength(1));
+        expect(await saved, DraftSaveOutcome.saved);
+        await rendering;
+        expect(calls, ['draft', 'delete autosave']);
+      });
+
       test("the next recording's autosave is left alone", () async {
         final notifier = container.read(videoEditorProvider.notifier);
         unawaited(notifier.autosaveChanges());

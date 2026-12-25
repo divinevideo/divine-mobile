@@ -1590,9 +1590,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // corrupting that session. Blocking here (the button stays disabled until
       // it lands) is the safe trade-off; only the write above needs a timeout.
       if (!keepAutosave && !series) {
-        // An autosave finishing after the delete would write the video back.
+        // An autosave finishing after the delete would write the video back,
+        // and so would a render, which autosaves when it is done.
         final session = _autosaveSession;
         _autosaveTimer?.cancel();
+        _renderGeneration++;
         await Future.wait(_activeAutosaves.toList());
         if (session == _autosaveSession) await removeAutosavedDraft();
       }
