@@ -155,7 +155,8 @@ LayerMask _withEachKeyframe(
 /// Its size is measured in fractions of the box, so carried over as it is a
 /// circle on a square sticker would turn into an oval on a wide text. The
 /// shape keeps its proportions on screen instead and takes the same share of
-/// the shorter side, and is then kept on the new item ([fitEditorMask]).
+/// the shorter side, and is then kept on the new item ([fitEditorMask]). A
+/// custom shape that lay on the old item whole does so on the new one too.
 /// Without both boxes it carries over as it is. Its keyframes move with it,
 /// each the same way.
 LayerMask transferEditorMask(
@@ -165,17 +166,26 @@ LayerMask transferEditorMask(
 }) {
   if (from == null || to == null || from.isEmpty || to.isEmpty) return mask;
   final scale = to.shortestSide / from.shortestSide;
-  LayerMask transferred(LayerMask still) => fitEditorMask(
-    still.copyWith(
-      size: clampEditorMaskSize(
-        Size(
-          still.size.width * from.width * scale / to.width,
-          still.size.height * from.height * scale / to.height,
-        ),
-      ),
-    ),
-    to,
-  );
+  LayerMask transferred(LayerMask still) {
+    final size = Size(
+      still.size.width * from.width * scale / to.width,
+      still.size.height * from.height * scale / to.height,
+    );
+    if (still.shape != LayerMaskShape.custom) {
+      return fitEditorMask(
+        still.copyWith(size: clampEditorMaskSize(size)),
+        to,
+      );
+    }
+    // Both sides by the same factor, or what was drawn would be stretched.
+    final moved = still.copyWith(
+      size: size * math.min(1, editorMaskMaxSize / size.longestSide),
+    );
+    return _liesOnBox(still, from)
+        ? _keptWholeOnBox(moved, to)
+        : fitEditorMask(moved, to);
+  }
+
   return _withEachKeyframe(mask, transferred);
 }
 
@@ -316,13 +326,19 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
         (1 - editorMaskMinSize) * boxSize.width,
         (1 - editorMaskMinSize) * boxSize.height,
       ),
-      editorMaskPointsOn(mask, boxSize),
+      editorMaskOutlineOn(mask, boxSize),
     );
     return mask.copyWith(
       center:
           mask.center + Offset(way.dx / boxSize.width, way.dy / boxSize.height),
     );
   }
+  return _keptWholeOnBox(mask, boxSize);
+}
+
+/// [mask] shrunk and moved until its whole outline lies on a box of [boxSize];
+/// a linear one only has its centre kept there.
+LayerMask _keptWholeOnBox(LayerMask mask, Size boxSize) {
   var fitted = mask;
   var reach = Rect.zero;
   if (mask.shape != LayerMaskShape.linear) {

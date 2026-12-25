@@ -150,6 +150,37 @@ void main() {
       expectPoints(editorMaskPointsOn(mask.at(second), boxSize), triangle);
     });
 
+    test('places the points where an easing curve shrinks the mask to '
+        'nothing', () {
+      const time = Duration(milliseconds: 300);
+      final springing =
+          const LayerMask(
+            shape: LayerMaskShape.custom,
+          ).withKeyframes(const [
+            LayerMaskKeyframe(
+              time: Duration.zero,
+              size: Size(0.8, 0.8),
+              curve: AnimationCurve.elasticOut,
+            ),
+            LayerMaskKeyframe(
+              time: Duration(seconds: 2),
+              size: Size(0.1, 0.1),
+            ),
+          ]);
+      expect(springing.at(time).size, Size.zero);
+
+      final mask = withEditorMaskPoints(
+        springing,
+        triangle,
+        boxSize: boxSize,
+        time: time,
+      );
+
+      expect(mask.at(time).size.shortestSide, greaterThan(0));
+      expectPoints(editorMaskPointsOn(mask.at(time), boxSize), triangle);
+      expect(mask.keyframes, hasLength(3));
+    });
+
     test('keeps the points of a detached clip narrower than a new shape can '
         'be made', () {
       // What a 9:16 project keeps of a 16:9 clip is a narrow strip of it.

@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show LayerMask, LayerMaskShape;
@@ -19,6 +20,9 @@ const LayerMask unfinishedEditorMask = LayerMask(shape: LayerMaskShape.custom);
 /// item's box. Far below [editorMaskMinSize], as a clip detached from a
 /// project of another shape can carry a mask narrower than one can be made.
 const double _minMeasuredSize = 0.001;
+
+/// How many straight pieces a round corner is measured in.
+const int _curveSteps = 12;
 
 /// Whether [mask] is a custom shape without enough points to be one.
 bool isUnfinishedEditorMask(LayerMask? mask) =>
@@ -55,13 +59,47 @@ List<Offset> editorMaskPointsOn(LayerMask mask, Size boxSize) {
   return [for (final point in mask.points) frame.toItem(point)];
 }
 
+/// The outline of the custom [mask] on an item whose box is [boxSize], as a
+/// closed row of points in pixels of that box.
+///
+/// Round corners are followed as they are drawn: a curve from one edge to the
+/// next that only bends towards the point between them (see
+/// [LayerMask.cornerRadius]).
+List<Offset> editorMaskOutlineOn(LayerMask mask, Size boxSize) {
+  final points = editorMaskPointsOn(mask, boxSize);
+  if (mask.cornerRadius <= 0 || points.length < editorMaskMinPoints) {
+    return points;
+  }
+  final outline = <Offset>[];
+  for (var i = 0; i < points.length; i++) {
+    final corner = points[i];
+    final previous = points[(i - 1 + points.length) % points.length];
+    final next = points[(i + 1) % points.length];
+    final from = Offset.lerp(corner, previous, mask.cornerRadius / 2)!;
+    final to = Offset.lerp(corner, next, mask.cornerRadius / 2)!;
+    for (var step = 0; step <= _curveSteps; step++) {
+      final share = step / _curveSteps;
+      outline.add(
+        Offset.lerp(
+          Offset.lerp(from, corner, share),
+          Offset.lerp(corner, to, share),
+          share,
+        )!,
+      );
+    }
+  }
+  return outline;
+}
+
 /// [mask] with a custom shape through [points], in pixels of the masked
 /// item's box of [boxSize], as it shows [time] into its keyframes.
 ///
 /// Without keyframes the shape's box is fitted around the points, so the
 /// shape turns and grows around its own middle. With them it stays as it is:
 /// it carries the shape from keyframe to keyframe, and a point only moves
-/// within it, by the same share at each of them.
+/// within it, by the same share at each of them. An easing curve that
+/// overshoots can shrink that box to nothing at [time]; the mask then gets a
+/// keyframe there with the smallest box, as no point fits into none.
 LayerMask withEditorMaskPoints(
   LayerMask mask,
   List<Offset> points, {
@@ -69,7 +107,20 @@ LayerMask withEditorMaskPoints(
   Duration time = Duration.zero,
 }) {
   if (boxSize.isEmpty) return mask;
-  final frame = _ShapeFrame(mask.at(time), boxSize);
+  final shown = mask.at(time);
+  if (mask.hasKeyframes && shown.size.shortestSide < _minMeasuredSize) {
+    return withEditorMaskPoints(
+      mask.withKeyframeAt(
+        time,
+        geometry: shown.copyWith(size: clampEditorMaskSize(shown.size)),
+        tolerance: VideoEditorConstants.keyframeTolerance,
+      ),
+      points,
+      boxSize: boxSize,
+      time: time,
+    );
+  }
+  final frame = _ShapeFrame(shown, boxSize);
   final fractions = [for (final point in points) frame.toShape(point)];
   if (mask.hasKeyframes || fractions.isEmpty) {
     return mask.copyWith(shape: LayerMaskShape.custom, points: fractions);
@@ -128,7 +179,9 @@ Offset editorMaskWayOnto(Rect rect, List<Offset> points) {
     rect.bottomLeft,
   ];
   final middle = rect.center;
-  var liesAround = false;
+  // Which way the outline goes around the middle, and how often: where it
+  // crosses itself, everything it goes around shows.
+  var turns = 0;
   for (var i = 0; i < points.length; i++) {
     final from = points[i];
     final to = points[(i + 1) % points.length];
@@ -149,10 +202,10 @@ Offset editorMaskWayOnto(Rect rect, List<Offset> points) {
         middle.dx <
             from.dx +
                 (middle.dy - from.dy) * (to.dx - from.dx) / (to.dy - from.dy)) {
-      liesAround = !liesAround;
+      turns += to.dy > from.dy ? 1 : -1;
     }
   }
-  return liesAround ? Offset.zero : shortest ?? Offset.zero;
+  return turns != 0 ? Offset.zero : shortest ?? Offset.zero;
 }
 
 /// Whether the edge from [from] to [to] runs through [rect] or touches it.

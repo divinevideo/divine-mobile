@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
+import 'package:openvine/models/video_editor/editor_mask_points.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 void main() {
@@ -458,6 +459,35 @@ void main() {
       );
     });
 
+    test('measures the round corners of a custom shape as they are drawn', () {
+      const box = Size(100, 100);
+      final rounded = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        const [Offset(95, 50), Offset(175, 10), Offset(175, 90)],
+        boxSize: box,
+      ).copyWith(cornerRadius: 1);
+      expect(rounded.area(box).getBounds().isEmpty, isTrue);
+
+      final fitted = fitEditorMask(rounded, box);
+
+      expect(fitted.area(box).getBounds().width, greaterThan(1));
+    });
+
+    test('leaves a shape that crosses itself around the box where it is', () {
+      const text = Size(120, 40);
+      final star = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        [
+          for (var i = 0; i < 5; i++)
+            const Offset(60, 20) +
+                Offset.fromDirection(i * 4 * math.pi / 5, 300),
+        ],
+        boxSize: text,
+      );
+
+      expect(fitEditorMask(star, text).center, star.center);
+    });
+
     test('moves a shape that fits back onto the box', () {
       // 100 x 100 px on the box: a quarter of its width, an eighth of its
       // height either side of the centre.
@@ -617,6 +647,32 @@ void main() {
         expect(keyframe.size.width * 100, closeTo(side, 1e-9));
         expect(keyframe.size.height * 300, closeTo(side, 1e-9));
       }
+    });
+
+    test('keeps the proportions of a custom shape, and one that lay on its '
+        'item on the new one', () {
+      const drawn = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1, 1),
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final moved = transferEditorMask(
+        drawn,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      expect(moved.size.width, closeTo(1, 1e-9));
+      expect(moved.size.height, closeTo(40 / 300, 1e-9));
+
+      // Drawn around its item, it goes around the new one as well.
+      final around = transferEditorMask(
+        drawn.copyWith(size: const Size(1.5, 1.5)),
+        from: const Size(50, 100),
+        to: const Size(100, 100),
+      );
+      expect(around.size, const Size(1.5, 3));
     });
 
     test('carries the mask over as it is while a box is unknown', () {
