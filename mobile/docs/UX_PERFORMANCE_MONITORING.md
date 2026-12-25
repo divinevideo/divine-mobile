@@ -212,6 +212,53 @@ console's duration alerts. If one screen needs those, its bloc already marks
 the boundary: a trace can start and stop at the same `ScreenLoadTelemetry`
 calls.
 
+## Hangs in the app log
+
+`AppHangMonitor` writes warnings named `AppHang` to the app log, and so to
+exported logs and bug reports, when the app hangs in the foreground. It sends
+nothing to Firebase and does not run on the web.
+
+| Line | Meaning |
+| --- | --- |
+| `Main thread blocked for 4500 ms from <time> on conversation` | Nothing on the main thread ran: no touches, no Dart, no new frames. The true length is up to 250 ms more |
+| `Blocked in, all 8 samples: a < b < c` | The calls every sample was inside, innermost first. Start with `a`: it is the call that lasted. If only the run loop is left here, the hang was several calls in a row |
+| `Blocked in, at 550 ms: d < e` | What ran inside those calls at that moment, for up to three moments. Without the line above, the whole stack at that moment. `…` stands for frames left out |
+| `Drawing blocked: one frame took 900 ms on the raster thread` | The main thread was free, but the screen could not update. The engine reports frame timings up to a second late |
+
+Not every hang gets every line:
+
+- Hangs from 950 ms are always logged, those between 700 and 950 ms sometimes.
+- Startup before the first frame is not watched, nor is the time the app is
+  inactive, such as behind a system prompt.
+- The main thread is sampled every half second and first after 0.5 to 1 second,
+  so a short hang can have no stacks. Only iOS and Android take them.
+- Samples cover the first ten seconds of a hang.
+- For five minutes after a hang with stacks, only a longer hang on the same
+  screen gets its own.
+
+A freeze without any of these lines may be a slow load instead: look for
+`PERF: conversation — visible: 12ms, data: 4100ms` in the same log.
+
+**iOS stacks are offsets to look up.** `App+0x…` is Dart code and `Runner+0x…`
+Swift; plugins appear under their framework's name. Take the dSYMs from the
+Codemagic artifacts of the build named in the log's `[BUILD]` line, then:
+
+```bash
+atos -arch arm64 -o App.framework.dSYM/Contents/Resources/DWARF/App -offset 0x1a2b3c
+```
+
+Code installed by a Shorebird patch is not in those dSYMs. iPhones hide the
+names of most system functions, so `UIKitCore+0x…` often has none. Look it up
+the same way in Xcode's copy of that iOS build, under
+`~/Library/Developer/Xcode/iOS DeviceSupport`, with `-arch arm64e` if
+`lipo -archs` lists that for the file. An exported log names the build in its
+`Platform:` line.
+
+**Android stacks show Java and Kotlin only.** A hang in Dart code shows the
+Flutter call that entered it, or the message queue, but not the Dart function.
+Release builds shorten class and method names: undo that with `retrace` and the
+build's `mapping.txt` from Codemagic.
+
 ## Reports and release comparisons
 
 The SQL in `scripts/performance/` reads the existing iOS and Android Firebase

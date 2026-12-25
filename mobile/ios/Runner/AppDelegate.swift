@@ -212,6 +212,11 @@ extension FlutterError: @retroactive Error {}
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
+    // Samples the main thread while it is blocked, for the hang log.
+    MainThreadWatchdogChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
 
