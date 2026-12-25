@@ -354,9 +354,19 @@ class SeriesPartsPublish {
   }) async {
     const nothing = (result: null, advanced: null);
     const interrupted = (result: PublishError(.interrupted), advanced: null);
-    if (saved.finalRenderedClip == null ||
-        saved.seriesEpisodeNotAdded != null) {
-      return nothing;
+    if (saved.finalRenderedClip == null) return nothing;
+    if (saved.seriesEpisodeNotAdded != null) {
+      // The last video is public. Reuse normal append and checkpoint
+      // validation without requiring a new render just to add its address.
+      if (saved.hasStaleFinalRender ||
+          saved.remainingSeriesPlan.windows.isNotEmpty) {
+        return nothing;
+      }
+      if (!sameOwner()) {
+        return const (result: PublishError(.accountChanged), advanced: null);
+      }
+      final result = await _publish(saved, publishPart, control: control);
+      return (result: result, advanced: null);
     }
     final pending = await _drafts.getDraftById(
       seriesPartDraftId(saved.id, saved.seriesPartsPublished),
