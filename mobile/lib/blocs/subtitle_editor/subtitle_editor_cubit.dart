@@ -97,6 +97,9 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
           isDirty: false,
           clearSelectedCue: true,
           isBurnedIn: result.isBurnedIn,
+          clearIsBurnedIn:
+              loaded == SubtitleEditorStatus.trackUnreadable &&
+              !result.isBurnedIn,
           loadedTrackRef: result.ref,
           clearLoadedTrackRef: result.ref == null,
         ),
@@ -117,7 +120,7 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
       status: SubtitleEditorStatus.trackUnreadable,
       cues: const [],
       isDirty: false,
-      isBurnedIn: false,
+      clearIsBurnedIn: true,
       clearSelectedCue: true,
       clearLoadedTrackRef: true,
     ),

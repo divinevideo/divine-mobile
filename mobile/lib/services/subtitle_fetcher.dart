@@ -93,13 +93,18 @@ class SubtitleFetchResult {
   }) {
     if (!SubtitleService.isWebVtt(body)) return null;
     final cues = SubtitleService.parseVtt(body);
+    final isBurnedIn = SubtitleService.isBurnedIn(body);
     return cues.isEmpty
-        ? SubtitleFetchResult(SubtitleFetchStatus.empty, source: source)
+        ? SubtitleFetchResult(
+            SubtitleFetchStatus.empty,
+            isBurnedIn: isBurnedIn,
+            source: source,
+          )
         : SubtitleFetchResult(
             SubtitleFetchStatus.available,
             cues: cues,
             isMachineTranslated: isMachineTranslated,
-            isBurnedIn: SubtitleService.isBurnedIn(body),
+            isBurnedIn: isBurnedIn,
             source: source,
           );
   }
@@ -115,6 +120,10 @@ class SubtitleFetchResult {
   final bool isMachineTranslated;
 
   /// Whether the video's picture shows the captions of this track as well.
+  ///
+  /// Without cues it is what a track said whose cues could not be used: one
+  /// that holds none, or an embedded copy older than the video's tracks. The
+  /// picture is the same for all of them.
   final bool isBurnedIn;
 
   /// The `text-track` reference that served [cues], or null when they came
@@ -446,10 +455,12 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
   var sawProcessing = false;
   var sawEmpty = false;
   var sawIncompleteRefRead = false;
+  var sawBurnedInMark = false;
 
   // Returns the result only when it carries cues; otherwise records why this
   // source came up short so the chain can continue and still explain itself.
   SubtitleFetchResult? accept(SubtitleFetchResult? result) {
+    if (result?.isBurnedIn ?? false) sawBurnedInMark = true;
     switch (result?.status) {
       case SubtitleFetchStatus.available:
         return result;
@@ -573,11 +584,12 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
     }
   }
 
-  if (sawProcessing) {
-    return const SubtitleFetchResult(SubtitleFetchStatus.processing);
-  }
-  if (sawEmpty && !sawIncompleteRefRead) {
-    return const SubtitleFetchResult(SubtitleFetchStatus.empty);
-  }
-  return const SubtitleFetchResult(SubtitleFetchStatus.unavailable);
+  return SubtitleFetchResult(
+    sawProcessing
+        ? SubtitleFetchStatus.processing
+        : sawEmpty && !sawIncompleteRefRead
+        ? SubtitleFetchStatus.empty
+        : SubtitleFetchStatus.unavailable,
+    isBurnedIn: sawBurnedInMark || (embedded()?.isBurnedIn ?? false),
+  );
 }

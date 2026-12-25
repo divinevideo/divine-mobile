@@ -426,6 +426,38 @@ void main() {
       ]);
     });
 
+    test('reads the burned-in mark again when the editor could not', () async {
+      const trackUrl = 'https://media.divine.video/edited.vtt';
+      when(() => httpClient.get(Uri.parse(trackUrl))).thenAnswer(
+        (_) async => http.Response(
+          SubtitleService.generateVtt(_cues, burnedIn: true),
+          200,
+        ),
+      );
+      when(
+        () => blossom.uploadSubtitleVtt(bytes: any(named: 'bytes')),
+      ).thenAnswer((_) async => const BlossomUploadResult(success: false));
+
+      await expectLater(
+        repo.publishEditedSubtitles(
+          video: _video.copyWith(
+            textTrackRef: trackUrl,
+            textTrackRefs: const [trackUrl],
+          ),
+          cues: const [SubtitleCue(start: 0, end: 1000, text: 'written anew')],
+          burnedIn: null,
+        ),
+        throwsA(isA<SubtitleEditException>()),
+      );
+
+      final uploaded = verify(
+        () => blossom.uploadSubtitleVtt(bytes: captureAny(named: 'bytes')),
+      ).captured.single;
+      final vtt = utf8.decode(uploaded as Uint8List);
+      expect(vtt, contains('written anew'));
+      expect(SubtitleService.isBurnedIn(vtt), isTrue);
+    });
+
     test('keeps the region in the selected caption language when the copy '
         'in hand has no raw tags', () async {
       // A copy restored from a cache keeps only the base language.

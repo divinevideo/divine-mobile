@@ -119,10 +119,22 @@ Hello there
       await tester.pump();
     }
 
-    testWidgets('are not shown a second time', (tester) async {
+    double pillOpacity(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.ancestor(
+            of: find.text('Hello there'),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+
+    testWidgets('are only read to a screen reader, not shown a second time', (
+      tester,
+    ) async {
       await pumpPill(tester, isMachineTranslated: false);
 
-      expect(find.text('Hello there'), findsNothing);
+      expect(pillOpacity(tester), 0);
+      expect(find.semantics.byLabel('Hello there'), findsOne);
     });
 
     testWidgets('are shown in the language the viewer asked for', (
@@ -130,7 +142,7 @@ Hello there
     ) async {
       await pumpPill(tester, isMachineTranslated: true);
 
-      expect(find.text('Hello there'), findsOneWidget);
+      expect(pillOpacity(tester), 1);
     });
   });
 
