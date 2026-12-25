@@ -273,6 +273,13 @@ class VideoPublishService {
             (seriesControl?.isSeriesParked(draft.id) ?? false)) {
           return const PublishError(.accountChanged);
         }
+        // A surviving cut or final append can complete without sources.
+        // Only an explicit edit may shorten a timeline before rendering.
+        if ((toRender.finalRenderedClip == null ||
+                toRender.hasStaleFinalRender) &&
+            toRender.clips.any((clip) => !clip.hasResolvableVideoFile)) {
+          return const PublishError(.interrupted);
+        }
         final rendered = await recoverLegacyDraftRender(
           toRender,
           currentPubkey: () => authService.currentPublicKeyHex,

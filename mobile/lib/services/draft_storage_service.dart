@@ -463,8 +463,8 @@ class DraftStorageService {
   ///
   /// Queries the database directly by `publish_status` column instead of
   /// loading all drafts into memory. Corrupted rows (0 clips) are cleaned
-  /// up automatically. A pending series with a playable render keeps its
-  /// original clip timeline. Other drafts omit missing sources on read.
+  /// up automatically. Pending series retain their original timelines so a
+  /// failed upload can still be dismissed when only some media survives.
   Future<List<DivineVideoDraft>> getDraftsByPublishStatuses(
     Set<PublishStatus> statuses,
   ) async {
@@ -495,14 +495,15 @@ class DraftStorageService {
         final pending =
             status == PublishStatus.publishing ||
             status == PublishStatus.failed;
-        // A cut owns its file even when the original recording is gone.
-        if (pending && isSeriesPartDraftId(draft.id, draft.sourceDraftId)) {
+        // Discovery must keep the failure visible even if Retry cannot
+        // render it. Dismissal parks the complete checkpoint for editing.
+        if (pending &&
+            (draft.postsAsSeries ||
+                isSeriesPartDraftId(draft.id, draft.sourceDraftId))) {
           drafts.add(draft);
           continue;
         }
-        final validatedDraft = pending && draft.postsAsSeries
-            ? await _seriesForPost(draft)
-            : _validatedDraft(draft);
+        final validatedDraft = _validatedDraft(draft);
         if (validatedDraft != null) {
           drafts.add(validatedDraft);
         }
