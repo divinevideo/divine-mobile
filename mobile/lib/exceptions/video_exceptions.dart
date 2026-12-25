@@ -131,8 +131,9 @@ class SoundReusePublicationException implements Exception {
 /// being created (#8105).
 ///
 /// The video was not uploaded or published. A relay may still hold the
-/// series, when this device could not save it or the relay answered too late,
-/// so trying again can create a second one.
+/// series, when this device could not save it or the relay answered too late.
+/// Trying again uses the address kept with the post, so it finds that series
+/// instead of creating a second one.
 class VideoSeriesNotCreatedException implements Exception {
   const VideoSeriesNotCreatedException();
 
