@@ -11,7 +11,9 @@ import 'package:openvine/blocs/video_editor/split_screen_layout/split_screen_lay
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
+import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/widgets/video_editor/eyedropper/eyedropper_source.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_keyboard_target.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_controls.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_preview.dart';
 
@@ -25,6 +27,7 @@ class SplitScreenLayoutCarousel extends StatelessWidget {
     required this.marksCell,
     required this.onCellTap,
     required this.onReplaceClip,
+    required this.onMovingChanged,
     super.key,
   });
 
@@ -40,6 +43,10 @@ class SplitScreenLayoutCarousel extends StatelessWidget {
 
   /// Picks another clip for the selected cell.
   final VoidCallback onReplaceClip;
+
+  /// Called when the layouts start to move and when they rest on one, which is
+  /// the picked one by then.
+  final ValueChanged<bool> onMovingChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +81,7 @@ class SplitScreenLayoutCarousel extends StatelessWidget {
               marksCell: marksCell,
               onCellTap: onCellTap,
               onReplaceClip: onReplaceClip,
+              onMovingChanged: onMovingChanged,
             ),
           ),
         );
@@ -90,6 +98,7 @@ class _Layouts extends StatefulWidget {
     required this.marksCell,
     required this.onCellTap,
     required this.onReplaceClip,
+    required this.onMovingChanged,
     super.key,
   });
 
@@ -104,6 +113,7 @@ class _Layouts extends StatefulWidget {
   final bool marksCell;
   final ValueChanged<int> onCellTap;
   final VoidCallback onReplaceClip;
+  final ValueChanged<bool> onMovingChanged;
 
   @override
   State<_Layouts> createState() => _LayoutsState();
@@ -139,6 +149,8 @@ class _LayoutsState extends State<_Layouts> {
         (widget.frame.width + _spacing) / widget.width,
       ),
     );
+    // The layouts this replaces may have gone while they were moving.
+    addPostFrameCallbackIfMounted(() => widget.onMovingChanged(false));
   }
 
   @override
@@ -174,15 +186,29 @@ class _LayoutsState extends State<_Layouts> {
     if (_target == null) _pick(page);
   }
 
+  /// Whether another clip count was picked, so this carousel is fading out in
+  /// the AnimatedSwitcher.
+  bool get _isOutgoing =>
+      context.read<SplitScreenLayoutCubit>().state.preset.cellCount !=
+      widget.presets.first.cellCount;
+
   void _pick(int page) {
-    final cubit = context.read<SplitScreenLayoutCubit>();
-    // An outgoing carousel fading out in AnimatedSwitcher must not jump the
-    // clip count back if its swipe settles past the halfway point.
-    if (cubit.state.preset.cellCount != widget.presets.first.cellCount) {
-      return;
-    }
+    // An outgoing carousel must not jump the clip count back if its swipe
+    // settles past the halfway point.
+    if (_isOutgoing) return;
     _page = page;
-    cubit.presetSelected(_presetAt(page));
+    context.read<SplitScreenLayoutCubit>().presetSelected(_presetAt(page));
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (_isOutgoing) return false;
+    if (notification is ScrollStartNotification) widget.onMovingChanged(true);
+    if (notification is ScrollEndNotification) {
+      final page = _controller.page!;
+      // A finger can also stop them between two layouts.
+      if ((page - page.round()).abs() < 0.01) widget.onMovingChanged(false);
+    }
+    return false;
   }
 
   /// Follows a layout picked other than by a swipe.
@@ -208,24 +234,28 @@ class _LayoutsState extends State<_Layouts> {
             height: widget.frame.height,
             // What the border colour's eyedropper picks from.
             child: EyedropperSourceRegion(
-              child: PageView.builder(
-                controller: _controller,
-                onPageChanged: _onPageChanged,
-                itemBuilder: (context, page) => _Layout(
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _onScroll,
+                child: PageView.builder(
                   controller: _controller,
-                  page: page,
-                  preset: _presetAt(page),
-                  frame: widget.frame,
-                  marksCell: widget.marksCell,
-                  onTap: () => _goTo(page),
-                  onCellTap: widget.onCellTap,
-                  onReplaceClip: widget.onReplaceClip,
+                  onPageChanged: _onPageChanged,
+                  itemBuilder: (context, page) => _Layout(
+                    controller: _controller,
+                    page: page,
+                    preset: _presetAt(page),
+                    frame: widget.frame,
+                    marksCell: widget.marksCell,
+                    onTap: () => _goTo(page),
+                    onCellTap: widget.onCellTap,
+                    onReplaceClip: widget.onReplaceClip,
+                  ),
                 ),
               ),
             ),
           ),
           _LayoutName(
             presets: widget.presets,
+            lastPicked: () => _page % widget.presets.length,
             onPrevious: () => _goTo(_page - 1),
             onNext: () => _goTo(_page + 1),
           ),
@@ -326,6 +356,7 @@ class _Layout extends StatelessWidget {
 class _LayoutName extends StatelessWidget {
   const _LayoutName({
     required this.presets,
+    required this.lastPicked,
     required this.onPrevious,
     required this.onNext,
   });
@@ -338,6 +369,11 @@ class _LayoutName extends StatelessWidget {
   static const double _maxTextScale = 1.5;
 
   final List<SplitScreenLayoutPreset> presets;
+
+  /// Index of the layout to keep naming once one for another clip count is
+  /// picked and this name fades out.
+  final ValueGetter<int> lastPicked;
+
   final VoidCallback onPrevious;
   final VoidCallback onNext;
 
@@ -358,10 +394,10 @@ class _LayoutName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final preset = context.select(
-      (SplitScreenLayoutCubit cubit) => cubit.state.preset,
+    final index = context.select(
+      (SplitScreenLayoutCubit cubit) => presets.indexOf(cubit.state.preset),
     );
-    final picked = math.max(0, presets.indexOf(preset));
+    final picked = index == -1 ? lastPicked() : index;
     String nameAt(int index) =>
         splitScreenPresetLabel(context, presets[index % presets.length]);
     final color = context.vineColors.primaryText;
@@ -374,46 +410,65 @@ class _LayoutName extends StatelessWidget {
       decreasedValue: nameAt(picked - 1),
       onIncrease: onNext,
       onDecrease: onPrevious,
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const .only(top: _topPadding, left: 16, right: 16),
-          child: Column(
-            spacing: _spacing,
-            children: [
-              SizedBox(
-                height: _lineHeight(context),
-                child: FittedBox(
-                  fit: .scaleDown,
-                  child: MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: _maxTextScale,
-                    child: Text(
-                      nameAt(picked),
-                      style: _style(context),
-                    ),
-                  ),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: .center,
-                spacing: _dotSize,
+      // The row has no end, so going on reaches every layout.
+      child: SplitScreenKeyboardTarget(
+        onActivate: onNext,
+        builder: (context, {required isFocused}) => DecoratedBox(
+          position: .foreground,
+          decoration: ShapeDecoration(
+            shape: StadiumBorder(
+              side: isFocused
+                  ? BorderSide(
+                      width: 2,
+                      color: context.vineColors.accentPositive,
+                    )
+                  : BorderSide.none,
+            ),
+          ),
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const .only(top: _topPadding, left: 16, right: 16),
+              child: Column(
+                spacing: _spacing,
                 children: [
-                  for (final index in presets.indexed.map((entry) => entry.$1))
-                    AnimatedContainer(
-                      duration: const Duration(
-                        milliseconds: 150,
-                      ).autoReduceMotion(context),
-                      width: index == picked ? 3 * _dotSize : _dotSize,
-                      height: _dotSize,
-                      decoration: BoxDecoration(
-                        color: color.withValues(
-                          alpha: index == picked ? 1 : 0.25,
+                  SizedBox(
+                    height: _lineHeight(context),
+                    child: FittedBox(
+                      fit: .scaleDown,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: _maxTextScale,
+                        child: Text(
+                          nameAt(picked),
+                          style: _style(context),
                         ),
-                        borderRadius: .circular(_dotSize / 2),
                       ),
                     ),
+                  ),
+                  Row(
+                    mainAxisAlignment: .center,
+                    spacing: _dotSize,
+                    children: [
+                      for (final index in presets.indexed.map(
+                        (entry) => entry.$1,
+                      ))
+                        AnimatedContainer(
+                          duration: const Duration(
+                            milliseconds: 150,
+                          ).autoReduceMotion(context),
+                          width: index == picked ? 3 * _dotSize : _dotSize,
+                          height: _dotSize,
+                          decoration: BoxDecoration(
+                            color: color.withValues(
+                              alpha: index == picked ? 1 : 0.25,
+                            ),
+                            borderRadius: .circular(_dotSize / 2),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

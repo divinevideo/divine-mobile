@@ -444,43 +444,49 @@ class _BorderColors extends StatelessWidget {
             padding: const .symmetric(horizontal: _fade - _spacing / 2),
             itemExtent: _swatchSize + _spacing,
             children: [
-              ColorSwatchButton(
-                hitPadding: _hitPadding,
-                color: isOnPalette ? _track(context) : borderColor,
-                isSelected: !isOnPalette,
-                semanticLabel: context.l10n
-                    .videoEditorColorPickerSwatchSemanticLabel(
-                      context.l10n.videoEditorColorPickerSemanticLabel,
-                      ColorSwatchButton.rgbSemanticLabel(
-                        context,
-                        borderColor,
-                      ),
-                    ),
+              _KeyboardSwatch(
                 onTap: () => _pickAnyColor(context, borderColor),
-                child: DivineIcon(
-                  icon: .paintBrush,
-                  size: 20,
-                  color: isOnPalette
-                      ? colors.primaryText
-                      : switch (ThemeData.estimateBrightnessForColor(
+                child: ColorSwatchButton(
+                  hitPadding: _hitPadding,
+                  color: isOnPalette ? _track(context) : borderColor,
+                  isSelected: !isOnPalette,
+                  semanticLabel: context.l10n
+                      .videoEditorColorPickerSwatchSemanticLabel(
+                        context.l10n.videoEditorColorPickerSemanticLabel,
+                        ColorSwatchButton.rgbSemanticLabel(
+                          context,
                           borderColor,
-                        )) {
-                          .light => VineTheme.onPrimary,
-                          .dark => VineTheme.whiteText,
-                        },
+                        ),
+                      ),
+                  onTap: () => _pickAnyColor(context, borderColor),
+                  child: DivineIcon(
+                    icon: .paintBrush,
+                    size: 20,
+                    color: isOnPalette
+                        ? colors.primaryText
+                        : switch (ThemeData.estimateBrightnessForColor(
+                            borderColor,
+                          )) {
+                            .light => VineTheme.onPrimary,
+                            .dark => VineTheme.whiteText,
+                          },
+                  ),
                 ),
               ),
               for (final color in VideoEditorConstants.colors)
-                ColorSwatchButton(
-                  hitPadding: _hitPadding,
-                  color: color,
-                  isSelected: color.toARGB32() == borderColor.toARGB32(),
-                  borderColor: outline,
-                  semanticLabel: ColorSwatchButton.rgbSemanticLabel(
-                    context,
-                    color,
-                  ),
+                _KeyboardSwatch(
                   onTap: () => cubit.borderColorChanged(color),
+                  child: ColorSwatchButton(
+                    hitPadding: _hitPadding,
+                    color: color,
+                    isSelected: color.toARGB32() == borderColor.toARGB32(),
+                    borderColor: outline,
+                    semanticLabel: ColorSwatchButton.rgbSemanticLabel(
+                      context,
+                      color,
+                    ),
+                    onTap: () => cubit.borderColorChanged(color),
+                  ),
                 ),
             ],
           ),
@@ -497,5 +503,30 @@ class _BorderColors extends StatelessWidget {
     final picked = await showFullColorPicker(context, initialColor: current);
     if (picked == null || cubit.isClosed) return;
     cubit.borderColorChanged(picked);
+  }
+}
+
+/// Lets a keyboard press the color swatch [child], ringed while it has focus.
+class _KeyboardSwatch extends StatelessWidget {
+  const _KeyboardSwatch({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SplitScreenKeyboardTarget(
+      onActivate: onTap,
+      builder: (context, {required isFocused}) => DecoratedBox(
+        position: .foreground,
+        decoration: BoxDecoration(
+          shape: .circle,
+          border: isFocused
+              ? .all(width: 2, color: context.vineColors.accentPositive)
+              : null,
+        ),
+        child: child,
+      ),
+    );
   }
 }

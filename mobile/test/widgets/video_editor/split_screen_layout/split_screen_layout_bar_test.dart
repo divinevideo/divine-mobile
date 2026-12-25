@@ -2,6 +2,7 @@
 // ABOUTME: and the gap and color controls that take their place
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,6 +132,29 @@ void main() {
           (widget) => widget is ColorSwatchButton && widget.color == color,
         ),
       );
+      await tester.pump();
+
+      expect(cubit.state.borderColor, color);
+    });
+
+    testWidgets('picks a border color with the keyboard', (tester) async {
+      final cubit = await pump(tester);
+      await tester.tap(colorButton());
+      await tester.pumpAndSettle();
+      final color = VideoEditorConstants.colors.first;
+      final swatch = find.byWidgetPredicate(
+        (widget) => widget is ColorSwatchButton && widget.color == color,
+      );
+
+      for (
+        var presses = 0;
+        presses < 10 && Focus.of(tester.element(swatch)) != primaryFocus;
+        presses++
+      ) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
       expect(cubit.state.borderColor, color);

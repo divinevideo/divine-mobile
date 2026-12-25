@@ -130,6 +130,13 @@ class _VideoEditorSplitScreenLayoutViewState
   /// or removed. A tap on a filled cell marks it, a second one ends that.
   bool _marksCell = false;
 
+  /// Whether the layouts are moving, so the picked one may not be the one they
+  /// come to rest on.
+  bool _isMoving = false;
+
+  /// Whether Done was tapped while the layouts were still moving.
+  bool _appliesOnceStill = false;
+
   @override
   Widget build(BuildContext context) {
     final isApplying = context.select(
@@ -166,7 +173,7 @@ class _VideoEditorSplitScreenLayoutViewState
                 children: [
                   Column(
                     children: [
-                      const _Toolbar(),
+                      _Toolbar(onDone: _onDone),
                       const SizedBox(height: 12),
                       Expanded(
                         child: SplitScreenLayoutCarousel(
@@ -174,6 +181,7 @@ class _VideoEditorSplitScreenLayoutViewState
                           marksCell: _marksCell && _openTool == null,
                           onCellTap: _onCellTap,
                           onReplaceClip: _chooseSource,
+                          onMovingChanged: _onMovingChanged,
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -194,6 +202,29 @@ class _VideoEditorSplitScreenLayoutViewState
       ),
     );
   }
+
+  /// Renders the layout, or waits for the layouts to rest on the one to render.
+  void _onDone() {
+    if (_isMoving) {
+      _appliesOnceStill = true;
+      return;
+    }
+    _apply();
+  }
+
+  void _onMovingChanged(bool isMoving) {
+    _isMoving = isMoving;
+    if (isMoving || !_appliesOnceStill) return;
+    _appliesOnceStill = false;
+    _apply();
+  }
+
+  void _apply() => runDetached(
+    context.read<SplitScreenLayoutCubit>().apply(),
+    'Rendering the layout',
+    logName: 'VideoEditorSplitScreenLayoutScreen',
+    category: LogCategory.video,
+  );
 
   /// Marks the cell at [index], or asks for a clip when it has none.
   void _onCellTap(int index) {
@@ -270,7 +301,11 @@ class _VideoEditorSplitScreenLayoutViewState
       maxClips: state.pickableClipCount,
     );
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
-    final leftOver = cubit.clipsPicked(clips);
+    // Another cell can be tapped while a recording is still being processed.
+    final leftOver = cubit.clipsPicked(
+      clips,
+      cellIndex: state.selectedCellIndex,
+    );
     if (!mounted) return;
     setState(() => _marksCell = false);
     if (leftOver == 0) return;
@@ -285,7 +320,9 @@ class _VideoEditorSplitScreenLayoutViewState
 /// Close and Done. The title is left to screen readers, who hear it as the
 /// name of the route.
 class _Toolbar extends StatelessWidget {
-  const _Toolbar();
+  const _Toolbar({required this.onDone});
+
+  final VoidCallback onDone;
 
   @override
   Widget build(BuildContext context) {
@@ -316,9 +353,7 @@ class _Toolbar extends StatelessWidget {
                 label: context.l10n.videoEditorDoneLabel,
                 semanticLabel: context.l10n.videoEditorLayoutDoneSemanticLabel,
                 size: .small,
-                onPressed: canApply
-                    ? context.read<SplitScreenLayoutCubit>().apply
-                    : null,
+                onPressed: canApply ? onDone : null,
               ),
             ),
           ),

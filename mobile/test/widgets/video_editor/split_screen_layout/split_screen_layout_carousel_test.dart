@@ -5,6 +5,7 @@ import 'dart:ui' show GestureSettings;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +66,7 @@ void main() {
                 marksCell: marksCell,
                 onCellTap: tappedCells.add,
                 onReplaceClip: () {},
+                onMovingChanged: (_) {},
               ),
             ),
           ),
@@ -227,6 +229,38 @@ void main() {
       cubit.presetSelected(SplitScreenLayoutPreset.oneOverThree);
       await tester.pumpAndSettle();
       expect(layoutAt(tester, 0), SplitScreenLayoutPreset.oneOverThree);
+    });
+
+    testWidgets('keeps its name while the layouts of another clip count fade '
+        'in', (tester) async {
+      await pump(tester);
+      cubit.presetSelected(SplitScreenLayoutPreset.stacked);
+      await tester.pumpAndSettle();
+
+      cubit.clipCountSelected(4);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text(l10n.videoEditorLayoutPresetStacked), findsOneWidget);
+      expect(find.text(l10n.videoEditorLayoutPresetSideBySide), findsNothing);
+    });
+
+    testWidgets('goes on to the next layout with the keyboard', (tester) async {
+      await pump(tester);
+      final name = find.text(l10n.videoEditorLayoutPresetSideBySide);
+
+      for (
+        var presses = 0;
+        presses < 10 && Focus.of(tester.element(name)) != primaryFocus;
+        presses++
+      ) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
     });
 
     testWidgets('gives a screen reader no tap without a name', (tester) async {

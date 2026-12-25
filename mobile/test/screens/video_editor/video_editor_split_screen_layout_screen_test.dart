@@ -314,6 +314,7 @@ void main() {
         TextScaler textScaler = TextScaler.noScaling,
         Locale locale = const Locale('en'),
         Future<DivineVideoClip>? rendered,
+        SplitScreenCellPicker? recordWithCamera,
       }) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
@@ -334,7 +335,7 @@ void main() {
               value: layoutCubit,
               child: VideoEditorSplitScreenLayoutView(
                 pickFromLibrary: pickFromLibrary,
-                recordWithCamera: recordNothing,
+                recordWithCamera: recordWithCamera ?? recordNothing,
               ),
             ),
           ),
@@ -393,6 +394,81 @@ void main() {
           await tester.pump();
         });
       }
+
+      testWidgets('makes the layout a swipe comes to rest on when Done is '
+          'tapped on the way', (tester) async {
+        final rendered = Completer<DivineVideoClip>();
+        await pumpFilled(tester, rendered: rendered.future);
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.pump();
+        expect(layoutCubit.state.isApplying, isFalse);
+
+        for (var i = 0; i < 100 && !layoutCubit.state.isApplying; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(layoutCubit.state.isApplying, isTrue);
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.stacked);
+
+        await tester.pumpWidget(const SizedBox());
+        rendered.complete(_clip('layout'));
+        await tester.pump();
+      });
+
+      testWidgets('is made when the layouts were changed on the way to '
+          'another one', (tester) async {
+        final rendered = Completer<DivineVideoClip>();
+        await pumpFilled(tester, rendered: rendered.future);
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        await tester.tap(find.text('3'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.pump();
+
+        expect(layoutCubit.state.isApplying, isTrue);
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.threeColumns);
+
+        await tester.pumpWidget(const SizedBox());
+        rendered.complete(_clip('layout'));
+        await tester.pump();
+      });
+
+      testWidgets('stays when a recording for another cell comes in after it '
+          'was tapped', (tester) async {
+        final recording = Completer<List<DivineVideoClip>?>();
+        await pumpFilled(
+          tester,
+          recordWithCamera: (
+            context, {
+            required cellAspectRatio,
+            required cellShape,
+            required maxClips,
+          }) => recording.future,
+        );
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoEditorLayoutCellEmptySemanticLabel('2'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorCameraLabel));
+        await tester.pumpAndSettle();
+        await mark(tester);
+        expect(layoutCubit.state.selectedCellIndex, 0);
+
+        recording.complete([_clip('recorded')]);
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'a',
+          'recorded',
+        ]);
+      });
 
       testWidgets('empties it', (tester) async {
         await pumpFilled(tester);
