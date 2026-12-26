@@ -1675,6 +1675,67 @@ void main() {
         });
       });
 
+      group('named by its id, while the pool has a relay copy of a later '
+          'edit,', () {
+        // Funnelcake marks the exact event it archived, so no copy of an edit
+        // carries the mark.
+        Event edit({String file = 'classic'}) => Event(
+          _author,
+          vine.kind,
+          [
+            for (final tag in vine.tags)
+              if (tag.first == 'url')
+                ['url', 'https://media.divine.video/$file.mp4']
+              else
+                tag,
+            ['title', 'Edited'],
+          ],
+          '',
+          createdAt: vine.createdAt + 1,
+        );
+
+        Future<List<VideoEvent>?> openWith(
+          Event edit, {
+          bool pooled = false,
+        }) async {
+          storeList(ownList);
+          final service = container.read(videoEventServiceProvider);
+          if (pooled) {
+            service.addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            );
+          }
+          service.addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(edit),
+            SubscriptionType.profile,
+          );
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          return open();
+        }
+
+        for (final (whence, pooled) in [
+          ('read', false),
+          ('pooled', true),
+        ]) {
+          test('stays on the page of a public list, $whence with its mark, '
+              'when only camera-verified videos show and the edit keeps its '
+              'file', () async {
+            final shown = await openWith(edit(), pooled: pooled);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+            expect(shown?.single.isClassicVine, isTrue);
+          });
+        }
+
+        test('leaves the page of a public list when only camera-verified '
+            'videos show and the edit has another file', () async {
+          expect(await openWith(edit(file: 'other')), isEmpty);
+        });
+      });
+
       test('loaded with its label is not read again on the page of a public '
           'list', () async {
         storeList(ownList);

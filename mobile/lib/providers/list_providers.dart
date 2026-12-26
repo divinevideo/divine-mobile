@@ -570,7 +570,8 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// What the read finds passes the same checks as the pool, with the moderation
 /// labels of every copy of the video met while a list was open. While the
 /// newest revision met is hidden, an older one is not shown in its place,
-/// unless only a blocked reposter hides the newest. An edit that reaches the
+/// unless only a blocked reposter hides the newest, or only the archive mark
+/// it lacks while it keeps the older one's file. An edit that reaches the
 /// pool during the read and is hidden takes its video off; one that the feeds
 /// refuse as hidden does not reach the pool.
 ///
@@ -745,10 +746,17 @@ Stream<List<VideoEvent>> _listVideos({
       (video) => video.id.toLowerCase() == copy.id.toLowerCase(),
     );
     if (own > 0) {
+      final (newest, older) = (revisions.first, revisions[own]);
+      // Funnelcake marks only the exact event it archived, so an edit that
+      // keeps the file is still the archived Vine ([mergeRepublishedVideo]).
+      final sameMedia = hasSameMedia(newest, older);
       // Blocking whoever reposted the newer revision hides that repost alone.
-      revisions[0] = revisions.first.copyWith(
+      revisions[0] = newest.copyWith(
         reposterPubkey: '',
         reposterPubkeys: const [],
+        isVerifiedArchive: sameMedia && older.isVerifiedArchive ? true : null,
+        isArchiveVerificationUnknown:
+            sameMedia && older.isArchiveVerificationUnknown ? true : null,
       );
       if (allowed(0) == null) return null;
     }
