@@ -215,12 +215,12 @@ typedef BakeCapturedChromaKeyFn = Future<DivineVideoClip> Function(
 typedef CapturedChromaKeysBakedFn = void Function(List<DivineVideoClip> keyed);
 
 /// Receives the clip that replaces the clips [from] in the timeline, before
-/// the clip list changes.
+/// the clip list changes. Returns false to keep the clips and drop the merge.
 ///
 /// Wired by the widget layer to `VideoEditorNotifier.keepSeriesProgressOfMerge`:
 /// how much of a series is posted lives behind a provider the BLoC cannot
 /// reach, and it is tracked by clip ID, which a merge replaces.
-typedef ClipsMergedFn = void Function(
+typedef ClipsMergedFn = bool Function(
   DivineVideoClip merged,
   List<DivineVideoClip> from,
 );
@@ -953,6 +953,23 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         return;
       }
 
+      if (_onClipsMerged?.call(merged, selectedClips) == false) {
+        Log.warning(
+          '⚠️ Merge declined: its posted footage cannot be told apart',
+          name: 'ClipEditorBloc',
+          category: LogCategory.video,
+        );
+        emit(
+          state.copyWith(
+            isMerging: false,
+            clearMergingRenderId: true,
+            lastMergeResult: ClipMergeFailure(),
+          ),
+        );
+        await VideoEditorMergeService.discard(merged);
+        return;
+      }
+
       final earliestIndex = currentClips.indexWhere(
         (c) => selectedIds.contains(c.id),
       );
@@ -960,7 +977,6 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
           currentClips.where((c) => !selectedIds.contains(c.id)).toList()
             ..insert(earliestIndex, merged);
 
-      _onClipsMerged?.call(merged, selectedClips);
       emit(
         state.copyWith(
           clips: List.unmodifiable(newClips),

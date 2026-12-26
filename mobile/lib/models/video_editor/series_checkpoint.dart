@@ -93,18 +93,60 @@ class SeriesCheckpoint {
 
   /// Carries posted footage into [merged], which renders [clips] under an ID
   /// of its own. Without this the next episode would post it again.
-  SeriesCheckpoint withMerged(
+  ///
+  /// Null when the length of [merged] does not tell where its clips ended up,
+  /// so nobody can say which of its frames are posted.
+  SeriesCheckpoint? withMerged(
     DivineVideoClip merged,
     List<DivineVideoClip> clips,
   ) {
-    final windows = publishedWindows(clips, renderedDuration: merged.duration);
-    if (windows.isEmpty) return this;
+    if (publishedWindows(clips).isEmpty) return this;
+    final timeline = _encodedTimeline(clips, merged.duration);
+    if (timeline == null) return null;
+    final end = _clipSpans(timeline).last.$3;
     return SeriesCheckpoint._({
       ..._posted,
       _source(merged): [
-        for (final window in windows) (start: window.start, end: window.end),
+        for (final window in publishedWindows(timeline))
+          if (window.start < merged.duration)
+            (
+              start: window.start,
+              // The encoder rounds where the last frame ends.
+              end: window.end == end || window.end > merged.duration
+                  ? merged.duration
+                  : window.end,
+            ),
       ],
     });
+  }
+
+  /// [clips] as a render of them that lasts [encoded] plays them, or null when
+  /// its length fits neither way.
+  ///
+  /// A blend overlaps its clips. Where one fails, the native renderer cuts
+  /// instead and keeps both clips whole. With several, only all or none of
+  /// them can be told apart by the length.
+  static List<DivineVideoClip>? _encodedTimeline(
+    List<DivineVideoClip> clips,
+    Duration encoded,
+  ) {
+    final overlaps = [
+      for (final transition in clampTransitions(clips).values)
+        if (transition != null && transitionOverlapsClips(transition.type))
+          transition.duration,
+    ];
+    final planned = _clipSpans(clips).last.$3;
+    if (planned - encoded >= VideoEditorConstants.seriesMinPartDuration) {
+      return null;
+    }
+    if (overlaps.isEmpty) return clips;
+    final tolerance = overlaps.reduce((a, b) => a < b ? a : b) ~/ 2;
+    if (encoded - planned < tolerance) return clips;
+    final hardCuts = [
+      for (final clip in clips) clip.copyWith(clearTransition: true),
+    ];
+    final difference = encoded - _clipSpans(hardCuts).last.$3;
+    return difference.abs() < tolerance ? hardCuts : null;
   }
 
   /// Project the posted frames onto this edit. During a transition either

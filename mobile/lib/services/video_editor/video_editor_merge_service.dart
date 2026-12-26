@@ -59,6 +59,12 @@ class VideoEditorMergeService {
     }
   }
 
+  /// Deletes the video of [merged], which no timeline took.
+  static Future<void> discard(DivineVideoClip merged) async {
+    final path = merged.video?.file?.path;
+    if (path != null) await _deleteQuietly(path);
+  }
+
   /// Deletes the merged file at [path], which no clip will reference.
   static Future<void> _deleteQuietly(String path) async {
     try {

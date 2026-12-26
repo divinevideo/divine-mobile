@@ -2129,18 +2129,22 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
   /// Counts what [merged] shows of episodes already out as posted, like the
   /// clips [from] it renders into one.
-  void keepSeriesProgressOfMerge(
+  ///
+  /// Returns false, changing nothing, when that cannot be told: the merge has
+  /// to be dropped, or it would post footage again.
+  bool keepSeriesProgressOfMerge(
     DivineVideoClip merged,
     List<DivineVideoClip> from,
   ) {
-    if (state.seriesCheckpoint.isEmpty) return;
-    state = state.copyWith(
-      seriesCheckpoint: state.seriesCheckpoint.withMerged(
-        merged,
-        // The timeline the merge rendered.
-        VideoEditorMergeService.withoutFlashTransitions(from),
-      ),
+    if (state.seriesCheckpoint.isEmpty) return true;
+    final checkpoint = state.seriesCheckpoint.withMerged(
+      merged,
+      // The timeline the merge rendered.
+      VideoEditorMergeService.withoutFlashTransitions(from),
     );
+    if (checkpoint == null) return false;
+    state = state.copyWith(seriesCheckpoint: checkpoint);
+    return true;
   }
 
   /// Sets the cover of a later part of a 60s recording to the frame at

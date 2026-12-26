@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/video_editor/video_editor_split_service.dart';
@@ -341,6 +342,80 @@ void main() {
             end: Duration(seconds: 12),
           ),
         );
+      });
+
+      group('a merge whose dissolve', () {
+        const two = Duration(seconds: 2);
+
+        /// Two 2 s clips that blend into each other for 500 ms.
+        List<DivineVideoClip> blended() {
+          final first = _draft().clips.single.copyWith(
+            id: 'first',
+            duration: two,
+            transition: const ClipTransition(
+              type: ClipTransitionType.dissolve,
+            ),
+          );
+          return [first, first.copyWith(id: 'second', clearTransition: true)];
+        }
+
+        /// What counts as posted in a merge that encoded to [ms], with the
+        /// clips posted up to [until].
+        List<VideoSeriesPartWindow>? postedOf(int ms, Duration until) {
+          final clips = blended();
+          final merged = clips.first.copyWith(
+            id: 'merged',
+            duration: Duration(milliseconds: ms),
+            clearTransition: true,
+          );
+          return const SeriesCheckpoint()
+              .withPrefix(clips, until)
+              .withMerged(merged, clips)
+              ?.publishedWindows([merged]);
+        }
+
+        test('became a hard cut stays posted to its last frame', () {
+          expect(postedOf(4000, const Duration(milliseconds: 3500)), const [
+            VideoSeriesPartWindow(
+              start: Duration.zero,
+              end: Duration(seconds: 4),
+            ),
+          ]);
+        });
+
+        test('became a hard cut keeps the unposted footage where it is', () {
+          // The first clip is out whole, and the blended 500 ms of the second.
+          expect(postedOf(4000, two), const [
+            VideoSeriesPartWindow(
+              start: Duration.zero,
+              end: Duration(milliseconds: 2500),
+            ),
+          ]);
+        });
+
+        test('was encoded as planned maps to the planned timeline', () {
+          expect(postedOf(3500, two), const [
+            VideoSeriesPartWindow(start: Duration.zero, end: two),
+          ]);
+          // An encoder can round the last frame up or down.
+          for (final ms in [3460, 3540]) {
+            expect(
+              postedOf(ms, two)?.single.end,
+              two,
+              reason: '$ms ms',
+            );
+          }
+          expect(
+            postedOf(3540, const Duration(milliseconds: 3500))?.single.end,
+            const Duration(milliseconds: 3540),
+          );
+        });
+
+        test('ended up as neither cannot be mapped', () {
+          for (final ms in [2900, 4600]) {
+            expect(postedOf(ms, two), isNull, reason: '$ms ms');
+          }
+        });
       });
 
       test('pins a count-only checkpoint before the original cuts change', () {

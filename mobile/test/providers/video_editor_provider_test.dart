@@ -6914,6 +6914,34 @@ void main() {
         verify(mockDraftStorage.moveSeriesAutosaveToDraft).called(1);
       });
 
+      test('a reaction that cannot be kept opens the camera only over a '
+          'single video', () async {
+        Future<void> openCameraWith(Duration duration) async {
+          final notifier = await failedAutosave(duration);
+          Future<void> fail() async => throw StateError('no reaction');
+          await expectLater(
+            notifier.retainAbandonedReaction(fail),
+            throwsStateError,
+          );
+          await notifier.keepSeriesBeforeSingleVideo();
+        }
+
+        await expectLater(
+          openCameraWith(VideoEditorConstants.maxDuration),
+          completes,
+        );
+        await expectLater(
+          openCameraWith(VideoEditorConstants.seriesMaxDuration),
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'no reaction',
+            ),
+          ),
+        );
+      });
+
       test('the camera stays closed over a series', () async {
         final notifier = await failedAutosave(
           VideoEditorConstants.seriesMaxDuration,
@@ -7223,6 +7251,44 @@ void main() {
           merged,
         ]),
         const [VideoSeriesPartWindow(start: Duration.zero, end: posted)],
+      );
+    });
+
+    test('declines a merge too short to hold the merged clips', () {
+      DivineVideoClip clip(String id, int seconds) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('/tmp/$id.mp4'),
+        duration: Duration(seconds: seconds),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+      final clips = [clip('first', 12), clip('second', 12)];
+      final progress = const SeriesCheckpoint().withPrefix(
+        clips,
+        const Duration(seconds: 6),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          videoEditorProvider.overrideWith(
+            () => _SeededEditor(
+              VideoEditorProviderState(seriesCheckpoint: progress),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        container
+            .read(videoEditorProvider.notifier)
+            .keepSeriesProgressOfMerge(clip('merged', 20), clips),
+        isFalse,
+      );
+      expect(progress.isEmpty, isFalse);
+      expect(
+        container.read(videoEditorProvider).seriesCheckpoint,
+        progress,
       );
     });
   });
