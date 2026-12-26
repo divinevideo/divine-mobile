@@ -281,12 +281,27 @@ class SignerSecureStore {
   /// Commits one exact bound OAuth input and its standalone credentials.
   /// The caller owns the device lease; failed writes leave raw evidence intact.
   /// A session that verifiably belongs to another account is archived first.
+  ///
+  /// Writes nothing when a later refresh of the same login is already stored.
+  /// Keycast accepts each refresh token once, so putting [session] back over
+  /// that one would leave only a spent token, and the next refresh would sign
+  /// the account out.
   Future<void> saveKeycastSession(
     KeycastSession session, {
     required void Function() ensureCurrent,
   }) => runCredentialTransaction(() async {
     ensureCurrent();
     final storage = _storage ?? const FlutterSecureStorage();
+    final shared = await _readSharedSession(storage, ensureCurrent);
+    if (shared != null && _isLaterRefresh(shared.session, than: session)) {
+      Log.info(
+        'Kept the stored Keycast session: it was refreshed after the one '
+        'being saved',
+        name: 'SignerSecureStore',
+        category: LogCategory.auth,
+      );
+      return;
+    }
     await _fileForeignOAuthSession(storage, session.userPubkey, ensureCurrent);
     await session.save(storage);
     ensureCurrent();
@@ -300,6 +315,24 @@ class SignerSecureStore {
 
     await _commitStandaloneCredentials(storage, session, ensureCurrent);
   });
+
+  /// Whether [stored] came from a later refresh of the same login as [than].
+  ///
+  /// Only refreshes are compared: a new sign-in always replaces what is
+  /// stored. An earlier refresh, put back by a rolled-back account switch,
+  /// expires sooner and is replaced as well.
+  bool _isLaterRefresh(KeycastSession stored, {required KeycastSession than}) {
+    final storedExpiry = stored.expiresAt;
+    final savedExpiry = than.expiresAt;
+    return stored.wasMintedByRefresh &&
+        than.wasMintedByRefresh &&
+        stored.userPubkey != null &&
+        stored.userPubkey == than.userPubkey &&
+        stored.refreshToken != than.refreshToken &&
+        storedExpiry != null &&
+        savedExpiry != null &&
+        storedExpiry.isAfter(savedExpiry);
+  }
 
   /// Makes the standalone token slots match [session], which
   /// `KeycastOAuth.refreshSession()` reads instead of the session itself.
