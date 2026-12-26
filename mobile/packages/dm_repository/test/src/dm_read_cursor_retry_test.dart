@@ -125,6 +125,7 @@ class _OverlapDao extends ConversationsDao {
     required bool dismissed,
     int boundaryTimestamp = 0,
     Set<String> knownMessageIds = const {},
+    bool ignoreOwnMessages = false,
   }) async {
     if (holdNextDismissal) {
       holdNextDismissal = false;
@@ -137,6 +138,7 @@ class _OverlapDao extends ConversationsDao {
       dismissed: dismissed,
       boundaryTimestamp: boundaryTimestamp,
       knownMessageIds: knownMessageIds,
+      ignoreOwnMessages: ignoreOwnMessages,
     );
   }
 
@@ -146,10 +148,15 @@ class _OverlapDao extends ConversationsDao {
 
   @override
   Future<({int timestamp, Set<String> knownMessageIds})?>
-  captureDismissalBoundary(String id, {required String ownerPubkey}) async {
+  captureDismissalBoundary(
+    String id, {
+    required String ownerPubkey,
+    bool ignoreOwnMessages = false,
+  }) async {
     final boundary = await super.captureDismissalBoundary(
       id,
       ownerPubkey: ownerPubkey,
+      ignoreOwnMessages: ignoreOwnMessages,
     );
     if (holdNextCapture) {
       holdNextCapture = false;

@@ -4,6 +4,7 @@
 // ABOUTME: All queries are scoped by ownerPubkey for multi-account isolation.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
@@ -25,6 +26,12 @@ typedef ConversationPreviewMetadata = ({
 class ConversationsDao extends DatabaseAccessor<AppDatabase>
     with _$ConversationsDaoMixin {
   ConversationsDao(super.attachedDatabase);
+
+  /// How many of the user's own messages a boundary that ignores them lists.
+  ///
+  /// The list is synced in a size-limited field. An older message needs no
+  /// entry, since one from before a listed message is not news.
+  static const maxKnownOwnMessages = 100;
 
   /// What a conversation's preview holds for [row]: a text message's own
   /// words, or a file message's [DmFilePreview.token], which the inbox turns
@@ -117,6 +124,9 @@ END
   ///     deletion when the replacement message may be older than the one
   ///     that was removed.
   ///
+  /// With [ignoreOwnMessages], a message of [ownerPubkey]'s own that is stored
+  /// late does not lift a dismissal that covers a later message.
+  ///
   /// Throws [InvalidDataException] if a column constraint is violated.
   Future<void> upsertConversation({
     required String id,
@@ -135,6 +145,7 @@ END
     String? dmProtocol,
     bool forceUpdateLastMessage = false,
     bool isNewMessage = false,
+    bool ignoreOwnMessages = false,
   }) => attachedDatabase.transaction(() async {
     final dismissal =
         await (select(attachedDatabase.conversationDismissals)..where(
@@ -160,9 +171,13 @@ END
       final knownIds = (jsonDecode(dismissal.knownMessageIds) as List)
           .cast<String>()
           .toSet();
-      final newMessages = candidates
-          .where((message) => !knownIds.contains(message.id))
-          .toList();
+      final newMessages = _leftOut(
+        candidates,
+        dismissal.boundaryTimestamp,
+        knownIds,
+        ownerPubkey: ownerPubkey,
+        ignoreOwnMessages: ignoreOwnMessages,
+      ).toList();
       if (newMessages.isNotEmpty) {
         // A metadata-only refresh may omit the preview timestamp.
         // Classify read state from the newest stored incoming arrival.
@@ -530,41 +545,143 @@ END
   /// Captures a through-message boundary without changing visible state.
   /// Include deleted and legacy message IDs exactly as local dismissal does,
   /// so replay cannot mistake an already known message for a new arrival.
+  ///
+  /// With [ignoreOwnMessages], a latest message of [ownerPubkey]'s own does not
+  /// set the boundary, which would cover messages this device has yet to
+  /// receive. The newest one left from someone else does, or the start of the
+  /// chat when there is none. Without stored messages, as on a row kept across
+  /// an account switch, the read cursor does.
   Future<({int timestamp, Set<String> knownMessageIds})?>
-  captureDismissalBoundary(String id, {required String ownerPubkey}) =>
-      attachedDatabase.transaction(() async {
-        final row = await getConversation(id, ownerPubkey: ownerPubkey);
-        if (row == null) return null;
-        final timestamp = row.lastMessageTimestamp ?? 0;
-        final messages =
-            await (select(attachedDatabase.directMessages)..where(
-                  (t) =>
-                      t.conversationId.equals(id) &
-                      (t.ownerPubkey.equals(ownerPubkey) |
-                          t.ownerPubkey.equals('') |
-                          t.ownerPubkey.isNull()) &
-                      t.createdAt.isBiggerOrEqualValue(timestamp),
-                ))
-                .get();
-        return (
-          timestamp: timestamp,
-          knownMessageIds: {
-            if (row.retainedMessageIds != null)
-              ...(jsonDecode(row.retainedMessageIds!) as List).cast<String>(),
-            ...messages.map((m) => m.id),
-          },
-        );
-      });
+  captureDismissalBoundary(
+    String id, {
+    required String ownerPubkey,
+    bool ignoreOwnMessages = false,
+  }) => attachedDatabase.transaction(() async {
+    final row = await getConversation(id, ownerPubkey: ownerPubkey);
+    if (row == null) return null;
+    final endsAtOwnMessage =
+        ignoreOwnMessages && row.lastMessageSenderPubkey == ownerPubkey;
+    var timestamp = row.lastMessageTimestamp ?? 0;
+    final messages = await _messagesSince(
+      id,
+      endsAtOwnMessage ? 0 : timestamp,
+      ownerPubkey: ownerPubkey,
+    );
+    if (endsAtOwnMessage) {
+      timestamp = messages.isEmpty
+          ? row.lastReadTimestamp ?? 0
+          : messages
+                .where((m) => m.senderPubkey != ownerPubkey && !m.isDeleted)
+                .map((m) => m.createdAt)
+                .fold(0, math.max);
+    }
+    final known = messages.where((m) => m.createdAt >= timestamp);
+    final own = known.where((m) => m.senderPubkey == ownerPubkey);
+    return (
+      timestamp: timestamp,
+      knownMessageIds: {
+        if (row.retainedMessageIds != null)
+          ...(jsonDecode(row.retainedMessageIds!) as List).cast<String>(),
+        // A message still waiting to be sent has no stored copy.
+        if (endsAtOwnMessage) ?row.lastMessageId,
+        ...known.where((m) => m.senderPubkey != ownerPubkey).map((m) => m.id),
+        ...(ignoreOwnMessages ? own.take(maxKnownOwnMessages) : own).map(
+          (m) => m.id,
+        ),
+      },
+    );
+  });
+
+  /// Stored messages of [id] from [timestamp] on, deleted ones included, newest
+  /// first.
+  Future<List<DirectMessageRow>> _messagesSince(
+    String id,
+    int timestamp, {
+    required String ownerPubkey,
+  }) =>
+      (select(attachedDatabase.directMessages)
+            ..where(
+              (t) =>
+                  t.conversationId.equals(id) &
+                  (t.ownerPubkey.equals(ownerPubkey) |
+                      t.ownerPubkey.equals('') |
+                      t.ownerPubkey.isNull()) &
+                  t.createdAt.isBiggerOrEqualValue(timestamp),
+            )
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  /// Whether a boundary at [timestamp] that ignores [ownerPubkey]'s own
+  /// messages and lists [knownIds] covers [row] and its [messages] from there.
+  bool _coversAll(
+    ConversationRow? row,
+    List<DirectMessageRow> messages,
+    int timestamp,
+    Set<String> knownIds, {
+    required String ownerPubkey,
+  }) {
+    // The latest message may not be stored here, and its id not recorded.
+    if ((row?.lastMessageTimestamp ?? 0) >
+            _newestKnown(messages, timestamp, knownIds) &&
+        !knownIds.contains(row?.lastMessageId)) {
+      return false;
+    }
+    return _leftOut(
+      messages,
+      timestamp,
+      knownIds,
+      ownerPubkey: ownerPubkey,
+      ignoreOwnMessages: true,
+    ).isEmpty;
+  }
+
+  /// The [messages] that a boundary at [timestamp] listing [knownIds] leaves
+  /// out.
+  ///
+  /// With [ignoreOwnMessages], it covers deleted messages too, and those of
+  /// [ownerPubkey]'s own from before a listed one, which were stored late.
+  Iterable<DirectMessageRow> _leftOut(
+    List<DirectMessageRow> messages,
+    int timestamp,
+    Set<String> knownIds, {
+    required String? ownerPubkey,
+    required bool ignoreOwnMessages,
+  }) {
+    final unlisted = messages.where((m) => !knownIds.contains(m.id));
+    if (!ignoreOwnMessages) return unlisted;
+    final newestKnown = _newestKnown(messages, timestamp, knownIds);
+    return unlisted.where(
+      (m) =>
+          !m.isDeleted &&
+          (m.senderPubkey != ownerPubkey || m.createdAt >= newestKnown),
+    );
+  }
+
+  /// The time of the newest of [messages] that [knownIds] lists, at least
+  /// [timestamp].
+  int _newestKnown(
+    List<DirectMessageRow> messages,
+    int timestamp,
+    Set<String> knownIds,
+  ) => messages
+      .where((m) => knownIds.contains(m.id))
+      .map((m) => m.createdAt)
+      .fold(timestamp, math.max);
 
   /// Applies a remote through-message boundary exactly as received. Newer
   /// local messages, including unknown IDs in the same second, stay visible.
   /// The intent may precede the conversation row during history restoration.
+  ///
+  /// [ignoreOwnMessages] must match the [captureDismissalBoundary] call the
+  /// boundary comes from: a listed message then counts as dismissed even when
+  /// it is later than the boundary.
   Future<void> applySyncedDismissal(
     String id, {
     required String ownerPubkey,
     required bool dismissed,
     int boundaryTimestamp = 0,
     Set<String> knownMessageIds = const {},
+    bool ignoreOwnMessages = false,
   }) => attachedDatabase.transaction(() async {
     if (!dismissed) {
       await _clearDismissal(id, ownerPubkey);
@@ -575,23 +692,25 @@ END
       return;
     }
     final row = await getConversation(id, ownerPubkey: ownerPubkey);
-    final candidates =
-        await (select(attachedDatabase.directMessages)..where(
-              (t) =>
-                  t.conversationId.equals(id) &
-                  (t.ownerPubkey.equals(ownerPubkey) |
-                      t.ownerPubkey.equals('') |
-                      t.ownerPubkey.isNull()) &
-                  t.createdAt.isBiggerOrEqualValue(boundaryTimestamp),
-            ))
-            .get();
-    final hasNewer =
-        (row?.lastMessageTimestamp ?? 0) > boundaryTimestamp ||
-        candidates.any(
-          (m) =>
-              m.createdAt > boundaryTimestamp ||
-              !knownMessageIds.contains(m.id),
-        );
+    final candidates = await _messagesSince(
+      id,
+      boundaryTimestamp,
+      ownerPubkey: ownerPubkey,
+    );
+    final hasNewer = ignoreOwnMessages
+        ? !_coversAll(
+            row,
+            candidates,
+            boundaryTimestamp,
+            knownMessageIds,
+            ownerPubkey: ownerPubkey,
+          )
+        : (row?.lastMessageTimestamp ?? 0) > boundaryTimestamp ||
+              candidates.any(
+                (m) =>
+                    m.createdAt > boundaryTimestamp ||
+                    !knownMessageIds.contains(m.id),
+              );
     if (hasNewer) {
       // Clear any older cached dismissal too: the account intent has already
       // been superseded by a message beyond its boundary.
@@ -614,7 +733,12 @@ END
     await (update(conversations)..where(
           (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
         ))
-        .write(const ConversationsCompanion(isDismissed: Value(true)));
+        .write(
+          const ConversationsCompanion(
+            isDismissed: Value(true),
+            isRead: Value(true),
+          ),
+        );
   });
 
   Future<int> _clearDismissal(String id, String ownerPubkey) =>
@@ -656,7 +780,10 @@ END
 
   /// Advances a locally captured read boundary while keeping distinct incoming
   /// messages in its final second unread. Numeric cursors remain monotonic.
-  /// [ignoreOwnMessages] is as in [applyReadCursor].
+  ///
+  /// [ignoreOwnMessages] is as in [applyReadCursor]. The boundary can then end
+  /// before the latest message, so the conversation is also marked read when
+  /// [knownMessageIds] leaves nothing out.
   Future<bool> applyReadBoundary(
     String id,
     int timestamp, {
@@ -673,11 +800,14 @@ END
                   (t.ownerPubkey.equals(ownerPubkey) |
                       t.ownerPubkey.equals('') |
                       t.ownerPubkey.isNull()) &
-                  t.createdAt.equals(timestamp),
+                  (ignoreOwnMessages
+                      ? t.createdAt.isBiggerOrEqualValue(timestamp)
+                      : t.createdAt.equals(timestamp)),
             ))
             .get();
     final unknownIncoming = candidates.any(
       (message) =>
+          message.createdAt == timestamp &&
           message.senderPubkey != ownerPubkey &&
           !knownMessageIds.contains(message.id),
     );
@@ -690,13 +820,23 @@ END
     final endsAtBoundary =
         row.lastMessageTimestamp == timestamp ||
         (ignoreOwnMessages && row.lastMessageSenderPubkey == ownerPubkey);
-    if (unknownIncoming &&
-        endsAtBoundary &&
-        (row.lastReadTimestamp ?? 0) <= timestamp) {
+    final isSeen =
+        ignoreOwnMessages &&
+        _coversAll(
+          row,
+          candidates,
+          timestamp,
+          knownMessageIds,
+          ownerPubkey: ownerPubkey,
+        );
+    if (isSeen ||
+        (unknownIncoming &&
+            endsAtBoundary &&
+            (row.lastReadTimestamp ?? 0) <= timestamp)) {
       await (update(conversations)..where(
             (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
           ))
-          .write(const ConversationsCompanion(isRead: Value(false)));
+          .write(ConversationsCompanion(isRead: Value(isSeen)));
     }
     return applied;
   });
@@ -710,7 +850,7 @@ END
   ///
   /// With [ignoreOwnMessages], a latest message of [ownerPubkey]'s own does not
   /// have to be covered: the newest stored one from someone else does. A cursor
-  /// at the latest message always covers it, so opening a chat marks it read.
+  /// at the latest message always covers it.
   Future<bool> applyReadCursor(
     String id,
     int timestamp, {

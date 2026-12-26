@@ -1097,6 +1097,7 @@ class DmRepository {
                 value['through'] as int,
               ),
               knownMessageIds: known.cast<String>().toSet(),
+              ignoreOwnMessages: isRemovalProtectedParticipants(participants),
             ),
           );
         }
@@ -7606,6 +7607,7 @@ class DmRepository {
       ownerPubkey: ownerPubkey,
       dmProtocol: dmProtocol,
       subject: subject,
+      ignoreOwnMessages: isNoticeThread,
     );
     if (isNoticeThread) return;
     await _conversationsDao.markAsRead(id, ownerPubkey: ownerPubkey);
@@ -15076,9 +15078,12 @@ class DmRepository {
       return false;
     }
     final lease = _readLease(owner);
-    final boundaries = await _readStateWriter.remember(lease, {
-      conversationId,
-    }, _participantTupleKey);
+    final boundaries = await _readStateWriter.remember(
+      lease,
+      {conversationId},
+      _participantTupleKey,
+      ignoreOwnMessages: _isNoticeThread,
+    );
     if (!lease.isCurrent) return false;
     final boundary = boundaries[conversationId];
     final written = await lease.write(
@@ -15128,6 +15133,7 @@ class DmRepository {
       lease,
       ids.toSet(),
       _participantTupleKey,
+      ignoreOwnMessages: _isNoticeThread,
     );
     if (!lease.isCurrent) return false;
     var written = 0;
@@ -15190,9 +15196,18 @@ class DmRepository {
     if (state != null && state.pubkey != owner) {
       throw StateError('Dismissal state belongs to another account');
     }
+    final stored = await _conversationsDao.getConversation(
+      conversationId,
+      ownerPubkey: owner,
+    );
+    if (!lease.isCurrent) return false;
+    final isNoticeThread = stored == null
+        ? isRemovalProtectedParticipants(participantPubkeys)
+        : _isNoticeThread(stored);
     final captured = await _conversationsDao.captureDismissalBoundary(
       conversationId,
       ownerPubkey: owner,
+      ignoreOwnMessages: isNoticeThread,
     );
     if (!lease.isCurrent) return false;
     // Read after the boundary, so a message stored in between shows up here as
@@ -15245,6 +15260,7 @@ class DmRepository {
           dismissed: dismissed,
           boundaryTimestamp: boundary.timestamp,
           knownMessageIds: boundary.knownMessageIds,
+          ignoreOwnMessages: isNoticeThread,
         ),
       );
     } else {
@@ -15404,7 +15420,12 @@ class DmRepository {
         final existing = readMap[tupleKey];
         if (existing == null || cursor > existing) readMap[tupleKey] = cursor;
       }
-      if (readMap.isEmpty) return;
+      if (readMap.isEmpty) {
+        await lease.write(
+          () async => _syncState?.acknowledgeReadRevision(owner, revision),
+        );
+        return;
+      }
       final content = jsonEncode(<String, dynamic>{
         'v': _readMarkerPayloadVersion,
         'read': readMap,
@@ -15546,7 +15567,8 @@ class DmRepository {
         : _participantTupleKey(row.participantPubkeys);
     final isNoticeThread = _isNoticeThread(row);
     if (tuple != null) {
-      final retained = _syncState?.readCursors(owner)[tuple];
+      // A chat with only the user's own messages retains IDs but no cursor.
+      final retained = _syncState?.readCursors(owner)[tuple] ?? 0;
       Set<String>? known;
       if (retained == cursor) {
         known = _syncState?.readBoundaryMessageIds(owner, tuple);
