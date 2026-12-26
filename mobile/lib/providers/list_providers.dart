@@ -107,6 +107,10 @@ class _LiveDeps {
   /// See [_KnownRevisions.rememberHiddenEdit].
   void rememberHiddenEdit(VideoEvent edit) => _known.rememberHiddenEdit(edit);
 
+  /// See [_KnownRevisions.isDeleted].
+  bool isDeleted(VideoEvent video, {required bool isKnownDeleted}) =>
+      _known.isDeleted(video, isKnownDeleted: isKnownDeleted);
+
   /// See [_KnownRevisions.newestEditOf].
   VideoEvent? newestEditOf(
     VideoEvent video, {
@@ -160,6 +164,17 @@ class _KnownRevisions {
   /// already decides whether they take an older revision away.
   final _hiddenEdits = <AId, Map<String, VideoEvent>>{};
 
+  /// The events found deleted, by id. Signing in replaces the service, which
+  /// can forget a deletion that a relay sent, but an event never comes back.
+  final _deleted = <String>{};
+
+  /// Whether [video] is deleted, or was when an open list last asked.
+  bool isDeleted(VideoEvent video, {required bool isKnownDeleted}) {
+    final id = video.id.toLowerCase();
+    if (isKnownDeleted) _deleted.add(id);
+    return _deleted.contains(id);
+  }
+
   /// Remembers [edit] for [newestEditOf].
   void rememberHiddenEdit(VideoEvent edit) {
     final address = ListVideoOrder.addressOf(edit);
@@ -168,7 +183,8 @@ class _KnownRevisions {
   }
 
   /// The newest known revision of [video] that is newer than it and not
-  /// deleted. [video] has to be remembered.
+  /// deleted, with the creator's warnings from every copy of it. [video] has to
+  /// be remembered.
   VideoEvent? newestEditOf(
     VideoEvent video, {
     required bool Function(VideoEvent) isDeleted,
@@ -178,7 +194,10 @@ class _KnownRevisions {
       ...revisionsOf(video),
       ...?_hiddenEdits[_addresses[video.id.toLowerCase()]]?.values,
     ]) {
-      if (isNewerVideoRevision(edit, newest ?? video) && !isDeleted(edit)) {
+      if (newest != null && edit.id.toLowerCase() == newest.id.toLowerCase()) {
+        newest = _withCreatorWarningsOf(newest, edit);
+      } else if (isNewerVideoRevision(edit, newest ?? video) &&
+          !isDeleted(edit)) {
         newest = edit;
       }
     }
@@ -211,9 +230,11 @@ class _KnownRevisions {
 
 /// [video] with what the server told [other], another copy of the same event:
 /// its moderation labels, its proof and its place in the Vine archive. Also
-/// with the event's NIP-40 expiry, which a Funnelcake copy can leave out.
-VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
-  if (other == null) return video;
+/// with the event's NIP-40 expiry and the creator's warnings, which a
+/// Funnelcake copy can leave out.
+VideoEvent _withAnswersOf(VideoEvent copy, VideoEvent? other) {
+  if (other == null) return copy;
+  final video = _withCreatorWarningsOf(copy, other);
   final proof = _laterProof(video.proofSummary, other.proofSummary);
   final expiry = video.expirationTimestamp ?? other.expirationTimestamp;
   final expiring = expiry == video.expirationTimestamp
@@ -229,6 +250,23 @@ VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
         : answered.copyWith(proofSummary: proof),
     {...other.moderationLabels, ...video.moderationLabels},
   );
+}
+
+/// [video] with the warnings and hashtags its creator gave it according to
+/// [other], another copy of the same event.
+VideoEvent _withCreatorWarningsOf(VideoEvent video, VideoEvent other) {
+  final warnings = {
+    ...video.contentWarningLabels,
+    ...other.contentWarningLabels,
+  };
+  final hashtags = {...video.hashtags, ...other.hashtags};
+  return warnings.length == video.contentWarningLabels.toSet().length &&
+          hashtags.length == video.hashtags.toSet().length
+      ? video
+      : video.copyWith(
+          contentWarningLabels: warnings.toList(),
+          hashtags: hashtags.toList(),
+        );
 }
 
 /// The later of two answers about the proof of one event.
@@ -807,24 +845,25 @@ Stream<List<VideoEvent>> _listVideos({
 
   lookAtPool();
 
+  bool isDeleted(VideoEvent video) => live.isDeleted(
+    video,
+    isKnownDeleted: repository.isVideoKnownDeleted(video),
+  );
+
   // [shown] with the viewer's warnings for what the creator says of the video
-  // in its newest edit, or null when the viewer hides that.
+  // in its newest edit, or null when the viewer hides that. The edit is judged
+  // on its own: a warning that names no category counts as nudity only beside
+  // none that does.
   VideoEvent? withEditWarnings(VideoEvent shown) {
-    final edit = live.newestEditOf(
-      shown,
-      isDeleted: repository.isVideoKnownDeleted,
-    );
+    final edit = live.newestEditOf(shown, isDeleted: isDeleted);
     if (edit == null) return shown;
-    final warnings = visible(
+    final edited = visible(
       shown.copyWith(
-        contentWarningLabels: {
-          ...shown.contentWarningLabels,
-          ...edit.contentWarningLabels,
-        }.toList(),
-        hashtags: {...shown.hashtags, ...edit.hashtags}.toList(),
+        contentWarningLabels: edit.contentWarningLabels,
+        hashtags: edit.hashtags,
       ),
-    )?.warnLabels;
-    return warnings == null ? null : shown.copyWith(warnLabels: warnings);
+    );
+    return edited == null ? null : withWarningsOf(shown, edited);
   }
 
   // A copy can lack the labels that hide the video, or be older than a hidden
@@ -840,7 +879,7 @@ Stream<List<VideoEvent>> _listVideos({
     // An edit its creator deleted replaces nothing.
     final revisions = [
       for (final video in live.revisionsOf(copy))
-        if (isCopy(video) || !repository.isVideoKnownDeleted(video)) video,
+        if (isCopy(video) || !isDeleted(video)) video,
     ];
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {

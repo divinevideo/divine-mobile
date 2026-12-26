@@ -2253,9 +2253,101 @@ void main() {
             container.invalidate(curated);
             await pumpEventQueue();
 
-            final shown = container.read(curated).value;
-            expect(shown?.map((video) => video.id), [vine.id]);
-            expect(shown?.single.warnLabels, isEmpty);
+            List<VideoEvent>? shown() => container.read(curated).value;
+            expect(shown()?.map((video) => video.id), [vine.id]);
+            expect(shown()?.single.warnLabels, isEmpty);
+
+            // Signing in does this, and the new service has not heard of the
+            // deletion yet.
+            container.invalidate(videoEventServiceProvider);
+            await pumpEventQueue();
+            container.invalidate(curated);
+            await pumpEventQueue();
+
+            expect(shown()?.map((video) => video.id), [vine.id]);
+            expect(shown()?.single.warnLabels, isEmpty);
+          });
+        }
+
+        for (final (whose, own, edited) in [
+          ('its own', 'flashing images', ContentLabel.spoiler.value),
+          ("the edit's", ContentLabel.spoiler.value, 'flashing images'),
+        ]) {
+          test(
+            'keeps $whose warning that names no category, which counts as '
+            'nudity, when the other revision names one the viewer allows',
+            () async {
+              await container
+                  .read(ageVerificationServiceProvider)
+                  .setAdultContentVerified(true);
+              final filters = container.read(contentFilterServiceProvider);
+              await filters.setPreference(
+                ContentLabel.nudity,
+                ContentFilterPreference.warn,
+              );
+              await filters.setPreference(
+                ContentLabel.spoiler,
+                ContentFilterPreference.show,
+              );
+              final original = Event(
+                _author,
+                vine.kind,
+                [
+                  ...vine.tags,
+                  ['content-warning', own],
+                ],
+                '',
+                createdAt: vine.createdAt,
+              );
+              storeList(ownList.copyWith(videoEventIds: [original.id]));
+              when(
+                () => funnelcake.getVideosByIds(any()),
+              ).thenAnswer((_) async => const []);
+              container.read(videoEventServiceProvider)
+                ..addVideoEventForTesting(
+                  VideoEvent.fromNostrEvent(original),
+                  SubscriptionType.discovery,
+                )
+                ..handleEventForTesting(
+                  edit(warning: edited),
+                  SubscriptionType.profile,
+                );
+
+              final shown = await open();
+
+              expect(shown?.map((video) => video.id), [original.id]);
+              expect(shown?.single.warnLabels, [ContentLabel.nudity.value]);
+            },
+          );
+        }
+
+        for (final (whence, isHidden) in [
+          ('that only a relay sent', true),
+          ('in the pool', false),
+        ]) {
+          test('keeps the warning of an edit $whence when Funnelcake answers '
+              'for that edit without it', () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final warned = edit(warning: warning.value);
+            storeList(ownList.copyWith(videoEventIds: [vine.id, warned.id]));
+            when(() => funnelcake.getVideosByIds(any())).thenAnswer(
+              (_) async => [answer(vine), answer(warned, archived: false)],
+            );
+            if (isHidden) {
+              await container
+                  .read(videoProvenanceFilterServiceProvider)
+                  .setShowVerifiedOnly(true);
+            }
+            container
+                .read(videoEventServiceProvider)
+                .handleEventForTesting(warned, SubscriptionType.profile);
+
+            final shown = await open();
+
+            expect(shown?.single.warnLabels, [warning.value]);
           });
         }
 
