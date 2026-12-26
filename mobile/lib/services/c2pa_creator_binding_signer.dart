@@ -13,6 +13,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/c2pa_hard_binding.dart';
+import 'package:openvine/services/c2pa_manifest_layout.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:path/path.dart' as p;
@@ -26,6 +27,8 @@ class BoundCreatorBinding {
   const BoundCreatorBinding({
     required this.assertion,
     required this.hardBindingDigest,
+    this.layout,
+    this.source,
   });
 
   /// The assertion to put in place of [PendingCreatorBinding.placeholder].
@@ -33,7 +36,18 @@ class BoundCreatorBinding {
 
   /// See [C2paHardBinding].
   final String hardBindingDigest;
+
+  /// The manifest the layout pass wrote, to compare a signed one with.
+  final C2paManifestLayout? layout;
+
+  /// The file being signed, as it was before the layout pass.
+  final C2paSourceStamp? source;
 }
+
+/// What tells whether the file at [path] was written to between two passes.
+typedef C2paSourceStamp = ({String path, int bytes, DateTime modified});
+
+typedef _ReadManifest = ({String? digest, C2paManifestLayout? layout});
 
 /// Gets a creator binding signed for a manifest before that manifest exists.
 ///
@@ -124,7 +138,8 @@ class C2paCreatorBindingSigner {
     Future<void> Function(ManifestBuilder builder)? configure,
   }) async {
     try {
-      final digest = await _layOut(
+      final source = _stamp(sourcePath);
+      final (:digest, :layout) = await _layOut(
         sourcePath: sourcePath,
         certificateChain: await _fetchCertificateChain(signer),
         manifestJson: manifestJson(binding.placeholder),
@@ -150,6 +165,8 @@ class C2paCreatorBindingSigner {
       return BoundCreatorBinding(
         assertion: assertion,
         hardBindingDigest: digest,
+        layout: layout,
+        source: source,
       );
     } on Object catch (error, stackTrace) {
       Log.warning(
@@ -174,10 +191,11 @@ class C2paCreatorBindingSigner {
     BoundCreatorBinding bound,
   ) async {
     try {
-      final digest = await _readDigest(signedPath);
+      final (:digest, :layout) = await _readManifest(signedPath);
       if (digest == bound.hardBindingDigest) return;
       _reportBroken(
         'The signed manifest is not the one its creator binding names: '
+            '${_differences(bound, layout)}; '
             'signed $digest, bound to ${bound.hardBindingDigest}',
         'for ${pubkeyForLogs(bound.assertion.pubkey)} in "$signedPath"',
       );
@@ -190,6 +208,35 @@ class C2paCreatorBindingSigner {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  /// What changed between the layout pass and the file that was kept, without
+  /// naming the file or quoting its manifest.
+  static String _differences(
+    BoundCreatorBinding bound,
+    C2paManifestLayout? signed,
+  ) {
+    final before = bound.source;
+    final after = before == null ? null : _stamp(before.path);
+    final layout = bound.layout;
+    return [
+      if (layout == null || signed == null)
+        'the two manifests could not be compared'
+      else
+        layout.differencesFrom(signed),
+      if (before == null || after == null)
+        'source file not compared'
+      else if (before == after)
+        'source file unchanged'
+      else
+        'source file changed (${before.bytes} -> ${after.bytes} bytes)',
+    ].join('; ');
+  }
+
+  static C2paSourceStamp? _stamp(String path) {
+    final stat = FileStat.statSync(path);
+    if (stat.type == FileSystemEntityType.notFound) return null;
+    return (path: path, bytes: stat.size, modified: stat.modified);
   }
 
   /// Logs [message] with [details], and hands [message] alone to the crash
@@ -209,8 +256,9 @@ class C2paCreatorBindingSigner {
     );
   }
 
-  /// Runs the layout pass and returns the digest of the hard binding it wrote.
-  Future<String?> _layOut({
+  /// Runs the layout pass and returns the digest of the hard binding it wrote,
+  /// with the layout of the manifest around it.
+  Future<_ReadManifest> _layOut({
     required String sourcePath,
     required String certificateChain,
     required String manifestJson,
@@ -245,7 +293,7 @@ class C2paCreatorBindingSigner {
           abandoned = signing;
           rethrow;
         }
-        return await _readDigest(layoutPath);
+        return await _readManifest(layoutPath);
       } finally {
         // Not awaited: dispose() waits for every queued builder call, so
         // after a timeout it would wait for the one that was given up on.
@@ -275,11 +323,16 @@ class C2paCreatorBindingSigner {
     }
   }
 
-  Future<String?> _readDigest(String filePath) async {
-    final report = await _readReport(filePath);
-    if (report == null) return null;
-    return C2paHardBinding.activeDigest(
-      jsonDecode(report) as Map<String, dynamic>,
+  Future<_ReadManifest> _readManifest(String filePath) async {
+    final json = await _readReport(filePath);
+    if (json == null) return (digest: null, layout: null);
+    final report = jsonDecode(json) as Map<String, dynamic>;
+    return (
+      digest: C2paHardBinding.activeDigest(report),
+      layout: C2paManifestLayout.ofReport(
+        report,
+        fileBytes: _stamp(filePath)?.bytes,
+      ),
     );
   }
 
