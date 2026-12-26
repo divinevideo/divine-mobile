@@ -174,9 +174,12 @@ class DeepLinkCoordinator {
   void _push(String location, {Object? extra}) {
     // Until startup settles there is no lasting page to push onto: the router
     // has none before it is mounted, and the one shown while the account is
-    // restored is replaced afterwards, taking the pushed page with it.
+    // restored is replaced afterwards, taking the pushed page with it. A
+    // restore through a remote signer (Keycast without a local key, bunker,
+    // Amber) passes through authenticating before it is authenticated.
     if (_router.routerDelegate.currentConfiguration.isEmpty ||
-        _authService.authState == AuthState.checking) {
+        _authService.authState == AuthState.checking ||
+        _authService.authState == AuthState.authenticating) {
       _router.go(location, extra: extra);
       return;
     }

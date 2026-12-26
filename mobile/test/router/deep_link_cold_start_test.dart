@@ -224,6 +224,24 @@ void main() {
       );
     }
 
+    testWidgets(
+      'stays open when it arrives while a remote signer is reconnected',
+      (tester) async {
+        await buildRouter(tester, startState: AuthState.checking);
+        await mountApp(tester);
+        await moveAuthTo(tester, AuthState.authenticating);
+
+        openLink();
+        await tester.pump();
+        expect(location(), equals(listLocation));
+
+        await moveAuthTo(tester, AuthState.authenticated);
+
+        expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+        expect(location(), equals(listLocation));
+      },
+    );
+
     testWidgets('keeps the open page underneath once startup is done', (
       tester,
     ) async {
