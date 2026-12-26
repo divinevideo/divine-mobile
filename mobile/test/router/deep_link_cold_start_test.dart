@@ -1,0 +1,245 @@
+// ABOUTME: A link that opens the app before startup has settled
+// ABOUTME: Runs DeepLinkCoordinator against the app's real router
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/minor_account_review_status.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/router/app_router.dart';
+import 'package:openvine/router/deep_link_coordinator.dart';
+import 'package:openvine/router/providers/redirect_provider.dart';
+import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/auth/welcome_screen.dart';
+import 'package:openvine/screens/feed/video_feed_page.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/deep_link_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
+
+class _NotReadyNostrSession extends NostrSession {
+  _NotReadyNostrSession(this._pubkey);
+
+  final String _pubkey;
+
+  @override
+  NostrSessionReadiness build() =>
+      NostrSessionReadiness.identityKnown(pubkey: _pubkey);
+}
+
+/// The app's router with its pages left undrawn: these tests are about where
+/// it goes, and drawing a page would need that screen's own dependencies.
+class _UndrawnPages extends RouterDelegate<RouteMatchList> {
+  _UndrawnPages(this._delegate);
+
+  final GoRouterDelegate _delegate;
+
+  @override
+  RouteMatchList get currentConfiguration => _delegate.currentConfiguration;
+
+  @override
+  void addListener(VoidCallback listener) => _delegate.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _delegate.removeListener(listener);
+
+  @override
+  Future<bool> popRoute() => _delegate.popRoute();
+
+  @override
+  Future<void> setNewRoutePath(RouteMatchList configuration) =>
+      _delegate.setNewRoutePath(configuration);
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+void main() {
+  group('a link that opens the app', () {
+    final viewer = testPubkeyFromSeed(1);
+    final listOwner = testPubkeyFromSeed(2);
+    final listLink = DeepLink(
+      type: DeepLinkType.list,
+      listPubkey: listOwner,
+      listId: 'synthetic-list',
+    );
+    final listLocation = RoutePaths.curatedListByAuthorFor(
+      pubkey: listOwner,
+      listId: 'synthetic-list',
+    );
+
+    late AuthState authState;
+    late StreamController<AuthState> authStates;
+    late MockAuthService authService;
+    late ProviderContainer container;
+    late GoRouter router;
+
+    Future<void> buildRouter(
+      WidgetTester tester, {
+      required AuthState startState,
+    }) async {
+      resetNavigationState();
+      authState = startState;
+      authStates = StreamController<AuthState>.broadcast();
+      authService = createMockAuthService();
+      when(() => authService.authState).thenAnswer((_) => authState);
+      when(() => authService.isAuthenticated)
+          .thenAnswer((_) => authState == AuthState.authenticated);
+      when(
+        () => authService.currentPublicKeyHex,
+      ).thenAnswer((_) => authState == AuthState.authenticated ? viewer : null);
+      when(() => authService.hasExpiredOAuthSession).thenReturn(false);
+      when(() => authService.isAnonymous).thenReturn(false);
+      when(() => authService.authStateStream)
+          .thenAnswer((_) => authStates.stream);
+      SharedPreferences.setMockInitialValues({});
+      container = ProviderContainer(
+        overrides: [
+          ...getStandardTestOverrides(
+            mockAuthService: authService,
+            mockSharedPreferences: await SharedPreferences.getInstance(),
+          ),
+          nostrSessionProvider.overrideWith(
+            () => _NotReadyNostrSession(viewer),
+          ),
+          currentMinorAccountReviewStatusProvider.overrideWith(
+            (ref) async => MinorAccountReviewStatus.active(),
+          ),
+          currentAccountDeletionAttemptProvider.overrideWith(
+            (ref) async => null,
+          ),
+          hasFollowingInCacheProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        container.dispose();
+        unawaited(authStates.close());
+      });
+      await container.read(currentMinorAccountReviewStatusProvider.future);
+      await container.read(currentAccountDeletionAttemptProvider.future);
+      router = container.read(goRouterProvider);
+    }
+
+    Future<void> mountApp(WidgetTester tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: RouterConfig<RouteMatchList>(
+              routeInformationProvider: router.routeInformationProvider,
+              routeInformationParser: router.routeInformationParser,
+              routerDelegate: _UndrawnPages(router.routerDelegate),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    void openLink() => DeepLinkCoordinator(
+      router: router,
+      authService: authService,
+    ).handle(AsyncValue.data(listLink));
+
+    Future<void> moveAuthTo(WidgetTester tester, AuthState next) async {
+      authState = next;
+      authStates.add(next);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    /// Read from the page stack: the reported address can lag behind it.
+    String? location() => router.routeInformationParser
+        .restoreRouteInformation(router.routerDelegate.currentConfiguration)
+        ?.uri
+        .toString();
+
+    Object? routerError() => router.routerDelegate.currentConfiguration.error;
+
+    bool onUnknownPage() => router.routerDelegate.currentConfiguration.isError;
+
+    testWidgets('never ends a sign-in on the unknown page', (tester) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      openLink();
+      await mountApp(tester);
+      expect(location(), equals(WelcomeScreen.path));
+
+      await moveAuthTo(tester, AuthState.authenticating);
+      expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+      expect(location(), equals(VideoFeedPage.pathForIndex(0)));
+    });
+
+    testWidgets('stays open for a signed-in account across a refresh', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.authenticated);
+      openLink();
+      await mountApp(tester);
+      expect(location(), equals(listLocation));
+
+      router.refresh();
+      await tester.pump();
+      await tester.pump();
+
+      expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+      expect(location(), equals(listLocation));
+    });
+
+    for (final arrivesBeforeMount in [true, false]) {
+      final arrival = arrivesBeforeMount ? 'before' : 'after';
+      testWidgets(
+        'stays open once the account is restored when it arrives $arrival '
+        'the app is mounted',
+        (tester) async {
+          await buildRouter(tester, startState: AuthState.checking);
+          if (arrivesBeforeMount) openLink();
+          await mountApp(tester);
+          if (!arrivesBeforeMount) {
+            openLink();
+            await tester.pump();
+          }
+          expect(location(), equals(listLocation));
+
+          await moveAuthTo(tester, AuthState.authenticated);
+
+          expect(onUnknownPage(), isFalse, reason: '${routerError()}');
+          expect(location(), equals(listLocation));
+        },
+      );
+    }
+
+    testWidgets('keeps the open page underneath once startup is done', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.authenticated);
+      await mountApp(tester);
+      final openPage = location();
+      expect(openPage, isNotNull);
+
+      openLink();
+      await tester.pump();
+
+      expect(location(), equals(listLocation));
+      expect(
+        router.routerDelegate.currentConfiguration.uri.toString(),
+        equals(openPage),
+      );
+    });
+  });
+}

@@ -172,6 +172,14 @@ class DeepLinkCoordinator {
   }
 
   void _push(String location, {Object? extra}) {
+    // Until startup settles there is no lasting page to push onto: the router
+    // has none before it is mounted, and the one shown while the account is
+    // restored is replaced afterwards, taking the pushed page with it.
+    if (_router.routerDelegate.currentConfiguration.isEmpty ||
+        _authService.authState == AuthState.checking) {
+      _router.go(location, extra: extra);
+      return;
+    }
     // A push future is the eventual pop result; keep listening and log errors.
     unawaited(
       _router.push<void>(location, extra: extra).catchError((

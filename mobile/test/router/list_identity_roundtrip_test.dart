@@ -55,9 +55,11 @@ void main() {
               testMaterialApp(home: Router.withConfig(config: router)),
             );
             await tester.pumpAndSettle();
+            final auth = _Auth();
+            when(() => auth.authState).thenReturn(AuthState.authenticated);
             final coordinator = DeepLinkCoordinator(
               router: router,
-              authService: _Auth(),
+              authService: auth,
             );
             for (final owner in ['a' * 64, syntheticOtherTestPubkey]) {
               final path = type == DeepLinkType.peopleList
