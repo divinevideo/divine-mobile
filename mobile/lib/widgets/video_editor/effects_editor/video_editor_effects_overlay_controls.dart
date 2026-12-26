@@ -245,7 +245,7 @@ class _StylesButton extends StatelessWidget {
     // picked then would land on nothing.
     if (style == null || !context.mounted || !cubit.state.isEditing) return;
     final effects = cubit.applyStyle(style);
-    scope.editor?.setVideoEffectEntries(effects);
+    scope.editor?.setVideoEffectEntries(effects, replacesAll: true);
     mainBloc.add(const VideoEditorMainSubEditorClosed());
   }
 
