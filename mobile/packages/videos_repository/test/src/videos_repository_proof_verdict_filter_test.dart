@@ -955,7 +955,8 @@ void main() {
         ),
       ).thenThrow(const FunnelcakeException('recent feed unavailable'));
 
-      test('ends the relay fallback after pages it hid entirely', () async {
+      test('stops the relay fallback after pages it hid entirely and hands '
+          'back the cursor', () async {
         failRecentApi();
         when(() => api.isDisposed).thenReturn(false);
         when(() => api.getBulkVideoStats(any())).thenAnswer(
@@ -984,6 +985,8 @@ void main() {
 
         expect(requests, equals(maxSeenOnlyFeedPages));
         expect(result.videos, isEmpty);
+        expect(result.hasMore, isTrue);
+        expect(result.paginationCursor, isNotNull);
       });
 
       test('fails a relay fallback first page it could not ask about, so a '
