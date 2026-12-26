@@ -7787,12 +7787,16 @@ class VideosRepository {
     // failure is indistinguishable from the video genuinely not existing.
     final missed = <String>[];
 
-    // A copy the viewer's settings hide counts as a miss, so the next source
-    // can answer with a revision they show.
-    Future<VideoEvent?> resolved(String source, VideoEvent? found) async {
-      final video = found == null ? null : await shown(found);
+    // A copy the viewer's settings hide counts as a miss, so the next copy
+    // or source can answer with a video they show.
+    Future<VideoEvent?> resolved(String source, List<VideoEvent> found) async {
+      VideoEvent? video;
+      for (final copy in found) {
+        video = await shown(copy);
+        if (video != null) break;
+      }
       if (video == null) {
-        missed.add(found == null ? source : '$source=hidden');
+        missed.add(found.isEmpty ? source : '$source=hidden');
         return null;
       }
       Log.info(
@@ -7827,7 +7831,7 @@ class VideosRepository {
           expectedRoute: candidate,
           permissive: true,
         );
-        if (await resolved('funnelcake', byFunnelcake) case final video?) {
+        if (await resolved('funnelcake', [?byFunnelcake]) case final video?) {
           return video;
         }
       } on FunnelcakeException catch (e, stackTrace) {
@@ -8696,11 +8700,11 @@ class VideosRepository {
   /// A lookup held to an [author] stays author-scoped even through this fast
   /// path: a same-d-tag cache hit from another creator must fall through to
   /// the author-filtered relay lookup instead of satisfying the route.
-  Future<VideoEvent?> _fetchRouteVideoFromLocalCache(
+  Future<List<VideoEvent>> _fetchRouteVideoFromLocalCache(
     VideoRouteRef candidate, {
     String? author,
   }) async {
-    if (_localStorage == null) return null;
+    if (_localStorage == null) return const [];
 
     final candidates = <Event>[];
 
@@ -8725,10 +8729,7 @@ class VideosRepository {
       return true;
     });
 
-    if (candidates.isEmpty) return null;
-    return _parseFirstRouteVideo(
-      candidates,
-    );
+    return _routeVideosNewestFirst(candidates);
   }
 
   /// Logs a result [VideoRouteRef.matchesEvent] rejected, so a kind alias or
@@ -8747,11 +8748,11 @@ class VideosRepository {
     );
   }
 
-  Future<VideoEvent?> _fetchRouteVideoByEventIdFromRelay(
+  Future<List<VideoEvent>> _fetchRouteVideoByEventIdFromRelay(
     String eventId, {
     String? author,
   }) async {
-    if (eventId.isEmpty) return null;
+    if (eventId.isEmpty) return const [];
 
     final events = await _nostrClient
         .queryEvents([
@@ -8762,9 +8763,7 @@ class VideosRepository {
           ),
         ])
         .timeout(_routeRelayTimeout, onTimeout: () => const <Event>[]);
-    return _parseFirstRouteVideo(
-      events,
-    );
+    return _routeVideosNewestFirst(events);
   }
 
   /// Fetches a video by its `d` tag from relay only, limited to [author] when
@@ -8773,7 +8772,7 @@ class VideosRepository {
   /// A `d` tag is unique only per author, and Divine's is the sha256 of the
   /// uploaded file, so without [author] another account's video can answer
   /// an author-named link (#10384).
-  Future<VideoEvent?> _fetchVideoByStableIdFromRelay(
+  Future<List<VideoEvent>> _fetchVideoByStableIdFromRelay(
     String stableId, {
     String? author,
   }) async {
@@ -8791,9 +8790,7 @@ class VideosRepository {
           ),
         ])
         .timeout(_routeRelayTimeout, onTimeout: () => const <Event>[]);
-    return _parseFirstRouteVideo(
-      events,
-    );
+    return _routeVideosNewestFirst(events);
   }
 
   /// Fetches a video by addressable id (`kind:pubkey:d-tag`) from relay only.
@@ -8817,12 +8814,12 @@ class VideosRepository {
   /// [_fetchVideoByStableIdFromRelay]. Older share links pointing at legacy
   /// kinds (e.g. 21, 22, 34235) reach this branch via naddr1 references and
   /// must resolve the same way they do via raw event id or bare d-tag.
-  Future<VideoEvent?> _fetchAddressableVideoFromRelay(
+  Future<List<VideoEvent>> _fetchAddressableVideoFromRelay(
     String addressableId,
   ) async {
     final parsed = AId.fromString(addressableId);
     if (parsed == null || !NIP71VideoKinds.isAcceptableVideoKind(parsed.kind)) {
-      return null;
+      return const [];
     }
 
     final events = await _nostrClient
@@ -8834,9 +8831,7 @@ class VideosRepository {
           ),
         ])
         .timeout(_routeRelayTimeout, onTimeout: () => const <Event>[]);
-    return _parseFirstRouteVideo(
-      events,
-    );
+    return _routeVideosNewestFirst(events);
   }
 
   Future<VideoEvent?> _fetchVideoFromRouteApi(
@@ -8870,16 +8865,22 @@ class VideosRepository {
     return video;
   }
 
-  /// Parses the newest of [events] a route can open.
+  /// The videos among [events] a route can open, newest first: the newest
+  /// parseable revision of each author's video at a `d` tag.
+  ///
+  /// A bare `d` tag can name videos by several authors, so one the settings
+  /// hide must not stop the route from trying another author's. An older
+  /// revision of the same author's video is left out, so hiding the newest
+  /// never brings back the one it replaced.
   ///
   /// A video reply posted without "Also share to my feed" stays out of feeds,
   /// but a route names that one video: a notification about the reply or a
   /// link to it must open it, not end on the error state.
-  VideoEvent? _parseFirstRouteVideo(List<Event> events) {
-    if (events.isEmpty) return null;
-
-    events.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    for (final event in events) {
+  List<VideoEvent> _routeVideosNewestFirst(List<Event> events) {
+    final newest = <String, VideoEvent>{};
+    for (final event in [
+      ...events,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt))) {
       final video = _tryParseAndFilter(
         event,
         permissive: true,
@@ -8888,9 +8889,9 @@ class VideosRepository {
         includeReplyOnly: true,
         applyContentPreferences: false,
       );
-      if (video != null) return video;
+      if (video == null) continue;
+      newest.putIfAbsent('${video.pubkey}:${video.stableId}', () => video);
     }
-
-    return null;
+    return newest.values.toList();
   }
 }
