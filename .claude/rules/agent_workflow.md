@@ -189,7 +189,7 @@ branch onto it:
 
 ```bash
 git fetch origin
-git rev-parse origin/<branch>   # published branch: note this SHA
+git ls-remote --exit-code origin refs/heads/<branch>   # published branch: note this SHA
 git merge-base --is-ancestor <noted-sha> HEAD   # must succeed
 git rebase origin/main
 # resolve any conflicts, re-run tests, then:
@@ -198,9 +198,14 @@ git push --force-with-lease=<branch>:<noted-sha>
 
 Name the SHA in the lease. A bare `--force-with-lease` trusts the
 remote-tracking ref, which a fetch in any other worktree moves, so it can
-overwrite a commit that a reviewer pushed while you were rebasing. If the
-ancestry check or the lease fails, look at what was pushed: the branch now
-carries someone else's commits. A branch that was never published needs only a normal push.
+overwrite a commit that a reviewer pushed while you were rebasing. Read
+the SHA with `git ls-remote`, because `origin/<branch>` can be stale.
+
+If the ancestry check or the lease fails, fetch the branch and look at what the
+remote has. If someone else pushed to it, the next section applies. If it holds
+only your own commits from before an earlier rebase or amend, keep the noted SHA
+for the lease and go on. A branch that was never published needs only a normal
+push.
 
 Rebasing before those boundary moments surfaces conflicts and broken
 assumptions while you still have full context — instead of after CI fails
