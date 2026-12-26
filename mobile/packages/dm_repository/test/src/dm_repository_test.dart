@@ -1250,6 +1250,15 @@ void main() {
       ),
     ).thenAnswer((_) async => true);
 
+    // No row reported as read already, so every cursor of a marker or a floor
+    // is written.
+    void stubNoRowReadYet() => when(
+      () => mockConversationsDao.getConversationsByIds(
+        any(),
+        ownerPubkey: any(named: 'ownerPubkey'),
+      ),
+    ).thenAnswer((_) async => {});
+
     // markConversationAsRead schedules a read-marker publish only for a row it
     // wrote, so a test asserting no marker went out must have found its row.
     void stubMarkAsReadRowFound() => when(
@@ -10470,6 +10479,7 @@ void main() {
       test(
         'restores read state after the drain via the last-sent floor (#4977)',
         () async {
+          stubNoRowReadYet();
           when(() => mockNostrClient.connectedRelayCount).thenReturn(2);
           when(
             () => mockNostrClient.queryEventsDetailed(
@@ -15867,6 +15877,7 @@ void main() {
 
     group('read-state marker (#4977)', () {
       setUp(stubReadCursorRowMatched);
+      setUp(stubNoRowReadYet);
       setUp(stubMarkAsReadRowFound);
 
       final tupleKey = (<String>[
@@ -16518,6 +16529,7 @@ void main() {
     // so they cannot produce a seal whose signature verifies. #7343.
     group('read-state marker forgery, real NIP-59 crypto (#7343)', () {
       setUp(stubReadCursorRowMatched);
+      setUp(stubNoRowReadYet);
 
       const victimPrivate =
           '5c0c523f52a5b6fad39ed2403092df8cebc36318b39383bca6c00808626fab3a';

@@ -19,6 +19,7 @@
 // See docs/plans/2026-04-05-dm-scaling-fix-design.md.
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +70,61 @@ class DmCatchUpDebtNotSavedException implements Exception {
   @override
   String toString() =>
       'DmCatchUpDebtNotSavedException: the store refused the catch-up debt';
+}
+
+/// The parsed read journal of one account, never changed once built.
+class _ReadJournal {
+  _ReadJournal({
+    required this.revision,
+    required this.pending,
+    required Map<String, int> cursors,
+    required Map<String, List<String>>? boundaryIds,
+  }) : cursors = Map.unmodifiable(cursors),
+       boundaryIds = boundaryIds == null ? null : Map.unmodifiable(boundaryIds);
+
+  factory _ReadJournal.fromJson(Map<String, dynamic> json) {
+    if (json case {
+      'revision': final int revision,
+      'pending': final bool pending,
+      'cursors': final Map<dynamic, dynamic> cursors,
+    }) {
+      return _ReadJournal(
+        revision: revision,
+        pending: pending,
+        // Copied eagerly, so a wrong value type is caught here.
+        cursors: {
+          for (final entry in cursors.entries)
+            entry.key as String: entry.value as int,
+        },
+        boundaryIds: switch (json['boundaryIds']) {
+          null => null,
+          final Object? boundaries => {
+            for (final entry in (boundaries! as Map).entries)
+              entry.key as String: [
+                for (final id in entry.value as List) id as String,
+              ],
+          },
+        },
+      );
+    }
+    throw const FormatException('Invalid DM read journal');
+  }
+
+  final int revision;
+  final bool pending;
+
+  /// Oldest recorded read first; see [DmSyncState.rememberReadCursors].
+  final Map<String, int> cursors;
+
+  /// Null in journals written before message ids were kept.
+  final Map<String, List<String>>? boundaryIds;
+
+  String encode() => jsonEncode({
+    'revision': revision,
+    'pending': pending,
+    'cursors': cursors,
+    if (boundaryIds != null) 'boundaryIds': boundaryIds,
+  });
 }
 
 /// Persists per-pubkey DM sync boundaries in SharedPreferences.
@@ -723,12 +779,10 @@ class DmSyncState {
   Future<({int revision, Map<String, int> cursors})> readPublicationSnapshot(
     String pubkey,
   ) => _serializeReadState(pubkey, () async {
-    final state = _readState(pubkey);
+    final journal = _readJournal(pubkey);
     return (
-      revision: state['pending'] == true ? state['revision'] as int : 0,
-      cursors: Map<String, int>.unmodifiable(
-        ((state['cursors'] as Map?) ?? {}).cast<String, int>(),
-      ),
+      revision: journal != null && journal.pending ? journal.revision : 0,
+      cursors: journal?.cursors ?? const <String, int>{},
     );
   });
 
@@ -743,100 +797,113 @@ class DmSyncState {
     '${readStateStorageKey(pubkey)}_quarantine_history',
   ];
 
-  Map<String, dynamic> _readState(String pubkey) {
+  /// The last journal parsed, with the text it came from.
+  ///
+  /// It holds an entry for every conversation ever read and is looked up
+  /// several times for each incoming message, so parsing it per lookup made
+  /// receiving a message slower with every conversation, and applying a
+  /// marker quadratic. Comparing the text keeps this correct whoever writes
+  /// the preference: another instance, a rolled-back write, or a reload.
+  ({String raw, _ReadJournal? journal})? _parsedJournal;
+
+  /// The journal of [pubkey]; null when there is none or it is unreadable.
+  _ReadJournal? _readJournal(String pubkey) {
     final raw = _prefs.getString(readStateStorageKey(pubkey));
-    if (raw == null) return {};
+    if (raw == null) return null;
+    final parsed = _parsedJournal;
+    if (parsed != null && parsed.raw == raw) return parsed.journal;
+    _ReadJournal? journal;
     try {
-      final state = jsonDecode(raw) as Map<String, dynamic>;
-      if (state['revision'] is! int ||
-          state['pending'] is! bool ||
-          state['cursors'] is! Map) {
-        throw const FormatException('Invalid DM read journal');
-      }
-      (state['cursors'] as Map).cast<String, int>().forEach((key, value) {});
-      final boundaries = state['boundaryIds'];
-      if (boundaries != null) {
-        for (final entry in (boundaries as Map).entries) {
-          entry.key as String;
-          (entry.value as List).cast<String>().toSet();
-        }
-      }
-      return state;
+      journal = _ReadJournal.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } on Object catch (error) {
       Log.warning(
         'Unreadable DM read journal preserved (${error.runtimeType})',
         name: 'DmSyncState',
         category: LogCategory.storage,
       );
-      return {};
     }
+    _parsedJournal = (raw: raw, journal: journal);
+    return journal;
   }
 
   /// Durable revision not yet acknowledged by a relay; zero when idle.
   int pendingReadRevision(String pubkey) {
-    final state = _readState(pubkey);
-    return state['pending'] == true ? state['revision'] as int : 0;
+    final journal = _readJournal(pubkey);
+    return journal != null && journal.pending ? journal.revision : 0;
   }
 
-  /// Union retained independently of the disposable conversation cache.
+  /// Union retained independently of the disposable conversation cache, the
+  /// most recently recorded read last. Unmodifiable.
   Map<String, int> readCursors(String pubkey) =>
-      ((_readState(pubkey)['cursors'] as Map?) ?? {}).cast<String, int>();
+      _readJournal(pubkey)?.cursors ?? const <String, int>{};
 
   /// IDs observed at a retained cursor; null for older timestamp-only journals.
-  Set<String>? readBoundaryMessageIds(String pubkey, String tuple) {
-    final boundary = (_readState(pubkey)['boundaryIds'] as Map?)?[tuple];
-    return boundary == null ? null : (boundary as List).cast<String>().toSet();
-  }
+  Set<String>? readBoundaryMessageIds(String pubkey, String tuple) =>
+      _readJournal(pubkey)?.boundaryIds?[tuple]?.toSet();
 
   /// Records the exact read boundaries before changing local cache rows.
+  ///
+  /// Moves each recorded conversation to the end, so a marker that cannot
+  /// carry every conversation keeps the ones read last, and of those read
+  /// together the ones with the latest cursors.
   Future<void> rememberReadCursors(
     String pubkey,
     Map<String, int> cursors, {
     Map<String, Set<String>> boundaryMessageIds = const {},
   }) => _serializeReadState(pubkey, () async {
-    final state = _readState(pubkey);
-    final boundaries = Map<String, dynamic>.of(
-      (state['boundaryIds'] as Map?)?.cast<String, dynamic>() ?? {},
-    );
-    final merged = Map<String, int>.of(readCursors(pubkey));
-    for (final entry in cursors.entries) {
-      final previous = merged[entry.key] ?? 0;
-      if (entry.value > previous) {
-        merged[entry.key] = entry.value;
-        boundaries.remove(entry.key);
-      }
+    final journal = _readJournal(pubkey);
+    final boundaries = {...?journal?.boundaryIds};
+    final merged = {...?journal?.cursors};
+    final oldestFirst = cursors.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    for (final entry in oldestFirst) {
+      final previous = merged.remove(entry.key) ?? 0;
+      final latest = max(entry.value, previous);
+      if (latest > 0) merged[entry.key] = latest;
+      if (entry.value > previous) boundaries.remove(entry.key);
       final known = boundaryMessageIds[entry.key];
       if (known != null && entry.value >= previous) {
         boundaries[entry.key] = {
-          if (entry.value == previous && boundaries[entry.key] is List)
-            ...(boundaries[entry.key] as List).cast<String>(),
+          if (entry.value == previous) ...?boundaries[entry.key],
           ...known,
         }.toList()..sort();
       }
     }
-    await _saveReadState(
+    await _saveReadJournal(
       pubkey,
-      jsonEncode({
-        'revision': (state['revision'] as int? ?? 0) + 1,
-        'pending': true,
-        'cursors': merged,
-        'boundaryIds': boundaries,
-      }),
+      _ReadJournal(
+        revision: (journal?.revision ?? 0) + 1,
+        pending: true,
+        cursors: merged,
+        boundaryIds: boundaries,
+      ),
     );
   });
 
   /// A later read supersedes the publication being acknowledged.
   Future<void> acknowledgeReadRevision(String pubkey, int revision) =>
       _serializeReadState(pubkey, () async {
-        if (pendingReadRevision(pubkey) != revision) return;
-        final state = _readState(pubkey)..['pending'] = false;
-        await _saveReadState(pubkey, jsonEncode(state));
+        final journal = _readJournal(pubkey);
+        if (journal == null ||
+            !journal.pending ||
+            journal.revision != revision) {
+          return;
+        }
+        await _saveReadJournal(
+          pubkey,
+          _ReadJournal(
+            revision: revision,
+            pending: false,
+            cursors: journal.cursors,
+            boundaryIds: journal.boundaryIds,
+          ),
+        );
       });
 
-  Future<void> _saveReadState(String pubkey, String value) async {
+  Future<void> _saveReadJournal(String pubkey, _ReadJournal journal) async {
     final key = readStateStorageKey(pubkey);
     final previous = _prefs.getString(key);
-    if (previous != null && _readState(pubkey).isEmpty) {
+    if (previous != null && _readJournal(pubkey) == null) {
       final quarantine = '${key}_quarantine';
       final quarantined = _prefs.getString(quarantine);
       if (quarantined == null || quarantined == previous) {
@@ -856,7 +923,10 @@ class DmSyncState {
         await _saveReadPreference(historyKey, jsonEncode(history));
       }
     }
-    await _saveReadPreference(key, value);
+    final raw = journal.encode();
+    // The preference cache already holds the new text while the store writes.
+    _parsedJournal = (raw: raw, journal: journal);
+    await _saveReadPreference(key, raw);
   }
 
   Future<void> _saveReadPreference(String key, String value) async {

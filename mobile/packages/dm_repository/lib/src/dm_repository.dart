@@ -26,6 +26,7 @@ import 'package:dm_repository/src/dm_message_size.dart';
 import 'package:dm_repository/src/dm_notify.dart';
 import 'package:dm_repository/src/dm_push_tickets.dart';
 import 'package:dm_repository/src/dm_reactions_repository.dart';
+import 'package:dm_repository/src/dm_read_marker.dart';
 import 'package:dm_repository/src/dm_read_state_writer.dart';
 import 'package:dm_repository/src/dm_removal_policy.dart';
 import 'package:dm_repository/src/dm_repository_reportable_sites.dart';
@@ -1024,9 +1025,14 @@ class DmRepository {
       }
       final rows = <ConversationRow>[];
       if (conversationId == null) {
-        rows.addAll(
-          await _conversationsDao.getAllConversations(ownerPubkey: owner),
-        );
+        // Only a dismissed row has a choice to migrate below.
+        if (migrateLegacy) {
+          rows.addAll(
+            await _conversationsDao.getDismissedConversations(
+              ownerPubkey: owner,
+            ),
+          );
+        }
       } else {
         final row = await _conversationsDao.getConversation(
           conversationId,
@@ -1506,7 +1512,10 @@ class DmRepository {
       _sendBatchIdPattern.hasMatch(value);
 
   static const _readMarkerDTag = 'divine/dm-read/v1';
-  static const _readMarkerPayloadVersion = 1;
+
+  /// Read cursors applied per transaction: enough that a long list tells
+  /// watchers rarely, few enough not to hold up other writes.
+  static const _readCursorBatchSize = 100;
 
   /// The tag every report the app sends to moderation carries.
   static const _reportTypeTag = 'report_type';
@@ -1517,8 +1526,8 @@ class DmRepository {
   /// [_applyQueuedReadCursor] applies an entry as soon as an ingested message
   /// creates or updates the row; the drain's completion flushes every entry,
   /// which covers rows created any other way. Cleared on reset. A kill before
-  /// the row arrives loses the entry; it self-heals on the next read + marker
-  /// publish.
+  /// the row arrives loses the entry, until the conversation is read again or
+  /// a later marker names it; one that is full can leave it out.
   final Map<String, int> _pendingReadCursors = {};
 
   /// A single long-lived decrypt isolate, alive only for the duration of a
@@ -15416,25 +15425,36 @@ class DmRepository {
       if (!lease.isCurrent) return;
       final revision = snapshot?.revision ?? 0;
       if (_syncState != null && revision == 0) return;
-      final readMap = <String, int>{...?snapshot?.cursors};
+      final journal = snapshot?.cursors ?? const <String, int>{};
+      final raised = <String, int>{};
+      final unrecorded = <String, int>{};
+      // Newest conversation first, so the reverse below ends with it.
       for (final convo in conversations) {
         final cursor = convo.lastReadTimestamp;
         if (cursor == null || cursor <= 0) continue;
         final tupleKey = _participantTupleKey(convo.participantPubkeys);
         if (tupleKey == null) continue;
-        final existing = readMap[tupleKey];
-        if (existing == null || cursor > existing) readMap[tupleKey] = cursor;
+        final recorded = journal[tupleKey];
+        if (recorded == null) {
+          unrecorded[tupleKey] = max(cursor, unrecorded[tupleKey] ?? 0);
+        } else if (cursor > recorded) {
+          raised[tupleKey] = max(cursor, raised[tupleKey] ?? 0);
+        }
       }
-      if (readMap.isEmpty) {
+      // What a marker with too many conversations keeps comes last: the ones
+      // read here, then the most recent of the rest.
+      final readMap = <String, int>{
+        ...Map.fromEntries(unrecorded.entries.toList().reversed),
+        for (final entry in journal.entries)
+          entry.key: raised[entry.key] ?? entry.value,
+      };
+      final content = DmReadMarker.encode(readMap);
+      if (content == null) {
         await lease.write(
           () async => _syncState?.acknowledgeReadRevision(owner, revision),
         );
         return;
       }
-      final content = jsonEncode(<String, dynamic>{
-        'v': _readMarkerPayloadVersion,
-        'read': readMap,
-      });
       if (!lease.isCurrent) return;
       final published = await service.publishSelfApplicationMarkerDetailed(
         content: content,
@@ -15495,6 +15515,9 @@ class DmRepository {
   /// messages) is stashed in [_pendingReadCursors], applied by
   /// [_applyQueuedReadCursor] once a message creates its row, and flushed
   /// again when the drain completes.
+  ///
+  /// Finishes for the account it started with even when the session ends
+  /// meanwhile: nothing makes a relay send the marker again.
   Future<void> _reconcileReadMarker(Event rumor) async {
     if (!_hasReadMarkerDTag(rumor)) return;
     // The marker is a self-authored control message: the sender gift-wraps it
@@ -15526,6 +15549,7 @@ class DmRepository {
     // every conversation read for good. Clamp to the local clock, the same way
     // an incoming rumor's own created_at is clamped for ordering. #7343.
     final clock = DmClock.now();
+    final cursors = <String, int>{};
     for (final entry in read.entries) {
       final tupleKey = entry.key;
       final ts = entry.value;
@@ -15534,23 +15558,106 @@ class DmRepository {
       final pubkeys = tupleKey.split(',');
       if (pubkeys.length < 2) continue;
       final conversationId = computeConversationId(pubkeys);
-      final applied = await _applyReadCursorPreservingBoundary(
-        conversationId,
-        cursor,
-        ownerPubkey: _ownerPubkey,
+      cursors[conversationId] = max(cursor, cursors[conversationId] ?? 0);
+    }
+    final owner = _ownerPubkey;
+    if (owner == null) return;
+    final missing = await _applyReadCursors(cursors, ownerPubkey: owner);
+    if (_ownerPubkey != owner) return;
+    for (final entry in missing.entries) {
+      _pendingReadCursors[entry.key] = max(
+        entry.value,
+        _pendingReadCursors[entry.key] ?? 0,
       );
-      if (!applied) {
-        final existing = _pendingReadCursors[conversationId];
-        if (existing == null || cursor > existing) {
-          _pendingReadCursors[conversationId] = cursor;
-        }
-      }
     }
   }
 
+  /// Applies [cursors], keyed by conversation id, and returns those whose
+  /// conversation is not stored yet. Stops early once [isCurrent] is false.
+  ///
+  /// A marker names every conversation read on any device, and each publish
+  /// comes back here, so most of its cursors move nothing. Writing them anyway
+  /// made the inbox reload once per conversation.
+  Future<Map<String, int>> _applyReadCursors(
+    Map<String, int> cursors, {
+    required String ownerPubkey,
+    bool Function()? isCurrent,
+  }) async {
+    final rows = await _conversationsDao.getConversationsByIds(
+      cursors.keys,
+      ownerPubkey: ownerPubkey,
+    );
+    // A message can have arrived in the second a chat was read. Where the read
+    // state says it was not among those read, the chat is not done.
+    final knownAtCursor = {
+      for (final row in rows.values)
+        row.id: ?_knownAtReadCursor(row, ownerPubkey),
+    };
+    final arrivedAtCursor = knownAtCursor.isEmpty
+        ? const <String, Set<String>>{}
+        : await _conversationsDao.getIncomingMessageIdsAtReadCursors(
+            knownAtCursor.keys,
+            ownerPubkey: ownerPubkey,
+          );
+    bool isDone(MapEntry<String, int> entry) =>
+        _isReadThrough(rows[entry.key], entry.value) &&
+        (knownAtCursor[entry.key]?.containsAll(
+              arrivedAtCursor[entry.key] ?? const {},
+            ) ??
+            true);
+    final moving = [
+      for (final entry in cursors.entries)
+        if (!isDone(entry)) entry,
+    ];
+    final missing = <String, int>{};
+    for (var i = 0; i < moving.length; i += _readCursorBatchSize) {
+      if (isCurrent != null && !isCurrent()) break;
+      final batch = moving.skip(i).take(_readCursorBatchSize);
+      // One transaction per batch, so watchers are told once for all of it.
+      await _conversationsDao.runInTransaction(() async {
+        for (final entry in batch) {
+          final applied = await _applyReadCursorPreservingBoundary(
+            entry.key,
+            entry.value,
+            ownerPubkey: ownerPubkey,
+          );
+          if (!applied) missing[entry.key] = entry.value;
+        }
+      });
+    }
+    return missing;
+  }
+
+  /// The messages known to have been read here in the second the read cursor of
+  /// [row] stands at, or null where the journal does not tell.
+  Set<String>? _knownAtReadCursor(ConversationRow row, String ownerPubkey) {
+    final sync = _syncState;
+    final cursor = row.lastReadTimestamp;
+    final tuple = _participantTupleKey(row.participantPubkeys);
+    if (sync == null || cursor == null || tuple == null) return null;
+    return sync.readCursors(ownerPubkey)[tuple] == cursor
+        ? sync.readBoundaryMessageIds(ownerPubkey, tuple)
+        : null;
+  }
+
+  /// Whether [row] is read at least up to [cursor].
+  ///
+  /// A synced dismissal can hold a boundary that puts a message of the
+  /// cursor's own second back to unread, so its conversation is never skipped.
+  bool _isReadThrough(ConversationRow? row, int cursor) {
+    if (row == null || !row.isRead || (row.lastReadTimestamp ?? 0) < cursor) {
+      return false;
+    }
+    final state = _accountStateRepository;
+    final tuple = _participantTupleKey(row.participantPubkeys);
+    return state == null || tuple == null || !state.contains(tuple);
+  }
+
+  /// Applies a read cursor at [readAt] and returns whether its conversation is
+  /// stored, keeping a message unread that arrived in the second it was read.
   Future<bool> _applyReadCursorPreservingBoundary(
     String id,
-    int cursor, {
+    int readAt, {
     required String? ownerPubkey,
   }) async {
     final owner = ownerPubkey;
@@ -15558,7 +15665,7 @@ class DmRepository {
         (_syncState == null && _accountStateRepository == null)) {
       return _conversationsDao.applyReadCursor(
         id,
-        cursor,
+        readAt,
         ownerPubkey: ownerPubkey,
       );
     }
@@ -15566,6 +15673,9 @@ class DmRepository {
       id,
       ownerPubkey: owner,
     );
+    // The row never goes back to an older cursor, so what was known at its own
+    // decides whether anything is unread.
+    final cursor = max(readAt, row?.lastReadTimestamp ?? 0);
     final tuple = row == null
         ? null
         : _participantTupleKey(row.participantPubkeys);
@@ -16912,33 +17022,33 @@ class DmRepository {
         pubkey,
         ownerPubkey: pubkey,
       );
-      for (final entry in floors.entries) {
-        final row = await _conversationsDao.getConversation(
-          entry.key,
+      bool isCurrent() => !_ingestSessionEnded(pubkey, generation);
+      if (floors.isNotEmpty) {
+        final rows = await _conversationsDao.getConversationsByIds(
+          floors.keys,
           ownerPubkey: pubkey,
         );
-        if (_ingestSessionEnded(pubkey, generation)) return;
-        final cursor = _isNoticeThread(row)
-            ? row?.lastReadTimestamp
-            : entry.value;
-        if (cursor == null) continue;
-        await _applyReadCursorPreservingBoundary(
-          entry.key,
-          cursor,
+        if (!isCurrent()) return;
+        await _applyReadCursors(
+          {
+            for (final entry in floors.entries)
+              if (_isNoticeThread(rows[entry.key]))
+                entry.key: ?rows[entry.key]?.lastReadTimestamp
+              else
+                entry.key: entry.value,
+          },
           ownerPubkey: pubkey,
+          isCurrent: isCurrent,
         );
       }
-      if (_pendingReadCursors.isNotEmpty) {
+      if (_pendingReadCursors.isNotEmpty && isCurrent()) {
         final pending = Map<String, int>.from(_pendingReadCursors);
         _pendingReadCursors.clear();
-        for (final entry in pending.entries) {
-          if (_ingestSessionEnded(pubkey, generation)) return;
-          await _applyReadCursorPreservingBoundary(
-            entry.key,
-            entry.value,
-            ownerPubkey: pubkey,
-          );
-        }
+        await _applyReadCursors(
+          pending,
+          ownerPubkey: pubkey,
+          isCurrent: isCurrent,
+        );
       }
     } on Object catch (e, stackTrace) {
       Log.error(
