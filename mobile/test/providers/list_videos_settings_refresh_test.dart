@@ -350,6 +350,58 @@ void main() {
       expect(subscription.read().value, isEmpty);
     });
 
+    test('a private list does not lend its archive claim to a public one '
+        'once the pool has lost the edit it claimed for', () async {
+      // Neither revision is archived. The edit has a Vine's tag and date,
+      // which a list read from the relays alone takes for the mark.
+      Event revision(int createdAt) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'classic'],
+          ['url', 'https://media.divine.video/classic.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = revision(1458771798);
+      final edit = revision(1458771799);
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => [edit]);
+      final private = container.listen(
+        storedListVideoEventsByIdsProvider(_listId, [edit.id]),
+        (_, _) {},
+      );
+      addTearDown(private.close);
+      await pumpEventQueue();
+      expect(private.read().value?.map((video) => video.id), [edit.id]);
+
+      container.invalidate(videoEventServiceProvider);
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEvent(
+            VideoEvent.fromNostrEvent(older).copyWith(
+              proofSummary: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+            ),
+          );
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
+      final public = container.listen(
+        videoEventsByIdsProvider([older.id]),
+        (_, _) {},
+      );
+      addTearDown(public.close);
+      await pumpEventQueue();
+
+      expect(public.read().value, isEmpty);
+    });
+
     group('while the reposter of a newer revision is blocked', () {
       Event revision(int createdAt) => Event(
         _author,

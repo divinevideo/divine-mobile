@@ -577,8 +577,8 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
-/// for this list alone: the pool gets the copy without the claim, so a public
-/// list still asks the server.
+/// for this list alone: the pool and the revisions other lists judge by get
+/// the copy without the claim, so a public list still asks the server.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -635,6 +635,11 @@ Stream<List<VideoEvent>> _listVideos({
             video,
           ], includeFeedShape: false).firstOrNull;
   }
+
+  // [video] as other lists may know it: without the archive claim that a read
+  // from the relays alone takes for the mark, which holds for this list only.
+  VideoEvent shared(VideoEvent video) =>
+      relayOnly ? video.copyWith(isArchiveVerificationUnknown: false) : video;
 
   // Returns whether the tiles changed.
   bool keepNewest(VideoEvent video) {
@@ -723,7 +728,7 @@ Stream<List<VideoEvent>> _listVideos({
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null) return null;
-    live.remember(copy);
+    live.remember(shared(copy));
     final revisions = live.revisionsOf(copy);
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
@@ -898,11 +903,7 @@ Stream<List<VideoEvent>> _listVideos({
           final confirmed = unconfirmed.remove(video.feedDedupKey);
           final tileChanged = keepNewest(video);
           if (tileChanged || confirmed) {
-            videoEventService.addVideoEvent(
-              relayOnly
-                  ? video.copyWith(isArchiveVerificationUnknown: false)
-                  : video,
-            );
+            videoEventService.addVideoEvent(shared(video));
           }
           if (tileChanged) changed = true;
         }
