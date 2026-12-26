@@ -282,7 +282,7 @@ class SignerSecureStore {
   /// The caller owns the device lease; failed writes leave raw evidence intact.
   /// A session that verifiably belongs to another account is archived first.
   ///
-  /// Writes nothing when a later refresh of the same login is already stored.
+  /// Writes nothing when a later refresh for the same account is already stored.
   /// Keycast accepts each refresh token once, so putting [session] back over
   /// that one would leave only a spent token, and the next refresh would sign
   /// the account out.
@@ -300,6 +300,13 @@ class SignerSecureStore {
         name: 'SignerSecureStore',
         category: LogCategory.auth,
       );
+      // That refresh may have failed after saving its session, leaving the
+      // spent token in the slot the next refresh reads.
+      await _commitStandaloneCredentials(
+        storage,
+        shared.session,
+        ensureCurrent,
+      );
       return;
     }
     await _fileForeignOAuthSession(storage, session.userPubkey, ensureCurrent);
@@ -316,7 +323,7 @@ class SignerSecureStore {
     await _commitStandaloneCredentials(storage, session, ensureCurrent);
   });
 
-  /// Whether [stored] came from a later refresh of the same login as [than].
+  /// Whether [stored] came from a later refresh for the same account as [than].
   ///
   /// Only refreshes are compared: a new sign-in always replaces what is
   /// stored. An earlier refresh, put back by a rolled-back account switch,

@@ -157,6 +157,7 @@ void main() {
       storage.onSessionRead = () {
         reads++;
         if (reads == 2) {
+          expect(keycast.refreshes, isZero);
           token = outside.run(authService.getBoundDivineAccessToken);
         }
       };
@@ -168,7 +169,8 @@ void main() {
       await pumpEventQueue();
 
       expect(refreshed, isTrue);
-      expect(accessToken, equals('access-${keycast.refreshes}'));
+      expect(keycast.refreshes, equals(1));
+      expect(accessToken, equals('access-1'));
       expect(savedSessionToken(), equals(keycast.currentRefreshToken));
       expect(
         channels.secureStorage['keycast_refresh_token'],

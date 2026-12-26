@@ -160,7 +160,7 @@ void main() {
         );
       });
 
-      group('over a refreshed session of the same login', () {
+      group('over a refreshed session', () {
         final earlier = DateTime.utc(2999);
         final later = earlier.add(const Duration(seconds: 1));
 
@@ -197,6 +197,51 @@ void main() {
           );
 
           expect(kept, equals('usable'));
+        });
+
+        test('gives the kept refresh its own token back when the standalone '
+            'slot still holds the spent one', () async {
+          await store.saveKeycastSession(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            ensureCurrent: () {},
+          );
+          mocks.secureStorage['keycast_refresh_token'] = 'spent';
+
+          await store.saveKeycastSession(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            ensureCurrent: () {},
+          );
+
+          expect(mocks.secureStorage['keycast_refresh_token'], 'usable');
+        });
+
+        test("replaces another account's later refresh", () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'refresh-a',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyB,
+              refresh: 'refresh-b',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('refresh-a'));
         });
 
         test('replaces an earlier refresh with a later one', () async {
