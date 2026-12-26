@@ -1,12 +1,12 @@
-// ABOUTME: http.Client decorator that does all of its work in one zone.
+// ABOUTME: http.Client decorator that connects and closes in one error zone.
 // ABOUTME: Lets a client be used and closed from different error zones.
 
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
-/// Runs every request and the close of [http.Client] in the zone this wrapper
-/// was created in.
+/// Connects and closes an [http.Client] in the error zone this wrapper was
+/// created in.
 ///
 /// Closing a client listens to each connection attempt still in progress, from
 /// the zone that closes. Dart never delivers a future's error to a listener in

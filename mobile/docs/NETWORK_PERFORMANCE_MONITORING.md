@@ -32,6 +32,7 @@ One decorator at the client boundary, not per call site:
 | `HttpMetricRecorder` / `HttpMetricSpan` — backend-agnostic port | `lib/observability/network/http_metric_recorder.dart` |
 | `FirebaseHttpMetricRecorder` — the Firebase implementation | `lib/observability/network/firebase_http_metric_recorder.dart` |
 | `httpMetricUrlPattern` / `isInstrumentedHost` — reported-URL policy | `lib/observability/network/http_url_pattern.dart` |
+| `ZoneBoundHttpClient` — connects and closes the wrapped client in one error zone | `lib/observability/network/zone_bound_http_client.dart` |
 | `instrumentedHttpClientFactoryProvider` — the wiring entry point | `lib/providers/service_providers.dart` |
 
 Each request reports method, URL pattern, response code, request and response
@@ -57,11 +58,11 @@ return SomeApiClient(baseUrl: ..., httpClient: httpClient);
 
 It is a factory, not a shared client, so each call site keeps owning and
 closing its own client — one consumer's `close()` cannot cancel another's
-in-flight requests. The client does its work in the zone it was created in
-(`ZoneBoundHttpClient`), so a request may start in one error zone, such as a
-router redirect, and the close may run in another. Injecting a client often flips the callee from owner to
-borrower, so check whether its own `dispose()` still closes anything; if not,
-close it from the provider as above.
+in-flight requests. The client connects and closes in the error zone it was
+created in, so a request may start in one zone, such as a router redirect, and
+the close may run in another. Injecting a client often flips the callee from
+owner to borrower, so check whether its own `dispose()` still closes anything;
+if not, close it from the provider as above.
 
 ## What is instrumented
 

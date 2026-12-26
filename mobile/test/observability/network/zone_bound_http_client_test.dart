@@ -68,6 +68,38 @@ void main() {
       await pumpEventQueue();
       expect(leaked, isEmpty);
     });
+
+    test('closing a client created and used in another error zone fails its '
+        'connecting request and nothing else', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final overrides = _StalledConnectOverrides();
+      final leaked = <Object>[];
+
+      // The provider that owns the client can also be built by the redirect.
+      late http.Client client;
+      late Future<Object?> outcome;
+      runZonedGuarded(() {
+        client = HttpOverrides.runWithHttpOverrides(
+          () => container.read(instrumentedHttpClientFactoryProvider)(),
+          overrides,
+        );
+        outcome = client
+            .get(url)
+            .then<Object?>(
+              (response) => response,
+              onError: (Object error) => error,
+            );
+      }, (error, _) => leaked.add(error));
+      await overrides.connectStarted.future;
+      await pumpEventQueue();
+
+      client.close();
+
+      expect(await outcome, isA<http.ClientException>());
+      await pumpEventQueue();
+      expect(leaked, isEmpty);
+    });
   });
 
   group(ZoneBoundHttpClient, () {
