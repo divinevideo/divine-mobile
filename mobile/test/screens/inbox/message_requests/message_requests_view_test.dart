@@ -291,13 +291,6 @@ void main() {
         lastMessageTimestamp: nowUnix,
       );
 
-      // A real GoRouter, not the MockGoRouter the rest of this file uses. The
-      // bulk sheet dismisses through go_router's `context.pop(result)`, and a
-      // mock no-ops it — so `VineBottomSheet.show` never completes its future
-      // and the sweep below is simply unreachable, with no error and no missed
-      // tap to explain why. A real router pops the modal route with its result,
-      // which is what the app does. `/requests` is nested under `/` so the pop
-      // after the sweep has somewhere to land.
       const inboxMarker = 'inbox';
 
       final dismissedRequest = DmConversation(
@@ -308,6 +301,13 @@ void main() {
         isDismissed: true,
       );
 
+      // A real GoRouter, not the MockGoRouter the rest of this file uses. The
+      // bulk sheet dismisses through go_router's `context.pop(result)`, and a
+      // mock no-ops it — so `VineBottomSheet.show` never completes its future
+      // and the sweep below is simply unreachable, with no error and no missed
+      // tap to explain why. A real router pops the modal route with its result,
+      // which is what the app does. `/requests` is nested under `/` so the pop
+      // after the sweep has somewhere to land, unless `hasPageBeneath` is false.
       Widget buildRoutedSubject({
         bool showDismissed = false,
         bool hasPageBeneath = true,
