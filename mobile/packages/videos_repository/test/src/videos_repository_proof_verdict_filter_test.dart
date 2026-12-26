@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
@@ -16,6 +17,8 @@ import '../helpers/test_visibility_policy.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
+class _MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 
 const _pubkey =
     'd95aa8fc0eff8e488952495b8064991d27fb96ed8652f12cdedc5a4e8b5ae540';
@@ -163,6 +166,10 @@ void main() {
     });
 
     test('hides a rejected video read by address', () async {
+      when(
+        () => api.getVideosByAuthor(pubkey: _pubkey),
+      ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+
       final videos = await repository.getVideosByAddressableIds([
         _address(_rejectedId),
         _address(_acceptedId),
@@ -234,6 +241,9 @@ void main() {
       });
 
       test('to a read by address', () async {
+        when(
+          () => api.getVideosByAuthor(pubkey: _pubkey),
+        ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
         final unanswered = <String>[];
 
         final videos = await repository.getVideosByAddressableIds(
@@ -243,6 +253,179 @@ void main() {
 
         expect(videos, isEmpty);
         expect(unanswered, equals([_acceptedId]));
+      });
+    });
+
+    group('read by address', () {
+      QueryResult completeRead(List<Event> events) => QueryResult(
+        events: events,
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+      );
+
+      test('asks Funnelcake for an archived Vine whose relay copy carries no '
+          'mark', () async {
+        final vineId = '7' * 64;
+        when(() => api.isDisposed).thenReturn(false);
+        when(() => api.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(stats: {}),
+        );
+        when(() => api.getVideosByAuthor(pubkey: _pubkey)).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [
+              VideoStats.fromJson({
+                'id': vineId,
+                'pubkey': _pubkey,
+                'created_at': 1704067200,
+                'kind': EventKind.videoVertical,
+                'd_tag': vineId,
+                'video_url': 'https://media.divine.video/$vineId.mp4',
+                'verified_archive': true,
+              }),
+            ],
+          ),
+        );
+        final archiveAware = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: api,
+          visibilityPolicy: testVisibilityPolicy(
+            hidesSource: (video) =>
+                !video.hasAcceptedProof && !video.countsAsArchiveVine,
+          ),
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer(
+          (_) async => [_relayVideo(vineId, createdAt: 1704067200)],
+        );
+
+        final videos = await archiveAware.getVideosByAddressableIds([
+          _address(vineId),
+        ]);
+
+        expect(videos.map((video) => video.id), equals([vineId]));
+        expect(videos.single.isVerifiedArchive, isTrue);
+      });
+
+      test('does not report a video Funnelcake answers for after its verdict '
+          'could not be fetched', () async {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        when(() => api.getVideosByAuthor(pubkey: _pubkey)).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [_restRow(_acceptedId, verified: true)],
+          ),
+        );
+        final unanswered = <String>[];
+
+        final videos = await repository.getVideosByAddressableIds(
+          [_address(_acceptedId)],
+          onUnanswered: (video) => unanswered.add(video.id),
+        );
+
+        expect(videos.map((video) => video.id), equals([_acceptedId]));
+        expect(unanswered, isEmpty);
+      });
+
+      test('is incomplete when a verdict could not be fetched', () async {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        when(
+          () => api.getVideosByAuthor(pubkey: _pubkey),
+        ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              completeRead([_relayVideo(_acceptedId, createdAt: 1704067200)]),
+        );
+
+        final resolved = await repository.resolveVideosByAddressableIds([
+          _address(_acceptedId),
+        ]);
+
+        expect(resolved.videos, isEmpty);
+        expect(resolved.complete, isFalse);
+      });
+
+      test('is complete when the backend answered every verdict', () async {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getVideosByAuthor(pubkey: _pubkey),
+        ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              completeRead([_relayVideo(_rejectedId, createdAt: 1704067300)]),
+        );
+
+        final resolved = await repository.resolveVideosByAddressableIds([
+          _address(_rejectedId),
+        ]);
+
+        expect(resolved.videos, isEmpty);
+        expect(resolved.complete, isTrue);
+      });
+    });
+
+    group('local search', () {
+      Event titled(String id, String title) => Event.fromJson({
+        ..._relayVideo(id, createdAt: 1704067200).toJson(),
+        'tags': [
+          ['d', id],
+          ['url', 'https://media.divine.video/$id.mp4'],
+          ['title', title],
+        ],
+      });
+
+      test('asks only about matches, and gives up on a backend that does '
+          'not answer', () {
+        fakeAsync((async) {
+          final storage = _MockVideoLocalStorage();
+          when(
+            () => storage.searchEvents(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              titled(_acceptedId, 'cats'),
+              titled(_rejectedId, 'x'),
+            ],
+          );
+          when(
+            () => storage.getEventsByHashtags(
+              hashtags: any(named: 'hashtags'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => []);
+          when(() => api.isDisposed).thenReturn(false);
+          final asked = <List<String>>[];
+          when(() => api.getBulkVideoStats(any())).thenAnswer((call) {
+            asked.add(call.positionalArguments.first as List<String>);
+            return Completer<BulkVideoStatsResponse>().future;
+          });
+          List<VideoEvent>? found;
+
+          unawaited(
+            VideosRepository(
+              nostrClient: nostr,
+              funnelcakeApiClient: api,
+              localStorage: storage,
+              visibilityPolicy: testVisibilityPolicy(
+                hidesSource: (video) => !video.hasAcceptedProof,
+              ),
+            ).searchVideosLocally(query: 'cats').then((v) => found = v),
+          );
+          async.elapse(const Duration(seconds: 4));
+
+          expect(
+            asked,
+            equals([
+              [_acceptedId],
+            ]),
+          );
+          expect(found, isEmpty);
+        });
       });
     });
 
@@ -354,6 +537,42 @@ void main() {
         );
 
         expect(await shown(), equals([_acceptedId]));
+      });
+
+      group('with two edits of other files', () {
+        final olderEditId = '8' * 64;
+        List<Event> twoEdits() => [
+          _relayEdit(
+            editId,
+            dTag: _acceptedId,
+            file: 'newer',
+            createdAt: 1704067300,
+          ),
+          _relayEdit(
+            olderEditId,
+            dTag: _acceptedId,
+            file: 'older',
+            createdAt: 1704067250,
+          ),
+        ];
+
+        test('shows the newer when the backend verifies both', () async {
+          serve(
+            relay: twoEdits(),
+            verdicts: {editId: _verified, olderEditId: _verified},
+          );
+
+          expect(await shown(), equals([editId]));
+        });
+
+        test('shows the older when the backend rejects the newer', () async {
+          serve(
+            relay: twoEdits(),
+            verdicts: {editId: _rejection, olderEditId: _verified},
+          );
+
+          expect(await shown(), equals([olderEditId]));
+        });
       });
     });
 
@@ -612,8 +831,20 @@ void main() {
         );
       });
 
+      void failRecentApi() => when(
+        () => api.getRecentVideosPage(
+          limit: any(named: 'limit'),
+          before: any(named: 'before'),
+          cursor: any(named: 'cursor'),
+        ),
+      ).thenThrow(const FunnelcakeException('recent feed unavailable'));
+
       test('ends the relay fallback after pages it hid entirely', () async {
-        when(() => api.isAvailable).thenReturn(false);
+        failRecentApi();
+        when(() => api.isDisposed).thenReturn(false);
+        when(() => api.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(stats: {}),
+        );
         var requests = 0;
         when(
           () => nostr.readEvents(any(), preserveAllPageEvents: true),
@@ -637,6 +868,33 @@ void main() {
 
         expect(requests, equals(maxSeenOnlyFeedPages));
         expect(result.videos, isEmpty);
+      });
+
+      test('fails a relay fallback first page it could not ask about, so a '
+          'refresh keeps its list', () async {
+        failRecentApi();
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        var requests = 0;
+        when(
+          () => nostr.readEvents(any(), preserveAllPageEvents: true),
+        ).thenAnswer((_) async {
+          requests++;
+          return QueryResult(
+            events: [_relayVideo(_acceptedId, createdAt: 1704067200)],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            confirmedExhaustive: true,
+          );
+        });
+
+        await expectLater(
+          repository.getNewVideos(limit: 2),
+          throwsA(isA<ProofVerdictUnavailableException>()),
+        );
+        expect(requests, equals(1));
       });
     });
 

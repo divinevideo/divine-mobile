@@ -1942,7 +1942,10 @@ class VideosRepository {
   /// more behind it.
   ///
   /// Returns an empty result if no videos are found. Cursor-page failures
-  /// propagate so callers can retry without losing their position.
+  /// propagate so callers can retry without losing their position. Throws
+  /// [ProofVerdictUnavailableException] when the relay fallback's first page
+  /// shows nothing only because the backend could not be asked about the
+  /// proof of its videos, so a refresh keeps the list it has.
   Future<HomeFeedResult> getNewVideos({
     int limit = _defaultLimit,
     int? until,
@@ -2604,6 +2607,11 @@ class VideosRepository {
       clearGeneration: clearGeneration,
       isContinuation: !isFirstPage,
     );
+    // An empty first page whose rows went unasked would replace the list a
+    // refresh still shows; failing keeps it.
+    if (isFirstPage && page.stoppedUnanswered && page.videos.isEmpty) {
+      throw const ProofVerdictUnavailableException();
+    }
     final apiAvailableBeforeHydration =
         _funnelcakeApiClient != null && _funnelcakeApiClient.isAvailable;
     final hydrated = await _attachBulkStats(page.videos);
@@ -4110,6 +4118,7 @@ class VideosRepository {
       bool hasRetryAnchor,
       int nextBoundaryCount,
       bool complete,
+      bool stoppedUnanswered,
       Map<String, DateTime> observedAtById,
       Map<String, _RelayRevisionRecord> seenRevisions,
       Map<String, String> seenKeyById,
@@ -4150,6 +4159,7 @@ class VideosRepository {
     var hasRetryAnchor = false;
     var nextBoundaryCount = 0;
     var complete = true;
+    var stoppedUnanswered = false;
     var sawCapEvidence = false;
     var batchCount = 0;
     var pagesWithoutVisible = 0;
@@ -4332,7 +4342,7 @@ class VideosRepository {
           for (final video in await _withMissingVerdictsFiltered(
             candidates.values.toList(),
             statsTimeout: refreshTimer == null
-                ? null
+                ? _statsFetchTimeout
                 : _recentRelayRefreshTimeout - refreshTimer.elapsed,
             onUnanswered: (video) => unansweredIds.add(video.id),
           ))
@@ -4359,6 +4369,16 @@ class VideosRepository {
         pagesWithoutVisible = visibleByKey.length > visibleBefore
             ? 0
             : pagesWithoutVisible + 1;
+        // Rows the backend could not be asked about are no evidence that a
+        // page shows nothing: hold the cursor so a retry asks again.
+        if (unansweredIds.isNotEmpty && visibleByKey.length == visibleBefore) {
+          stoppedUnanswered = true;
+          complete = false;
+          nextBefore = cursor;
+          hasRetryAnchor = true;
+          nextBoundaryCount = alreadySeenAtBoundary;
+          break;
+        }
 
         if (!batchComplete) {
           // Network coverage was incomplete (e.g. deadline, dropped socket,
@@ -4492,6 +4512,7 @@ class VideosRepository {
       hasRetryAnchor: hasRetryAnchor,
       nextBoundaryCount: nextBoundaryCount,
       complete: complete,
+      stoppedUnanswered: stoppedUnanswered,
       observedAtById: observedAtById,
       seenRevisions: recordedRevisions,
       seenKeyById: seenKeyById,
@@ -5392,7 +5413,8 @@ class VideosRepository {
   /// out of time, closed the read, dropped, could not take the request, or
   /// showed evidence it capped its answer may still hold it, and so may every
   /// relay when only the cache answered: a profile pin missing
-  /// from an incomplete answer is not gone, only not found yet.
+  /// from an incomplete answer is not gone, only not found yet. Neither is
+  /// one hidden only because its proof verdict could not be fetched.
   /// [cacheResults] and [includeFeedShape] work as for
   /// [getVideosByAddressableIds].
   Future<({List<VideoEvent> videos, bool complete})>
@@ -5408,29 +5430,40 @@ class VideosRepository {
       for (final filter in _addressFilters(addresses))
         _nostrClient.readEvents([filter]),
     ]);
+    var unanswered = false;
     final videos = await _videosAtAddressableIds(
       addressableIds,
       [for (final read in reads) ...read.events],
       cacheResults: cacheResults,
       includeFeedShape: includeFeedShape,
+      onUnanswered: (_) => unanswered = true,
     );
     // A finished read can still be the cache answering alone, skip a relay
     // that could not take the request, or follow a hint that a relay held
-    // more than it sent.
+    // more than it sent. A video whose proof verdict could not be fetched
+    // may be one the viewer is allowed to see.
     return (
       videos: videos,
-      complete: reads.every(
-        (read) =>
-            read.isComplete &&
-            read.answeredNetworkRelayCount > 0 &&
-            read.unsentNetworkRelayCount == 0 &&
-            !read.hasCapEvidence,
-      ),
+      complete:
+          !unanswered &&
+          reads.every(
+            (read) =>
+                read.isComplete &&
+                read.answeredNetworkRelayCount > 0 &&
+                read.unsentNetworkRelayCount == 0 &&
+                !read.hasCapEvidence,
+          ),
     );
   }
 
   /// The visible videos among [events] at [addressableIds], in that order,
-  /// with the ones no relay returned asked of Funnelcake.
+  /// with the ones no relay copy shows asked of Funnelcake.
+  ///
+  /// The relay copies are judged first, with their proof verdicts attached,
+  /// so one the viewer's settings hide does not keep Funnelcake from
+  /// answering. Its row can carry what a relay copy cannot, such as an
+  /// archived Vine's mark. [onUnanswered] receives a relay copy whose verdict
+  /// could not be fetched only when Funnelcake did not answer for it either.
   Future<List<VideoEvent>> _videosAtAddressableIds(
     List<String> addressableIds,
     List<Event> events, {
@@ -5441,36 +5474,66 @@ class VideosRepository {
     // Optionally save fetched events to cache
     if (cacheResults) await _cacheFetchedEvents(events);
 
-    // Filtered below, once the proof verdicts are attached.
-    final foundVideos = _latestVisibleVideosByAddress(
+    final requested = addressableIds.toSet();
+    final fromRelays = _latestVisibleVideosByAddress(
       events,
       includeFeedShape: includeFeedShape,
       applyContentPreferences: false,
+    )..removeWhere((address, _) => !requested.contains(address));
+    final unanswered = <String>{};
+    final foundVideos = _keptByAddress(
+      fromRelays,
+      await _withVerdictsFiltered(
+        fromRelays.values.toList(),
+        includeFeedShape: includeFeedShape,
+        onUnanswered: (video) => unanswered.add(video.id),
+      ),
     );
 
-    // Find which IDs weren't found on Nostr
+    // Find which IDs no relay copy shows
     final missingIds = addressableIds
         .where((id) => !foundVideos.containsKey(id))
         .toList();
 
     // Try Funnelcake API fallback for missing videos
+    final fromApi = <String, VideoEvent>{};
     if (missingIds.isNotEmpty &&
         _funnelcakeApiClient != null &&
         _funnelcakeApiClient.isAvailable) {
       await _fetchMissingVideosFromFunnelcake(
         missingIds,
-        foundVideos,
+        fromApi,
         includeFeedShape: includeFeedShape,
       );
+      foundVideos.addAll(
+        _keptByAddress(
+          fromApi,
+          await _hydrateVideosWithBulkStats(fromApi.values.toSet().toList()),
+        ),
+      );
+    }
+    for (final MapEntry(:key, :value) in fromRelays.entries) {
+      if (unanswered.contains(value.id) && !foundVideos.containsKey(key)) {
+        onUnanswered?.call(value);
+      }
     }
 
-    return _withVerdictsFiltered(
-      [
-        for (final addressableId in addressableIds) ?foundVideos[addressableId],
-      ],
-      includeFeedShape: includeFeedShape,
-      onUnanswered: onUnanswered,
-    );
+    return [
+      for (final addressableId in addressableIds) ?foundVideos[addressableId],
+    ];
+  }
+
+  /// The entries of [byAddress] whose video is among [kept], each replaced by
+  /// its copy there.
+  static Map<String, VideoEvent> _keptByAddress(
+    Map<String, VideoEvent> byAddress,
+    List<VideoEvent> kept,
+  ) {
+    final keptById = {for (final video in kept) video.id: video};
+    return {
+      for (final MapEntry(:key, :value) in byAddress.entries)
+        key: ?keptById[value.id],
+    };
   }
 
   /// Saves [events] fetched from relays to local storage, best effort.
@@ -5535,7 +5598,8 @@ class VideosRepository {
   /// hold one. [includeFeedShape] works as for [getVideosByAddressableIds].
   /// The backend is asked only about the proof of a video the content
   /// preferences would hide for want of a verdict. [onUnanswered] works as
-  /// for [getVideosByAddressableIds].
+  /// for [getVideosByAddressableIds]; `complete` describes the relays alone,
+  /// so a video it receives is missing from `videos` without being gone.
   Future<({List<VideoEvent> videos, bool complete})>
   getVideosFromRelaysByAddressableIds(
     List<String> addressableIds, {
@@ -6212,9 +6276,11 @@ class VideosRepository {
 
   /// Searches local cache for videos matching [query].
   ///
-  /// Text-matches cached events by title, content, and hashtags (instant,
-  /// no network). Returns empty if [query] is blank or no local storage
-  /// is configured.
+  /// Text-matches cached events by title, content, and hashtags. Returns
+  /// empty if [query] is blank or no local storage is configured. With
+  /// "verified only" on, the backend is asked about the proof of matches that
+  /// lack a verdict, for a few seconds at most; a match it could not
+  /// be asked about in that time stays hidden.
   ///
   /// Parameters:
   /// - [query]: The search query string. Returns empty if blank.
@@ -6243,31 +6309,30 @@ class VideosRepository {
       allMatches[event.id] = event;
     }
 
-    // Transform to VideoEvent (now on ~20-50 events instead of 500). The
-    // content preferences run once the missing proof verdicts are in.
-    final localVideos = await _withMissingVerdictsFiltered(
-      _transformAndFilter(
-        allMatches.values.toList(),
-        applyContentPreferences: false,
-      ),
-    );
-
-    // Precise in-memory refinement on parsed fields
+    // Precise in-memory refinement on parsed fields, before any match is
+    // asked about. The content preferences run once its verdict is in.
     final queryLower = trimmed.toLowerCase();
-    return localVideos
-        .where(
-          (v) =>
-              (v.title?.toLowerCase().contains(queryLower) ?? false) ||
-              v.content.toLowerCase().contains(queryLower) ||
-              v.hashtags.any((h) => h.toLowerCase().contains(queryLower)),
-        )
-        .toList();
+    return _withMissingVerdictsFiltered(
+      _transformAndFilter(
+            allMatches.values.toList(),
+            applyContentPreferences: false,
+          )
+          .where(
+            (v) =>
+                (v.title?.toLowerCase().contains(queryLower) ?? false) ||
+                v.content.toLowerCase().contains(queryLower) ||
+                v.hashtags.any((h) => h.toLowerCase().contains(queryLower)),
+          )
+          .toList(),
+      statsTimeout: _statsFetchTimeout,
+    );
   }
 
   /// Counts local video matches without remote search.
   ///
-  /// This still relies on local cache search, but avoids the remote API and
-  /// relay phases when a tab only needs a badge count.
+  /// This still relies on local cache search, and avoids the remote API and
+  /// relay phases when a tab only needs a badge count. Like
+  /// [searchVideosLocally], it may wait for proof verdicts.
   Future<int> countVideosLocally({required String query}) async {
     final matches = await searchVideosLocally(query: query);
     return matches.length;
@@ -6917,8 +6982,14 @@ class VideosRepository {
       onUnanswered: leaveOut,
     );
     if (!replaced && hydrated.isEmpty) return null;
+    // Several edits of one video can be accepted; the newest stands.
     for (final video in hydrated) {
-      merged[video.feedDedupKey] = video;
+      final current = merged[video.feedDedupKey];
+      if (current == null ||
+          current.id == video.id ||
+          isNewerVideoRevision(video, current)) {
+        merged[video.feedDedupKey] = video;
+      }
     }
     return (merged.values.toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
@@ -7644,10 +7715,11 @@ class VideosRepository {
     final failure = apiFailure;
     if (failure != null) throw failure;
 
+    // A revision hidden only for want of a verdict the backend could not be
+    // asked for may be shown on retry, whatever the settings hid elsewhere.
+    if (unanswered != null) throw const ProofVerdictUnavailableException();
     final hidden = filtered;
     if (hidden != null) return VideoRouteHiddenByFilter(hidden);
-    // Hidden only for want of a verdict the backend could not be asked for.
-    if (unanswered != null) throw const ProofVerdictUnavailableException();
 
     return const VideoRouteMissing();
   }

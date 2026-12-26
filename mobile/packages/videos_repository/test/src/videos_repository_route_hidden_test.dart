@@ -206,6 +206,51 @@ void main() {
       },
     );
 
+    test(
+      'asks for a retry when a newer revision waits on a verdict past a '
+      'cached one the settings hide',
+      () async {
+        const newerId =
+            'c2440ed755f6a4ccabf91adaa28e90a3940fdabd2537110ad945f8d41b2e22e1';
+        final onDivine = Event.fromJson({
+          ..._offHostVideo().toJson(),
+          'id': newerId,
+          'created_at': 1765250900,
+          'tags': [
+            ['d', _dTag],
+            ['url', 'https://media.divine.video/$_dTag.mp4'],
+          ],
+        });
+        final storage = _MockVideoLocalStorage();
+        when(() => storage.getEventsByIds(any())).thenAnswer((_) async => []);
+        when(
+          () => storage.getEventsByDTag(_dTag),
+        ).thenAnswer((_) async => [_offHostVideo()]);
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) async => [onDivine]);
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenThrow(const FunnelcakeException('no stats'));
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: funnelcake,
+          localStorage: storage,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: (video) =>
+                !Uri.parse(video.videoUrl ?? '').host.endsWith('.divine.video'),
+            // Stands in for "verified only".
+            hidesSource: (video) => !video.hasAcceptedProof,
+          ),
+        );
+
+        await expectLater(
+          repo.lookupVideoForRouteId('34236:$_pubkey:$_dTag'),
+          throwsA(isA<ProofVerdictUnavailableException>()),
+        );
+      },
+    );
+
     test('reports a genuinely absent video as missing', () async {
       final repo = build();
 
