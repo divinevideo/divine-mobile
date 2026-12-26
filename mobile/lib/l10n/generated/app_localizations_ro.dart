@@ -10753,6 +10753,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Oglinda timpului';
 
   @override
+  String get videoEditorEffectLenticular => 'Carte lenticulară';
+
+  @override
   String get videoEditorEffectLongExposure => 'Expunere lungă';
 
   @override
@@ -10892,6 +10895,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Mașină în trecere';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Ploaie de poze';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Desen răzuit';
+
+  @override
+  String get videoEditorEffectVinyl => 'Disc de vinil';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Furtună de nisip';
 
   @override
   String get videoEditorEffectSnow => 'Zăpadă';
@@ -11266,6 +11281,15 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Mărimea dinților';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Densitatea aburului';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Număr de ștergeri';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Mărimea fulgilor';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11351,6 +11375,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Ardere la ieșire';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Geam aburit';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Geamul se aburește';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Ștergător de parbriz';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Înzăpezit';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -13627,6 +13663,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cub';
+
+  @override
+  String get videoEditorTransitionInk => 'Cerneală';
+
+  @override
+  String get videoEditorTransitionGlass => 'Sticlă spartă';
+
+  @override
+  String get videoEditorTransitionWave => 'Val de apă';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';

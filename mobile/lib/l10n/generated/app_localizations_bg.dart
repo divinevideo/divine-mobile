@@ -10612,6 +10612,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Огледало на времето';
 
   @override
+  String get videoEditorEffectLenticular => 'Стерео картичка';
+
+  @override
   String get videoEditorEffectLongExposure => 'Дълга експозиция';
 
   @override
@@ -10751,6 +10754,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Минаваща кола';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Дъжд от снимки';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Драскана картина';
+
+  @override
+  String get videoEditorEffectVinyl => 'Грамофонна плоча';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Пясъчна буря';
 
   @override
   String get videoEditorEffectSnow => 'Сняг';
@@ -11124,6 +11139,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Размер на зъбците';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Плътност на изпотяването';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Брой забърсвания';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Размер на снежинките';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11209,6 +11233,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Изгаряне в края';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Запотено стъкло';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Стъклото се запотява';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Чистачка';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Затрупано от сняг';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -13478,6 +13514,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Куб';
+
+  @override
+  String get videoEditorTransitionInk => 'Мастило';
+
+  @override
+  String get videoEditorTransitionGlass => 'Счупено стъкло';
+
+  @override
+  String get videoEditorTransitionWave => 'Водна вълна';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

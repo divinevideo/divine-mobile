@@ -10471,6 +10471,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Gương thời gian';
 
   @override
+  String get videoEditorEffectLenticular => 'Thẻ ảnh đổi hình';
+
+  @override
   String get videoEditorEffectLongExposure => 'Phơi sáng dài';
 
   @override
@@ -10610,6 +10613,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Xe chạy qua';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Mưa ảnh';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Tranh cào';
+
+  @override
+  String get videoEditorEffectVinyl => 'Đĩa than';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Bão cát';
 
   @override
   String get videoEditorEffectSnow => 'Tuyết';
@@ -10982,6 +10997,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Kích thước răng khóa';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Độ dày hơi nước';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Số lần gạt';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Kích thước bông tuyết';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11067,6 +11091,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Cháy kết thúc';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Kính mờ hơi nước';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Kính phủ hơi nước';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Cần gạt tuyết';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Tuyết phủ kín';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -13320,6 +13356,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Khối lập phương';
+
+  @override
+  String get videoEditorTransitionInk => 'Mực';
+
+  @override
+  String get videoEditorTransitionGlass => 'Kính vỡ';
+
+  @override
+  String get videoEditorTransitionWave => 'Sóng nước';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';

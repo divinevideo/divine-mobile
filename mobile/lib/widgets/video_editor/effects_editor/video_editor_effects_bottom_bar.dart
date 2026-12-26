@@ -912,6 +912,16 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.delay]),
     ],
   ),
+  lenticularVideoEffectId => (
+    asset: 'shaders/lenticular.frag',
+    values: [
+      1.0,
+      0.0,
+      2.0,
+      0.012,
+      ..._settingDefaults(type, const [EffectSettingKeys.delay]),
+    ],
+  ),
   longExposureVideoEffectId => (
     asset: 'shaders/long_exposure.frag',
     values: [
@@ -1357,6 +1367,40 @@ ShaderTile? shaderTileOf(
     values: [
       1.0,
       0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  // Photos, and below lines and ribs, larger than the default, which would be
+  // specks on a tile, at a moment when none of the photos shows its back.
+  photoRainVideoEffectId => (
+    asset: 'shaders/photo_rain.frag',
+    values: [
+      1.0,
+      3.5,
+      1.7,
+    ],
+  ),
+  scratchArtVideoEffectId => (
+    asset: 'shaders/scratch_art.frag',
+    values: [
+      1.0,
+      2.0,
+    ],
+  ),
+  vinylVideoEffectId => (
+    asset: 'shaders/vinyl.frag',
+    values: [
+      1.0,
+      1.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+      -0.5,
+    ],
+  ),
+  sandstormVideoEffectId => (
+    asset: 'shaders/sandstorm.frag',
+    values: [
+      0.8,
+      2.0,
       ..._settingDefaults(type, const [EffectSettingKeys.color]),
     ],
   ),
@@ -2211,6 +2255,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
     timeMirrorVideoEffectId => context.l10n.videoEditorEffectTimeMirror,
+    lenticularVideoEffectId => context.l10n.videoEditorEffectLenticular,
     longExposureVideoEffectId => context.l10n.videoEditorEffectLongExposure,
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
@@ -2258,6 +2303,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     frostVideoEffectId => context.l10n.videoEditorEffectFrost,
     neonFrameVideoEffectId => context.l10n.videoEditorEffectNeonFrame,
     passingCarVideoEffectId => context.l10n.videoEditorEffectPassingCar,
+    photoRainVideoEffectId => context.l10n.videoEditorEffectPhotoRain,
+    scratchArtVideoEffectId => context.l10n.videoEditorEffectScratchArt,
+    vinylVideoEffectId => context.l10n.videoEditorEffectVinyl,
+    sandstormVideoEffectId => context.l10n.videoEditorEffectSandstorm,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2376,6 +2425,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroZipperVideoEffectId => context.l10n.videoEditorEffectZipperClose,
     introBurnVideoEffectId => context.l10n.videoEditorEffectBurnIn,
     outroBurnVideoEffectId => context.l10n.videoEditorEffectBurnOut,
+    introFogVideoEffectId => context.l10n.videoEditorEffectFoggyGlass,
+    outroFogVideoEffectId => context.l10n.videoEditorEffectFoggedUp,
+    introWiperVideoEffectId => context.l10n.videoEditorEffectSnowWiper,
+    outroWiperVideoEffectId => context.l10n.videoEditorEffectSnowedIn,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

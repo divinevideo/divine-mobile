@@ -9907,6 +9907,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeMirror => '时间镜像';
 
   @override
+  String get videoEditorEffectLenticular => '光栅卡片';
+
+  @override
   String get videoEditorEffectLongExposure => '长曝光';
 
   @override
@@ -10046,6 +10049,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => '驶过的车';
+
+  @override
+  String get videoEditorEffectPhotoRain => '照片雨';
+
+  @override
+  String get videoEditorEffectScratchArt => '刮画';
+
+  @override
+  String get videoEditorEffectVinyl => '黑胶唱片';
+
+  @override
+  String get videoEditorEffectSandstorm => '沙尘暴';
 
   @override
   String get videoEditorEffectSnow => '雪花';
@@ -10416,6 +10431,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => '链齿大小';
 
   @override
+  String get videoEditorEffectShapeFogDensity => '雾气浓度';
+
+  @override
+  String get videoEditorEffectShapeWipes => '擦拭次数';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => '雪花大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10501,6 +10525,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => '燃烧退场';
+
+  @override
+  String get videoEditorEffectFoggyGlass => '起雾的玻璃';
+
+  @override
+  String get videoEditorEffectFoggedUp => '玻璃起雾';
+
+  @override
+  String get videoEditorEffectSnowWiper => '雨刮扫雪';
+
+  @override
+  String get videoEditorEffectSnowedIn => '大雪覆盖';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -12635,6 +12671,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '立方体';
+
+  @override
+  String get videoEditorTransitionInk => '墨水';
+
+  @override
+  String get videoEditorTransitionGlass => '碎玻璃';
+
+  @override
+  String get videoEditorTransitionWave => '水波';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';

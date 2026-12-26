@@ -10429,6 +10429,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Cermin Waktu';
 
   @override
+  String get videoEditorEffectLenticular => 'Kartu Lentikular';
+
+  @override
   String get videoEditorEffectLongExposure => 'Eksposur Panjang';
 
   @override
@@ -10568,6 +10571,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Mobil Lewat';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Hujan Foto';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Seni Gores';
+
+  @override
+  String get videoEditorEffectVinyl => 'Piringan Hitam';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Badai Pasir';
 
   @override
   String get videoEditorEffectSnow => 'Salju';
@@ -10940,6 +10955,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Ukuran Gigi';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Ketebalan Embun';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Jumlah Sapuan';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Ukuran Kepingan Salju';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -11025,6 +11049,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Terbakar Keluar';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Kaca Berembun';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Kaca Mulai Berembun';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Penyeka Salju';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Tertutup Salju';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -13281,6 +13317,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
+
+  @override
+  String get videoEditorTransitionInk => 'Tinta';
+
+  @override
+  String get videoEditorTransitionGlass => 'Kaca Pecah';
+
+  @override
+  String get videoEditorTransitionWave => 'Gelombang Air';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transisi';

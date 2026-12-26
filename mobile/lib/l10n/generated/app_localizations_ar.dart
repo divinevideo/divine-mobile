@@ -10554,6 +10554,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'مرآة الزمن';
 
   @override
+  String get videoEditorEffectLenticular => 'بطاقة متغيرة الصورة';
+
+  @override
   String get videoEditorEffectLongExposure => 'تعريض طويل';
 
   @override
@@ -10693,6 +10696,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'سيارة عابرة';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'مطر الصور';
+
+  @override
+  String get videoEditorEffectScratchArt => 'فن الخدش';
+
+  @override
+  String get videoEditorEffectVinyl => 'أسطوانة فينيل';
+
+  @override
+  String get videoEditorEffectSandstorm => 'عاصفة رملية';
 
   @override
   String get videoEditorEffectSnow => 'ثلج';
@@ -11066,6 +11081,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'حجم الأسنان';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'كثافة الضباب';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'عدد المسحات';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'حجم رقائق الثلج';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11151,6 +11175,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'خروج بالاحتراق';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'زجاج مغبّش';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'تغبّش الزجاج';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'ماسحة الثلج';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'مغطى بالثلج';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -13390,6 +13426,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مكعب';
+
+  @override
+  String get videoEditorTransitionInk => 'حبر';
+
+  @override
+  String get videoEditorTransitionGlass => 'زجاج مكسور';
+
+  @override
+  String get videoEditorTransitionWave => 'موجة ماء';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'تعديل الانتقال';

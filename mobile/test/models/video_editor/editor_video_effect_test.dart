@@ -1778,7 +1778,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(168));
+      expect(custom, hasLength(177));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1963,6 +1963,7 @@ void main() {
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
         EditorEffectType.timeMirror,
+        EditorEffectType.lenticular,
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.stutter,
@@ -2147,6 +2148,7 @@ void main() {
         EditorEffectType.webcam,
         EditorEffectType.frozenWindow,
         EditorEffectType.robotVision,
+        EditorEffectType.vinyl,
         EditorEffectType.instantPhoto,
         EditorEffectType.handheld,
         EditorEffectType.filmBurn,
@@ -2160,6 +2162,7 @@ void main() {
       expect(EditorEffectCategory.particles.types, [
         EditorEffectType.snow,
         EditorEffectType.rain,
+        EditorEffectType.sandstorm,
         EditorEffectType.fog,
         EditorEffectType.leaves,
         EditorEffectType.blossoms,
@@ -2172,6 +2175,7 @@ void main() {
         EditorEffectType.streamers,
         EditorEffectType.colorPowder,
         EditorEffectType.emojiRain,
+        EditorEffectType.photoRain,
         EditorEffectType.money,
         EditorEffectType.stars,
         EditorEffectType.balloons,
@@ -2332,13 +2336,14 @@ void main() {
       const rainbow = EditorEffectType.rainbowCycle;
       expect(rainbow.canFade, isTrue);
       expect(rainbow.canFollowSound, isFalse);
-      // The sound's pulses add up with the color powder's bursts and the
-      // frozen window's drift too. Every other effect that fades can still
-      // follow the sound.
+      // The sound's pulses add up with the color powder's bursts, the frozen
+      // window's drift and the sandstorm's gusts too. Every other effect that
+      // fades can still follow the sound.
       const steady = [
         rainbow,
         EditorEffectType.colorPowder,
         EditorEffectType.frozenWindow,
+        EditorEffectType.sandstorm,
       ];
       for (final type in EditorEffectType.values) {
         if (steady.contains(type)) {
@@ -2460,6 +2465,8 @@ void main() {
         EditorEffectType.introInk,
         EditorEffectType.introZipper,
         EditorEffectType.introBurn,
+        EditorEffectType.introFog,
+        EditorEffectType.introWiper,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2476,6 +2483,8 @@ void main() {
         EditorEffectType.outroInk,
         EditorEffectType.outroZipper,
         EditorEffectType.outroBurn,
+        EditorEffectType.outroFog,
+        EditorEffectType.outroWiper,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2546,6 +2555,7 @@ void main() {
         EditorEffectType.emboss,
         EditorEffectType.blueprint,
         EditorEffectType.lineRelief,
+        EditorEffectType.scratchArt,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2774,6 +2784,8 @@ void main() {
         EditorEffectType.introInk,
         EditorEffectType.introZipper,
         EditorEffectType.introBurn,
+        EditorEffectType.introFog,
+        EditorEffectType.introWiper,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2790,6 +2802,8 @@ void main() {
         EditorEffectType.outroInk,
         EditorEffectType.outroZipper,
         EditorEffectType.outroBurn,
+        EditorEffectType.outroFog,
+        EditorEffectType.outroWiper,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2998,7 +3012,8 @@ void main() {
       test(
         'hands the handheld sway, the speed lines, the hologram, the '
         'film burn, the firelight, the pixel stretch, the rainbow cycle, the '
-        'slow zoom, the 3D tilt and the instant photo how long their window '
+        'slow zoom, the 3D tilt, the instant photo, the vinyl record and the '
+        'lenticular card how long their window '
         'lasts, which they repeat, burn through, blend their flicker or drift '
         'back over, fit whole turns into, zoom over or develop within',
         () {
@@ -3014,6 +3029,8 @@ void main() {
             EditorEffectType.tilt3d,
             EditorEffectType.instantPhoto,
             EditorEffectType.frost,
+            EditorEffectType.vinyl,
+            EditorEffectType.lenticular,
           ]) {
             expect(
               customVideoEffectRenderParams(looping(type), plain, const []),

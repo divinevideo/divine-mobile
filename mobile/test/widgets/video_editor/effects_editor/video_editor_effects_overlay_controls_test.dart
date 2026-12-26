@@ -353,6 +353,10 @@ void main() {
           EditorEffectType.introInk: l10n.videoEditorEffectShapeInkDrops,
           EditorEffectType.outroZipper: l10n.videoEditorEffectShapeZipperTeeth,
           EditorEffectType.introBurn: l10n.videoEditorEffectShapeTvGlow,
+          EditorEffectType.outroFog: l10n.videoEditorEffectShapeFogDensity,
+          // The wiper wipes in the intro, and it snows in the outro.
+          EditorEffectType.introWiper: l10n.videoEditorEffectShapeWipes,
+          EditorEffectType.outroWiper: l10n.videoEditorEffectShapeFlakeSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

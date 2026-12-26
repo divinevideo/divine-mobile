@@ -19,6 +19,7 @@ enum TimeVideoEffects {
   static func register() {
     register(TimeSplitVideoEffect.id) { TimeSplitVideoEffect(params: $0) }
     register(TimeMirrorVideoEffect.id) { TimeMirrorVideoEffect(params: $0) }
+    register(LenticularVideoEffect.id) { LenticularVideoEffect(params: $0) }
     register(LongExposureVideoEffect.id) { LongExposureVideoEffect(params: $0) }
     register(MotionOnlyVideoEffect.id) { MotionOnlyVideoEffect(params: $0) }
     register(StutterVideoEffect.id) { StutterVideoEffect(params: $0) }
@@ -34,6 +35,7 @@ enum TimeVideoEffects {
     let kernels: [(function: String, source: String)] = [
       (TimeSplitVideoEffect.function, TimeSplitVideoEffect.source),
       (TimeMirrorVideoEffect.function, TimeMirrorVideoEffect.source),
+      (LenticularVideoEffect.function, LenticularVideoEffect.source),
       (MotionOnlyVideoEffect.function, MotionOnlyVideoEffect.source),
       LongExposureVideoEffect.kernel(copies: LongExposureVideoEffect.copies(intensity)),
       TimeWarpVideoEffect.kernel(copies: TimeWarpVideoEffect.copies(intensity)),
@@ -216,6 +218,131 @@ final class TimeMirrorVideoEffect: ShaderVideoEffect {
       target.write(float4(mix(now, late, right * strength), 1.0), gid);
     }
     """
+}
+
+/// Lenticular: the picture as a ribbed postcard that tilts to and fro and shows
+/// one of two pictures, the current one and the one from a moment ago, so
+/// whoever moves jumps between the two.
+///
+/// Under every rib a little of both pictures shows, whichever the tilt turns
+/// towards the eye, so the change sweeps across the card. The ribs magnify,
+/// their valleys are dark and light runs over them with the tilt. Mirrors the
+/// Android `LenticularVideoEffect`.
+///
+/// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
+/// strongly the ribs show), `delay` (0.34–3: how far back the second picture
+/// lies, as a share of the default 0.4 seconds; see
+/// ``TimeMirrorVideoEffect/frames(_:)``), `size` (0.5–2: how wide the ribs are,
+/// as a share of the default), `speed` (0–3: how fast the card tilts, as a
+/// share of the default; 0 holds it halfway) and `durationUs`, which a whole
+/// number of tilts is fitted into; see ``LenticularTilt``. `fadeInUs` and
+/// `fadeOutUs` fade it in and out; see ``EffectFade``.
+final class LenticularVideoEffect: ShaderVideoEffect {
+  /// The id the Dart `CustomVideoEffect` names.
+  static let id = "divine.lenticular"
+
+  private let intensity: Double
+  private let fade: EffectFade
+  private let scale: Double
+  private let tilt: LenticularTilt
+  private let offsets: [Int64]
+  private let kept: Double
+
+  override var historyOffsetsUs: [Int64] { offsets }
+  override var historyScale: Double { kept }
+
+  init(params: [String: Any]) {
+    intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
+    scale = Self.readNumber(params, "size", fallback: 1, in: 0.5...2)
+    tilt = LenticularTilt(params: params)
+    let frames = TimeMirrorVideoEffect.frames(params)
+    offsets = [TimeVideoEffects.frameOffsetUs(frames)]
+    kept = TimeMirrorVideoEffect.scale(frames: frames)
+    super.init(function: Self.function, source: Self.source)
+  }
+
+  override func values(effectTimeUs: Int64) -> [Double]? {
+    let strength = intensity * fade.at(effectTimeUs)
+    return strength > 0 ? [strength, tilt.at(effectTimeUs), scale] : nil
+  }
+
+  static let function = "divineLenticular"
+
+  static let source = """
+    kernel void divineLenticular(
+      texture2d<float, access::sample> frame [[texture(0)]],
+      texture2d<float, access::write> target [[texture(1)]],
+      texture2d<float, access::sample> earlier0 [[texture(2)]],
+      constant float4 *u [[buffer(0)]],
+      uint2 gid [[thread_position_in_grid]]
+    ) {
+      if (gid.x >= target.get_width() || gid.y >= target.get_height()) return;
+      Frame f0 = frameOf(u);
+      float2 uSize = f0.size;
+      float uStrength = u[3].x;
+      float uTilt = u[3].y;
+      float uScale = u[3].z;
+      float2 p = pixelOf(u, gid, target.get_height());
+      float s = min(uSize.x, uSize.y);
+      float k = min(2.0 * uStrength, 1.0);
+      float pitch = 0.021 * s * uScale;
+      float rib = floor(p.x / pitch);
+      float lens = p.x / pitch - rib - 0.5;
+      float across = p.x / uSize.x - 0.5;
+      // Which of the two pictures the ribs show here: the current one below 0,
+      // the earlier one above.
+      float seen = 1.5 * uTilt + 0.9 * across + 0.42 * lens;
+      float turned = smoothstep(-0.14, 0.14, seen);
+      // Every rib magnifies the strip under it, and the two pictures lie at
+      // different depths, so they slide against each other as the card tilts.
+      float2 q = float2((rib + 0.5 + lens * (1.0 - 0.55 * k)) * pitch, p.y);
+      float2 slide = float2(0.012 * s * k * uTilt, 0.0);
+      float3 now = tap(frame, f0, q + slide);
+      float3 late = earlierAt(earlier0, f0, q - slide);
+      float3 color = mix(now, late, turned * k);
+      float valley = 4.0 * lens * lens;
+      color *= 1.0 - 0.3 * uStrength * valley * valley;
+      float gleam = lens - 0.3 * uTilt;
+      float band = across - 0.55 * uTilt;
+      float sheen = exp(-70.0 * gleam * gleam) * (0.35 + 0.65 * exp(-14.0 * band * band));
+      float3 tint = 0.5 + 0.5 * cos(6.2831853 * (1.6 * across - 0.8 * uTilt + float3(0.0, 0.33, 0.67)));
+      float edge = 4.0 * turned * (1.0 - turned);
+      color += (1.0 - clamp(color, 0.0, 1.0)) * uStrength * (0.3 * sheen + 0.22 * edge * tint);
+      target.write(float4(color, 1.0), gid);
+    }
+    """
+}
+
+/// How far the lenticular card is tilted: to and fro once every 2.4 seconds at
+/// the default `speed`, and always a whole number of times over the effect's
+/// window, at least once, so a card over the whole video ends where it began
+/// and loops without a jump.
+///
+/// Mirrors the Android `LenticularTilt`.
+struct LenticularTilt {
+  /// How long one tilt to and fro takes at the default speed.
+  static let periodUs = 2_400_000.0
+
+  /// The window the tilts spread over when its length is unknown.
+  static let naturalWindowUs = 4_800_000.0
+
+  private let speed: Double
+  private let windowUs: Double
+
+  init(params: [String: Any]) {
+    speed = ShaderVideoEffect.readNumber(params, "speed", fallback: 1, in: 0...3)
+    let window = (params[EffectFade.durationParam] as? NSNumber)?.doubleValue ?? 0
+    windowUs = window.isFinite && window > 0 ? window : Self.naturalWindowUs
+  }
+
+  /// The card's tilt `effectTimeUs` after its window started: from -1, where it
+  /// shows the current picture, to 1, where it shows the earlier one.
+  func at(_ effectTimeUs: Int64) -> Double {
+    guard speed > 0 else { return 0 }
+    let rounds = max(1, (windowUs * speed / Self.periodUs + 0.5).rounded(.down))
+    return -cos(2 * .pi * rounds * Double(effectTimeUs) / windowUs)
+  }
 }
 
 /// Long exposure: bright parts leave trails, so a torch or a sparkler can

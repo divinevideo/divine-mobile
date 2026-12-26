@@ -37,6 +37,7 @@ import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
 import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
+import co.openvine.app.videoeffects.DivineClipTransitions
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EffectShapeMasks
@@ -77,6 +78,7 @@ import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PassingCarVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PhotoRainVideoEffect
 import co.openvine.app.videoeffects.PixelDustVideoEffect
 import co.openvine.app.videoeffects.PixelSortVideoEffect
 import co.openvine.app.videoeffects.PixelStretchVideoEffect
@@ -87,6 +89,8 @@ import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.RobotVisionVideoEffect
+import co.openvine.app.videoeffects.SandstormVideoEffect
+import co.openvine.app.videoeffects.ScratchArtVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
 import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SpeedLinesVideoEffect
@@ -103,6 +107,7 @@ import co.openvine.app.videoeffects.TimeVideoEffects
 import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
 import co.openvine.app.videoeffects.UnderwaterVideoEffect
+import co.openvine.app.videoeffects.VinylVideoEffect
 import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
@@ -325,6 +330,11 @@ class MainActivity : FlutterFragmentActivity() {
         FrostVideoEffect.register()
         NeonFrameVideoEffect.register()
         PassingCarVideoEffect.register()
+        PhotoRainVideoEffect.register()
+        ScratchArtVideoEffect.register()
+        VinylVideoEffect.register()
+        SandstormVideoEffect.register()
+        DivineClipTransitions.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after
         // super.configureFlutterEngine (which registers WebViewFlutterPlugin via

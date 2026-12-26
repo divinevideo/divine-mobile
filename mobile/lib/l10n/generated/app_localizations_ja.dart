@@ -10021,6 +10021,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'タイムミラー';
 
   @override
+  String get videoEditorEffectLenticular => 'レンチキュラー';
+
+  @override
   String get videoEditorEffectLongExposure => '長時間露光';
 
   @override
@@ -10160,6 +10163,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => '通り過ぎる車';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'フォトレイン';
+
+  @override
+  String get videoEditorEffectScratchArt => 'スクラッチアート';
+
+  @override
+  String get videoEditorEffectVinyl => 'レコード';
+
+  @override
+  String get videoEditorEffectSandstorm => '砂嵐';
 
   @override
   String get videoEditorEffectSnow => '雪';
@@ -10530,6 +10545,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => '歯の大きさ';
 
   @override
+  String get videoEditorEffectShapeFogDensity => '曇りの濃さ';
+
+  @override
+  String get videoEditorEffectShapeWipes => '拭く回数';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => '雪の大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10615,6 +10639,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'バーンアウト';
+
+  @override
+  String get videoEditorEffectFoggyGlass => '曇りガラス';
+
+  @override
+  String get videoEditorEffectFoggedUp => '曇っていく窓';
+
+  @override
+  String get videoEditorEffectSnowWiper => '雪かきワイパー';
+
+  @override
+  String get videoEditorEffectSnowedIn => '雪に埋もれる';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -12778,6 +12814,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'キューブ';
+
+  @override
+  String get videoEditorTransitionInk => 'インク';
+
+  @override
+  String get videoEditorTransitionGlass => '割れたガラス';
+
+  @override
+  String get videoEditorTransitionWave => '水の波紋';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';

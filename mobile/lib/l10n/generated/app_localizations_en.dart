@@ -10607,6 +10607,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Time Mirror';
 
   @override
+  String get videoEditorEffectLenticular => 'Lenticular Card';
+
+  @override
   String get videoEditorEffectLongExposure => 'Long Exposure';
 
   @override
@@ -10746,6 +10749,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Passing Car';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Photo Rain';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Scratch Art';
+
+  @override
+  String get videoEditorEffectVinyl => 'Vinyl Record';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Sandstorm';
 
   @override
   String get videoEditorEffectSnow => 'Snow';
@@ -11118,6 +11133,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Teeth size';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Fog density';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Number of wipes';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Flake size';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11203,6 +11227,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Burn Out';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Foggy Glass';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Fogged Up';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Snow Wiper';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Snowed In';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -13464,6 +13500,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
+
+  @override
+  String get videoEditorTransitionInk => 'Ink';
+
+  @override
+  String get videoEditorTransitionGlass => 'Broken Glass';
+
+  @override
+  String get videoEditorTransitionWave => 'Water Wave';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transition';

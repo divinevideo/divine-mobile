@@ -296,8 +296,8 @@ class _IntensitySlider extends StatelessWidget {
     final intensity = context.select(
       (VideoEditorEffectsCubit c) => c.state.intensity,
     );
-    final look = context.select(
-      (VideoEditorEffectsCubit c) => c.state.selectedType?.introOutroLook,
+    final type = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectedType,
     );
     final l10n = context.l10n;
     return Padding(
@@ -307,7 +307,7 @@ class _IntensitySlider extends StatelessWidget {
           height: constraints.maxHeight,
           value: intensity,
           // An intro or outro's slider changes the structure of its look.
-          semanticLabel: switch (look) {
+          semanticLabel: switch (type?.introOutroLook) {
             IntroOutroLook.fade => l10n.videoEditorEffectShapeFadeColor,
             IntroOutroLook.circle => l10n.videoEditorEffectShapeCircleSoftness,
             IntroOutroLook.cinema => l10n.videoEditorEffectShapeCinemaBars,
@@ -324,6 +324,12 @@ class _IntensitySlider extends StatelessWidget {
             IntroOutroLook.ink => l10n.videoEditorEffectShapeInkDrops,
             IntroOutroLook.zipper => l10n.videoEditorEffectShapeZipperTeeth,
             IntroOutroLook.burn => l10n.videoEditorEffectShapeTvGlow,
+            IntroOutroLook.fog => l10n.videoEditorEffectShapeFogDensity,
+            // The intro wipes the snow off, the outro lets it fall.
+            IntroOutroLook.wiper
+                when type?.placement == EditorEffectPlacement.opening =>
+              l10n.videoEditorEffectShapeWipes,
+            IntroOutroLook.wiper => l10n.videoEditorEffectShapeFlakeSize,
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,

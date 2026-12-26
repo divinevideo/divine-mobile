@@ -6,8 +6,11 @@ import ch.waio.pro_video_editor.effects.CustomVideoEffectShader
 import ch.waio.pro_video_editor.effects.CustomVideoEffects
 import com.divinevideo.divine_video_player.VideoFrameEffect
 import com.divinevideo.divine_video_player.VideoFrameEffects
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -29,6 +32,7 @@ object TimeVideoEffects {
     fun register() {
         register(TimeSplitVideoEffect.ID) { TimeSplitVideoEffect(it) }
         register(TimeMirrorVideoEffect.ID) { TimeMirrorVideoEffect(it) }
+        register(LenticularVideoEffect.ID) { LenticularVideoEffect(it) }
         register(LongExposureVideoEffect.ID) { LongExposureVideoEffect(it) }
         register(MotionOnlyVideoEffect.ID) { MotionOnlyVideoEffect(it) }
         register(StutterVideoEffect.ID) { StutterVideoEffect(it) }
@@ -265,6 +269,125 @@ void main() {
   gl_FragColor = vec4(mix(now, late, right * uStrength), 1.0);
 }
 """
+    }
+}
+
+/**
+ * Lenticular: the picture as a ribbed postcard that tilts to and fro and shows
+ * one of two pictures, the current one and the one from a moment ago, so
+ * whoever moves jumps between the two.
+ *
+ * Under every rib a little of both pictures shows, whichever the tilt turns
+ * towards the eye, so the change sweeps across the card. The ribs magnify,
+ * their valleys are dark and light runs over them with the tilt.
+ *
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
+ * strongly the ribs show), `delay` (0.34–3: how far back the second picture
+ * lies, as a share of the default 0.4 seconds; see
+ * [TimeMirrorVideoEffect.framesOf]), `size` (0.5–2: how wide the ribs are, as a
+ * share of the default), `speed` (0–3: how fast the card tilts, as a share of
+ * the default; 0 holds it halfway) and `durationUs`, which a whole number of
+ * tilts is fitted into; see [LenticularTilt]. `fadeInUs` and `fadeOutUs` fade
+ * it in and out; see [EffectFade].
+ */
+class LenticularVideoEffect(params: Map<String, Any?>) :
+    EarlierFramesShaderEffect(
+        FRAGMENT_SHADER,
+        longArrayOf(TimeVideoEffects.frameOffsetUs(TimeMirrorVideoEffect.framesOf(params))),
+        historyScale = TimeMirrorVideoEffect.historyScaleOf(TimeMirrorVideoEffect.framesOf(params)),
+    ) {
+
+    private val intensity = ShaderVideoEffect.intensityOf(params)
+
+    private val fade = EffectFade.of(params)
+
+    private val scale = ShaderVideoEffect.numberOf(params, "size", 1f, 0.5f, 2f)
+
+    private val tilt = LenticularTilt(params)
+
+    override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
+        shader.setFloat("uStrength", intensity * fade.at(effectTimeUs))
+        shader.setFloat("uTilt", tilt.at(effectTimeUs))
+        shader.setFloat("uScale", scale)
+    }
+
+    companion object {
+        /** The id the Dart `CustomVideoEffect` names. */
+        const val ID = "divine.lenticular"
+
+        private val FRAGMENT_SHADER = EarlierFramesShaderEffect.prelude(1) + """
+uniform float uStrength;
+uniform float uTilt;
+uniform float uScale;
+
+vec3 earlier(vec2 q) {
+  return texture2D(uEarlier0, q / uSize).rgb;
+}
+
+void main() {
+  vec2 p = vTexCoord * uSize;
+  float s = min(uSize.x, uSize.y);
+  float k = min(2.0 * uStrength, 1.0);
+  float pitch = 0.021 * s * uScale;
+  float rib = floor(p.x / pitch);
+  float lens = p.x / pitch - rib - 0.5;
+  float across = p.x / uSize.x - 0.5;
+  // Which of the two pictures the ribs show here: the current one below 0,
+  // the earlier one above.
+  float seen = 1.5 * uTilt + 0.9 * across + 0.42 * lens;
+  float turned = smoothstep(-0.14, 0.14, seen);
+  // Every rib magnifies the strip under it, and the two pictures lie at
+  // different depths, so they slide against each other as the card tilts.
+  vec2 q = vec2((rib + 0.5 + lens * (1.0 - 0.55 * k)) * pitch, p.y);
+  vec2 slide = vec2(0.012 * s * k * uTilt, 0.0);
+  vec3 now = tap(q + slide);
+  vec3 late = earlier(q - slide);
+  vec3 color = mix(now, late, turned * k);
+  float valley = 4.0 * lens * lens;
+  color *= 1.0 - 0.3 * uStrength * valley * valley;
+  float gleam = lens - 0.3 * uTilt;
+  float band = across - 0.55 * uTilt;
+  float sheen = exp(-70.0 * gleam * gleam) * (0.35 + 0.65 * exp(-14.0 * band * band));
+  vec3 tint = 0.5 + 0.5 * cos(6.2831853 * (1.6 * across - 0.8 * uTilt + vec3(0.0, 0.33, 0.67)));
+  float edge = 4.0 * turned * (1.0 - turned);
+  color += (1.0 - clamp(color, 0.0, 1.0)) * uStrength * (0.3 * sheen + 0.22 * edge * tint);
+  gl_FragColor = vec4(color, 1.0);
+}
+"""
+    }
+}
+
+/**
+ * How far the lenticular card is tilted: to and fro once every 2.4 seconds at
+ * the default `speed`, and always a whole number of times over the effect's
+ * window, at least once, so a card over the whole video ends where it began and
+ * loops without a jump.
+ */
+class LenticularTilt(params: Map<String, Any?>) {
+
+    private val speed = ShaderVideoEffect.numberOf(params, "speed", 1f, 0f, 3f).toDouble()
+
+    private val windowUs: Double =
+        (params[EffectFade.DURATION_PARAM] as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it > 0 }
+            ?: NATURAL_WINDOW_US
+
+    /**
+     * The card's tilt [effectTimeUs] after its window started: from -1, where
+     * it shows the current picture, to 1, where it shows the earlier one.
+     */
+    fun at(effectTimeUs: Long): Float {
+        if (speed == 0.0) return 0f
+        val rounds = max(1.0, floor(windowUs * speed / PERIOD_US + 0.5))
+        return (-cos(2 * PI * rounds * effectTimeUs / windowUs)).toFloat()
+    }
+
+    companion object {
+        /** How long one tilt to and fro takes at the default speed. */
+        const val PERIOD_US = 2_400_000.0
+
+        /** The window the tilts spread over when its length is unknown. */
+        const val NATURAL_WINDOW_US = 4_800_000.0
     }
 }
 

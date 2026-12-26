@@ -8381,6 +8381,10 @@
   "@videoEditorEffectTimeMirror": {
     "description": "Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later."
   },
+  "videoEditorEffectLenticular": "Lenticular Card",
+  "@videoEditorEffectLenticular": {
+    "description": "Name of a video effect in the video effects picker: the picture on a ribbed postcard that shows a different picture when it is tilted."
+  },
   "videoEditorEffectLongExposure": "Long Exposure",
   "@videoEditorEffectLongExposure": {
     "description": "Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler."
@@ -8568,6 +8572,22 @@
   "videoEditorEffectPassingCar": "Passing Car",
   "@videoEditorEffectPassingCar": {
     "description": "Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room."
+  },
+  "videoEditorEffectPhotoRain": "Photo Rain",
+  "@videoEditorEffectPhotoRain": {
+    "description": "Name of a video effect in the video effects picker: small instant photos of the video itself flutter down over it."
+  },
+  "videoEditorEffectScratchArt": "Scratch Art",
+  "@videoEditorEffectScratchArt": {
+    "description": "Name of a video effect in the video effects picker: the picture scratched into black wax with rainbow colours showing in the lines, like scratch art paper for children."
+  },
+  "videoEditorEffectVinyl": "Vinyl Record",
+  "@videoEditorEffectVinyl": {
+    "description": "Name of a video effect in the video effects picker: the picture spins on a vinyl record under a tone arm."
+  },
+  "videoEditorEffectSandstorm": "Sandstorm",
+  "@videoEditorEffectSandstorm": {
+    "description": "Name of a video effect in the video effects picker: sand blows across the picture in gusts."
   },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
@@ -9073,6 +9093,18 @@
   "@videoEditorEffectShapeZipperTeeth": {
     "description": "Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are."
   },
+  "videoEditorEffectShapeFogDensity": "Fog density",
+  "@videoEditorEffectShapeFogDensity": {
+    "description": "Screen reader label of the slider while the intro or outro with fogged up glass is picked: it sets how dense the fog on the glass is."
+  },
+  "videoEditorEffectShapeWipes": "Number of wipes",
+  "@videoEditorEffectShapeWipes": {
+    "description": "Screen reader label of the slider while the intro with the windshield wiper is picked: it sets how often the wiper passes."
+  },
+  "videoEditorEffectShapeFlakeSize": "Flake size",
+  "@videoEditorEffectShapeFlakeSize": {
+    "description": "Screen reader label of the slider while the outro in which the picture snows shut is picked: it sets how large the snowflakes are."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -9188,6 +9220,22 @@
   "videoEditorEffectBurnOut": "Burn Out",
   "@videoEditorEffectBurnOut": {
     "description": "Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black."
+  },
+  "videoEditorEffectFoggyGlass": "Foggy Glass",
+  "@videoEditorEffectFoggyGlass": {
+    "description": "Name of an intro effect in the video effects picker: a hand wipes a fogged up window clear and shows the picture."
+  },
+  "videoEditorEffectFoggedUp": "Fogged Up",
+  "@videoEditorEffectFoggedUp": {
+    "description": "Name of an outro effect in the video effects picker: the picture mists over like a cold window."
+  },
+  "videoEditorEffectSnowWiper": "Snow Wiper",
+  "@videoEditorEffectSnowWiper": {
+    "description": "Name of an intro effect in the video effects picker: a windshield wiper wipes snow off and shows the picture."
+  },
+  "videoEditorEffectSnowedIn": "Snowed In",
+  "@videoEditorEffectSnowedIn": {
+    "description": "Name of an outro effect in the video effects picker: snowflakes land on the picture until snow covers it."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -11494,6 +11542,18 @@
   "videoEditorTransitionCube": "Cube",
   "@videoEditorTransitionCube": {
     "description": "Transition option: the picture turns in 3D like the side of a cube, bringing the next clip in as the next side."
+  },
+  "videoEditorTransitionInk": "Ink",
+  "@videoEditorTransitionInk": {
+    "description": "Transition option: the next clip runs into the picture like ink."
+  },
+  "videoEditorTransitionGlass": "Broken Glass",
+  "@videoEditorTransitionGlass": {
+    "description": "Transition option: the picture breaks like glass and its shards fall away from the next clip."
+  },
+  "videoEditorTransitionWave": "Water Wave",
+  "@videoEditorTransitionWave": {
+    "description": "Transition option: a water wave runs outwards from the middle and leaves the next clip behind it."
   },
   "videoEditorTransitionButtonSemanticLabel": "Edit transition",
   "@videoEditorTransitionButtonSemanticLabel": {

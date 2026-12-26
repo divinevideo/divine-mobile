@@ -46,9 +46,9 @@ abstract final class EffectSettingKeys {
   /// How fast an effect moves, as a share of its default pace.
   static const speed = 'speed';
 
-  /// Which way an effect turns or zooms: 1 its default way, -1 the other. For
-  /// the pixel sort and the pixel stretch, which way their streaks run: 0
-  /// down, 1 up, 2 right, 3 left.
+  /// Which way an effect turns, zooms or blows: 1 its default way, -1 the
+  /// other. For the pixel sort and the pixel stretch, which way their streaks
+  /// run: 0 down, 1 up, 2 right, 3 left.
   static const direction = 'direction';
 
   /// How many whole turns the tiny planet spins through over its window: 0
@@ -247,6 +247,11 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       mirrorLakeVideoEffectId => _mirrorLakeSettings,
       neonFrameVideoEffectId => _neonFrameSettings,
       passingCarVideoEffectId => _passingCarSettings,
+      photoRainVideoEffectId => _photoRainSettings,
+      scratchArtVideoEffectId => _scratchArtSettings,
+      vinylVideoEffectId => _vinylSettings,
+      sandstormVideoEffectId => _sandstormSettings,
+      lenticularVideoEffectId => _lenticularSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -1524,6 +1529,48 @@ const _passingCarSettings = <EffectSetting>[
     group: EffectSettingGroup.look,
     defaultColor: 0xFFFFE0A8,
   ),
+  _lightSpeed,
+];
+
+const _photoRainSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _scratchArtSettings = <EffectSetting>[
+  _lightSize,
+];
+
+const _vinylSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _sandstormSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFD19E5C,
+  ),
+  _lightSpeed,
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.right),
+      (value: -1, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 1,
+  ),
+];
+
+/// The lenticular card's ribs and how fast it tilts, and how far back its
+/// second picture lies, as the time split's.
+const _lenticularSettings = <EffectSetting>[
+  ..._timeSplitSettings,
+  _lightSize,
   _lightSpeed,
 ];
 

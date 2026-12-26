@@ -10033,6 +10033,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeMirror => '타임 미러';
 
   @override
+  String get videoEditorEffectLenticular => '렌티큘러 카드';
+
+  @override
   String get videoEditorEffectLongExposure => '장노출';
 
   @override
@@ -10172,6 +10175,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => '지나가는 자동차';
+
+  @override
+  String get videoEditorEffectPhotoRain => '사진 비';
+
+  @override
+  String get videoEditorEffectScratchArt => '스크래치 아트';
+
+  @override
+  String get videoEditorEffectVinyl => '레코드판';
+
+  @override
+  String get videoEditorEffectSandstorm => '모래 폭풍';
 
   @override
   String get videoEditorEffectSnow => '눈';
@@ -10543,6 +10558,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => '지퍼 이빨 크기';
 
   @override
+  String get videoEditorEffectShapeFogDensity => '김 서림 농도';
+
+  @override
+  String get videoEditorEffectShapeWipes => '닦는 횟수';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => '눈송이 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10628,6 +10652,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => '번 아웃';
+
+  @override
+  String get videoEditorEffectFoggyGlass => '김 서린 유리';
+
+  @override
+  String get videoEditorEffectFoggedUp => '김이 서리는 유리';
+
+  @override
+  String get videoEditorEffectSnowWiper => '눈 와이퍼';
+
+  @override
+  String get videoEditorEffectSnowedIn => '눈에 덮임';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -12793,6 +12829,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '큐브';
+
+  @override
+  String get videoEditorTransitionInk => '잉크';
+
+  @override
+  String get videoEditorTransitionGlass => '깨진 유리';
+
+  @override
+  String get videoEditorTransitionWave => '물결';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';

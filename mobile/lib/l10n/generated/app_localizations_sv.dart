@@ -10524,6 +10524,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Tidsspegel';
 
   @override
+  String get videoEditorEffectLenticular => 'Vippbild';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lång exponering';
 
   @override
@@ -10663,6 +10666,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Förbipasserande bil';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoregn';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Skrapkonst';
+
+  @override
+  String get videoEditorEffectVinyl => 'Vinylskiva';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Sandstorm';
 
   @override
   String get videoEditorEffectSnow => 'Snö';
@@ -11035,6 +11050,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Tändernas storlek';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Immans täthet';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Antal torkningar';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Flingornas storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -11120,6 +11144,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Bränns bort';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Immig ruta';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Rutan immar igen';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Vindrutetorkare';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Insnöad';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -13382,6 +13418,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kub';
+
+  @override
+  String get videoEditorTransitionInk => 'Bläck';
+
+  @override
+  String get videoEditorTransitionGlass => 'Krossat glas';
+
+  @override
+  String get videoEditorTransitionWave => 'Vattenvåg';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';

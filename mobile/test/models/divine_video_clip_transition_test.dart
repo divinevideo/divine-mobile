@@ -95,5 +95,33 @@ void main() {
       );
       expect(restored.transition, isNull);
     });
+
+    test("round-trips one of Divine's own transitions through JSON", () {
+      const wave = editor.ClipTransition.custom(
+        id: 'divine.wave',
+        duration: Duration(milliseconds: 700),
+      );
+
+      final restored = DivineVideoClip.fromJson(
+        clip(transition: wave).toJson(),
+        '/docs',
+        useOriginalPath: true,
+      );
+
+      expect(restored.transition, wave);
+    });
+
+    test('drops a custom transition this version does not know, which a '
+        'render would fail on', () {
+      final restored = DivineVideoClip.fromJson(
+        clip(
+          transition: const editor.ClipTransition.custom(id: 'divine.future'),
+        ).toJson(),
+        '/docs',
+        useOriginalPath: true,
+      );
+
+      expect(restored.transition, isNull);
+    });
   });
 }

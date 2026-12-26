@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
 
 /// The effects whose three shaders are one text but for each language's names,
 /// by the name of their picker shader.
@@ -28,6 +29,10 @@ const _effects = {
   'frost': 'Frost',
   'neon_frame': 'NeonFrame',
   'passing_car': 'PassingCar',
+  'photo_rain': 'PhotoRain',
+  'scratch_art': 'ScratchArt',
+  'vinyl': 'Vinyl',
+  'sandstorm': 'Sandstorm',
 };
 
 String _kotlin(String effect) {
@@ -160,8 +165,8 @@ void main() {
       expect(swift.split(_metalPixel)[1], body);
     });
 
-    test('draw the opening eyes, the spreading ink, the zipper and the burning '
-        'paper alike', () {
+    test('draw the opening eyes, the spreading ink, the zipper, the burning '
+        'paper, the fogged up glass and the wiped snow alike', () {
       // These looks are the last branches before the colour is written.
       String looks(String glsl) => glsl
           .replaceAllMapped(
@@ -179,8 +184,97 @@ void main() {
       expect(drawn, contains('vec3 ink = '));
       expect(drawn, contains('vec3 denim = '));
       expect(drawn, contains('float burnt = '));
+      expect(drawn, contains('uStyle > 14.5'));
+      expect(drawn, contains('uStyle > 15.5'));
       expect(looks(_fromFlutter(_picker('intro_outro'))), drawn);
       expect(looks(_fromMetal(_swift('IntroOutro'))), drawn);
     });
+
+    test('draw the lenticular card alike', () {
+      String card(String source) {
+        final body = source.substring(source.indexOf('float s = min('));
+        final end = body.indexOf('gl_FragColor = vec4(color, 1.0);');
+        return body.substring(0, end);
+      }
+
+      String native(String path, String effect) =>
+          File(path)
+              .readAsStringSync()
+              .split(RegExp('(final )?class $effect\\b'))
+              .last;
+
+      final drawn = card(
+        _plain(
+          native(
+            'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+                'TimeVideoEffects.kt',
+            'LenticularVideoEffect',
+          ),
+        ),
+      );
+      expect(drawn, contains('float lens = '));
+      expect(card(_fromFlutter(_picker('lenticular'))), drawn);
+      expect(
+        card(
+          _fromMetal(
+            native(
+              'ios/Runner/TimeVideoEffects.swift',
+              'LenticularVideoEffect',
+            ),
+          ).replaceAll('earlierAt(earlier0, f0, ', 'earlier('),
+        ),
+        drawn,
+      );
+    });
+
+    for (final transition in DivineClipTransition.values) {
+      test('draw the ${transition.name} transition alike', () {
+        final name = transition.name.toUpperCase();
+        final kotlin = _plain(
+          File(
+                'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+                'DivineClipTransitions.kt',
+              )
+              .readAsStringSync()
+              .split('${name}_SHADER = PRELUDE + """')[1]
+              .split(
+                '"""',
+              )
+              .first,
+        );
+        final [helpers, body] = kotlin.split('void main() { $_kotlinPixel');
+
+        final picker = _fromFlutter(
+          File(transition.previewShader).readAsStringSync(),
+        );
+        final incoming = _functionOf(picker, 'incoming');
+        expect(
+          picker
+              .substring(picker.indexOf(incoming) + incoming.length)
+              .split('void main() {')
+              .map((part) => part.trim()),
+          [helpers.trim(), '$_pickerPixel$body'],
+        );
+
+        final swift = _fromMetal(
+          File('ios/Runner/DivineClipTransitions.swift')
+              .readAsStringSync()
+              .split('let ${transition.name}Source = """')[1]
+              .split('"""')
+              .first
+              .replaceAll(
+                'texture2d<float, access::sample> from, Frame f0, ',
+                '',
+              )
+              .replaceAll('from, f0, ', '')
+              .replaceAll('to, f0, ', '')
+              .replaceAll('outgoingAt(', 'outgoing(')
+              .replaceAll('incomingAt(', 'incoming('),
+        );
+        final [swiftHelpers, kernel] = swift.split('kernel void ');
+        expect(swiftHelpers.trim(), helpers.trim());
+        expect(kernel.split(_metalPixel)[1], body);
+      });
+    }
   });
 }

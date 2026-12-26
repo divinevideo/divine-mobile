@@ -17547,6 +17547,12 @@ abstract class AppLocalizations {
   /// **'Time Mirror'**
   String get videoEditorEffectTimeMirror;
 
+  /// Name of a video effect in the video effects picker: the picture on a ribbed postcard that shows a different picture when it is tilted.
+  ///
+  /// In en, this message translates to:
+  /// **'Lenticular Card'**
+  String get videoEditorEffectLenticular;
+
   /// Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler.
   ///
   /// In en, this message translates to:
@@ -17828,6 +17834,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Passing Car'**
   String get videoEditorEffectPassingCar;
+
+  /// Name of a video effect in the video effects picker: small instant photos of the video itself flutter down over it.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo Rain'**
+  String get videoEditorEffectPhotoRain;
+
+  /// Name of a video effect in the video effects picker: the picture scratched into black wax with rainbow colours showing in the lines, like scratch art paper for children.
+  ///
+  /// In en, this message translates to:
+  /// **'Scratch Art'**
+  String get videoEditorEffectScratchArt;
+
+  /// Name of a video effect in the video effects picker: the picture spins on a vinyl record under a tone arm.
+  ///
+  /// In en, this message translates to:
+  /// **'Vinyl Record'**
+  String get videoEditorEffectVinyl;
+
+  /// Name of a video effect in the video effects picker: sand blows across the picture in gusts.
+  ///
+  /// In en, this message translates to:
+  /// **'Sandstorm'**
+  String get videoEditorEffectSandstorm;
 
   /// Name of a video effect: snowflakes fall over the picture.
   ///
@@ -18549,6 +18579,24 @@ abstract class AppLocalizations {
   /// **'Teeth size'**
   String get videoEditorEffectShapeZipperTeeth;
 
+  /// Screen reader label of the slider while the intro or outro with fogged up glass is picked: it sets how dense the fog on the glass is.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog density'**
+  String get videoEditorEffectShapeFogDensity;
+
+  /// Screen reader label of the slider while the intro with the windshield wiper is picked: it sets how often the wiper passes.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of wipes'**
+  String get videoEditorEffectShapeWipes;
+
+  /// Screen reader label of the slider while the outro in which the picture snows shut is picked: it sets how large the snowflakes are.
+  ///
+  /// In en, this message translates to:
+  /// **'Flake size'**
+  String get videoEditorEffectShapeFlakeSize;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -18722,6 +18770,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Burn Out'**
   String get videoEditorEffectBurnOut;
+
+  /// Name of an intro effect in the video effects picker: a hand wipes a fogged up window clear and shows the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Foggy Glass'**
+  String get videoEditorEffectFoggyGlass;
+
+  /// Name of an outro effect in the video effects picker: the picture mists over like a cold window.
+  ///
+  /// In en, this message translates to:
+  /// **'Fogged Up'**
+  String get videoEditorEffectFoggedUp;
+
+  /// Name of an intro effect in the video effects picker: a windshield wiper wipes snow off and shows the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Snow Wiper'**
+  String get videoEditorEffectSnowWiper;
+
+  /// Name of an outro effect in the video effects picker: snowflakes land on the picture until snow covers it.
+  ///
+  /// In en, this message translates to:
+  /// **'Snowed In'**
+  String get videoEditorEffectSnowedIn;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -22832,6 +22904,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cube'**
   String get videoEditorTransitionCube;
+
+  /// Transition option: the next clip runs into the picture like ink.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink'**
+  String get videoEditorTransitionInk;
+
+  /// Transition option: the picture breaks like glass and its shards fall away from the next clip.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken Glass'**
+  String get videoEditorTransitionGlass;
+
+  /// Transition option: a water wave runs outwards from the middle and leaves the next clip behind it.
+  ///
+  /// In en, this message translates to:
+  /// **'Water Wave'**
+  String get videoEditorTransitionWave;
 
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///

@@ -3,7 +3,7 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of fifteen looks, whose structure `uShape` sets. 0 fades it
+// `uAmount` in one of seventeen looks, whose structure `uShape` sets. 0 fades it
 // to a colour from black to white, 1 closes a shape on it (a circle, a heart,
 // a star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard
 // to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
@@ -16,9 +16,11 @@
 // 10 turns venetian blinds shut over it, with six to twenty slats, 11 lets
 // tired eyes fall shut on it, blurring it slightly to heavily, 12 leaves one
 // to seven shrinking blots of it on white paper, 13 closes a zipper in denim
-// over it, with fine to chunky teeth, and 14 burns it like paper, with a thin to
-// wide glow. The native effect works out the amount from the time since the
-// effect started; the tile animates it.
+// over it, with fine to chunky teeth, 14 burns it like paper, with a thin to
+// wide glow, 15 fogs it up like a cold window, thinly to densely, which a hand
+// wipes free, and 16 covers it with snow, in small to large flakes, which a
+// windshield wiper takes off in one to three passes. The native effect works out
+// the amount from the time since the effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -99,6 +101,21 @@
 // an outro the picture itself, down to black: `ends` tells them apart by whether
 // the picture gets more or less covered. At the edge glow the embers, which
 // flicker by a fifth at most, and beyond it the paper is charred, then scorched.
+//
+// The glass is fogged by `fog`, blurred and whitened by it. An intro wipes it
+// free with a hand that runs to and fro down the frame in `count` strokes: `away`
+// is how far a pixel lies from its path so far, `trail` which side of it, and
+// what the hand misses dries off at the end. An outro lets the fog creep in from
+// the edges and in patches; `ends` tells them apart as for the burning paper.
+// Drops, one to a cell of two grids, hang where the fog is thick, each a tiny
+// lens.
+//
+// The snow is lit from the top left by the slope of its height. A wiper sweeps it
+// off an intro `count` times, turning about a point below the frame: `way` is
+// where it passes a pixel, 0 to 1, and `gone` how often it has. Every pass but
+// the last leaves arcs of it behind. An outro snows shut: flakes land one by one,
+// each in a cell of three grids, while the snow between them closes along
+// noise.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -113,7 +130,7 @@ uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
 // 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds, 11 eyes, 12 ink,
-// 13 zipper, 14 burn.
+// 13 zipper, 14 burn, 15 fog, 16 wiper.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain, or of the blinds, trails behind its
@@ -310,6 +327,13 @@ vec3 blindsSlat(vec3 under, float y, float extent, float closed, float s, float 
   slat = mix(slat, vec3(0.6, 0.62, 0.66) * dim, min(glint * (0.35 + 0.45 * (1.0 - closed)), 1.0));
   slat *= 1.0 - 0.5 * clamp(line + 0.5 - bottom, 0.0, 1.0);
   return mix(under, slat, cover);
+}
+
+// How high the snow on the windshield lies at `x`, 0 to 1.
+float snowHeight(vec2 x) {
+  vec2 a = vec2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x);
+  vec2 b = vec2(0.28 * x.x + 0.96 * x.y, 0.28 * x.y - 0.96 * x.x);
+  return 0.55 * noise(3.1 * a) + 0.32 * noise(7.3 * b + 4.0) + 0.13 * noise(17.0 * a + 8.0);
 }
 
 void main() {
@@ -578,7 +602,7 @@ void main() {
     vec3 handle = vec3(0.95, 0.8, 0.48) * (0.55 + 0.2 * smoothstep(-1.8, 1.8, e.y) + 0.35 * exp(-(e.x + 0.2) * (e.x + 0.2) / 0.03));
     color = mix(color, plate, clamp(0.5 - shield * tooth, 0.0, 1.0));
     color = mix(color, handle, clamp(0.5 - tab * tooth, 0.0, 1.0));
-  } else if (uStyle > 13.5) {
+  } else if (uStyle > 13.5 && uStyle < 14.5) {
     // Whether the picture is the paper that burns, at the end of a video, or
     // lies under a blank sheet that does, at its start.
     float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
@@ -605,6 +629,118 @@ void main() {
     float halo = exp(-abs(e) / (0.035 * wide)) * hot * min(8.0 * k * (1.0 - ends) + 8.0 * (1.0 - k) * ends, 1.0);
     color = 1.0 - (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - vec3(0.85, 0.27, 0.04) * 0.6 * halo * lively);
     color = mix(color, mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.9, 0.55), rim * lively), clamp(1.15 * rim * lively, 0.0, 1.0));
+  }
+  if (uStyle > 14.5 && uStyle < 15.5) {
+    // Whether the glass fogs up, at the end of a video, or a hand wipes it
+    // clear, at its start.
+    float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
+    vec2 x = p / s;
+    // Three strokes of the hand clear a square, five a tall frame.
+    float count = clamp(1.0 + floor(2.2 * uSize.y / s + 0.5), 3.0, 7.0);
+    float hand = 0.62 * uSize.y / count * (1.0 + 0.16 * (noise(6.0 * x) - 0.5));
+    // How far the hand has come, a stroke per unit, and how close to its path
+    // the pixel lies.
+    float stroke = count * (1.0 - k) / 0.8;
+    float away = 10.0 * uSize.y;
+    float trail = 0.0;
+    for (int i = 0; i < 7; i++) {
+      float n = float(i);
+      if (n >= count || n >= stroke) break;
+      float side = fract(0.5 * n) < 0.25 ? 1.0 : -1.0;
+      vec2 a = vec2(c.x - 0.4 * side * uSize.x, uSize.y * (1.0 - (n + 0.25) / count));
+      vec2 b = vec2(c.x + 0.4 * side * uSize.x, uSize.y * (1.0 - (n + 0.75) / count));
+      vec2 q = p - vec2(0.0, 0.07 * s * sin(3.14159265 * p.x / uSize.x)) - a;
+      float along = clamp(dot(q, b - a) / dot(b - a, b - a), 0.0, clamp(stroke - n, 0.0, 1.0));
+      vec2 d = q - (b - a) * along;
+      if (length(d) < away) {
+        away = length(d);
+        trail = d.y;
+      }
+    }
+    float wiped = 1.0 - smoothstep(-0.02 * s, 0.012 * s, away - hand);
+    float smear = 0.16 * noise(vec2(trail / (0.012 * s), 2.0 * x.x)) * smoothstep(1.0, 0.6, 1.0 - k);
+    float left = (1.0 - wiped * (1.0 - smear)) * (1.0 - smoothstep(0.72, 1.0, 1.0 - k));
+    // Fog comes in from the edges and in patches.
+    vec2 m = abs(p - c) / c;
+    float reached = 0.62 * (1.0 - max(m.x, m.y)) + 0.5 * noise(2.6 * x) + 0.2 * noise(8.0 * x + 3.0);
+    float grown = smoothstep(0.0, 0.55, 1.9 * k - reached) * min(6.0 * k, 1.0);
+    float fog = mix(left, grown, ends);
+    vec3 sum = vec3(0.0);
+    vec2 dir = vec2(1.0, 0.0);
+    for (int i = 0; i < 24; i++) {
+      sum += tap(p + (0.04 + 0.12 * uShape) * s * fog * sqrt((float(i) + 0.5) / 24.0) * dir);
+      dir = vec2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+    }
+    vec3 mist = mix(sum / 24.0, vec3(0.74, 0.79, 0.82), (0.45 + 0.3 * uShape) * fog);
+    mist *= 1.0 + 0.07 * fog * (noise(p / (0.005 * s)) - 0.5);
+    // Drops that hang in the fog, each a tiny lens.
+    color = mist;
+    for (int i = 0; i < 2; i++) {
+      float n = float(i);
+      vec2 g = vec2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x) / (0.034 + 0.03 * n) + 5.7 * n;
+      if (i == 1) g = vec2(0.96 * x.x - 0.28 * x.y, 0.96 * x.y + 0.28 * x.x) / 0.07;
+      vec2 cell = floor(g);
+      float lot = hash1(cell + 3.0 + 9.0 * n);
+      vec2 bead = g - cell - 0.5 - 0.6 * (vec2(hash1(cell + 11.0), hash1(cell + 27.0)) - 0.5);
+      float wide = 0.05 + 0.14 * hash1(cell + 41.0);
+      float drop = (1.0 - smoothstep(0.75 * wide, wide, length(bead))) * step(0.62, lot) * smoothstep(0.6, 0.95, fog);
+      vec2 deep = bead / wide;
+      vec3 lens = mix(mist, tap(p - 0.09 * s * deep), 0.55) * (0.86 + 0.3 * deep.y);
+      color = mix(color, lens, 0.85 * drop);
+    }
+    // Water the hand pushed aside stands along its edge.
+    float rim = exp(-abs(away - hand) / (0.006 * s)) * (1.0 - ends) * left * min(8.0 * (1.0 - k), 1.0);
+    color = mix(color, color * 0.6 + 0.4 * step(0.0, trail) * vec3(0.8), 0.7 * rim);
+  } else if (uStyle > 15.5) {
+    // Whether it snows shut, at the end of a video, or is wiped free, at its
+    // start.
+    float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
+    vec2 x = p / s;
+    float high = snowHeight(x);
+    float slope = high - snowHeight(x + vec2(0.02, -0.03));
+    vec3 snow = mix(vec3(0.66, 0.75, 0.88), vec3(0.98, 0.99, 1.0), clamp(0.66 + 2.6 * slope + 0.4 * (high - 0.5), 0.0, 1.0));
+    snow += 0.05 * (noise(p / (0.004 * s)) - 0.5);
+    // The wiper turns about a point below the frame, from one side to the
+    // other; `way` is where it passes the pixel, 0 to 1, and `gone` how often
+    // it has.
+    float count = 1.0 + floor(2.0 * uShape + 0.5);
+    float sweep = count * (1.0 - k);
+    float pass = min(floor(sweep), count - 1.0);
+    float turned = sweep - pass;
+    turned *= turned * (3.0 - 2.0 * turned);
+    vec2 d = p - vec2(c.x, -0.12 * s);
+    float r = length(d);
+    float angle = atan(d.y, -d.x) / 3.14159265;
+    float way = fract(0.5 * pass) < 0.25 ? angle : 1.0 - angle;
+    float ahead = (way - turned) * 3.14159265 * r;
+    float gone = pass + step(ahead, 0.0);
+    // Each pass but the last leaves arcs of snow behind, fewer every time.
+    float arcs = 0.6 * noise(vec2(r / (0.034 * s), 4.0 * angle + 3.0 * pass)) + 0.4 * noise(vec2(r / (0.009 * s), 9.0 * angle + 9.0));
+    float rest = smoothstep(0.6, 0.72, arcs * (0.55 + 0.9 * high) + 0.18 * (1.0 - gone / count)) * 0.85 * step(gone + 0.5, count);
+    float swept = gone < 0.5 ? 1.0 : rest;
+    // Flakes land one by one and grow together.
+    float landed = smoothstep(0.0, 0.09, 1.2 * k - 0.16 - 0.45 * noise(8.0 * vec2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x) + 2.0) - 0.32 * noise(19.0 * vec2(0.28 * x.x + 0.96 * x.y, 0.28 * x.y - 0.96 * x.x) + 6.0) - 0.18 * noise(47.0 * vec2(0.92 * x.x - 0.39 * x.y, 0.92 * x.y + 0.39 * x.x)));
+    for (int i = 0; i < 3; i++) {
+      float n = float(i);
+      vec2 g = vec2(cos(1.1 * n + 0.4) * x.x + sin(1.1 * n + 0.4) * x.y, cos(1.1 * n + 0.4) * x.y - sin(1.1 * n + 0.4) * x.x) / ((0.028 + 0.022 * n) * (1.0 + 1.7 * uShape)) + 7.3 * n;
+      vec2 cell = floor(g);
+      float when = 0.7 * hash1(cell + 5.0 + 20.0 * n);
+      vec2 at = 0.5 + 0.44 * (vec2(hash1(cell + 13.0), hash1(cell + 31.0)) - 0.5);
+      float wide = (0.12 + 0.16 * hash1(cell + 47.0)) * clamp(5.0 * (k - when), 0.0, 1.0);
+      float off = length(g - cell - at) * (0.85 + 0.3 * noise(70.0 * x));
+      landed = max(landed, 1.0 - smoothstep(0.75 * wide, wide + 0.001, off));
+    }
+    landed = max(landed, smoothstep(0.9, 1.0, k));
+    float cover = mix(swept, landed, ends);
+    // The blade pushes a ridge of snow ahead of it.
+    float ridge = exp(-max(ahead, 0.0) / (0.035 * s)) * step(0.0, ahead) * (1.0 - ends);
+    snow *= 1.0 - 0.22 * ridge * noise(24.0 * x);
+    vec3 seen = tap(p) * (1.0 - 0.3 * cover * (1.0 - cover) * 4.0);
+    color = mix(seen, snow, cover);
+    float blade = abs(ahead) - s * mix(0.013, 0.0055, smoothstep(0.3, 0.8, r / uSize.y));
+    float wiper = clamp(0.5 - blade, 0.0, 1.0) * (1.0 - ends);
+    color *= 1.0 - 0.4 * exp(-max(blade, 0.0) / (0.008 * s)) * (1.0 - ends) * step(ahead, 0.0);
+    color = mix(color, vec3(0.05, 0.05, 0.06) + 0.12 * exp(-abs(ahead - 0.002 * s) / (0.0018 * s)), wiper);
   }
   fragColor = vec4(color, 1.0);
 }
