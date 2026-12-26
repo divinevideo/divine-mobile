@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/nip46/nostr_remote_request.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/nostr.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
@@ -39,35 +40,46 @@ void main() {
 
       final kept = _read(DmReadMarker.encode(cursors));
 
-      expect(kept.length, inInclusiveRange(200, 4999));
+      expect(kept.length, inInclusiveRange(150, 4999));
       expect(
         kept.keys,
         orderedEquals(cursors.keys.skip(cursors.length - kept.length)),
       );
     });
 
-    test('a full marker can still be gift-wrapped', () async {
-      final key = '5' * 64;
-      final owner = getPublicKey(key);
-      final nostr = Nostr(
-        LocalNostrSigner(key),
-        [],
-        (url) => throw StateError('no relay is used'),
-      );
-      await nostr.refreshPublicKey();
-      final content = DmReadMarker.encode({
-        for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
-      });
+    test(
+      'a full marker can be wrapped, and opened by a remote signer',
+      () async {
+        final key = '5' * 64;
+        final owner = getPublicKey(key);
+        final nostr = Nostr(
+          LocalNostrSigner(key),
+          [],
+          (url) => throw StateError('no relay is used'),
+        );
+        await nostr.refreshPublicKey();
+        final content = DmReadMarker.encode({
+          for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
+        });
 
-      final wrap = await GiftWrapUtil.getGiftWrapEvent(
-        nostr,
-        Event(owner, EventKind.appSpecificData, const [
-          ['d', 'divine/dm-read/v1'],
-        ], content),
-        owner,
-      );
+        final wrap = await GiftWrapUtil.getGiftWrapEvent(
+          nostr,
+          Event(owner, EventKind.appSpecificData, const [
+            ['d', 'divine/dm-read/v1'],
+          ], content),
+          owner,
+        );
 
-      expect(wrap, isNotNull);
-    });
+        expect(wrap, isNotNull);
+        final request = NostrRemoteRequest('nip44_decrypt', [
+          wrap!.pubkey,
+          wrap.content,
+        ]);
+        expect(
+          await request.encrypt(LocalNostrSigner(key), owner),
+          isNotNull,
+        );
+      },
+    );
   });
 }

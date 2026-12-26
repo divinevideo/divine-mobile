@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:dm_repository/src/dm_message_size.dart';
+
 /// The content of a `divine/dm-read/v1` marker: a read cursor per
 /// conversation, keyed by its participants.
 abstract final class DmReadMarker {
@@ -12,11 +14,13 @@ abstract final class DmReadMarker {
   /// The most bytes [encode] lets the content take as a JSON string inside the
   /// rumor.
   ///
-  /// NIP-44 encrypts at most 65,535 bytes, and a gift wrap encrypts twice: the
-  /// rumor into a seal, then the seal with its base64 content. A rumor padded
-  /// to 40,960 bytes is the largest whose seal still fits. The rest of that
-  /// holds the rumor's other fields.
-  static const int maxEncodedBytes = 40960 - _rumorEnvelopeBytes;
+  /// NIP-44 encrypts at most 65,535 bytes, and up to three layers have to fit:
+  /// the rumor, the seal around it, and the request that sends the wrap's
+  /// ciphertext to a remote signer (NIP-46) to open it. A rumor padded to
+  /// 28,672 bytes is the largest for which all do. The rest of that holds the
+  /// rumor's other fields. nos.lol refuses larger ones too (see
+  /// [maxDmRumorBytes]).
+  static const int maxEncodedBytes = 28672 - _rumorEnvelopeBytes;
   static const int _rumorEnvelopeBytes = 512;
 
   /// Encodes [cursors], or as many as fit, taking the last entries first.

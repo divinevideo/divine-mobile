@@ -17006,22 +17006,24 @@ class DmRepository {
         ownerPubkey: pubkey,
       );
       bool isCurrent() => !_ingestSessionEnded(pubkey, generation);
-      final rows = await _conversationsDao.getConversationsByIds(
-        floors.keys,
-        ownerPubkey: pubkey,
-      );
-      if (!isCurrent()) return;
-      await _applyReadCursors(
-        {
-          for (final entry in floors.entries)
-            if (_isNoticeThread(rows[entry.key]))
-              entry.key: ?rows[entry.key]?.lastReadTimestamp
-            else
-              entry.key: entry.value,
-        },
-        ownerPubkey: pubkey,
-        isCurrent: isCurrent,
-      );
+      if (floors.isNotEmpty) {
+        final rows = await _conversationsDao.getConversationsByIds(
+          floors.keys,
+          ownerPubkey: pubkey,
+        );
+        if (!isCurrent()) return;
+        await _applyReadCursors(
+          {
+            for (final entry in floors.entries)
+              if (_isNoticeThread(rows[entry.key]))
+                entry.key: ?rows[entry.key]?.lastReadTimestamp
+              else
+                entry.key: entry.value,
+          },
+          ownerPubkey: pubkey,
+          isCurrent: isCurrent,
+        );
+      }
       if (_pendingReadCursors.isNotEmpty && isCurrent()) {
         final pending = Map<String, int>.from(_pendingReadCursors);
         _pendingReadCursors.clear();

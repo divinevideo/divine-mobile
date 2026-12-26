@@ -230,7 +230,7 @@ void main() {
         await repository.flushPendingReadState();
 
         final sent = published.last;
-        expect(sent.length, inExclusiveRange(200, count));
+        expect(sent.length, inExclusiveRange(150, count));
         expect(sent, {
           for (var n = count - sent.length; n < count; n++) tuple(n),
         });
@@ -246,7 +246,7 @@ void main() {
           await repository.flushPendingReadState();
 
           final sent = published.last;
-          expect(sent.length, inExclusiveRange(200, count));
+          expect(sent.length, inExclusiveRange(150, count));
           expect(sent, {
             tuple(0),
             for (var n = count - sent.length + 1; n < count; n++) tuple(n),
