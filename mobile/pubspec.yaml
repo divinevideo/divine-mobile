@@ -86,6 +86,7 @@ workspace:
   - packages/people_lists_repository
   - packages/permissions_service
   - packages/poll_repository
+  - packages/post_live_activity_repository
   - packages/publishing_suggestions
   - packages/profile_repository
   - packages/quest_api_client
@@ -338,6 +339,9 @@ dependencies:
 
   # Poll Repository - NIP-88 polls, quizzes and sliders on videos
   poll_repository:
+
+  # Post Live Activity Repository - rules for the just-published post Live Activity
+  post_live_activity_repository:
 
   # RSVP Repository - NIP-52 calendar events and RSVPs on videos
   rsvp_repository:

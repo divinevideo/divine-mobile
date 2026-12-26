@@ -20,6 +20,7 @@ import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/log_message_batcher_provider.dart';
 import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/player_cache_budget_provider.dart';
+import 'package:openvine/providers/post_live_activity_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shorebird_availability_provider.dart';
@@ -78,6 +79,7 @@ class DeviceScope {
     this.installSource = InstallSource.sideload,
     this.shorebirdAvailable = false,
     this.playerCacheBudgetBytes = kDefaultCacheMaxSizeBytes,
+    this.postLiveActivity,
     this.accountOverrides = const [],
     AccountStateWriteBarrier? accountStateWrites,
     PendingVerificationStorageQueue? pendingVerificationStorageQueue,
@@ -172,6 +174,10 @@ class DeviceScope {
   /// see [playerCacheBudgetBytesProvider].
   final int playerCacheBudgetBytes;
 
+  /// The post Live Activity bridge, repository and registrar; null off iOS.
+  /// Device-scoped because an activity outlives an account switch.
+  final PostLiveActivityDevice? postLiveActivity;
+
   /// Extra overrides applied to every account container.
   ///
   /// Production leaves this empty. Tests use it for container-wide fakes that
@@ -204,6 +210,12 @@ class DeviceScope {
     ),
     crashReportingServiceProvider.overrideWithValue(crashReporting),
     logMessageBatcherProvider.overrideWithValue(logMessageBatcher),
+    postLiveActivityRepositoryProvider.overrideWithValue(
+      postLiveActivity?.repository,
+    ),
+    postLiveActivityRegistrarProvider.overrideWithValue(
+      postLiveActivity?.registrar,
+    ),
     deviceScopeProvider.overrideWithValue(this),
     ...accountOverrides,
   ];

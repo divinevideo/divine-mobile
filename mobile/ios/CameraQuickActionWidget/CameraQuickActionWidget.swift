@@ -107,19 +107,6 @@ struct CameraQuickActionControl: ControlWidget {
     }
 }
 
-@main
-struct DivineWidgets: WidgetBundle {
-    var body: some Widget {
-        CameraQuickActionWidget()
-        if #available(iOSApplicationExtension 16.2, *) {
-            RecorderLiveActivity()
-        }
-        if #available(iOSApplicationExtension 18.0, *) {
-            CameraQuickActionControl()
-        }
-    }
-}
-
 private extension View {
     @ViewBuilder
     func divineWidgetBackground(_ color: Color) -> some View {

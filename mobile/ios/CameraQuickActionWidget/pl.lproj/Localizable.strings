@@ -4,3 +4,12 @@
 "divine_camera_intent_title" = "Otwórz aparat Divine";
 "divine_camera_intent_description" = "Otwiera aparat Divine gotowy do nagrywania.";
 "divine_camera_name" = "Aparat Divine";
+"divine_post_activity_your_post" = "Twój post";
+"divine_post_activity_posting" = "Publikowanie…";
+"divine_post_activity_live" = "Twój post jest już online";
+"divine_post_activity_no_views_yet %@" = "Jeszcze bez wyświetleń · online od %@";
+"divine_post_activity_cant_find" = "Nie możemy znaleźć statystyk tego posta";
+"divine_post_activity_first_hour" = "Pierwsza godzina";
+"divine_post_activity_no_views_first_hour" = "Brak wyświetleń w pierwszej godzinie";
+"divine_post_activity_updated %@" = "Zaktualizowano %@ temu";
+"divine_post_activity_first_run_note" = "Statystyki na żywo z twojej pierwszej godziny · wyłącz je w Ustawieniach";

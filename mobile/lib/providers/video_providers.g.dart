@@ -681,7 +681,7 @@ final class VideoMetadataUpdateServiceProvider
 }
 
 String _$videoMetadataUpdateServiceHash() =>
-    r'40d92fb61b14aef205c6e421354bbc55112fbc0a';
+    r'fe2b63aba132b0a8c5401d80dbe830aa49a6094e';
 
 /// Broken video tracker service for filtering non-functional videos.
 ///

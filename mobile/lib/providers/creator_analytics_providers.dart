@@ -8,6 +8,7 @@ import 'package:openvine/features/creator_analytics/creator_analytics_repository
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -30,6 +31,9 @@ final creatorAnalyticsRepositoryProvider = Provider<CreatorAnalyticsRepository>(
       funnelcakeClient,
       locallyDeletedEventIds: () => _locallyDeletedEventIds(prefs),
       countVideosUsingSound: soundsRepository.fetchVideosUsingSoundCount,
+      readLatestRevision: (coordinate) => ref
+          .read(videosRepositoryProvider)
+          .fetchLatestVideoRevision(coordinate),
     );
   },
 );
@@ -103,6 +107,9 @@ class _FixtureCreatorAnalyticsRepository implements CreatorAnalyticsRepository {
       ),
     );
   }
+
+  @override
+  Future<String?> fetchLatestEventId(String coordinate) async => null;
 
   @override
   Future<List<CreatorSound>> fetchCreatorSounds(String pubkey) async {

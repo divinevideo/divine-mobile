@@ -4,3 +4,12 @@
 "divine_camera_intent_title" = "Отвори камерата на Divine";
 "divine_camera_intent_description" = "Отваря камерата на Divine, готова за запис.";
 "divine_camera_name" = "Камера на Divine";
+"divine_post_activity_your_post" = "Твоята публикация";
+"divine_post_activity_posting" = "Публикуване…";
+"divine_post_activity_live" = "Публикацията ти е онлайн";
+"divine_post_activity_no_views_yet %@" = "Още няма гледания · онлайн от %@";
+"divine_post_activity_cant_find" = "Не намираме статистика за тази публикация";
+"divine_post_activity_first_hour" = "Първият час";
+"divine_post_activity_no_views_first_hour" = "Няма гледания през първия час";
+"divine_post_activity_updated %@" = "Обновено преди %@";
+"divine_post_activity_first_run_note" = "Статистика на живо за първия ти час · изключи я от Настройки";

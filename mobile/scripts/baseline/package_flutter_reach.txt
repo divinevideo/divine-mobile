@@ -62,6 +62,7 @@ notification_repository:plugin # shared_preferences
 people_lists_repository:via # funnelcake_api_client, models, nostr_client, nostr_sdk, unified_logger
 permissions_service:sdk # native: wraps permission_handler + device_info_plus
 poll_repository:via # funnelcake_api_client, nostr_client, nostr_sdk
+post_live_activity_repository:via # nostr_sdk, unified_logger
 profile_repository:via # db_client, funnelcake_api_client, models, nostr_client, nostr_sdk, unified_logger
 publishing_suggestions:sdk # native: own Android/Darwin flutter: plugin: block for local models (MethodChannel)
 reposts_repository:via # db_client, nostr_client, nostr_sdk, unified_logger

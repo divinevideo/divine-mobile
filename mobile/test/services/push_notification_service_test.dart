@@ -25,6 +25,7 @@ import 'package:openvine/services/notification_helpers.dart'
 import 'package:openvine/services/notification_service.dart';
 import 'package:openvine/services/push_device_metadata.dart';
 import 'package:openvine/services/push_notification_service.dart';
+import 'package:post_live_activity_repository/post_live_activity_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
@@ -983,6 +984,47 @@ void main() {
           expect(published, [same(first), same(second)]);
           service.dispose();
         });
+
+        test(
+          'keeps it apart from an unconfirmed Live Activity registration',
+          () async {
+            final device = _eventWithId('device-registration-event-id');
+            final activity = _eventWithId('activity-registration-event-id');
+            final published = stubSignAndPublish(
+              PushNotificationService.pushRegistrationKind,
+              [device, activity],
+              [silentOutcome, silentOutcome, acceptedOutcome, acceptedOutcome],
+            );
+            final registration = LiveActivityRegistration.forPost(
+              activityId: 'activity-1',
+              ownerPubkey: testPubkey,
+              activityPushToken: 'activity-push-token',
+              postCoordinate: '34236:$testPubkey:post-d-tag',
+              postEventIds: const ['event-id-1'],
+              postedAt: DateTime.utc(2026, 11, 19),
+              showFirstRunNote: false,
+            );
+            final service = buildService();
+            Future<void> registerActivity() => service.registerLiveActivity(
+              testPubkey,
+              registration,
+              notificationsAuthorized: true,
+            );
+
+            await service.register(testPubkey);
+            await registerActivity();
+            await service.register(testPubkey);
+            await registerActivity();
+
+            expect(published, [
+              same(device),
+              same(activity),
+              same(device),
+              same(activity),
+            ]);
+            service.dispose();
+          },
+        );
 
         // Every deregistration deactivates the service first, and the push
         // service would ignore a registration older than that deregistration.
