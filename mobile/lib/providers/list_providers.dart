@@ -585,8 +585,9 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
-/// for this list alone: the pool and the revisions other lists judge by get
-/// the copy without the claim, so a public list still asks the server.
+/// for this list's checks and the tiles it shows alone. The pool, the
+/// revisions other lists judge by and what the next read starts from keep only
+/// what the server said, so a public list still asks it.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -633,21 +634,21 @@ Stream<List<VideoEvent>> _listVideos({
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
   // So does a revision met earlier, which can have expired since (NIP-40).
-  VideoEvent? visible(VideoEvent? pooled) {
-    final video = relayOnly ? pooled?.withArchiveClaim : pooled;
-    return video == null ||
-            video.isExpired ||
-            videoEventService.shouldHideVideo(video)
-        ? null
-        : repository.applyContentPreferences([
-            video,
-          ], includeFeedShape: false).firstOrNull;
+  // With [relayOnly] the claim decides, and the copy returned keeps only what
+  // the server said.
+  VideoEvent? visible(VideoEvent? video) {
+    if (video == null || video.isExpired) return null;
+    final judged = relayOnly ? video.withArchiveClaim : video;
+    if (videoEventService.shouldHideVideo(judged)) return null;
+    final allowed = repository.applyContentPreferences([
+      judged,
+    ], includeFeedShape: false).firstOrNull;
+    return relayOnly
+        ? allowed?.copyWith(
+            isArchiveVerificationUnknown: video.isArchiveVerificationUnknown,
+          )
+        : allowed;
   }
-
-  // [video] as other lists may know it: without the archive claim that a read
-  // from the relays alone takes for the mark, which holds for this list only.
-  VideoEvent shared(VideoEvent video) =>
-      relayOnly ? video.copyWith(isArchiveVerificationUnknown: false) : video;
 
   // Returns whether the tiles changed.
   bool keepNewest(VideoEvent video) {
@@ -710,6 +711,14 @@ Stream<List<VideoEvent>> _listVideos({
     return [for (final entry in placed) entry.video];
   }
 
+  // Shows the tiles, with the claim on screen too where [relayOnly] is set.
+  List<VideoEvent> showTiles() {
+    final videos = live.show(videoRefs, inListOrder());
+    return relayOnly
+        ? [for (final video in videos) video.withArchiveClaim]
+        : videos;
+  }
+
   // The newest revision of each video that any subscription's pool has held
   // during this read, by address.
   final pooledByAddress = <AId, VideoEvent>{};
@@ -736,7 +745,7 @@ Stream<List<VideoEvent>> _listVideos({
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null) return null;
-    live.remember(shared(copy));
+    live.remember(copy);
     final revisions = live.revisionsOf(copy);
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
@@ -874,7 +883,7 @@ Stream<List<VideoEvent>> _listVideos({
   // While a list opens, an empty yield would show "No videos" instead of the
   // loading state. An open one whose videos are all hidden now empties at once.
   if (tiles.isNotEmpty || shownBefore.isNotEmpty) {
-    yield live.show(videoRefs, inListOrder());
+    yield showTiles();
   }
 
   if (refsToRead.isNotEmpty) {
@@ -895,7 +904,12 @@ Stream<List<VideoEvent>> _listVideos({
         var changed = withheldChanged;
         withheldChanged = false;
         if (dropHidden()) changed = true;
-        for (final read in videos) {
+        for (final found in videos) {
+          // A read from the relays alone asks no server, so it carries only
+          // the claim, which [visible] makes again.
+          final read = relayOnly
+              ? found.copyWith(isArchiveVerificationUnknown: false)
+              : found;
           final address = ListVideoOrder.addressOf(read);
           final legacy = legacyHits[address];
           if (legacy != null) {
@@ -911,11 +925,11 @@ Stream<List<VideoEvent>> _listVideos({
           final confirmed = unconfirmed.remove(video.feedDedupKey);
           final tileChanged = keepNewest(video);
           if (tileChanged || confirmed) {
-            videoEventService.addVideoEvent(shared(video));
+            videoEventService.addVideoEvent(video);
           }
           if (tileChanged) changed = true;
         }
-        if (changed) yield live.show(videoRefs, inListOrder());
+        if (changed) yield showTiles();
       }
     } on Exception catch (error, stackTrace) {
       if (tiles.isEmpty && shownBefore.isEmpty) rethrow;
@@ -932,7 +946,7 @@ Stream<List<VideoEvent>> _listVideos({
 
   unconfirmed.forEach(tiles.remove);
   if (refsToRead.isNotEmpty) dropHidden();
-  yield live.show(videoRefs, inListOrder());
+  yield showTiles();
 }
 
 final _hexEventId = RegExp(r'^[a-fA-F0-9]{64}$');

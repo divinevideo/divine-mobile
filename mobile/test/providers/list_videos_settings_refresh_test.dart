@@ -442,6 +442,40 @@ void main() {
       expect(subscription.read().value, isEmpty);
     });
 
+    test('a private list keeps a pooled Vine from after the Vine years that '
+        'Funnelcake could not check', () async {
+      final vine = Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'later'],
+          ['url', 'https://media.divine.video/later.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+        ],
+        '',
+        createdAt: 1787236269,
+      );
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEvent(
+            VideoEvent.fromNostrEvent(
+              vine,
+            ).copyWith(isArchiveVerificationUnknown: true),
+          );
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final private = container.listen(
+        storedListVideoEventsByIdsProvider(_listId, [vine.id]),
+        (_, _) {},
+      );
+      addTearDown(private.close);
+      await pumpEventQueue();
+
+      expect(private.read().value?.map((video) => video.id), [vine.id]);
+    });
+
     group('while the reposter of a newer revision is blocked', () {
       Event revision(int createdAt) => Event(
         _author,
@@ -1928,6 +1962,37 @@ void main() {
 
         expect(await open(), isEmpty);
         verify(() => funnelcake.getVideosByIds([vine.id]));
+      });
+
+      test('read for a private list is not shown on its page once public '
+          'until Funnelcake marks it', () async {
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        storeList(privateList);
+        final shown = <List<String>>[];
+        final recording = container.listen(curated, (_, next) {
+          if (next.isLoading) return;
+          shown.add([for (final video in next.requireValue) video.id]);
+        });
+        addTearDown(recording.close);
+        await pumpEventQueue();
+        expect(shown.last, [vine.id]);
+
+        final answered = Completer<List<VideoStats>>();
+        when(
+          () => funnelcake.getVideosByIds([vine.id]),
+        ).thenAnswer((_) => answered.future);
+        storeList(ownList);
+        shown.clear();
+        container.invalidate(curated);
+        await pumpEventQueue();
+
+        expect(shown, isNotEmpty);
+        expect(shown, everyElement(isEmpty));
+        answered.complete([answer(vine)]);
+        await pumpEventQueue();
+        expect(shown.last, [vine.id]);
       });
 
       test('loaded with its label is not read again on the page of a public '
