@@ -126,6 +126,45 @@ void main() {
       });
     });
 
+    group('heldRevisionsOf', () {
+      VideoEvent revision(int n, {String dTag = 'clip', int author = 1}) =>
+          _video(n).copyWith(
+            pubkey: testPubkeyFromSeed(author),
+            vineId: dTag,
+          );
+
+      test('names the held revisions of one video until they are answered', () {
+        fakeAsync((async) {
+          final answer = Completer<Map<String, ProofVerificationSummary>>();
+          gate = ProofVerdictGate(
+            verifiedOnly: () => true,
+            lookUpVerdicts: (_) => answer.future,
+          );
+          List<String> heldIds() => [
+            for (final held in gate.heldRevisionsOf(revision(1))) held.id,
+          ];
+          for (final video in [
+            revision(2),
+            revision(3, dTag: 'other'),
+            revision(4, author: 2),
+          ]) {
+            gate.hold(video, (_) {});
+          }
+
+          expect(heldIds(), [revision(2).id]);
+
+          // The request is out, and a later edit waits for the next one.
+          async.elapse(gate.batchWindow);
+          gate.hold(revision(5), (_) {});
+          expect(heldIds(), unorderedEquals([revision(2).id, revision(5).id]));
+
+          answer.complete(const {});
+          async.flushMicrotasks();
+          expect(heldIds(), [revision(5).id]);
+        });
+      });
+    });
+
     group('hold', () {
       test('hands a video back with the verdict the backend sent', () {
         fakeAsync((async) {

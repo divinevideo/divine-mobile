@@ -120,6 +120,16 @@ class ProofVerdictGate {
     return true;
   }
 
+  /// The held copies of any revision of [video], itself included.
+  Iterable<VideoEvent> heldRevisionsOf(VideoEvent video) => [
+    for (final held in [..._waiting.values, ..._asking.values])
+      for (final (copy, _) in held)
+        if (copy.pubkey == video.pubkey &&
+            copy.stableId == video.stableId &&
+            copy.referenceKind == video.referenceKind)
+          copy,
+  ];
+
   /// Stops asking and drops every video it holds.
   void dispose() {
     if (_disposed) return;

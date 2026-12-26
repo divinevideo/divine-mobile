@@ -13,19 +13,23 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,6 +54,38 @@ class _StoredLists extends CuratedListsState {
 
   @override
   Future<List<CuratedList>> build() async => const [];
+
+  /// Emits [lists] as saving a change to one of them does.
+  void saved(List<CuratedList> lists) => state = AsyncData(lists);
+}
+
+/// Adds warnings of a trusted labeler that name an event by its id, or a file by
+/// its hash.
+class _TrustedLabels extends ModerationLabelService {
+  _TrustedLabels({
+    required super.accountPreferences,
+    required super.nostrClient,
+    required super.authService,
+    required super.sharedPreferences,
+  }) : super(canQueryRelays: () => false);
+
+  final byTarget = <String, String>{};
+
+  @override
+  List<ModerationLabel> getContentWarnings(String eventId) => _naming(eventId);
+
+  @override
+  List<ModerationLabel> getContentWarningsByHash(String sha256) =>
+      _naming(sha256);
+
+  List<ModerationLabel> _naming(String target) => [
+    if (byTarget[target] case final value?)
+      ModerationLabel(
+        labelerPubkey: testPubkeyFromSeed(4),
+        labelValue: value,
+        targetEventId: target,
+      ),
+  ];
 }
 
 typedef _VideoList = (
@@ -71,6 +107,7 @@ void main() {
     late _MockFunnelcakeApiClient funnelcake;
     late _MockCuratedListService listService;
     late List<String> listIds;
+    late _TrustedLabels trustedLabels;
 
     setUpAll(() => registerFallbackValue(<Filter>[]));
 
@@ -104,6 +141,16 @@ void main() {
           authServiceProvider.overrideWithValue(auth),
           nostrServiceProvider.overrideWithValue(nostr),
           funnelcakeApiClientProvider.overrideWithValue(funnelcake),
+          moderationLabelServiceProvider.overrideWith((ref) {
+            trustedLabels = _TrustedLabels(
+              accountPreferences: ref.watch(accountPreferenceStoreProvider),
+              nostrClient: nostr,
+              authService: auth,
+              sharedPreferences: preferences,
+            );
+            ref.onDispose(trustedLabels.dispose);
+            return trustedLabels;
+          }),
           curatedListsStateProvider.overrideWith(
             () => _StoredLists(listService),
           ),
@@ -296,6 +343,227 @@ void main() {
       await pumpEventQueue();
 
       expect(subscription.read().value?.map((video) => video.id), [older.id]);
+    });
+
+    test('an entry that names no revision does not show an expired older one '
+        'while the reposter of the newer one is blocked', () async {
+      final reposter = testPubkeyFromSeed(3);
+      final older = _video(
+        _plainId,
+      ).copyWith(eventKind: 34236, addressableDTag: 'edited');
+      final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1;
+      when(() => nostr.readEvents(any())).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      // The pool refuses an event that has expired when it arrives, not one
+      // that expires while held, so the expiry is put on a held copy.
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(older, SubscriptionType.discovery)
+        ..updateVideoEvent(older.copyWith(expirationTimestamp: expiresAt));
+      // An open list meets the older revision, expired by now.
+      final first = container.listen(byId, (_, _) {});
+      addTearDown(first.close);
+      await pumpEventQueue();
+
+      container.invalidate(videoEventServiceProvider);
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEventForTesting(
+            older.copyWith(
+              id: _affectedId,
+              eventCreatedAt: older.nostrCreatedAt + 1,
+              expirationTimestamp: expiresAt + 3600,
+              reposterPubkey: reposter,
+              reposterPubkeys: [reposter],
+            ),
+            SubscriptionType.homeFeed,
+          );
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+      final subscription = container.listen(
+        videoEventsByIdsProvider(['34236:$_author:edited']),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
+    test('a private list does not lend its archive claim to a public one '
+        'once the pool has lost the edit it claimed for', () async {
+      // Neither revision is archived. The edit has a Vine's tag and date,
+      // which a list read from the relays alone takes for the mark.
+      Event revision(int createdAt) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'classic'],
+          ['url', 'https://media.divine.video/classic.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = revision(1458771798);
+      final edit = revision(1458771799);
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => [edit]);
+      final private = container.listen(
+        storedListVideoEventsByIdsProvider(_listId, [edit.id]),
+        (_, _) {},
+      );
+      addTearDown(private.close);
+      await pumpEventQueue();
+      expect(private.read().value?.map((video) => video.id), [edit.id]);
+
+      container.invalidate(videoEventServiceProvider);
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEvent(
+            VideoEvent.fromNostrEvent(older).copyWith(
+              proofSummary: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+            ),
+          );
+      when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
+      final public = container.listen(
+        videoEventsByIdsProvider([older.id]),
+        (_, _) {},
+      );
+      addTearDown(public.close);
+      await pumpEventQueue();
+
+      expect(public.read().value, isEmpty);
+    });
+
+    test('an older revision does not lend "could not check" to an edit that '
+        'adds a Vine tag', () async {
+      // The older revision passes the camera-verified setting by its proof,
+      // the edit by neither proof nor mark.
+      Event revision(int createdAt, {bool tagged = false}) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'clip'],
+          ['url', 'https://media.divine.video/clip.mp4'],
+          ['m', 'video/mp4'],
+          if (tagged) ['platform', 'vine'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = revision(1787236269);
+      final edit = revision(1787236270, tagged: true);
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(
+          VideoEvent.fromNostrEvent(older).copyWith(
+            proofSummary: const ProofVerificationSummary(
+              status: 'verified',
+              version: 1,
+            ),
+            isArchiveVerificationUnknown: true,
+          ),
+          SubscriptionType.discovery,
+        )
+        ..addVideoEventForTesting(
+          VideoEvent.fromNostrEvent(edit),
+          SubscriptionType.profile,
+        );
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final subscription = container.listen(
+        videoEventsByIdsProvider([older.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
+    test('a public list hides an edit that Funnelcake has not checked, though '
+        'it could not check the revision before', () async {
+      Event revision(int createdAt, String title) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'unchecked'],
+          ['url', 'https://media.divine.video/unchecked.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+          ['title', title],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final edit = revision(1787236270, 'Edited');
+      when(() => nostr.readEvents(any())).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      final service = container.read(videoEventServiceProvider)
+        ..addVideoEvent(
+          VideoEvent.fromNostrEvent(
+            revision(1787236269, 'Original'),
+          ).copyWith(isArchiveVerificationUnknown: true),
+        )
+        // As saving an edit of its title does.
+        ..updateVideoEvent(VideoEvent.fromNostrEvent(edit));
+      expect(service.getVideoEventById(edit.id), isNotNull);
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final subscription = container.listen(
+        videoEventsByIdsProvider([edit.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
+    test('a private list keeps a pooled Vine from after the Vine years that '
+        'Funnelcake could not check', () async {
+      final vine = Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'later'],
+          ['url', 'https://media.divine.video/later.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+        ],
+        '',
+        createdAt: 1787236269,
+      );
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEvent(
+            VideoEvent.fromNostrEvent(
+              vine,
+            ).copyWith(isArchiveVerificationUnknown: true),
+          );
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final private = container.listen(
+        storedListVideoEventsByIdsProvider(_listId, [vine.id]),
+        (_, _) {},
+      );
+      addTearDown(private.close);
+      await pumpEventQueue();
+
+      final shown = private.read().value;
+      expect(shown?.map((video) => video.id), [vine.id]);
+      expect(shown?.single.countsAsArchiveVine, isTrue);
     });
 
     group('while the reposter of a newer revision is blocked', () {
@@ -919,6 +1187,83 @@ void main() {
         }
       }
 
+      // An undated rejection stands against any acceptance, so it outlasts a
+      // dated one, and a dated acceptance outlasts an undated one: whichever
+      // feed has which copy, the answer is the same.
+      for (final (copies, isShown) in [
+        (
+          [
+            ('a rejection on December 1', 'failed', DateTime.utc(2026, 12)),
+            ('an undated rejection', 'failed', null),
+            (
+              'an acceptance on December 2',
+              'verified',
+              DateTime.utc(2026, 12, 2),
+            ),
+          ],
+          false,
+        ),
+        (
+          [
+            ('an undated acceptance', 'verified', null),
+            (
+              'an acceptance on December 2',
+              'verified',
+              DateTime.utc(2026, 12, 2),
+            ),
+            ('a rejection on December 1', 'failed', DateTime.utc(2026, 12)),
+          ],
+          true,
+        ),
+      ]) {
+        final feeds = [
+          SubscriptionType.discovery,
+          SubscriptionType.homeFeed,
+          SubscriptionType.profile,
+        ];
+        for (final order in [
+          [0, 1, 2],
+          [0, 2, 1],
+          [1, 0, 2],
+          [1, 2, 0],
+          [2, 0, 1],
+          [2, 1, 0],
+        ]) {
+          final met = [for (final index in order) copies[index].$1].join(', ');
+          test('${isShown ? 'is shown' : 'stays hidden'} when its copies say, '
+              'feed by feed, $met', () async {
+            when(() => nostr.readEvents(any())).thenAnswer(
+              (_) async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.complete),
+            );
+            final service = container.read(videoEventServiceProvider);
+            for (final (feed, copy) in order.indexed) {
+              final (_, status, checkedAt) = copies[copy];
+              service.addVideoEventForTesting(
+                judged(older, status, checkedAt: checkedAt),
+                feeds[feed],
+              );
+            }
+            final expected = [if (isShown) older.id];
+            await showVerifiedOnly();
+            final subscription = await open('34236:$_author:clip');
+            expect(
+              subscription.read().value?.map((video) => video.id),
+              expected,
+            );
+
+            // Each read looks at the pool again.
+            container.invalidate(storedListVideoEventsByIdsProvider);
+            await pumpEventQueue();
+
+            expect(
+              subscription.read().value?.map((video) => video.id),
+              expected,
+            );
+          });
+        }
+      }
+
       // Only a verdict counts, so an edit nobody has judged stays hidden
       // whatever its file; the server's own answer on it decides.
       test('does not hide a verified edit with another file', () async {
@@ -1472,20 +1817,26 @@ void main() {
         createdAt: vine.createdAt,
       );
 
-      VideoStats answer(Event event, {List<String> labels = const []}) =>
-          VideoStats.fromJson({
-            'id': event.id,
-            'pubkey': _author,
-            'created_at': event.createdAt,
-            'kind': event.kind,
-            'd_tag': 'classic',
-            'title': 'A classic',
-            'thumbnail': 'https://media.divine.video/classic.jpg',
-            'video_url': 'https://media.divine.video/classic.mp4',
-            'verified_archive': true,
-            'archive_provenance_available': true,
-            'moderation_labels': labels,
-          });
+      VideoStats answer(
+        Event event, {
+        List<String> labels = const [],
+        bool archived = true,
+        bool isChecked = true,
+      }) => VideoStats.fromJson({
+        'id': event.id,
+        'pubkey': _author,
+        'created_at': event.createdAt,
+        'kind': event.kind,
+        'd_tag': event.tags.firstWhere((tag) => tag.first == 'd')[1],
+        'title': 'A classic',
+        'thumbnail': 'https://media.divine.video/classic.jpg',
+        'video_url': event.tags.firstWhere((tag) => tag.first == 'url')[1],
+        if (event.tags.any((tag) => tag.first == 'platform'))
+          'platform': 'vine',
+        'verified_archive': archived,
+        'archive_provenance_available': isChecked,
+        'moderation_labels': labels,
+      });
 
       setUp(() {
         container
@@ -1660,6 +2011,936 @@ void main() {
         });
       });
 
+      // Funnelcake marks the exact event it archived, so neither the relays
+      // nor Funnelcake return an edit with the mark.
+      Event edit({String file = 'classic', int? at, String? warning}) => Event(
+        _author,
+        vine.kind,
+        [
+          for (final tag in vine.tags)
+            if (tag.first == 'url')
+              ['url', 'https://media.divine.video/$file.mp4']
+            else
+              tag,
+          ['title', 'Edited'],
+          if (warning != null) ['content-warning', warning],
+        ],
+        '',
+        createdAt: at ?? vine.createdAt + 1,
+      );
+
+      group('named by its id, while the pool has a relay copy of a later '
+          'edit,', () {
+        Future<List<VideoEvent>?> openWith(
+          Event edit, {
+          bool pooled = false,
+          CuratedList? list,
+        }) async {
+          storeList(list ?? ownList);
+          final service = container.read(videoEventServiceProvider);
+          if (pooled) {
+            service.addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            );
+          }
+          service.handleEventForTesting(edit, SubscriptionType.profile);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          return open();
+        }
+
+        for (final (whence, pooled) in [
+          ('read', false),
+          ('pooled', true),
+        ]) {
+          test('stays on the page of a public list, $whence with its mark, '
+              'when only camera-verified videos show and the edit keeps its '
+              'file', () async {
+            final shown = await openWith(edit(), pooled: pooled);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+            expect(shown?.single.isClassicVine, isTrue);
+          });
+        }
+
+        for (final (era, at) in [
+          ('from the Vine years', null),
+          ('dated today', DateTime.utc(2026).millisecondsSinceEpoch ~/ 1000),
+        ]) {
+          test('stays on the page of a private list when only camera-verified '
+              'videos show and the edit, $era, keeps its file', () async {
+            final shown = await openWith(edit(at: at), list: privateList);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+          });
+        }
+
+        test('stays on the page of a public list when only camera-verified '
+            'videos show, Funnelcake cannot check it and the edit keeps its '
+            'file', () async {
+          when(() => funnelcake.getVideosByIds([vine.id])).thenAnswer(
+            (_) async => [answer(vine, archived: false, isChecked: false)],
+          );
+
+          final shown = await openWith(edit());
+
+          expect(shown?.map((video) => video.id), [vine.id]);
+        });
+
+        for (final (preference, warnings) in [
+          (ContentFilterPreference.show, <String>[]),
+          (
+            ContentFilterPreference.warn,
+            [ContentLabel.flashingLights.value],
+          ),
+          (ContentFilterPreference.hide, null),
+        ]) {
+          test('on the page of a public list '
+              '${warnings == null ? 'is hidden' : 'has warnings $warnings'} '
+              'when the edit warns of flashing lights and the viewer chose '
+              '${preference.name}', () async {
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(ContentLabel.flashingLights, preference);
+
+            final shown = await openWith(
+              edit(warning: ContentLabel.flashingLights.value),
+            );
+
+            expect(shown?.map((video) => video.id), [
+              if (warnings != null) vine.id,
+            ]);
+            expect(shown?.singleOrNull?.warnLabels, warnings);
+          });
+        }
+
+        test('gets the warning of an edit that arrives while the page of a '
+            'public list is read', () async {
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(
+                ContentLabel.flashingLights,
+                ContentFilterPreference.warn,
+              );
+          storeList(ownList.copyWith(videoEventIds: [vine.id, _plainId]));
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            );
+          final read = Completer<List<VideoStats>>();
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) => read.future);
+          expect((await open())?.single.warnLabels, isEmpty);
+
+          service.handleEventForTesting(
+            edit(warning: ContentLabel.flashingLights.value),
+            SubscriptionType.profile,
+          );
+          read.complete(const []);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), contains(vine.id));
+          expect(
+            shown?.firstWhere((video) => video.id == vine.id).warnLabels,
+            [ContentLabel.flashingLights.value],
+          );
+        });
+
+        for (final (whenSet, isSetBefore) in [
+          ('after', false),
+          ('before', true),
+        ]) {
+          test(
+            'keeps the warning of the edit on the page of a public list '
+            'read again after signing in emptied the pool, with only '
+            'camera-verified videos chosen $whenSet the edit arrived',
+            () async {
+              const warning = ContentLabel.flashingLights;
+              await container
+                  .read(contentFilterServiceProvider)
+                  .setPreference(warning, ContentFilterPreference.warn);
+              if (isSetBefore) {
+                await container
+                    .read(videoProvenanceFilterServiceProvider)
+                    .setShowVerifiedOnly(true);
+              }
+              await openWith(edit(warning: warning.value));
+
+              container.invalidate(videoEventServiceProvider);
+              await pumpEventQueue();
+              container.invalidate(curated);
+              await pumpEventQueue();
+
+              final shown = container.read(curated).value;
+              expect(shown?.map((video) => video.id), [vine.id]);
+              expect(shown?.single.warnLabels, [warning.value]);
+            },
+          );
+        }
+
+        test('loses the warning on the page of a public list when a later edit '
+            'that arrives during the read takes it back', () async {
+          const warning = ContentLabel.flashingLights;
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(warning, ContentFilterPreference.warn);
+          storeList(ownList.copyWith(videoEventIds: [vine.id, _plainId]));
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            )
+            ..handleEventForTesting(
+              edit(warning: warning.value),
+              SubscriptionType.profile,
+            );
+          final read = Completer<List<VideoStats>>();
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) => read.future);
+          expect((await open())?.single.warnLabels, [warning.value]);
+
+          service.handleEventForTesting(
+            edit(at: vine.createdAt + 2),
+            SubscriptionType.profile,
+          );
+          read.complete(const []);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(
+            shown?.firstWhere((video) => video.id == vine.id).warnLabels,
+            isEmpty,
+          );
+        });
+
+        test('keeps the warning while a list is read further, when Funnelcake '
+            'answers with another label', () async {
+          const warning = ContentLabel.flashingLights;
+          final filters = container.read(contentFilterServiceProvider);
+          await filters.setPreference(warning, ContentFilterPreference.warn);
+          await filters.setPreference(
+            ContentLabel.spoiler,
+            ContentFilterPreference.show,
+          );
+          storeList(ownList.copyWith(videoEventIds: [vine.id, _plainId]));
+          // A list read puts an edit into the pool like this, which leaves the
+          // service without a record of it as a newer revision.
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine),
+              SubscriptionType.discovery,
+            )
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(edit(warning: warning.value)),
+              SubscriptionType.profile,
+            );
+          when(() => funnelcake.getVideosByIds(any())).thenAnswer(
+            (_) async => [
+              answer(vine, labels: [ContentLabel.spoiler.value]),
+            ],
+          );
+          final relays = Completer<List<Event>>();
+          when(
+            () => nostr.queryEvents(any()),
+          ).thenAnswer((_) => relays.future);
+
+          final shown = await open();
+
+          expect(shown?.single.moderationLabels, [ContentLabel.spoiler.value]);
+          expect(shown?.single.warnLabels, [warning.value]);
+          relays.complete(const []);
+        });
+
+        for (final (whence, isPooled) in [
+          ('only a relay sent', false),
+          ('the pool holds', true),
+        ]) {
+          test('stays on the page of a public list and loses the warning when '
+              'the edit $whence is deleted by its id', () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final warned = edit(warning: warning.value);
+            if (isPooled) {
+              container
+                  .read(videoEventServiceProvider)
+                  .addVideoEventForTesting(
+                    VideoEvent.fromNostrEvent(warned),
+                    SubscriptionType.discovery,
+                  );
+            }
+            expect((await openWith(warned))?.single.warnLabels, [
+              warning.value,
+            ]);
+
+            container
+                .read(videoEventServiceProvider)
+                .handleEventForTesting(
+                  Event(
+                    _author,
+                    EventKind.eventDeletion,
+                    [
+                      ['e', warned.id],
+                    ],
+                    '',
+                    createdAt: warned.createdAt + 1,
+                  ),
+                  SubscriptionType.profile,
+                );
+            await pumpEventQueue();
+            container.invalidate(curated);
+            await pumpEventQueue();
+
+            List<VideoEvent>? shown() => container.read(curated).value;
+            expect(shown()?.map((video) => video.id), [vine.id]);
+            expect(shown()?.single.warnLabels, isEmpty);
+
+            // Signing in does this, and the new service has not heard of the
+            // deletion yet.
+            container.invalidate(videoEventServiceProvider);
+            await pumpEventQueue();
+            container.invalidate(curated);
+            await pumpEventQueue();
+
+            expect(shown()?.map((video) => video.id), [vine.id]);
+            expect(shown()?.single.warnLabels, isEmpty);
+          });
+        }
+
+        for (final (whose, own, edited) in [
+          ('its own', 'flashing images', ContentLabel.spoiler.value),
+          ("the edit's", ContentLabel.spoiler.value, 'flashing images'),
+        ]) {
+          test(
+            'keeps $whose warning that names no category, which counts as '
+            'nudity, when the other revision names one the viewer allows',
+            () async {
+              await container
+                  .read(ageVerificationServiceProvider)
+                  .setAdultContentVerified(true);
+              final filters = container.read(contentFilterServiceProvider);
+              await filters.setPreference(
+                ContentLabel.nudity,
+                ContentFilterPreference.warn,
+              );
+              await filters.setPreference(
+                ContentLabel.spoiler,
+                ContentFilterPreference.show,
+              );
+              final original = Event(
+                _author,
+                vine.kind,
+                [
+                  ...vine.tags,
+                  ['content-warning', own],
+                ],
+                '',
+                createdAt: vine.createdAt,
+              );
+              storeList(ownList.copyWith(videoEventIds: [original.id]));
+              when(
+                () => funnelcake.getVideosByIds(any()),
+              ).thenAnswer((_) async => const []);
+              container.read(videoEventServiceProvider)
+                ..addVideoEventForTesting(
+                  VideoEvent.fromNostrEvent(original),
+                  SubscriptionType.discovery,
+                )
+                ..handleEventForTesting(
+                  edit(warning: edited),
+                  SubscriptionType.profile,
+                );
+
+              final shown = await open();
+
+              expect(shown?.map((video) => video.id), [original.id]);
+              expect(shown?.single.warnLabels, [ContentLabel.nudity.value]);
+            },
+          );
+        }
+
+        test(
+          'gets the warning a trusted labeler gave the edit by its id',
+          () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final edited = edit();
+            container.read(moderationLabelServiceProvider);
+            trustedLabels.byTarget[edited.id] = warning.value;
+
+            final shown = await openWith(edited);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+            expect(shown?.single.warnLabels, [warning.value]);
+          },
+        );
+
+        for (final isOnFile in [false, true]) {
+          test("stays when a trusted labeler's warning on its "
+              "${isOnFile ? 'file' : 'id'} names no category, its creator "
+              'names one the viewer allows and the edit has none', () async {
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(
+                  ContentLabel.spoiler,
+                  ContentFilterPreference.show,
+                );
+            final digest = 'd' * 64;
+            final original = Event(
+              _author,
+              vine.kind,
+              [
+                ...vine.tags,
+                ['x', digest],
+                ['content-warning', ContentLabel.spoiler.value],
+              ],
+              '',
+              createdAt: vine.createdAt,
+            );
+            container.read(moderationLabelServiceProvider);
+            trustedLabels.byTarget[isOnFile ? digest : original.id] =
+                'flashing images';
+            storeList(ownList.copyWith(videoEventIds: [original.id]));
+            when(
+              () => funnelcake.getVideosByIds(any()),
+            ).thenAnswer((_) async => const []);
+            final service = container.read(videoEventServiceProvider)
+              ..addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(original),
+                SubscriptionType.discovery,
+              );
+            expect(service.discoveryVideos.single.sha256, digest);
+            service.handleEventForTesting(
+              edit(file: 'other'),
+              SubscriptionType.profile,
+            );
+
+            expect((await open())?.map((video) => video.id), [original.id]);
+          });
+        }
+
+        test('stays on the page of a public list, when only camera-verified '
+            'videos show, after an edit that keeps its file and one with '
+            'another file that is verified', () async {
+          Event withFile(Event event, String digest) => Event(
+            _author,
+            event.kind,
+            [
+              ...event.tags,
+              ['x', digest * 64],
+            ],
+            '',
+            createdAt: event.createdAt,
+          );
+          final original = withFile(vine, 'a');
+          final verified = edit(file: 'other', at: vine.createdAt + 2);
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => const []);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(original).copyWith(
+                isVerifiedArchive: true,
+              ),
+              SubscriptionType.discovery,
+            )
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(withFile(verified, 'b')).copyWith(
+                proofSummary: const ProofVerificationSummary(
+                  status: 'verified',
+                  version: 1,
+                ),
+              ),
+              SubscriptionType.profile,
+            );
+
+          final shown = await openWith(
+            withFile(edit(), 'a'),
+            list: ownList.copyWith(videoEventIds: [original.id]),
+          );
+
+          expect(shown?.map((video) => video.id), [original.id]);
+        });
+
+        for (final (preference, isShown, isKnown) in [
+          (ContentFilterPreference.warn, true, true),
+          (ContentFilterPreference.warn, true, false),
+          (ContentFilterPreference.hide, false, true),
+          (ContentFilterPreference.hide, false, false),
+        ]) {
+          test(
+            'leaves the edit ${isShown ? 'its warning' : 'hidden'} in a list '
+            'that names it, when Funnelcake answers for it without the '
+            'warning, ${isKnown ? 'after' : 'without'} opening another list',
+            () async {
+              const warning = ContentLabel.flashingLights;
+              await container
+                  .read(contentFilterServiceProvider)
+                  .setPreference(warning, preference);
+              final warned = edit(warning: warning.value);
+              if (isKnown) {
+                await openWith(warned);
+              } else {
+                container
+                    .read(videoEventServiceProvider)
+                    .handleEventForTesting(warned, SubscriptionType.profile);
+              }
+              when(
+                () => funnelcake.getVideosByIds([warned.id]),
+              ).thenAnswer((_) async => [answer(warned)]);
+
+              final other = videoEventsByIdsProvider([warned.id]);
+              final subscription = container.listen(other, (_, _) {});
+              addTearDown(subscription.close);
+              await pumpEventQueue();
+
+              expect(
+                subscription.read().value?.map((video) => video.warnLabels),
+                [
+                  if (isShown) [warning.value],
+                ],
+              );
+            },
+          );
+        }
+
+        test('stays away once deleted by its id, also after signing in, when '
+            'the viewer hides the edit', () async {
+          storeList(ownList.copyWith(videoEventIds: [coordinate]));
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => const []);
+          when(
+            () => funnelcake.getVideosByAuthor(pubkey: any(named: 'pubkey')),
+          ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+          when(() => nostr.queryEvents(any())).thenAnswer((_) async => []);
+          when(() => nostr.readEvents(any())).thenAnswer(
+            (_) async =>
+                const QueryResult(events: [], endedBy: QueryEnd.complete),
+          );
+          final edited = VideoEvent.fromNostrEvent(edit());
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(vine)
+                    .copyWith(isVerifiedArchive: true),
+                SubscriptionType.discovery,
+              );
+          expect((await open())?.map((video) => video.id), [vine.id]);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(edited, SubscriptionType.discovery)
+            ..handleEventForTesting(
+              Event(
+                _author,
+                EventKind.eventDeletion,
+                [
+                  ['e', vine.id],
+                ],
+                '',
+                createdAt: edited.createdAt + 1,
+              ),
+              SubscriptionType.profile,
+            );
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+          expect(container.read(curated).value?.map((video) => video.id), [
+            edited.id,
+          ]);
+
+          container.invalidate(videoEventServiceProvider);
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEventForTesting(edited, SubscriptionType.discovery);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          expect(container.read(curated).value, isEmpty);
+        });
+
+        for (final (whence, isHidden) in [
+          ('that only a relay sent', true),
+          ('in the pool', false),
+        ]) {
+          test('keeps the warning of an edit $whence when Funnelcake answers '
+              'for that edit without it', () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final warned = edit(warning: warning.value);
+            storeList(ownList.copyWith(videoEventIds: [vine.id, warned.id]));
+            when(() => funnelcake.getVideosByIds(any())).thenAnswer(
+              (_) async => [answer(vine), answer(warned, archived: false)],
+            );
+            if (isHidden) {
+              await container
+                  .read(videoProvenanceFilterServiceProvider)
+                  .setShowVerifiedOnly(true);
+            }
+            container
+                .read(videoEventServiceProvider)
+                .handleEventForTesting(warned, SubscriptionType.profile);
+
+            final shown = await open();
+
+            expect(shown?.single.warnLabels, [warning.value]);
+          });
+        }
+
+        test('has no warning on the page of a public list once a later edit '
+            'that another list read takes it back', () async {
+          const warning = ContentLabel.flashingLights;
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(warning, ContentFilterPreference.warn);
+          storeList(ownList);
+          final service = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(
+              edit(warning: warning.value),
+              SubscriptionType.profile,
+            );
+          expect((await open())?.single.warnLabels, [warning.value]);
+          final later = VideoEvent.fromNostrEvent(
+            edit(at: vine.createdAt + 2),
+          );
+          // A list read adds what it finds like this, which leaves the service
+          // with the warned edit as the newest a relay sent.
+          service.addVideoEventForTesting(later, SubscriptionType.discovery);
+          expect(service.getVideoEventById(later.id), isNotNull);
+          expect(
+            service.newerRevisionOf(VideoEvent.fromNostrEvent(vine))?.id,
+            isNot(later.id),
+          );
+
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), [vine.id]);
+          expect(shown?.single.warnLabels, isEmpty);
+        });
+
+        test('leaves the page of a public list when only camera-verified '
+            'videos show and the edit has another file', () async {
+          expect(await openWith(edit(file: 'other')), isEmpty);
+        });
+
+        test('stays on the page of a public list that also names its address, '
+            'when Funnelcake answers that with the edit', () async {
+          final later = edit();
+          when(() => nostr.readEvents(any())).thenAnswer(
+            (_) async =>
+                QueryResult(events: [later], endedBy: QueryEnd.complete),
+          );
+          Future<List<VideoStats>> read(_) async => [
+            answer(later, archived: false),
+          ];
+          when(() => funnelcake.getVideosByIds(any())).thenAnswer(read);
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer(read);
+          storeList(ownList.copyWith(videoEventIds: [vine.id, coordinate]));
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(
+                vine,
+              ).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            )
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(later),
+              SubscriptionType.profile,
+            );
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          final shown = <List<String>>[];
+          final recording = container.listen(curated, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+          await pumpEventQueue();
+
+          expect(service.getVideoEventById(vine.id), isNotNull);
+          expect(shown.last, [vine.id]);
+        });
+      });
+
+      test('leaves the page of a public list when it is not found again, '
+          'though Funnelcake answers for a video whose address differs in case '
+          'alone', () async {
+        final other = Event(
+          _author,
+          vine.kind,
+          [
+            for (final tag in vine.tags)
+              if (tag.first == 'd') ['d', 'Classic'] else tag,
+          ],
+          '',
+          createdAt: vine.createdAt + 1,
+        );
+        var found = [answer(vine)];
+        when(
+          () => funnelcake.getVideosByCoordinates(any()),
+        ).thenAnswer((_) async => found);
+        storeList(
+          ownList.copyWith(
+            videoEventIds: [coordinate, '${vine.kind}:$_author:Classic'],
+          ),
+        );
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        expect((await open())?.map((video) => video.id), [vine.id]);
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => []);
+        when(
+          () => funnelcake.getVideosByAuthor(pubkey: any(named: 'pubkey')),
+        ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+
+        found = [answer(other, archived: false)];
+        // Signing in does this, and empties the pool.
+        container.invalidate(videoEventServiceProvider);
+        await pumpEventQueue();
+        container.invalidate(curated);
+        await pumpEventQueue();
+
+        expect(container.read(curated).value, isEmpty);
+      });
+
+      for (final (file, isShown) in [('classic', true), ('other', false)]) {
+        test('named by its address ${isShown ? 'stays on' : 'leaves'} the page '
+            'of a public list read again when Funnelcake answers with an edit '
+            'of ${isShown ? 'the same' : 'another'} file', () async {
+          var found = answer(vine);
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => [found]);
+          storeList(ownList.copyWith(videoEventIds: [coordinate]));
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          expect((await open())?.map((video) => video.id), [vine.id]);
+
+          found = answer(edit(file: file), archived: false);
+          // Signing in does this, and empties the pool.
+          container.invalidate(videoEventServiceProvider);
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), [if (isShown) vine.id]);
+          expect(
+            shown?.map((video) => video.isClassicVine),
+            everyElement(isTrue),
+          );
+        });
+      }
+
+      test('is not shown on the page of a public list read after it expired, '
+          'though Funnelcake leaves the expiry out', () async {
+        storeList(ownList);
+        final relayCopy = VideoEvent.fromNostrEvent(vine);
+        // The pool refuses an event that has expired when it arrives, not one
+        // that expires while held, so the expiry is put on a held copy.
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(relayCopy, SubscriptionType.discovery)
+          ..updateVideoEvent(
+            relayCopy.copyWith(
+              expirationTimestamp:
+                  DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1,
+            ),
+          );
+
+        expect(await open(), isEmpty);
+        verify(() => funnelcake.getVideosByIds([vine.id]));
+      });
+
+      group('missing from the pool before any list opened, is not shown on the '
+          'page of a public list when Funnelcake leaves out', () {
+        Event vineWith(List<String> tag, {int later = 0}) => Event(
+          _author,
+          vine.kind,
+          [...vine.tags, tag],
+          '',
+          createdAt: vine.createdAt + later,
+        );
+
+        Future<void> hideFlashingLights() => container
+            .read(contentFilterServiceProvider)
+            .setPreference(
+              ContentLabel.flashingLights,
+              ContentFilterPreference.hide,
+            );
+
+        Future<List<VideoEvent>?> openNaming(Event event) {
+          storeList(ownList.copyWith(videoEventIds: [event.id]));
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => [answer(event)]);
+          return open();
+        }
+
+        test('its warning, though a later edit without one reached another '
+            'feed', () async {
+          final warned = vineWith(['content-warning', 'flashing-lights']);
+          await hideFlashingLights();
+          container.read(videoEventServiceProvider)
+            ..handleEventForTesting(warned, SubscriptionType.discovery)
+            ..handleEventForTesting(
+              vineWith(['title', 'Edited'], later: 1),
+              SubscriptionType.profile,
+            );
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+
+          expect(await openNaming(warned), isEmpty);
+          verify(() => funnelcake.getVideosByIds([warned.id]));
+        });
+
+        test('the file hash a trusted labeler warns of', () async {
+          final digest = 'd' * 64;
+          final hashed = vineWith(['x', digest]);
+          await hideFlashingLights();
+          container.read(moderationLabelServiceProvider);
+          trustedLabels.byTarget[digest] = ContentLabel.flashingLights.value;
+          final service = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(hashed, SubscriptionType.discovery);
+          expect(service.discoveryVideos, isEmpty);
+
+          expect(await openNaming(hashed), isEmpty);
+          verify(() => funnelcake.getVideosByIds([hashed.id]));
+        });
+
+        test('its expiry, which has passed', () async {
+          final relayCopy = VideoEvent.fromNostrEvent(vine);
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(relayCopy, SubscriptionType.discovery)
+            ..updateVideoEvent(
+              relayCopy.copyWith(
+                expirationTimestamp:
+                    DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1,
+              ),
+            )
+            ..clearVideoEvents();
+          expect(service.discoveryVideos, isEmpty);
+
+          expect(await openNaming(vine), isEmpty);
+          verify(() => funnelcake.getVideosByIds([vine.id]));
+        });
+      });
+
+      for (final (reader, list)
+          in <(String, ProviderListenable<AsyncValue<List<VideoEvent>>>)>[
+            ('its page', curated),
+            (
+              'a page of some of its videos',
+              storedListVideoEventsByIdsProvider(_listId, [vine.id]),
+            ),
+          ]) {
+        test('read for a private list is not shown on $reader once the list '
+            'is saved public, until Funnelcake marks it', () async {
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          storeList(privateList);
+          final shown = <List<String>>[];
+          final recording = container.listen(list, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+          await pumpEventQueue();
+          expect(shown.last, [vine.id]);
+
+          final answered = Completer<List<VideoStats>>();
+          when(
+            () => funnelcake.getVideosByIds([vine.id]),
+          ).thenAnswer((_) => answered.future);
+          storeList(ownList);
+          shown.clear();
+          (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+              .saved([ownList]);
+          await pumpEventQueue();
+
+          expect(shown, isNotEmpty);
+          expect(shown, everyElement(isEmpty));
+          answered.complete([answer(vine)]);
+          await pumpEventQueue();
+          expect(shown.last, [vine.id]);
+        });
+      }
+
+      test('is not read again when its list is renamed', () async {
+        storeList(ownList);
+        final emissions = <AsyncValue<List<VideoEvent>>>[];
+        final recording = container.listen(
+          curated,
+          (_, next) => emissions.add(next),
+        );
+        addTearDown(recording.close);
+        await pumpEventQueue();
+        expect(recording.read().value, hasLength(1));
+        emissions.clear();
+
+        final renamed = ownList.copyWith(name: 'Older Vines');
+        storeList(renamed);
+        (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+            .saved([renamed]);
+        await pumpEventQueue();
+
+        expect(emissions, isEmpty);
+      });
+
+      test('leaves some of its videos unsettled again while they are read '
+          'once more because the list is saved public', () async {
+        storeList(privateList);
+        final ids = [vine.id];
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, ids),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        bool isSettled() =>
+            container.read(videoEventsByIdsSettledProvider(ids));
+        await pumpEventQueue();
+        expect(isSettled(), isTrue);
+
+        final answered = Completer<List<VideoStats>>();
+        when(
+          () => funnelcake.getVideosByIds(ids),
+        ).thenAnswer((_) => answered.future);
+        storeList(ownList);
+        (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+            .saved([ownList]);
+        await pumpEventQueue();
+        expect(isSettled(), isFalse);
+
+        answered.complete([answer(vine)]);
+        await pumpEventQueue();
+        expect(isSettled(), isTrue);
+      });
+
       test('loaded with its label is not read again on the page of a public '
           'list', () async {
         storeList(ownList);
@@ -1766,6 +3047,78 @@ void main() {
         verifyNever(() => nostr.queryEvents(any()));
       });
     });
+
+    for (final (whose, isAnswered) in [
+      ('waits for its verdict', false),
+      ('no server has judged', true),
+    ]) {
+      test(
+        'a camera-verified video stays when a relay sent an edit of the same '
+        'file that $whose',
+        () async {
+          Event revision(int createdAt) => Event(
+            _author,
+            NIP71VideoKinds.addressableShortVideo,
+            [
+              ['d', 'edited'],
+              ['url', 'https://media.divine.video/edited.mp4'],
+              ['m', 'video/mp4'],
+              ['title', '$createdAt'],
+            ],
+            '',
+            createdAt: createdAt,
+          );
+          final original = VideoEvent.fromNostrEvent(revision(1787236269))
+              .copyWith(
+                proofSummary: const ProofVerificationSummary(
+                  status: 'verified',
+                  version: 1,
+                ),
+              );
+          final edit = revision(1787236270);
+          when(() => nostr.queryEvents(any()))
+              .thenAnswer((_) async => const []);
+          when(() => funnelcake.isAvailable).thenReturn(isAnswered);
+          when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+            (_) async => const BulkVideoStatsResponse(stats: {}),
+          );
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => const []);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          final gate = container.read(proofVerdictGateProvider);
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEvent(original)
+            ..handleEventForTesting(edit, SubscriptionType.profile);
+          expect(gate.heldRevisionsOf(original), hasLength(1));
+          if (isAnswered) {
+            final answered = Completer<void>();
+            gate.hold(
+              VideoEvent.fromNostrEvent(edit),
+              (_) => answered.complete(),
+            );
+            await answered.future;
+            expect(gate.heldRevisionsOf(original), isEmpty);
+          }
+          expect(
+            service.newerRevisionOf(original),
+            isAnswered ? isNotNull : isNull,
+          );
+          final subscription = container.listen(
+            videoEventsByIdsProvider([original.id]),
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+          await pumpEventQueue();
+
+          expect(subscription.read().value?.map((video) => video.id), [
+            original.id,
+          ]);
+        },
+      );
+    }
 
     group('with every video hidden and the relays silent', () {
       late List<Completer<List<Event>>> reads;
