@@ -42,14 +42,20 @@ NostrRemoteSignerInfo _bunkerInfo({String? userPubkey}) =>
       userPubkey: userPubkey,
     );
 
-KeycastSession _oauthSession(String userPubkey, {required String refresh}) =>
-    KeycastSession(
-      bunkerUrl: 'https://keycast.example.invalid',
-      accessToken: 'synthetic-access',
-      userPubkey: userPubkey,
-      refreshToken: refresh,
-      authorizationHandle: 'handle-of-$refresh',
-    );
+KeycastSession _oauthSession(
+  String userPubkey, {
+  required String refresh,
+  DateTime? expiresAt,
+  String? grantType,
+}) => KeycastSession(
+  bunkerUrl: 'https://keycast.example.invalid',
+  accessToken: 'synthetic-access',
+  expiresAt: expiresAt,
+  userPubkey: userPubkey,
+  refreshToken: refresh,
+  authorizationHandle: 'handle-of-$refresh',
+  grantType: grantType,
+);
 
 const _sessionWithoutTokens = KeycastSession(
   bunkerUrl: 'https://keycast.example.invalid',
@@ -152,6 +158,162 @@ void main() {
           mocks.secureStorage.containsKey('keycast_session_$_pubkeyA'),
           isFalse,
         );
+      });
+
+      group('over a refreshed session', () {
+        final earlier = DateTime.utc(2999);
+        final later = earlier.add(const Duration(seconds: 1));
+
+        Future<String?> tokenLeftBySaving(
+          KeycastSession session, {
+          required KeycastSession over,
+        }) async {
+          for (final saved in [over, session]) {
+            await store.saveKeycastSession(saved, ensureCurrent: () {});
+          }
+          final kept = await KeycastSession.load(const FlutterSecureStorage());
+          // KeycastOAuth reads the standalone slot, so both must agree.
+          expect(
+            mocks.secureStorage['keycast_refresh_token'],
+            equals(kept?.refreshToken),
+          );
+          return kept?.refreshToken;
+        }
+
+        test('keeps the later refresh when an earlier one is saved', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('usable'));
+        });
+
+        test('gives the kept refresh its own token back when the standalone '
+            'slot still holds the spent one', () async {
+          await store.saveKeycastSession(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            ensureCurrent: () {},
+          );
+          mocks.secureStorage['keycast_refresh_token'] = 'spent';
+
+          await store.saveKeycastSession(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            ensureCurrent: () {},
+          );
+
+          expect(mocks.secureStorage['keycast_refresh_token'], 'usable');
+        });
+
+        test("replaces another account's later refresh", () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'refresh-a',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyB,
+              refresh: 'refresh-b',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('refresh-a'));
+        });
+
+        test('replaces an earlier refresh with a later one', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('usable'));
+        });
+
+        test('keeps it when the sign-in being saved has expired', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: DateTime.utc(2000),
+              grantType: KeycastSession.authorizationCodeGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('usable'));
+        });
+
+        test('replaces it with a new sign-in that expires sooner', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(_pubkeyA, refresh: 'signed-in', expiresAt: earlier),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'refreshed',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('signed-in'));
+        });
+
+        test('replaces a sign-in that expires later', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'refreshed',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'signed-in',
+              expiresAt: later,
+              grantType: KeycastSession.authorizationCodeGrant,
+            ),
+          );
+
+          expect(kept, equals('refreshed'));
+        });
       });
 
       test("leaves another account's session in the slots when its own write "
