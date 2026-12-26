@@ -505,6 +505,17 @@ void main() {
       });
     });
 
+    test('newestRevisionAfter finds the newest that is newer, or none', () {
+      final shown = video(id: 'shown', createdAt: 2000);
+      final older = video(id: 'older', createdAt: 1000);
+      final edit = video(id: 'edit', createdAt: 3000);
+      final latest = video(id: 'latest', createdAt: 4000);
+
+      expect(newestRevisionAfter(shown, [older, shown]), isNull);
+      expect(newestRevisionAfter(shown, [edit, latest, older]), latest);
+      expect(newestRevisionAfter(shown, [older, latest, edit]), latest);
+    });
+
     test('keeps a like count the republished copy already has', () {
       final merged = mergeRepublishedVideo(
         video(id: 'old', createdAt: 1000, nostrLikeCount: 7),

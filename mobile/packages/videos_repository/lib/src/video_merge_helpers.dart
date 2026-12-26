@@ -148,6 +148,18 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     (candidate.nostrCreatedAt == previous.nostrCreatedAt &&
         candidate.id.compareTo(previous.id) < 0);
 
+/// The newest of [revisions] that is newer than [video], or null.
+VideoEvent? newestRevisionAfter(
+  VideoEvent video,
+  Iterable<VideoEvent> revisions,
+) {
+  VideoEvent? newest;
+  for (final revision in revisions) {
+    if (isNewerVideoRevision(revision, newest ?? video)) newest = revision;
+  }
+  return newest;
+}
+
 /// [republished] as it should replace [existing] in a feed or cache after
 /// its owner republished the video (an edit, new subtitles, a sound).
 ///

@@ -2772,6 +2772,81 @@ void main() {
         verify(() => funnelcake.getVideosByIds([vine.id]));
       });
 
+      group('missing from the pool before any list opened, is not shown on the '
+          'page of a public list when Funnelcake leaves out', () {
+        Event vineWith(List<String> tag, {int later = 0}) => Event(
+          _author,
+          vine.kind,
+          [...vine.tags, tag],
+          '',
+          createdAt: vine.createdAt + later,
+        );
+
+        Future<void> hideFlashingLights() => container
+            .read(contentFilterServiceProvider)
+            .setPreference(
+              ContentLabel.flashingLights,
+              ContentFilterPreference.hide,
+            );
+
+        Future<List<VideoEvent>?> openNaming(Event event) {
+          storeList(ownList.copyWith(videoEventIds: [event.id]));
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => [answer(event)]);
+          return open();
+        }
+
+        test('its warning, though a later edit without one reached another '
+            'feed', () async {
+          final warned = vineWith(['content-warning', 'flashing-lights']);
+          await hideFlashingLights();
+          container.read(videoEventServiceProvider)
+            ..handleEventForTesting(warned, SubscriptionType.discovery)
+            ..handleEventForTesting(
+              vineWith(['title', 'Edited'], later: 1),
+              SubscriptionType.profile,
+            );
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+
+          expect(await openNaming(warned), isEmpty);
+          verify(() => funnelcake.getVideosByIds([warned.id]));
+        });
+
+        test('the file hash a trusted labeler warns of', () async {
+          final digest = 'd' * 64;
+          final hashed = vineWith(['x', digest]);
+          await hideFlashingLights();
+          container.read(moderationLabelServiceProvider);
+          trustedLabels.byTarget[digest] = ContentLabel.flashingLights.value;
+          final service = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(hashed, SubscriptionType.discovery);
+          expect(service.discoveryVideos, isEmpty);
+
+          expect(await openNaming(hashed), isEmpty);
+          verify(() => funnelcake.getVideosByIds([hashed.id]));
+        });
+
+        test('its expiry, which has passed', () async {
+          final relayCopy = VideoEvent.fromNostrEvent(vine);
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(relayCopy, SubscriptionType.discovery)
+            ..updateVideoEvent(
+              relayCopy.copyWith(
+                expirationTimestamp:
+                    DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1,
+              ),
+            )
+            ..clearVideoEvents();
+          expect(service.discoveryVideos, isEmpty);
+
+          expect(await openNaming(vine), isEmpty);
+          verify(() => funnelcake.getVideosByIds([vine.id]));
+        });
+      });
+
       for (final (reader, list)
           in <(String, ProviderListenable<AsyncValue<List<VideoEvent>>>)>[
             ('its page', curated),

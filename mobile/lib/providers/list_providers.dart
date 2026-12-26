@@ -182,7 +182,7 @@ class _KnownRevisions {
     final id = edit.id.toLowerCase();
     _hiddenEdits.putIfAbsent(address, () => {})[id] = edit;
     if (_events[id] case final known?) {
-      _events[id] = _withCreatorWarningsOf(known, edit);
+      _events[id] = _withAnswersOf(known, edit);
     }
   }
 
@@ -192,27 +192,21 @@ class _KnownRevisions {
     VideoEvent video, {
     required bool Function(VideoEvent) isDeleted,
   }) {
-    VideoEvent? newest;
-    for (final edit in [
+    final edits = [
       ...revisionsOf(video),
       ...?_hiddenEdits[_addresses[video.id.toLowerCase()]]?.values,
-    ]) {
-      if (isNewerVideoRevision(edit, newest ?? video) && !isDeleted(edit)) {
-        newest = edit;
-      }
-    }
-    return newest;
+    ];
+    return newestRevisionAfter(video, edits.where((edit) => !isDeleted(edit)));
   }
 
   /// Remembers [video], with what is known of the event already.
   void remember(VideoEvent video) {
     final id = video.id.toLowerCase();
     final address = ListVideoOrder.addressOf(video);
-    final known = _withAnswersOf(video, _events[id]);
-    final hidden = _hiddenEdits[address]?[id];
-    _events[id] = hidden == null
-        ? known
-        : _withCreatorWarningsOf(known, hidden);
+    _events[id] = _withAnswersOf(
+      _withAnswersOf(video, _events[id]),
+      _hiddenEdits[address]?[id],
+    );
     // A copy that lacks the d-tag has the event's id in its address instead.
     if (address == null ||
         _addresses.containsKey(id) && address.dTag.toLowerCase() == id) {
@@ -234,20 +228,25 @@ class _KnownRevisions {
 
 /// [video] with what the server told [other], another copy of the same event:
 /// its moderation labels, its proof and its place in the Vine archive. Also
-/// with the event's NIP-40 expiry and the creator's warnings, which a
+/// with the event's NIP-40 expiry, file hash and creator's warnings, which a
 /// Funnelcake copy can leave out.
 VideoEvent _withAnswersOf(VideoEvent copy, VideoEvent? other) {
   if (other == null) return copy;
   final video = _withCreatorWarningsOf(copy, other);
   final proof = _laterProof(video.proofSummary, other.proofSummary);
   final expiry = video.expirationTimestamp ?? other.expirationTimestamp;
-  final expiring = expiry == video.expirationTimestamp
+  final digest = video.sha256 ?? other.sha256;
+  final complete = expiry == video.expirationTimestamp && digest == video.sha256
       ? video
       : video.copyWith(
           expirationTimestamp: expiry,
-          rawTags: {...video.rawTags, 'expiration': '$expiry'},
+          sha256: digest,
+          rawTags: {
+            ...video.rawTags,
+            if (expiry != null) 'expiration': '$expiry',
+          },
         );
-  final answered = mergeArchiveAnswer(expiring, other);
+  final answered = mergeArchiveAnswer(complete, other);
   return _withLabels(
     proof == answered.proofSummary
         ? answered
@@ -879,11 +878,13 @@ Stream<List<VideoEvent>> _listVideos({
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null || isDeleted(copy)) return null;
+    // The pool lacks a copy that a setting hid, which can say what
+    // Funnelcake's leaves out.
+    if (videoEventService.relayCopyOf(copy) case final sent?) {
+      live.remember(sent);
+    }
     live.remember(copy);
-    // Asked from just before [copy], so that the service's own copy of the same
-    // event counts too: it has the warnings that a Funnelcake copy lacks.
-    final justBefore = copy.copyWith(eventCreatedAt: copy.nostrCreatedAt - 1);
-    if (videoEventService.newerRevisionOf(justBefore) case final edit?) {
+    if (videoEventService.newerRevisionOf(copy) case final edit?) {
       live.rememberHiddenEdit(edit);
     }
     // An edit its creator deleted replaces nothing.
