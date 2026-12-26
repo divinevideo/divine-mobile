@@ -15,6 +15,11 @@ typedef VideoContentFilter = bool Function(VideoEvent video);
 /// Returns `true` if the [video] should be hidden from results.
 typedef DeletedVideoFilter = bool Function(VideoEvent video);
 
+/// Looks up the newest known revision of a video, which may be hidden.
+///
+/// Returns null when none is newer than [video].
+typedef NewerVideoRevisionLookup = VideoEvent? Function(VideoEvent video);
+
 /// Resolver for content-warning labels that should remain visible behind
 /// a warning overlay rather than being hidden outright.
 typedef VideoWarningLabelsResolver = List<String> Function(VideoEvent video);

@@ -211,35 +211,84 @@ void main() {
     );
 
     // A list can name a thread-only reply, which other feeds leave out.
-    feedBlocTest(
-      'shows the newer revision of a thread-only reply from a list',
-      build: () => VideoFeedBloc(
-        videosRepository: VideosRepository(nostrClient: _MockNostrClient()),
-        replacedVideosStream: replacements.stream,
-        followRepository: _MockFollowRepository(),
-        curatedListRepository: _MockCuratedListRepository(),
-        homeFeedCache: cache,
-      ),
-      seed: () => VideoFeedBlocState(
-        status: VideoFeedStatus.success,
-        source: const VideoFeedSource.subscribedList(
-          listId: 'replies',
-          listName: 'Replies',
+    final threadOnly = _threadOnlyReply('3', createdAt: 1700000500);
+    for (final (name, state, edit, shown) in [
+      (
+        'one that stays in its thread shows in an opened list',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.subscribedList(
+            listId: 'replies',
+            listName: 'Replies',
+          ),
+          videos: [_threadOnlyReply('1')],
         ),
-        videos: [_threadOnlyReply('1')],
+        threadOnly,
+        ['3' * 64],
       ),
-      act: (_) => replacements.add(
-        _threadOnlyReply('3', createdAt: 1700000500, title: 'Edited'),
-      ),
-      wait: Duration.zero,
-      expect: () => [
-        isA<VideoFeedBlocState>().having(
-          (state) => state.videos.map((v) => (v.id, v.title)).toList(),
-          'videos',
-          [('3' * 64, 'Edited')],
+      (
+        'one that stays in its thread shows in Following when a list names it',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [_threadOnlyReply('1')],
+          videoListSources: {
+            '1' * 64: const {'replies'},
+          },
         ),
-      ],
-    );
+        threadOnly,
+        ['3' * 64],
+      ),
+      (
+        'one that stays in its thread leaves Following when no list names it',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [
+            _revision('1'),
+            _revision('2', dTag: 'other'),
+          ],
+          videoListSources: {
+            '2' * 64: const {'replies'},
+          },
+        ),
+        threadOnly,
+        ['2' * 64],
+      ),
+      (
+        'one that has expired leaves Following',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [
+            _revision('1'),
+            _revision('2', dTag: 'other'),
+          ],
+        ),
+        _revision(
+          '3',
+          createdAt: 1700000500,
+        ).copyWith(expirationTimestamp: 1700000600),
+        ['2' * 64],
+      ),
+    ]) {
+      feedBlocTest(
+        'of the edits the app announces, $name',
+        build: () => VideoFeedBloc(
+          videosRepository: VideosRepository(nostrClient: _MockNostrClient()),
+          replacedVideosStream: replacements.stream,
+          followRepository: _MockFollowRepository(),
+          curatedListRepository: _MockCuratedListRepository(),
+          homeFeedCache: cache,
+        ),
+        seed: () => state.copyWith(status: VideoFeedStatus.success),
+        act: (_) => replacements.add(edit),
+        wait: Duration.zero,
+        expect: () => [
+          isA<VideoFeedBlocState>().having(
+            (state) => state.videos.map((video) => video.id).toList(),
+            'videos',
+            shown,
+          ),
+        ],
+      );
+    }
 
     feedBlocTest(
       'applies preferences using retained server metadata',

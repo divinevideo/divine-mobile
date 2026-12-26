@@ -389,6 +389,7 @@ class VideosRepository {
     VideoLocalStorage? localStorage,
     VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
     DeletedVideoFilter? deletedFilter,
+    NewerVideoRevisionLookup? newerRevisionOf,
     void Function(List<VideoEvent> videos)? onVisibleVideos,
     this.removedVideoIds = const Stream<String>.empty(),
     this.replacedVideos = const Stream<VideoEvent>.empty(),
@@ -407,6 +408,7 @@ class VideosRepository {
        _localStorage = localStorage,
        _visibilityPolicy = visibilityPolicy,
        _deletedFilter = deletedFilter,
+       _newerRevisionOf = newerRevisionOf,
        _onVisibleVideos = onVisibleVideos,
        _funnelcakeApiClient = funnelcakeApiClient,
        _inMemoryFeedCache = inMemoryFeedCache,
@@ -424,6 +426,7 @@ class VideosRepository {
   final VideoLocalStorage? _localStorage;
   final VideoVisibilityPolicy _visibilityPolicy;
   final DeletedVideoFilter? _deletedFilter;
+  final NewerVideoRevisionLookup? _newerRevisionOf;
   final void Function(List<VideoEvent> videos)? _onVisibleVideos;
 
   /// Emits IDs for videos removed by deletion handling.
@@ -5561,6 +5564,7 @@ class VideosRepository {
     List<VideoStats> videoStatsList, {
     bool sortByCreatedAt = true,
     bool includeFeedShape = true,
+    bool includeReplyOnly = false,
     void Function(VideoStats stats, VideoEvent video)? onParsed,
     void Function(VideoStats stats, VideoEvent video)? onUnplayable,
     void Function(VideoEvent video)? onContentFiltered,
@@ -5575,6 +5579,7 @@ class VideosRepository {
       final (:visible, :hiddenBy) = _decideForRead(
         video,
         includeFeedShape: includeFeedShape,
+        includeReplyOnly: includeReplyOnly,
       );
       if (visible != null) {
         videos.add(visible);
@@ -5749,7 +5754,8 @@ class VideosRepository {
   /// repository's own parsing paths (e.g. entries restored from a local
   /// cache). Known deleted videos and those the policy hides are removed;
   /// surviving videos have their `warnLabels` rewritten to reflect the
-  /// viewer's current settings.
+  /// viewer's current settings. A video whose newest known revision the policy
+  /// hides is removed too: its creator replaced what it shows.
   ///
   /// The defaults suit a feed. The flags leave out one rule each, as for
   /// [VideoVisibilityPolicy.decide]; every other rule still applies.
@@ -5763,18 +5769,26 @@ class VideosRepository {
     bool includeUnavailable = false,
   }) {
     final now = _now();
+    VideoEvent? visibleCopy(VideoEvent video) => _visibilityPolicy
+        .decide(
+          video,
+          includeReplyOnly: includeReplyOnly,
+          includeUnavailable: includeUnavailable,
+          includeFeedShape: includeFeedShape,
+          now: now,
+        )
+        .visible;
+    bool isReplacementHidden(VideoEvent video) {
+      final newer = _newerRevisionOf?.call(video);
+      return newer != null &&
+          !isVideoKnownDeleted(newer) &&
+          visibleCopy(mergeRepublishedVideo(video, newer)) == null;
+    }
+
     final visible = [
       for (final video in videos)
-        if (!isVideoKnownDeleted(video))
-          ?_visibilityPolicy
-              .decide(
-                video,
-                includeReplyOnly: includeReplyOnly,
-                includeUnavailable: includeUnavailable,
-                includeFeedShape: includeFeedShape,
-                now: now,
-              )
-              .visible,
+        if (!isVideoKnownDeleted(video) && !isReplacementHidden(video))
+          ?visibleCopy(video),
     ];
     _onVisibleVideos?.call(visible);
     return visible;
@@ -6715,8 +6729,9 @@ class VideosRepository {
   /// stops the read after the requests already sent.
   ///
   /// Videos pass the block, deletion, transport, expiry and content filters.
-  /// The feed-shape preference is left out, as on the profile itself.
-  /// Engagement counts are not hydrated.
+  /// As on the profile itself, the feed-shape preference is left out and
+  /// replies that stay in their thread are kept. Engagement counts are not
+  /// hydrated.
   ///
   /// The stream closes after the last page. It ends in an error instead, after
   /// the videos read until then were emitted:
@@ -6739,7 +6754,11 @@ class VideosRepository {
     );
     var catalog = [
       for (final event in stored ?? const <Event>[])
-        ?_tryParseAndFilter(event, includeFeedShape: false),
+        ?_tryParseAndFilter(
+          event,
+          includeFeedShape: false,
+          includeReplyOnly: true,
+        ),
     ].where(belongs).toList()..sort(compareProfileFeedVideos);
     if (catalog.isNotEmpty) yield catalog;
 
@@ -6770,6 +6789,7 @@ class VideosRepository {
         [for (final page in pages) ...page.videos],
         sortByCreatedAt: false,
         includeFeedShape: false,
+        includeReplyOnly: true,
         onContentFiltered: (video) => hiddenKeys.add(video.feedDedupKey),
       );
       catalog = mergeProfileFeedVideoLists(

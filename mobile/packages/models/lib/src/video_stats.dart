@@ -514,9 +514,7 @@ class VideoStats {
           json['archive_provenance_available'] != true,
       archiveAudioReuseEnabled: json['archive_audio_reuse_enabled'] == true,
       series: json['series'] is String ? json['series'] as String : null,
-      expirationTimestamp: _parseOptionalUnixSeconds(
-        eventData['expiration_at'],
-      ),
+      expirationTimestamp: _parseOptionalInt(eventData['expiration_at']),
     );
   }
 
@@ -940,13 +938,15 @@ int _parseInt(dynamic value) {
   return 0;
 }
 
+int? _parseOptionalInt(dynamic value) => switch (value) {
+  final int n => n,
+  final double n => n.toInt(),
+  final String s => int.tryParse(s),
+  _ => null,
+};
+
 int? _parseOptionalUnixSeconds(dynamic value) {
-  final parsed = switch (value) {
-    final int n => n,
-    final double n => n.toInt(),
-    final String s => int.tryParse(s),
-    _ => null,
-  };
+  final parsed = _parseOptionalInt(value);
   if (parsed == null || parsed <= 0) return null;
   return parsed;
 }

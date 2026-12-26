@@ -256,30 +256,30 @@ void main() {
         expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
       });
 
-      testWidgets('hides an expired video from the held pages', (
-        tester,
-      ) async {
-        final expired = VideoEvent(
-          id: 'video-1',
-          pubkey: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-          content: 'Test video',
-          createdAt: 1,
-          timestamp: DateTime.fromMillisecondsSinceEpoch(1000),
-          videoUrl: 'https://example.com/video-1.mp4',
-          expirationTimestamp: 2,
-        );
-        final kept = _video('video-2');
-        when(
-          () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
-        ).thenAnswer(
-          (_) async => HashtagFeedVideosResult.success([expired, kept]),
-        );
+      for (final (name, hidden) in [
+        (
+          'an expired video',
+          _video('video-1').copyWith(expirationTimestamp: 2),
+        ),
+        (
+          'a video served over plain HTTP',
+          _video('video-1').copyWith(videoUrl: 'http://example.com/1.mp4'),
+        ),
+      ]) {
+        testWidgets('hides $name from the held pages', (tester) async {
+          final kept = _video('video-2');
+          when(
+            () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
+          ).thenAnswer(
+            (_) async => HashtagFeedVideosResult.success([hidden, kept]),
+          );
 
-        await pumpScreen(tester, 'loops');
+          await pumpScreen(tester, 'loops');
 
-        final grid = find.byType(ComposableVideoGrid);
-        expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
-      });
+          final grid = find.byType(ComposableVideoGrid);
+          expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
+        });
+      }
 
       testWidgets('hides a thread reply that only its relay copy shows', (
         tester,

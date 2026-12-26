@@ -25,6 +25,7 @@ import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -499,23 +500,26 @@ void main() {
             ],
           );
           addTearDown(container.dispose);
-          final video = VideoEvent(
-            id: 'c' * 64,
-            pubkey: 'a' * 64,
+          final event = Event(
+            'a' * 64,
+            NIP71VideoKinds.addressableShortVideo,
+            [
+              ['d', 'clip'],
+              ['url', 'https://example.com/video.mp4'],
+            ],
+            '',
             createdAt: 1770000000,
-            timestamp: DateTime.utc(2026),
-            content: '',
-            videoUrl: 'https://example.com/video.mp4',
           );
+          final video = VideoEvent.fromNostrEvent(event);
           final firstService = container.read(videoEventServiceProvider)
-            ..addVideoEvent(video);
+            ..handleEventForTesting(event, SubscriptionType.discovery);
           final firstRepository = container.read(videosRepositoryProvider);
           expect(firstService.getVideoById(video.id), video);
           expect(firstRepository.applyContentPreferences([video]), [video]);
           container.read(selection.notifier).state = true;
           await container.pump();
           final replacementService = container.read(videoEventServiceProvider)
-            ..addVideoEvent(video);
+            ..handleEventForTesting(event, SubscriptionType.discovery);
           final replacementRepository = container.read(
             videosRepositoryProvider,
           );

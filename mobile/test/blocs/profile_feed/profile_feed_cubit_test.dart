@@ -1787,13 +1787,7 @@ void main() {
 
         test('go on filling the first page when they fail', () async {
           // So few videos show that the first page is filled from later ones.
-          when(
-            () => h.ves.filterVideoList(any(), includeFeedShape: false),
-          ).thenAnswer(
-            (i) => (i.positionalArguments[0] as List<VideoEvent>)
-                .where((v) => (5000 - v.createdAt) % 10 == 0)
-                .toList(),
-          );
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
           final held = holdPages({4903});
           final cubit = h.build();
           addTearDown(cubit.close);
@@ -1919,13 +1913,7 @@ void main() {
 
         Future<ProfileFeedCubit> askTwiceForSecondPage() async {
           // So few videos show that the first page is filled from later ones.
-          when(
-            () => h.ves.filterVideoList(any(), includeFeedShape: false),
-          ).thenAnswer(
-            (i) => (i.positionalArguments[0] as List<VideoEvent>)
-                .where((v) => (5000 - v.createdAt) % 10 == 0)
-                .toList(),
-          );
+          h.showOnly((v) => (5000 - v.createdAt) % 10 == 0);
           requests = {};
           when(
             () => h.repo.getAuthorFeed(
@@ -2312,6 +2300,21 @@ void main() {
         clock.flushMicrotasks();
 
         expect(cubit.state.videos.single.seriesCoordinate, equals(series));
+        unawaited(cubit.close());
+        clock.flushMicrotasks();
+      });
+    });
+
+    test('leaves out a video served over plain HTTP', () {
+      fakeAsync((clock) {
+        final kept = _video('kept');
+        final insecure = _video(
+          'insecure',
+        ).copyWith(videoUrl: 'http://example.com/insecure.mp4');
+
+        final cubit = buildReadyWithClock(_result([insecure, kept]), clock);
+
+        expect(cubit.state.videos, [kept]);
         unawaited(cubit.close());
         clock.flushMicrotasks();
       });

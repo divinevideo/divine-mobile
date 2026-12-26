@@ -26,6 +26,7 @@ final String _creator = testPubkeyFromSeed(2);
 Event _video(
   List<List<String>> tags, {
   String? url = 'https://media.divine.video/clip.mp4',
+  int createdAt = 1790000000,
 }) => Event(
   _creator,
   NIP71VideoKinds.addressableShortVideo,
@@ -36,7 +37,7 @@ Event _video(
     ...tags,
   ],
   'a video',
-  createdAt: 1790000000,
+  createdAt: createdAt,
 );
 
 /// How the REST API returns [event].
@@ -266,6 +267,100 @@ void main() {
 
       signIn(testPubkeyFromSeed(4));
       expect(policy.decide(video).hiddenBy, VideoVisibilityRule.source);
+    });
+
+    group('an old version the API still lists', () {
+      final old = _video(const []);
+
+      void receive(List<List<String>> tags, {required int createdAt}) =>
+          container
+              .read(videoEventServiceProvider)
+              .handleEventForTesting(
+                _video(tags, createdAt: createdAt),
+                SubscriptionType.homeFeed,
+              );
+
+      /// What a hashtag page and the creator's profile show of the API's list.
+      Future<Map<String, List<String>>> idsShown() async {
+        when(
+          () => api.getVideosByHashtagPage(hashtag: any(named: 'hashtag')),
+        ).thenAnswer((_) async => (videos: [_row(old)], nextCursor: null));
+        when(
+          () => api.getVideosByAuthor(pubkey: _creator),
+        ).thenAnswer(
+          (_) async => VideosByAuthorResponse(videos: [_row(old)]),
+        );
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+        when(
+          () => api.getVideoViewStats(any()),
+        ).thenAnswer((_) async => const VideoViewStats());
+        final repository = container.read(videosRepositoryProvider);
+        final page = await repository.getHashtagFeedVideos(hashtag: 'any');
+        final profile = await repository.getAuthorFeed(authorPubkey: _creator);
+        return {
+          for (final (name, videos) in [
+            ('hashtag', repository.applyContentPreferences(page.videos)),
+            (
+              'profile',
+              repository.applyContentPreferences(
+                profile.videos,
+                includeFeedShape: false,
+                includeReplyOnly: true,
+              ),
+            ),
+          ])
+            name: [for (final video in videos) video.id],
+        };
+      }
+
+      test('shows while no relay sent an edit', () async {
+        expect(
+          await idsShown(),
+          equals({
+            'hashtag': [old.id],
+            'profile': [old.id],
+          }),
+        );
+      });
+
+      test('is hidden once a relay sent an edit the viewer hides', () async {
+        receive(const [
+          ['content-warning', 'nudity'],
+        ], createdAt: 1790000500);
+
+        expect(await idsShown(), equals({'hashtag': [], 'profile': []}));
+      });
+
+      const threadOnly = [
+        ['E', 'root', ''],
+        ['e', 'root', ''],
+      ];
+
+      test('leaves feeds once an edit keeps it in its thread', () async {
+        receive(threadOnly, createdAt: 1790000500);
+
+        expect(
+          await idsShown(),
+          equals({
+            'hashtag': [],
+            'profile': [old.id],
+          }),
+        );
+      });
+
+      test('shows when it is newer than the relay version', () async {
+        receive(threadOnly, createdAt: 1789999500);
+
+        expect(
+          await idsShown(),
+          equals({
+            'hashtag': [old.id],
+            'profile': [old.id],
+          }),
+        );
+      });
     });
 
     test('a block announces the loaded videos of that account', () async {

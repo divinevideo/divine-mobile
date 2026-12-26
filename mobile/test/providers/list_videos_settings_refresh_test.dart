@@ -1217,6 +1217,35 @@ void main() {
         expect(subscription.read().value, isEmpty);
       });
 
+      test('takes its video off when the feeds refuse the edit', () async {
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')));
+        final subscription = await open();
+        expect(subscription.read().value, hasLength(1));
+
+        final edit = clip('shown', createdAt: 1787236270);
+        service.handleEventForTesting(
+          Event(
+            edit.pubkey,
+            edit.kind,
+            [
+              ...edit.tags,
+              ['content-warning', ContentLabel.flashingLights.value],
+            ],
+            '',
+            createdAt: edit.createdAt,
+          ),
+          SubscriptionType.homeFeed,
+        );
+        expect(service.homeFeedVideos, isEmpty);
+        read.complete(
+          const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
       test('takes its video off when only a hashtag feed has it', () async {
         final service = container.read(videoEventServiceProvider)
           ..addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')));

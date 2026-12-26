@@ -168,6 +168,17 @@ void main() {
 
           expect(service.getVideos(feed), isEmpty);
         });
+
+        // An open list judges the older revisions of a video by a newer one
+        // that its labels hide.
+        final isKept = rule == VideoVisibilityRule.contentLabel;
+        test('and ${isKept ? 'keeps' : 'refuses'} a video its ${rule.name} '
+            'rule hides when the app adds it', () {
+          final service = serviceWith(policy)
+            ..addVideoEvent(VideoEvent.fromNostrEvent(video));
+
+          expect(service.discoveryVideos, isKept ? hasLength(1) : isEmpty);
+        });
       }
 
       for (final (rule, policy, video) in [

@@ -330,13 +330,19 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// [video] as the [subscriptionType] feed may show it, or null when hidden.
   ///
   /// Keeps thread-only replies and videos of any shape: a profile shows both,
-  /// and each page that hides them judges its own videos.
-  VideoEvent? _visible(VideoEvent video, SubscriptionType subscriptionType) {
+  /// and each page that hides them judges its own videos. With
+  /// [includeLabelled], a video that only its content labels hide stays too.
+  VideoEvent? _visible(
+    VideoEvent video,
+    SubscriptionType subscriptionType, {
+    bool includeLabelled = false,
+  }) {
     final (:visible, :hiddenBy) = _visibilityPolicy.decide(
       video,
       includeReplyOnly: true,
       includeFeedShape: false,
     );
+    if (includeLabelled && hiddenBy == .contentLabel) return video;
     if (hiddenBy != null) {
       Log.verbose(
         'Keeping video ${video.id} out of $subscriptionType: ${hiddenBy.name}',
@@ -3054,8 +3060,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return;
   }
 
-  void _addIfVisible(VideoEvent video, SubscriptionType subscriptionType) {
-    final visible = _visible(video, subscriptionType);
+  void _addIfVisible(
+    VideoEvent video,
+    SubscriptionType subscriptionType, {
+    bool includeLabelled = false,
+  }) {
+    final visible = _visible(
+      video,
+      subscriptionType,
+      includeLabelled: includeLabelled,
+    );
     if (visible != null) _addVideoToSubscription(visible, subscriptionType);
   }
 
@@ -3422,15 +3436,24 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       !_hasHiddenNewerRevision(videoEvent) &&
       _authorBuckets.addOrUpdateByVine(videoEvent, authorPubkey: authorHex);
 
-  /// Whether some feed received a newer revision of [video] that is hidden.
-  bool _hasHiddenNewerRevision(VideoEvent video) {
+  /// The newest revision of [video] that a relay sent to any feed, hidden or
+  /// not, or null when none is newer than [video].
+  VideoEvent? newerRevisionOf(VideoEvent video) {
     final address = '${video.referenceKind}:${video.pubkey}:${video.stableId}';
-    return SubscriptionType.values.any((type) {
-      final newest = _replaceableVideoEvents['$type:$address']?.$1;
-      return newest != null &&
-          isNewerVideoRevision(newest, video) &&
-          _visible(newest, type) == null;
-    });
+    VideoEvent? newest;
+    for (final type in SubscriptionType.values) {
+      final known = _replaceableVideoEvents['$type:$address']?.$1;
+      if (known != null && isNewerVideoRevision(known, newest ?? video)) {
+        newest = known;
+      }
+    }
+    return newest;
+  }
+
+  /// Whether the newest revision of [video] is hidden.
+  bool _hasHiddenNewerRevision(VideoEvent video) {
+    final newest = newerRevisionOf(video);
+    return newest != null && _visible(newest, .profile) == null;
   }
 
   /// Check if the given subscription parameters match the current active subscription for this type
@@ -3841,10 +3864,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   /// Add a video event to the cache (for external services like CurationRepository)
+  ///
+  /// Keeps one that its content labels hide: an open list judges the older
+  /// revisions of a video by the newest one here.
   @override
-  void addVideoEvent(VideoEvent videoEvent) {
-    _addIfVisible(videoEvent, SubscriptionType.discovery);
-  }
+  void addVideoEvent(VideoEvent videoEvent) =>
+      _addIfVisible(videoEvent, .discovery, includeLabelled: true);
 
   /// Update a video event (for addressable events with the same kind/pubkey/d-tag).
   ///
@@ -3932,7 +3957,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Add video event for testing purposes only
   void addVideoEventForTesting(VideoEvent event, SubscriptionType type) {
-    _addIfVisible(event, type);
+    _addIfVisible(event, type, includeLabelled: true);
   }
 
   /// Inject multiple test videos into discovery feed for testing

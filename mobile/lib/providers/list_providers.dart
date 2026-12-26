@@ -558,9 +558,9 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// What the read finds passes the same checks as the pool, with the moderation
 /// labels of every copy of the video met while a list was open. While the
 /// newest revision met is hidden, an older one is not shown in its place,
-/// unless only a blocked reposter hides the newest. An edit that reaches the
-/// pool during the read and is hidden takes its video off; one that the feeds
-/// refuse as hidden does not reach the pool.
+/// unless only a blocked reposter hides the newest. An edit that arrives
+/// during the read and is hidden takes its video off, even where the feeds
+/// refuse it and it does not reach the pool.
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds

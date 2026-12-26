@@ -1074,6 +1074,8 @@ VideosRepository videosRepository(Ref ref) {
     localStorage: localStorage,
     visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
     deletedFilter: videoEventService.isVideoEventKnownDeleted,
+    // The API can still list the version before an edit a relay already sent.
+    newerRevisionOf: videoEventService.newerRevisionOf,
     // Search results, the home feed and classics playback show videos straight
     // from a read, so their screens teach the badge cache.
     onVisibleVideos: (videos) => runProviderDetached(

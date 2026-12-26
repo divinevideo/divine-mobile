@@ -2570,6 +2570,14 @@ void main() {
           expect(event.isExpired, isTrue);
         });
 
+        // As the expiration tag "0" does, on the same event from a relay.
+        test('reads an expiry of zero as long past', () {
+          final event = eventFrom(0);
+
+          expect(event.expirationTimestamp, equals(0));
+          expect(event.isExpired, isTrue);
+        });
+
         test('sets no expiry when the row states none', () {
           final event = eventFrom(null);
 

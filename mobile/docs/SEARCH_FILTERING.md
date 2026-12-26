@@ -61,7 +61,7 @@ Screens, blocs and providers ask `VideosRepository`, not the policy:
 
 | Method | Rules it applies | Use it for |
 |---|---|---|
-| `applyContentPreferences` | all of them, and it drops videos known to be deleted; each flag leaves out one rule that does not suit a surface | a list of videos the app already holds |
+| `applyContentPreferences` | all of them, and it drops videos known to be deleted and old versions of a video whose newest known version is hidden; each flag leaves out one rule that does not suit a surface | a list of videos the app already holds |
 | `isBlockedOrSourceHidden` | blocks, mutes and the viewer's source settings | one video on its own, such as a chat card or the one playing |
 | `isBlocked` | blocks and mutes | one video the viewer chose to see past their settings |
 

@@ -88,12 +88,14 @@ void main() {
     VideosRepository build({
       Set<String> unavailable = const {},
       DeletedVideoFilter? deletedFilter,
+      NewerVideoRevisionLookup? newerRevisionOf,
       void Function(List<VideoEvent> videos)? onVisibleVideos,
     }) => VideosRepository(
       nostrClient: nostr,
       funnelcakeApiClient: api,
       visibilityPolicy: _policy(unavailable: unavailable),
       deletedFilter: deletedFilter,
+      newerRevisionOf: newerRevisionOf,
       onVisibleVideos: onVisibleVideos,
       now: () => _now,
     );
@@ -310,6 +312,66 @@ void main() {
           ),
           isEmpty,
         );
+      });
+
+      group('of a video with a newer revision', () {
+        List<VideoEvent> shown(
+          VideoEvent old,
+          VideoEvent newer, {
+          bool includeReplyOnly = false,
+        }) => build(newerRevisionOf: (_) => newer).applyContentPreferences([
+          old,
+        ], includeReplyOnly: includeReplyOnly);
+
+        test('keeps it while the viewer may see the newer one', () {
+          final old = video();
+
+          expect(shown(old, video().copyWith(id: 'newer')), equals([old]));
+        });
+
+        test('drops it once the newer one is hidden', () {
+          final newer = video([
+            _urlTag,
+            ['content-warning', 'nudity'],
+          ]);
+
+          expect(shown(video(), newer), isEmpty);
+        });
+
+        test('keeps it when the hidden newer one was deleted', () {
+          final old = video();
+          final newer = video([
+            _urlTag,
+            ['content-warning', 'nudity'],
+          ]).copyWith(id: 'newer');
+          final repository = build(
+            deletedFilter: (video) => video.id == newer.id,
+            newerRevisionOf: (_) => newer,
+          );
+
+          expect(repository.applyContentPreferences([old]), equals([old]));
+        });
+
+        test('judges the newer one by the rules of the page', () {
+          final old = video();
+          final reply = video(_replyTags);
+
+          expect(shown(old, reply), isEmpty);
+          expect(shown(old, reply, includeReplyOnly: true), equals([old]));
+        });
+
+        test('judges the newer one with what the server knows of the file', () {
+          final old = video().copyWith(isVerifiedArchive: true);
+          final repository = VideosRepository(
+            nostrClient: nostr,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isSourceHidden: (video) => !video.isVerifiedArchive,
+            ),
+            newerRevisionOf: (_) => video(),
+          );
+
+          expect(repository.applyContentPreferences([old]), equals([old]));
+        });
       });
     });
 
