@@ -2036,8 +2036,8 @@ void main() {
         }
       });
 
-      test('leaves the page of a public list once it has expired, though '
-          'Funnelcake leaves the expiry out', () async {
+      test('is not shown on the page of a public list read after it expired, '
+          'though Funnelcake leaves the expiry out', () async {
         storeList(ownList);
         final relayCopy = VideoEvent.fromNostrEvent(vine);
         // The pool refuses an event that has expired when it arrives, not one
