@@ -110,7 +110,7 @@ Cuts, only in a 60s Series recording ([`video_series_part.dart`](../lib/models/v
 
 - The cuts show on the timeline and split the recording into the episodes it is posted as, every 6 s until the creator changes them.
 - **Cut here** adds a cut at the playhead. While the playhead sits on a cut, the button removes that cut instead, if the joined episode stays within 6.3 s. Dragging the scissors on the ruler moves a cut.
-- Every episode stays between 0.5 s and 6.3 s long.
+- Cuts keep every episode between 0.5 s and 6.3 s long on the timeline. A posted episode can come out slightly shorter than 0.5 s, because the encoder rounds where the recording ends.
 
 Timeline:
 
