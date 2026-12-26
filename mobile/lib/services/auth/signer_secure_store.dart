@@ -282,7 +282,7 @@ class SignerSecureStore {
   /// The caller owns the device lease; failed writes leave raw evidence intact.
   /// A session that verifiably belongs to another account is archived first.
   ///
-  /// Writes nothing when a later refresh for the same account is already stored.
+  /// Keeps the stored session when it is a later refresh for the same account.
   /// Keycast accepts each refresh token once, so putting [session] back over
   /// that one would leave only a spent token, and the next refresh would sign
   /// the account out.

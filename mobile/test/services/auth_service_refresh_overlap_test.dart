@@ -206,6 +206,9 @@ void main() {
       await launch;
       await pumpEventQueue();
 
+      // The signer is set up from the session that refresh stored.
+      expect(keycast.refreshes, equals(1));
+      expect(authService.hasExpiredOAuthSession, isFalse);
       expect(authService.isAuthenticated, isTrue);
       expect(savedSessionToken(), equals(keycast.currentRefreshToken));
       expect(
