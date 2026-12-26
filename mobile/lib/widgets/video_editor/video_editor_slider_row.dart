@@ -16,17 +16,22 @@ class VideoEditorSliderRow extends StatelessWidget {
     required this.value,
     required this.valueLabel,
     required this.onChanged,
+    this.onChangeEnd,
     this.semanticLabel,
     this.semanticValue,
     this.min = 0,
     this.max = 1,
     this.divisions,
     this.origin,
+    this.isAlone = false,
     super.key,
   });
 
   /// The width the label in front of the slider takes.
   static const double labelWidth = 104;
+
+  /// The most a label takes in a row that [isAlone].
+  static const double _maxLabelWidth = 140;
 
   /// The narrowest the value behind the slider gets, so that sliders stacked
   /// in one column end at the same place.
@@ -61,11 +66,18 @@ class VideoEditorSliderRow extends StatelessWidget {
   /// The value the slider's fill starts from; `null` starts it at [min].
   final double? origin;
 
+  /// Whether no other row has to line up with this one: its label then takes
+  /// only the width it needs.
+  final bool isAlone;
+
   /// The text shown behind the slider for a value.
   final String Function(double value) valueLabel;
 
-  /// Called with the value the slider is moved to.
-  final ValueChanged<double> onChanged;
+  /// Called with the value the slider is moved to; `null` disables it.
+  final ValueChanged<double>? onChanged;
+
+  /// Called with the value the slider is let go at.
+  final ValueChanged<double>? onChangeEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -75,8 +87,10 @@ class VideoEditorSliderRow extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          SizedBox(
-            width: labelWidth,
+          ConstrainedBox(
+            constraints: isAlone
+                ? const BoxConstraints(maxWidth: _maxLabelWidth)
+                : const BoxConstraints.tightFor(width: labelWidth),
             child: ExcludeSemantics(
               child: Text(
                 label,
@@ -95,6 +109,7 @@ class VideoEditorSliderRow extends StatelessWidget {
               semanticLabel: semanticLabel ?? label,
               semanticValue: semanticValue,
               onChanged: onChanged,
+              onChangeEnd: onChangeEnd,
             ),
           ),
           ConstrainedBox(

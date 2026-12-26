@@ -13336,8 +13336,43 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Pitch';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Bawasan ang background noise';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Gaya ng pagkaka-record';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Mataas at matinis';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Mababa at buo';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Patag at parang metal';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Paulit-ulit na bumabalik';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Umaalingawngaw na parang nasa malaking hall';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Manipis, parang sa lumang telepono';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription =>
+      'Malakas at garalgal';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Kulob at umaalon';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Mabagal, mababa at parang panaginip';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Bawas ingay';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

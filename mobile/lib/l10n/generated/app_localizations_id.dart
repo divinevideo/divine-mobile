@@ -13147,7 +13147,44 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Nada';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Kurangi bising latar';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Persis seperti rekamannya';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription =>
+      'Tinggi dan melengking';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Rendah dan gagah';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription =>
+      'Datar dan seperti logam';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'Memantul berulang-ulang';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Bergema seperti di aula besar';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Tipis, seperti di telepon lama';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Keras dan serak';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Teredam dan bergelombang';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Lambat, rendah, dan syahdu';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Kurangi bising';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

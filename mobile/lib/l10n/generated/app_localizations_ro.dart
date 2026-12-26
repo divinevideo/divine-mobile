@@ -13492,7 +13492,42 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Înălțime';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Redu zgomotul de fundal';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Exact cum a fost înregistrat';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Înalt și pițigăiat';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Grav și puternic';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Monoton și metalic';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'Revine iar și iar';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Răsună ca într-o sală mare';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Subțire, ca la un telefon vechi';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Tare și hârâit';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Înfundat și unduitor';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Lent, grav și visător';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Mai puțin zgomot';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

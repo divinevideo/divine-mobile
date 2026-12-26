@@ -11299,13 +11299,53 @@
   "@videoEditorVoiceEffectPitch": {
     "description": "Label of the slider that moves the voice up or down in semitones."
   },
-  "videoEditorVoiceEffectNoiseReduction": "Reduce background noise",
-  "@videoEditorVoiceEffectNoiseReduction": {
-    "description": "Title of the switch that filters steady background noise out of the selected sound."
+  "videoEditorVoiceEffectOriginalDescription": "Just as it was recorded",
+  "@videoEditorVoiceEffectOriginalDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Original option, which changes nothing."
+  },
+  "videoEditorVoiceEffectHighPitchDescription": "High and squeaky",
+  "@videoEditorVoiceEffectHighPitchDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Chipmunk option, which makes the voice higher."
+  },
+  "videoEditorVoiceEffectLowPitchDescription": "Low and mighty",
+  "@videoEditorVoiceEffectLowPitchDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Deep option, which makes the voice lower, like a movie-trailer narrator."
+  },
+  "videoEditorVoiceEffectRobotDescription": "Flat and metallic",
+  "@videoEditorVoiceEffectRobotDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Robot option, which makes the voice monotone."
+  },
+  "videoEditorVoiceEffectEchoDescription": "Bounces back, again and again",
+  "@videoEditorVoiceEffectEchoDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Echo option, which repeats the voice."
+  },
+  "videoEditorVoiceEffectReverbDescription": "Rings out like in a big hall",
+  "@videoEditorVoiceEffectReverbDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Reverb option, which makes the sound ring on as in a hall."
+  },
+  "videoEditorVoiceEffectTelephoneDescription": "Thin, like on an old phone",
+  "@videoEditorVoiceEffectTelephoneDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Phone option, which makes the voice thin."
+  },
+  "videoEditorVoiceEffectMegaphoneDescription": "Loud and scratchy",
+  "@videoEditorVoiceEffectMegaphoneDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Megaphone option, which makes the voice narrow and distorted."
+  },
+  "videoEditorVoiceEffectUnderwaterDescription": "Muffled and wobbly",
+  "@videoEditorVoiceEffectUnderwaterDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Underwater option, which muffles the voice and lets its pitch drift."
+  },
+  "videoEditorVoiceEffectSlowedReverbDescription": "Slow, low and dreamy",
+  "@videoEditorVoiceEffectSlowedReverbDescription": {
+    "description": "A few words on how the sound changes, on one line under the name of the Slowed + reverb option, which plays the sound slower and lower in a big hall."
+  },
+  "videoEditorVoiceEffectLessNoise": "Less noise",
+  "@videoEditorVoiceEffectLessNoise": {
+    "description": "Button that filters steady background noise out of the selected sound, on or off. It takes half the width of a phone, so keep it short."
   },
   "videoEditorVoiceEffectNoiseReductionSubtitle": "Cuts hiss, fans and room noise",
   "@videoEditorVoiceEffectNoiseReductionSubtitle": {
-    "description": "Supporting text under the noise reduction switch, naming the kinds of noise it removes."
+    "description": "What a screen reader says about the Less noise button, naming the kinds of noise it removes."
   },
   "videoEditorVoiceEffectApplying": "Applying the voice effect",
   "@videoEditorVoiceEffectApplying": {

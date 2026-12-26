@@ -12662,7 +12662,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => '피치';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => '배경 소음 줄이기';
+  String get videoEditorVoiceEffectOriginalDescription => '녹음된 그대로';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => '높고 앵앵거리는 소리';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => '낮고 힘 있는 소리';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => '단조롭고 금속 같은 소리';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => '계속해서 되돌아오는 소리';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => '큰 홀에서처럼 울리는 소리';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => '옛날 전화기처럼 얇은 소리';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => '크고 지직거리는 소리';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => '먹먹하고 일렁이는 소리';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription => '느리고 낮고 몽환적인 소리';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => '소음 줄이기';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

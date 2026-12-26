@@ -13241,7 +13241,42 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'پچ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'پس منظر کا شور کم کریں';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'بالکل ویسی جیسی ریکارڈ ہوئی';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'اونچی اور باریک';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'بھاری اور زوردار';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'سپاٹ اور دھاتی';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'بار بار لوٹ کر آتی ہے';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'جیسے بڑے ہال میں گونجے';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'پتلی، جیسے پرانے فون پر';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'تیز اور کھرکھراتی';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'دبی ہوئی اور لہراتی';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'آہستہ، بھاری اور خوابناک';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'کم شور';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

@@ -12505,7 +12505,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => '音调';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => '降低背景噪音';
+  String get videoEditorVoiceEffectOriginalDescription => '保持录制时的样子';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => '又高又尖';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => '低沉有力';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => '平直的金属声';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => '一遍又一遍地回弹';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => '像在大厅里一样回响';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => '单薄，像老式电话';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => '响亮又沙哑';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => '沉闷又摇晃';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription => '缓慢、低沉、如梦似幻';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => '减少噪音';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle => '去除嘶嘶声、风扇声和室内噪音';

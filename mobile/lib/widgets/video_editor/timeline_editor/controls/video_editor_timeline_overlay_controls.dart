@@ -1274,6 +1274,7 @@ class _SoundOverlayControls extends StatelessWidget {
     final processed = await VideoEditorVoiceEffectSheet.show(
       context: context,
       track: sound,
+      timelineItem: item,
     );
     if (wasPlaying) {
       mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: false));

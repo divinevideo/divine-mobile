@@ -13343,7 +13343,43 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Височина';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Намали фоновия шум';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Точно както е записано';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Висок и писклив';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Нисък и мощен';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Монотонен и метален';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Връща се отново и отново';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Кънти като в голяма зала';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Тънък, като по стар телефон';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Силен и дрезгав';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Приглушен и вълнообразен';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Бавен, нисък и мечтателен';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'По-малко шум';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

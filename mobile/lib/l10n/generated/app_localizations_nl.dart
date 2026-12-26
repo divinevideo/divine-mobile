@@ -13297,8 +13297,42 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Toonhoogte';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Achtergrondgeluid verminderen';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Precies zoals opgenomen';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Hoog en piepend';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Laag en machtig';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Vlak en metaalachtig';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Kaatst steeds weer terug';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Galmt na als in een grote zaal';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Dun, als door een oude telefoon';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Hard en krassend';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Dof en golvend';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Traag, laag en dromerig';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Minder ruis';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
