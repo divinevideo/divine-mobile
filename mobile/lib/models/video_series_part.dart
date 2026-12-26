@@ -118,7 +118,7 @@ List<VideoSeriesPartWindow>? _windowsEndingAt(
   if (windows.isEmpty) return null;
   var start = windows.first.start;
   // An encoder can pad the last frame. Parts that are all as long as a post
-  // may be drop it, as covering it would take an episode of its own.
+  // may drop it, as covering it would take an episode of its own.
   final longest = start + max * windows.length;
   final isPadded =
       renderEnd > longest &&
@@ -181,6 +181,11 @@ class VideoSeriesPartPlan extends Equatable {
         publishedUntil: start,
         cuts: cuts,
       );
+      // With the whole timeline out, only a padded last frame can be left.
+      if (planned.isEmpty &&
+          end - start <= VideoEditorConstants.keyframeTolerance) {
+        return const [];
+      }
       return _windowsEndingAt(end, planned) ??
           videoSeriesPartWindowsAfter(end, publishedUntil: start, cuts: cuts);
     }

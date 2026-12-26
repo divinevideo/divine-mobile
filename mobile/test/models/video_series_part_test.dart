@@ -397,6 +397,31 @@ void main() {
       );
     });
 
+    test('has nothing left when only the frame past the last part is', () {
+      final parts = plan(
+        timelineMs: 12600,
+        renderMs: 12633,
+        cutsMs: [6300],
+        published: 2,
+        publishedUntilMs: 12600,
+      );
+
+      expect(parts.firstIndex, equals(2));
+      expect(parts.windows, isEmpty);
+    });
+
+    test('keeps more than a frame past the parts already out', () {
+      final parts = plan(
+        timelineMs: 12600,
+        renderMs: 12640,
+        cutsMs: [6300],
+        published: 2,
+        publishedUntilMs: 12600,
+      );
+
+      expect(endsOf(parts), equals([12640]));
+    });
+
     test('keeps the parts still to post after the first is out', () {
       final parts = plan(
         timelineMs: 12310,
