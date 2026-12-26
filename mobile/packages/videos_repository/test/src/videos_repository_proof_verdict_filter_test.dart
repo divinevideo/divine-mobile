@@ -305,6 +305,62 @@ void main() {
         expect(videos.single.isVerifiedArchive, isTrue);
       });
 
+      test('keeps the answer that hid an archived Vine relay copy on its '
+          'marked row', () async {
+        final vineId = '7' * 64;
+        when(() => api.isDisposed).thenReturn(false);
+        var statsCalls = 0;
+        when(() => api.getBulkVideoStats(any())).thenAnswer((_) async {
+          if (++statsCalls > 1) throw Exception('bulk stats unavailable');
+          return BulkVideoStatsResponse(
+            stats: {
+              vineId: BulkVideoStatsEntry(
+                eventId: vineId,
+                reactions: 0,
+                comments: 0,
+                reposts: 0,
+                proofSummary: _rejection,
+              ),
+            },
+          );
+        });
+        when(() => api.getVideosByAuthor(pubkey: _pubkey)).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [
+              VideoStats.fromJson({
+                'id': vineId,
+                'pubkey': _pubkey,
+                'created_at': 1704067200,
+                'kind': EventKind.videoVertical,
+                'd_tag': vineId,
+                'video_url': 'https://media.divine.video/$vineId.mp4',
+                'verified_archive': true,
+              }),
+            ],
+          ),
+        );
+        final archiveAware = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: api,
+          visibilityPolicy: testVisibilityPolicy(
+            hidesSource: (video) =>
+                !video.hasAcceptedProof && !video.countsAsArchiveVine,
+          ),
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer(
+          (_) async => [_relayVideo(vineId, createdAt: 1704067200)],
+        );
+
+        final videos = await archiveAware.getVideosByAddressableIds([
+          _address(vineId),
+        ]);
+
+        expect(statsCalls, equals(2));
+        expect(videos.map((video) => video.id), equals([vineId]));
+        expect(videos.single.isVerifiedArchive, isTrue);
+        expect(videos.single.proofSummary, equals(_rejection));
+      });
+
       test('does not fill an address with an older revision than the relay '
           'copy it hid', () async {
         when(() => api.isDisposed).thenReturn(false);
@@ -330,6 +386,40 @@ void main() {
 
         expect(videos, isEmpty);
       });
+
+      test(
+        'keeps the rejection that hid a relay copy for its Funnelcake row',
+        () async {
+          when(() => api.isDisposed).thenReturn(false);
+          var statsCalls = 0;
+          when(() => api.getBulkVideoStats(any())).thenAnswer((_) async {
+            if (++statsCalls > 1) throw Exception('bulk stats unavailable');
+            return BulkVideoStatsResponse(
+              stats: {
+                _rejectedId: BulkVideoStatsEntry(
+                  eventId: _rejectedId,
+                  reactions: 0,
+                  comments: 0,
+                  reposts: 0,
+                  proofSummary: _rejection,
+                ),
+              },
+            );
+          });
+          when(() => api.getVideosByAuthor(pubkey: _pubkey)).thenAnswer(
+            (_) async => VideosByAuthorResponse(
+              videos: [_restRow(_rejectedId, verified: true)],
+            ),
+          );
+
+          final videos = await repository.getVideosByAddressableIds([
+            _address(_rejectedId),
+          ]);
+
+          expect(statsCalls, equals(1));
+          expect(videos, isEmpty);
+        },
+      );
 
       test('does not report a video Funnelcake answers for after its verdict '
           'could not be fetched', () async {

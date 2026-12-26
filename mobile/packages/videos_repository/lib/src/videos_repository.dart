@@ -5482,11 +5482,15 @@ class VideosRepository {
       applyContentPreferences: false,
     )..removeWhere((address, _) => !requested.contains(address));
     final unanswered = <String>{};
+    final answers = <String, ProofVerificationSummary>{};
     final foundVideos = _keptByAddress(
       fromRelays,
       await _withVerdictsFiltered(
         fromRelays.values.toList(),
         includeFeedShape: includeFeedShape,
+        onContentFiltered: (video) {
+          if (video.proofSummary case final answer?) answers[video.id] = answer;
+        },
         onUnanswered: (video) => unanswered.add(video.id),
       ),
     );
@@ -5513,6 +5517,21 @@ class VideosRepository {
             relayCopy.id != video.id &&
             !isNewerVideoRevision(video, relayCopy);
       });
+      // The answer that hid a relay copy still counts for its API row, even
+      // when asking about the row again fails.
+      for (final MapEntry(:key, value: video) in fromApi.entries.toList()) {
+        final answer = laterProofSummary(video.proofSummary, answers[video.id]);
+        if (identical(answer, video.proofSummary)) continue;
+        final shown = _shownBySettings(
+          video.copyWith(proofSummary: answer),
+          includeFeedShape: includeFeedShape,
+        );
+        if (shown == null) {
+          fromApi.remove(key);
+        } else {
+          fromApi[key] = shown;
+        }
+      }
       foundVideos.addAll(
         _keptByAddress(
           fromApi,
