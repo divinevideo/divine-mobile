@@ -456,7 +456,7 @@ Future<bool> _ensureAuthenticatedForRecorderExit(
       .read(videoEditorProvider.notifier)
       .saveAsDraft(enforceCreateNewDraft: true);
 
-  // A save was already in flight; don't double-report or navigate.
+  // Another save or a post was running; don't double-report or navigate.
   if (outcome == DraftSaveOutcome.alreadyInProgress) return false;
   if (!context.mounted) return false;
 

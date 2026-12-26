@@ -499,8 +499,10 @@ class _SeriesCutSemantics extends StatelessWidget {
       value: TimeFormatter.formatCompactDuration(cut),
       increasedValue: TimeFormatter.formatCompactDuration(later[index]),
       decreasedValue: TimeFormatter.formatCompactDuration(earlier[index]),
-      onIncrease: () => onChanged(later),
-      onDecrease: () => onChanged(earlier),
+      // A cut that cannot move further offers no step that way: it would add
+      // an undo step without a change.
+      onIncrease: later[index] > cut ? () => onChanged(later) : null,
+      onDecrease: earlier[index] < cut ? () => onChanged(earlier) : null,
       child: child,
     );
   }

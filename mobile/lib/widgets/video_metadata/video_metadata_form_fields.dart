@@ -59,8 +59,8 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableVideoReply;
 
   /// The part of a 60s recording whose title and description the form
-  /// edits. Every part after the first has its own, shown over the first
-  /// part's as a hint; the other fields apply to the whole series.
+  /// edits. Every part after the first has its own, empty until the user
+  /// writes one; the other fields apply to the whole series.
   final int seriesPartIndex;
 
   @override

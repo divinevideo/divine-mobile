@@ -3,6 +3,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -420,6 +421,32 @@ void main() {
             ]),
           ),
         ).called(1);
+      });
+
+      testWidgets('offers a screen reader no step past the limit of a cut', (
+        tester,
+      ) async {
+        await pumpBody(
+          tester,
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 12)),
+          ],
+          maxOutputDuration: minute,
+          // As late as the first part may end.
+          seriesCuts: const [VideoEditorConstants.maxDuration],
+        );
+
+        final cut = tester
+            .getSemantics(
+              find.bySemanticsLabel(
+                lookupAppLocalizations(
+                  const Locale('en'),
+                ).videoEditorSeriesCutSemanticLabel('1', '2'),
+              ),
+            )
+            .getSemanticsData();
+        expect(cut.hasAction(SemanticsAction.increase), isFalse);
+        expect(cut.hasAction(SemanticsAction.decrease), isTrue);
       });
 
       testWidgets('marks no cuts while the clips are reordered', (

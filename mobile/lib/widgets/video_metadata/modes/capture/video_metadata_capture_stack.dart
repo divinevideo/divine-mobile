@@ -71,8 +71,8 @@ class _CaptureStackView extends ConsumerWidget {
     return BlocListener<VideoSeriesPartsCubit, VideoSeriesPartsState>(
       listenWhen: (previous, current) =>
           previous.activeIndex != current.activeIndex,
-      // The form's text fields keep focus across tabs otherwise, and the
-      // keyboard would cover the part the user just switched to.
+      // The form's text fields keep focus across episodes otherwise, and the
+      // keyboard would cover the one the user just opened.
       listener: (_, _) => FocusManager.instance.primaryFocus?.unfocus(),
       child: Scaffold(
         backgroundColor: context.vineColors.surfaceContainerHigh,
@@ -129,9 +129,7 @@ class _IncompleteSeriesRender extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DivineInfoCard(
-              tone: .error,
-              icon: .warning,
+            VideoMetadataRenderFailureNotice(
               message: context.l10n.videoMetadataGenerationFailed,
             ),
             const SizedBox(height: 16),

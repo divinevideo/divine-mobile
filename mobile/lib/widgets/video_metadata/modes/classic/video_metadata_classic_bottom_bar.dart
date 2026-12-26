@@ -46,10 +46,11 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     } on VideoSeriesScheduledException {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
-    } on VideoSeriesNotCreatedException {
+    } on VideoSeriesNotCreatedException catch (error) {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
+        reason: error.reason,
         onRetry: () => _onPost(context, ref),
       );
     } finally {

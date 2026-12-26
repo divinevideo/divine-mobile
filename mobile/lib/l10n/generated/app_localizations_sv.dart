@@ -15899,7 +15899,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorSeriesAddCut => 'Klipp här';
 
   @override
-  String get videoEditorSeriesRemoveCut => 'Ta bort klipp';
+  String get videoEditorSeriesRemoveCut => 'Ta bort klippunkt';
 
   @override
   String videoEditorSeriesCutSemanticLabel(String first, String second) {

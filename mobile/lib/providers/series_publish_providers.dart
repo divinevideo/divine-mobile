@@ -154,7 +154,8 @@ final canPostIntoSeriesProvider = Provider<bool>(
 /// saved it, so a video is never signed into a series no one can see.
 ///
 /// Null while [canPostIntoSeriesProvider] is false: a series a draft chose
-/// while it was true is not created, and the video posts outside any series.
+/// while it was true is not created. A single video then posts outside any
+/// series, and a 60s recording is refused.
 final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
   ref,
 ) {

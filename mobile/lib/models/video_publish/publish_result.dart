@@ -8,6 +8,35 @@ import 'package:openvine/services/video_publish/publish_error_kind.dart';
 sealed class PublishResult extends Equatable {
   const PublishResult();
 
+  /// This result of a series whose episodes in [earlier] went out before it.
+  ///
+  /// It carries the warnings of both: a retry posts only the rest, so they
+  /// show now or never. A success leads to the first episode.
+  PublishResult afterEpisodes(PublishSuccess? earlier) {
+    if (earlier == null) return this;
+    return switch (this) {
+      final PublishSuccess later => PublishSuccess(
+        stableId: earlier.stableId,
+        eventId: earlier.eventId,
+        signedEventBody: earlier.signedEventBody,
+        inviteWarnings: [...earlier.inviteWarnings, ...later.inviteWarnings],
+        audioReuseDegraded:
+            earlier.audioReuseDegraded || later.audioReuseDegraded,
+        collabRoomNotificationPending: earlier.collabRoomNotificationPending,
+        seriesEpisodeNotAdded: earlier.seriesEpisodeNotAdded,
+      ),
+      final PublishError failed => PublishError(
+        failed.kind,
+        serverName: failed.serverName,
+        rawFallback: failed.rawFallback,
+        inviteWarnings: [...earlier.inviteWarnings, ...failed.inviteWarnings],
+        audioReuseDegraded:
+            earlier.audioReuseDegraded || failed.audioReuseDegraded,
+      ),
+      PublishScheduled() => this,
+    };
+  }
+
   @override
   List<Object?> get props => [];
 }
@@ -109,7 +138,13 @@ class PublishScheduled extends PublishResult {
 /// mapping [kind] — used for the upload-manager passthrough and for drafts
 /// persisted before this type existed.
 class PublishError extends PublishResult {
-  const PublishError(this.kind, {this.serverName, this.rawFallback});
+  const PublishError(
+    this.kind, {
+    this.serverName,
+    this.rawFallback,
+    this.inviteWarnings = const [],
+    this.audioReuseDegraded = false,
+  });
 
   /// Decodes a value previously produced by [toPersistedString].
   ///
@@ -136,6 +171,13 @@ class PublishError extends PublishResult {
   final String? serverName;
   final String? rawFallback;
 
+  /// As [PublishSuccess.inviteWarnings], of the series episodes that went out
+  /// before the one that failed.
+  final List<CollaboratorInviteWarning> inviteWarnings;
+
+  /// As [PublishSuccess.audioReuseDegraded], of those episodes.
+  final bool audioReuseDegraded;
+
   /// Encodes this error for persistence in the draft's `publishError` column.
   ///
   /// A [rawFallback] is persisted verbatim (it is already user-friendly text).
@@ -156,7 +198,13 @@ class PublishError extends PublishResult {
   }
 
   @override
-  List<Object?> get props => [kind, serverName, rawFallback];
+  List<Object?> get props => [
+    kind,
+    serverName,
+    rawFallback,
+    inviteWarnings,
+    audioReuseDegraded,
+  ];
 }
 
 class CollaboratorInviteWarning extends Equatable {

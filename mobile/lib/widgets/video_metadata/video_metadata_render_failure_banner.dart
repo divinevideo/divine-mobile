@@ -38,7 +38,9 @@ class VideoMetadataRenderFailureBanner extends ConsumerWidget {
 
     return Padding(
       padding: padding,
-      child: _RenderFailureNotice(message: _message(context.l10n, reason)),
+      child: VideoMetadataRenderFailureNotice(
+        message: _message(context.l10n, reason),
+      ),
     );
   }
 }
@@ -63,16 +65,21 @@ String _message(AppLocalizations l10n, VideoRenderFailureReason? reason) =>
       _ => l10n.videoMetadataGenerationFailed,
     };
 
-class _RenderFailureNotice extends StatefulWidget {
-  const _RenderFailureNotice({required this.message});
+/// A failed render's [message], announced to screen readers when it appears.
+class VideoMetadataRenderFailureNotice extends StatefulWidget {
+  /// Creates the notice.
+  const VideoMetadataRenderFailureNotice({required this.message, super.key});
 
+  /// Why the render failed, in the user's language.
   final String message;
 
   @override
-  State<_RenderFailureNotice> createState() => _RenderFailureNoticeState();
+  State<VideoMetadataRenderFailureNotice> createState() =>
+      _VideoMetadataRenderFailureNoticeState();
 }
 
-class _RenderFailureNoticeState extends State<_RenderFailureNotice> {
+class _VideoMetadataRenderFailureNoticeState
+    extends State<VideoMetadataRenderFailureNotice> {
   @override
   void initState() {
     super.initState();

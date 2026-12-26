@@ -4643,7 +4643,13 @@ void main() {
 
       /// Stubs the Nostr publish to report [published], handing back an
       /// event for `episode-d-tag` when it succeeds.
-      void stubPublish({bool published = true}) {
+      ///
+      /// [fails] and [degradesAudio] decide by how many publishes ran.
+      void stubPublish({
+        bool published = true,
+        bool Function(int publishes)? fails,
+        bool Function(int publishes)? degradesAudio,
+      }) {
         signedSeries = null;
         when(
           () => mockVideoEventPublisher.publishVideoEvent(
@@ -4683,7 +4689,13 @@ void main() {
           steps.add('publish');
           titles.add(invocation.namedArguments[#title]);
           signedSeries = invocation.namedArguments[#seriesCoordinate];
-          if (!published) return false;
+          final publishes = steps.where((step) => step == 'publish').length;
+          if (!published || (fails?.call(publishes) ?? false)) return false;
+          if (degradesAudio?.call(publishes) ?? false) {
+            (invocation.namedArguments[#onAudioReuseDegraded]
+                    as void Function()?)
+                ?.call();
+          }
           final onPublished =
               invocation.namedArguments[#onPublishedEvent]
                   as void Function(Event)?;
@@ -4884,6 +4896,7 @@ void main() {
         void Function()? whileCutting;
         late List<({String draftId, double progress})> reports;
         late bool inSeries;
+        late SeriesEpisodeOutcome missed;
         late VideoPublishService minuteService;
         Future<DivineVideoDraft> Function(DivineVideoDraft)? retryRender;
 
@@ -4917,6 +4930,7 @@ void main() {
           retryRender = null;
           reports = [];
           inSeries = true;
+          missed = SeriesEpisodeOutcome.retryLater;
           when(
             () => mockDraftService.getDraftById(any()),
           ).thenAnswer((_) async => null);
@@ -4936,9 +4950,7 @@ void main() {
             appendToSeries: (seriesId, episode) async {
               steps.add('append');
               appended.add((seriesId, episode));
-              return inSeries
-                  ? SeriesEpisodeOutcome.settled
-                  : SeriesEpisodeOutcome.retryLater;
+              return inSeries ? SeriesEpisodeOutcome.settled : missed;
             },
             rerenderDraft: (draft) async => retryRender!(draft),
             cutSeriesPart: (draft, window, partId) async {
@@ -5154,9 +5166,16 @@ void main() {
           },
         );
 
-        for (final cleared in [true, false]) {
+        for (final (cleared, version) in [
+          (true, DivineVideoDraft.currentFinalRenderVersion),
+          (false, DivineVideoDraft.currentFinalRenderVersion),
+          // An app update can change the render while an episode waits.
+          (true, DivineVideoDraft.currentFinalRenderVersion - 1),
+          (false, DivineVideoDraft.currentFinalRenderVersion - 1),
+        ]) {
           test(
-            'retries an intact first cut before replacing a missing render (cleared: $cleared)',
+            'retries an intact first cut before replacing a missing '
+            'v$version render (cleared: $cleared)',
             () async {
               final dir = Directory.systemTemp.createTempSync(
                 'series-lost-parent-',
@@ -5164,6 +5183,7 @@ void main() {
               addTearDown(() => dir.delete(recursive: true));
               final minute = minuteDraft();
               var stored = minute.copyWith(
+                finalRenderVersion: version,
                 finalRenderedClip: minute.finalRenderedClip!.copyWith(
                   video: EditorVideo.file('${dir.path}/original.mp4'),
                 ),
@@ -5176,6 +5196,7 @@ void main() {
                 sourceDraftId: stored.id,
                 clearMaxOutputDuration: true,
                 proofManifestJson: 'proof',
+                finalRenderVersion: version,
                 finalRenderedClip: _createTestClip().copyWith(
                   video: EditorVideo.file(cut.path),
                   duration: const Duration(seconds: 6),
@@ -5300,6 +5321,189 @@ void main() {
         });
 
         test(
+          'completes a final append past a padded last frame without media',
+          () async {
+            const six = Duration(milliseconds: 6300);
+            final minute = minuteDraft();
+            final saved = minute.copyWith(
+              clips: [minute.clips.single.copyWith(duration: six * 2)],
+              finalRenderedClip: minute.finalRenderedClip!.copyWith(
+                duration: const Duration(milliseconds: 12633),
+              ),
+              seriesCuts: const [six],
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: six * 2,
+              seriesEpisodeNotAdded: '34236:$creator:last',
+            );
+            parentRender.deleteSync();
+            source.deleteSync();
+            when(() => mockDraftService.getDraftById(saved.id))
+                .thenAnswer((_) async => saved);
+
+            expect(
+              await minuteService.publishVideo(draft: saved),
+              isA<PublishSuccess>(),
+            );
+            expect(cuts, isEmpty);
+            expect(steps, ['append']);
+          },
+        );
+
+        for (final pendingAppend in [true, false]) {
+          test(
+            'finishes a series rendered by an older version without media '
+            '(pending append: $pendingAppend)',
+            () async {
+              final minute = minuteDraft();
+              final saved = minute.copyWith(
+                clips: [
+                  minute.clips.single.copyWith(
+                    duration: const Duration(seconds: 12),
+                  ),
+                ],
+                finalRenderVersion:
+                    DivineVideoDraft.currentFinalRenderVersion - 1,
+                seriesPartsPublished: pendingAppend ? 1 : 2,
+                seriesPublishedUntil: const Duration(seconds: 12),
+                seriesEpisodeNotAdded: pendingAppend
+                    ? '34236:$creator:last'
+                    : null,
+              );
+              expect(saved.hasStaleFinalRender, isTrue);
+              parentRender.deleteSync();
+              source.deleteSync();
+              when(() => mockDraftService.getDraftById(saved.id))
+                  .thenAnswer((_) async => saved);
+
+              expect(
+                await minuteService.publishVideo(draft: saved),
+                isA<PublishSuccess>(),
+              );
+              expect(cuts, isEmpty);
+              expect(steps, [if (pendingAppend) 'append']);
+            },
+          );
+        }
+
+        group('warnings of an episode resumed before the render', () {
+          late DivineVideoDraft stored;
+
+          /// The first episode is cut and may be out; the render is gone.
+          setUp(() {
+            final minute = minuteDraft();
+            stored = minute;
+            final partId = seriesPartDraftId(stored.id, 0);
+            final cut = File(
+              '${source.parent.path}/${partId}_render_0-6000.mp4',
+            )..writeAsBytesSync([2, 3]);
+            final child = stored.copyWith(
+              id: partId,
+              sourceDraftId: stored.id,
+              clearMaxOutputDuration: true,
+              proofManifestJson: 'proof',
+              finalRenderedClip: _createTestClip().copyWith(
+                video: EditorVideo.file(cut.path),
+                duration: const Duration(seconds: 6),
+              ),
+            );
+            parentRender.deleteSync();
+            when(() => mockDraftService.getDraftById(stored.id))
+                .thenAnswer((_) async => stored);
+            when(() => mockDraftService.getDraftById(partId))
+                .thenAnswer((_) async => child);
+            when(() => mockDraftService.draftExists(any()))
+                .thenAnswer((_) async => true);
+            when(() => mockDraftService.saveDraft(any())).thenAnswer((
+              call,
+            ) async {
+              final row = call.positionalArguments.single as DivineVideoDraft;
+              if (row.id == stored.id) stored = row;
+            });
+          });
+
+          Future<DivineVideoDraft> renderAgain(DivineVideoDraft draft) async {
+            final file = File('${source.parent.path}/new.mp4')
+              ..writeAsBytesSync([4]);
+            return draft.copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                video: EditorVideo.file(file.path),
+                duration: const Duration(seconds: 12),
+              ),
+            );
+          }
+
+          test('reach the result when every episode goes out', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            retryRender = renderAgain;
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append', 'publish', 'append']);
+            expect(
+              result,
+              isA<PublishSuccess>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the next episode fails', () async {
+            stubPublish(
+              degradesAudio: (publishes) => publishes == 1,
+              fails: (publishes) => publishes == 2,
+            );
+            retryRender = renderAgain;
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append', 'publish']);
+            expect(
+              result,
+              isA<PublishError>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the new render fails', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            retryRender = (_) async => throw StateError('encoder failed');
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append']);
+            expect(
+              result,
+              isA<PublishError>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the footage is gone', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            source.deleteSync();
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append']);
+            expect(
+              result,
+              const PublishError(
+                PublishErrorKind.interrupted,
+                audioReuseDegraded: true,
+              ),
+            );
+          });
+        });
+
+        test(
           'retains the membership checkpoint when a legacy render fails',
           () async {
             final stale = minuteDraft().copyWith(
@@ -5346,7 +5550,7 @@ void main() {
               );
               final result = minuteService.publishVideo(draft: stale);
               await started.future;
-              owner = 'b' * 64;
+              owner = testPubkeyFromSeed(2);
               if (renderFails) {
                 completed.completeError(StateError('encoder failed'));
               } else {
@@ -5423,7 +5627,7 @@ void main() {
             var owner = creator;
             when(() => mockAuthService.currentPublicKeyHex)
                 .thenAnswer((_) => owner);
-            whileCutting = () => owner = 'b' * 64;
+            whileCutting = () => owner = testPubkeyFromSeed(2);
             when(() => mockDraftService.draftExists(any()))
                 .thenAnswer((_) async => false);
             final draft = minuteDraft();
@@ -5551,6 +5755,29 @@ void main() {
             saved.map((draft) => draft.seriesPartsPublished),
             everyElement(0),
           );
+        });
+
+        test('posts every part when the series is gone for good', () async {
+          inSeries = false;
+          missed = SeriesEpisodeOutcome.unavailable;
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, ['publish', 'append', 'publish', 'append']);
+          final saved =
+              verify(
+                    () => mockDraftService.saveDraft(captureAny()),
+                  ).captured
+                  .cast<DivineVideoDraft>()
+                  .where((d) => d.id == 'test_draft_id');
+          expect(
+            saved.map((draft) => draft.seriesEpisodeNotAdded),
+            everyElement(isNull),
+          );
+          expect(saved.map((draft) => draft.seriesPartsPublished), contains(1));
         });
       });
 

@@ -246,8 +246,7 @@ class _TopActions extends ConsumerWidget {
         .read(videoEditorProvider.notifier)
         .saveAsDraft(enforceCreateNewDraft: true);
 
-    // A save was already in flight (the button is normally disabled
-    // meanwhile); leave the prompt as-is.
+    // Another save or a post was running; leave the prompt as-is.
     if (outcome == DraftSaveOutcome.alreadyInProgress) return;
     if (!context.mounted) return;
 

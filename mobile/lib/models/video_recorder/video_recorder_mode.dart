@@ -8,7 +8,8 @@ import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dar
 /// right.
 ///
 /// [sixtySeconds] films like [capture] for up to a minute. The post goes out
-/// as a series whose episodes are the recording's 6.3 second parts.
+/// as a series of parts, cut where the user placed the cuts or every
+/// [VideoEditorConstants.seriesPartDuration].
 ///
 /// [together] and [upload] are tabs that record nothing themselves: Together
 /// starts a room where up to four people each film their own part of a
@@ -176,9 +177,10 @@ enum VideoRecorderMode {
   /// video the editor renders.
   ///
   /// [sixtySeconds] allows [VideoEditorConstants.seriesMaxDuration]; when
-  /// posted, the video is cut into parts of [VideoEditorConstants.maxDuration]
-  /// that go out as the episodes of a series. Every other mode makes a single
-  /// video of at most [VideoEditorConstants.maxDuration].
+  /// posted, the video is cut into parts of at most
+  /// [VideoEditorConstants.maxDuration] that go out as the episodes of a
+  /// series. Every other mode makes a single video of at most
+  /// [VideoEditorConstants.maxDuration].
   Duration get maxOutputDuration => switch (this) {
     .sixtySeconds => VideoEditorConstants.seriesMaxDuration,
     .capture ||
