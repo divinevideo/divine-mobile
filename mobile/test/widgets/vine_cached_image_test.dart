@@ -226,6 +226,7 @@ void main() {
     );
 
     testWidgets('renders Image with a MediaCacheImageProvider', (tester) async {
+      debugImageCacheOverride = null;
       await tester.pumpWidget(
         const Directionality(
           textDirection: TextDirection.ltr,
