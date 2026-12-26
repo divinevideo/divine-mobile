@@ -301,28 +301,22 @@ void main() {
     test('an entry that names no revision does not show an expired older one '
         'while the reposter of the newer one is blocked', () async {
       final reposter = testPubkeyFromSeed(3);
-      final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 2;
-      final older = _video(_plainId).copyWith(
-        eventKind: 34236,
-        addressableDTag: 'edited',
-        expirationTimestamp: expiresAt,
-      );
+      final older = _video(
+        _plainId,
+      ).copyWith(eventKind: 34236, addressableDTag: 'edited');
+      final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1;
       when(() => nostr.readEvents(any())).thenAnswer(
         (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
       );
-      container
-          .read(videoEventServiceProvider)
-          .addVideoEventForTesting(older, SubscriptionType.discovery);
-      // An open list met the older revision before it expired.
+      // The pool refuses an event that has expired when it arrives, not one
+      // that expires while held, so the expiry is put on a held copy.
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(older, SubscriptionType.discovery)
+        ..updateVideoEvent(older.copyWith(expirationTimestamp: expiresAt));
+      // An open list meets the older revision, expired by now.
       final first = container.listen(byId, (_, _) {});
       addTearDown(first.close);
       await pumpEventQueue();
-      await Future<void>.delayed(
-        DateTime.fromMillisecondsSinceEpoch(
-          expiresAt * 1000 + 50,
-        ).difference(DateTime.now()),
-      );
-      expect(older.isExpired, isTrue);
 
       container.invalidate(videoEventServiceProvider);
       container
