@@ -45,9 +45,8 @@ It has four visual tiers, but the visible text is always `Human Made`:
   - Trigger: `proofModeVerificationLevel == 'verified_mobile'`
   - Meaning: device attestation / hardware-backed proof
 - `verifiedWeb`
-  - Trigger A: `proofModeVerificationLevel == 'verified_web'`
-  - Trigger B: no verified proof and no rejection, but AI score `< 0.5`
-  - Meaning: web crypto proof, or scan-only likely-human result
+  - Trigger: `proofModeVerificationLevel == 'verified_web'`
+  - Meaning: web crypto proof
 - `basicProof`
   - Trigger: `proofModeVerificationLevel == 'basic_proof'`
   - Meaning: basic proof metadata present
@@ -250,19 +249,15 @@ Use this order.
    show Human Made (gold / silver / bronze based on verification level)
    stop
 
-6. If no proof, not rejected by the backend, and aiScore < 0.5:
-   show Human Made (silver)
-   stop
-
-7. If no proof and aiScore >= 0.5:
+6. If no proof and aiScore >= 0.5:
    show Possibly AI-Generated
    stop
 
-8. If Divine-hosted:
+7. If Divine-hosted:
    show no badge
    stop
 
-9. Otherwise:
+8. Otherwise:
    show Not Divine Hosted
 ```
 
@@ -304,14 +299,9 @@ If a video has both:
 
 mobile still shows no `Human Made` badge. A video whose proof the backend verified and that has only a `platform: vine` tag shows `Human Made`, except in the cases listed under `Original`.
 
-### Low AI score promotes proofless videos
+### A low AI score does not make a video Human Made
 
-If a video has:
-
-- no verified proof, and the backend has not rejected one
-- AI score `< 0.5`
-
-mobile promotes it to `Human Made` instead of leaving it at:
+A video without a proof the backend verified never shows `Human Made`, whatever its AI score. Mobile leaves it at:
 
 - no visible badge
 - or `Not Divine Hosted`
@@ -368,10 +358,6 @@ function resolveBadge(video, aiResult) {
     return { kind: "human_made", tier: mapBaseLevelToTier(baseLevel) };
   }
 
-  if (isLikelyHuman && verdict !== "rejected") {
-    return { kind: "human_made", tier: "silver" };
-  }
-
   if (isPossiblyAI) {
     return { kind: "possibly_ai_generated" };
   }
@@ -405,5 +391,5 @@ If the web agent only remembers five things, they should be these:
 1. The server's `verified_archive` flag is the trusted Original Vine signal; `platform: vine` is display-only, and stands in only in the cases listed under `Original`, such as a row whose `archive_provenance_available` is not `true`.
 2. A verified archive Vine suppresses all other badge types.
 3. Proof-backed videos show `Human Made`, and the backend's verdict on the proof outranks the tags.
-4. Proofless videos with AI score `< 0.5` also show `Human Made` in silver.
-5. Proofless Divine-hosted videos have no visible badge unless AI or proof pushes them into a stronger trust state.
+4. Only a proof the backend verified shows `Human Made`; a low AI score does not.
+5. Proofless Divine-hosted videos have no visible badge.
