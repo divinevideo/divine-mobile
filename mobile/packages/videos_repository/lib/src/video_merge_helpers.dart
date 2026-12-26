@@ -119,6 +119,17 @@ bool hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
     ? video.sha256 == other.sha256
     : video.videoUrl != null && video.videoUrl == other.videoUrl;
 
+/// Whether an [edit] still counts as the Vine that [older] counts as while its
+/// archive check could not be made: the file is the same and [older] already
+/// carried the `platform` tag itself.
+///
+/// For deciding whether [edit] takes [older] off the screen. The edit shown or
+/// stored must not gain the mark: see [mergeRepublishedVideo].
+bool keepsUncheckedArchive(VideoEvent older, VideoEvent edit) =>
+    older.isArchiveVerificationUnknown &&
+    older.isOriginalVine &&
+    hasSameMedia(edit, older);
+
 /// Whether [candidate] wins over [previous] at their shared address per NIP-01.
 bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     candidate.nostrCreatedAt > previous.nostrCreatedAt ||

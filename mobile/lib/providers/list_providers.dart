@@ -798,14 +798,21 @@ Stream<List<VideoEvent>> _listVideos({
       final (newest, older) = (revisions.first, revisions[own]);
       // Funnelcake marks only the exact event it archived, so an edit that
       // keeps the file is still the archived Vine ([mergeRepublishedVideo]).
-      // Not so "could not check": that leans on each event's own tag, and the
-      // edit can carry a tag the older revision lacks.
+      // "Could not check" carries over only where the older revision has the
+      // `platform` tag itself, because the edit can have added it.
       final archived = older.isVerifiedArchive && hasSameMedia(newest, older);
       // Blocking whoever reposted the newer revision hides that repost alone.
       revisions[0] = newest.copyWith(
         reposterPubkey: '',
         reposterPubkeys: const [],
         isVerifiedArchive: archived ? true : null,
+        isArchiveVerificationUnknown:
+            keepsUncheckedArchive(
+              relayOnly ? older.withArchiveClaim : older,
+              newest,
+            )
+            ? true
+            : null,
       );
       if (allowed(0) == null) return null;
     }

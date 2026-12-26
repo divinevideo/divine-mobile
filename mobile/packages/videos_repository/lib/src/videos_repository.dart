@@ -5781,15 +5781,10 @@ class VideosRepository {
     bool isReplacementHidden(VideoEvent video) {
       final newer = _newerRevisionOf?.call(video);
       if (newer == null || isVideoKnownDeleted(newer)) return false;
-      // Where [video] passes as a Vine whose archive check could not be made,
-      // so does an edit of the same file that is still tagged as one. Only this
-      // check of the edit assumes that, so the edit itself gains no mark.
-      final isUncheckedVine =
-          video.isArchiveVerificationUnknown &&
-          video.isOriginalVine &&
-          hasSameMedia(video, newer);
       final judged = mergeRepublishedVideo(video, newer).copyWith(
-        isArchiveVerificationUnknown: isUncheckedVine ? true : null,
+        isArchiveVerificationUnknown: keepsUncheckedArchive(video, newer)
+            ? true
+            : null,
       );
       return visibleCopy(judged) == null;
     }

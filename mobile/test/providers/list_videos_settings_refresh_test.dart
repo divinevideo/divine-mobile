@@ -1775,6 +1775,7 @@ void main() {
         Event event, {
         List<String> labels = const [],
         bool archived = true,
+        bool isChecked = true,
       }) => VideoStats.fromJson({
         'id': event.id,
         'pubkey': _author,
@@ -1784,8 +1785,10 @@ void main() {
         'title': 'A classic',
         'thumbnail': 'https://media.divine.video/classic.jpg',
         'video_url': event.tags.firstWhere((tag) => tag.first == 'url')[1],
+        if (event.tags.any((tag) => tag.first == 'platform'))
+          'platform': 'vine',
         'verified_archive': archived,
-        'archive_provenance_available': true,
+        'archive_provenance_available': isChecked,
         'moderation_labels': labels,
       });
 
@@ -1964,7 +1967,7 @@ void main() {
 
       // Funnelcake marks the exact event it archived, so neither the relays
       // nor Funnelcake return an edit with the mark.
-      Event edit({String file = 'classic'}) => Event(
+      Event edit({String file = 'classic', int? at}) => Event(
         _author,
         vine.kind,
         [
@@ -1976,7 +1979,7 @@ void main() {
           ['title', 'Edited'],
         ],
         '',
-        createdAt: vine.createdAt + 1,
+        createdAt: at ?? vine.createdAt + 1,
       );
 
       group('named by its id, while the pool has a relay copy of a later '
@@ -2015,9 +2018,26 @@ void main() {
           });
         }
 
-        test('stays on the page of a private list when only camera-verified '
-            'videos show and the edit keeps its file', () async {
-          final shown = await openWith(edit(), list: privateList);
+        for (final (era, at) in [
+          ('from the Vine years', null),
+          ('dated today', DateTime.utc(2026).millisecondsSinceEpoch ~/ 1000),
+        ]) {
+          test('stays on the page of a private list when only camera-verified '
+              'videos show and the edit, $era, keeps its file', () async {
+            final shown = await openWith(edit(at: at), list: privateList);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+          });
+        }
+
+        test('stays on the page of a public list when only camera-verified '
+            'videos show, Funnelcake cannot check it and the edit keeps its '
+            'file', () async {
+          when(() => funnelcake.getVideosByIds([vine.id])).thenAnswer(
+            (_) async => [answer(vine, archived: false, isChecked: false)],
+          );
+
+          final shown = await openWith(edit());
 
           expect(shown?.map((video) => video.id), [vine.id]);
         });
