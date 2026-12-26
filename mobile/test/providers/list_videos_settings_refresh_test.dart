@@ -1696,20 +1696,23 @@ void main() {
         createdAt: vine.createdAt,
       );
 
-      VideoStats answer(Event event, {List<String> labels = const []}) =>
-          VideoStats.fromJson({
-            'id': event.id,
-            'pubkey': _author,
-            'created_at': event.createdAt,
-            'kind': event.kind,
-            'd_tag': 'classic',
-            'title': 'A classic',
-            'thumbnail': 'https://media.divine.video/classic.jpg',
-            'video_url': 'https://media.divine.video/classic.mp4',
-            'verified_archive': true,
-            'archive_provenance_available': true,
-            'moderation_labels': labels,
-          });
+      VideoStats answer(
+        Event event, {
+        List<String> labels = const [],
+        bool archived = true,
+      }) => VideoStats.fromJson({
+        'id': event.id,
+        'pubkey': _author,
+        'created_at': event.createdAt,
+        'kind': event.kind,
+        'd_tag': 'classic',
+        'title': 'A classic',
+        'thumbnail': 'https://media.divine.video/classic.jpg',
+        'video_url': 'https://media.divine.video/classic.mp4',
+        'verified_archive': archived,
+        'archive_provenance_available': true,
+        'moderation_labels': labels,
+      });
 
       setUp(() {
         container
@@ -1943,6 +1946,50 @@ void main() {
             'videos show and the edit has another file', () async {
           expect(await openWith(edit(file: 'other')), isEmpty);
         });
+
+        for (final (file, isShown) in [('classic', true), ('other', false)]) {
+          test('${isShown ? 'stays on' : 'leaves'} the page of a public list '
+              'that also names its address, when Funnelcake answers that with '
+              'the edit${isShown ? '' : ', which has another file'}', () async {
+            final later = edit(file: file);
+            when(() => nostr.readEvents(any())).thenAnswer(
+              (_) async =>
+                  QueryResult(events: [later], endedBy: QueryEnd.complete),
+            );
+            Future<List<VideoStats>> read(_) async => [
+              answer(later, archived: false),
+            ];
+            when(() => funnelcake.getVideosByIds(any())).thenAnswer(read);
+            when(
+              () => funnelcake.getVideosByCoordinates(any()),
+            ).thenAnswer(read);
+            storeList(ownList.copyWith(videoEventIds: [vine.id, coordinate]));
+            final service = container.read(videoEventServiceProvider)
+              ..addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(
+                  vine,
+                ).copyWith(isVerifiedArchive: true),
+                SubscriptionType.discovery,
+              )
+              ..addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(later),
+                SubscriptionType.profile,
+              );
+            await container
+                .read(videoProvenanceFilterServiceProvider)
+                .setShowVerifiedOnly(true);
+            final shown = <List<String>>[];
+            final recording = container.listen(curated, (_, next) {
+              if (next.isLoading) return;
+              shown.add([for (final video in next.requireValue) video.id]);
+            });
+            addTearDown(recording.close);
+            await pumpEventQueue();
+
+            expect(service.getVideoEventById(vine.id), isNotNull);
+            expect(shown.last, [if (isShown) vine.id]);
+          });
+        }
       });
 
       test('leaves the page of a public list once it has expired, though '

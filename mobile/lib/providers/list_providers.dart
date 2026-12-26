@@ -677,20 +677,6 @@ Stream<List<VideoEvent>> _listVideos({
     return true;
   }
 
-  // Applies what Funnelcake knows of a video that it returned and the viewer's
-  // settings withheld. Returns whether the tiles changed.
-  bool applyWithheld(VideoEvent video) {
-    live.remember(video);
-    final shown = tiles[video.feedDedupKey];
-    if (shown == null) return false;
-    if (shown.id == video.id) return keepNewest(video);
-    if (!isNewerVideoRevision(video, shown) || visible(video) != null) {
-      return false;
-    }
-    tiles.remove(video.feedDedupKey);
-    return true;
-  }
-
   // A tile the list does not name keeps its arrival order after the rest.
   List<VideoEvent> inListOrder() {
     final placed =
@@ -786,6 +772,23 @@ Stream<List<VideoEvent>> _listVideos({
       if (allowed(0) == null) return null;
     }
     return allowed(own);
+  }
+
+  // Applies what Funnelcake knows of a video that it returned and the viewer's
+  // settings withheld. Returns whether the tiles changed.
+  bool applyWithheld(VideoEvent video) {
+    live.remember(video);
+    final shown = tiles[video.feedDedupKey];
+    if (shown == null) return false;
+    if (shown.id == video.id) return keepNewest(video);
+    // The tile is judged again with the newer revision known, as any older
+    // revision is, so an edit that keeps the file and lacks only the archive
+    // mark does not take it off.
+    if (!isNewerVideoRevision(video, shown) || stillVisible(shown) != null) {
+      return false;
+    }
+    tiles.remove(video.feedDedupKey);
+    return true;
   }
 
   // Takes away the tiles that an edit has hidden since the last look at the
