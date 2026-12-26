@@ -12,15 +12,19 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 import '../helpers/test_pubkeys.dart';
 import '../helpers/test_video_visibility_policy.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
-class _VerifiedOnly extends Fake implements VideoProvenanceFilterService {
+class _ProvenanceSetting extends Fake implements VideoProvenanceFilterService {
+  bool on = true;
+
   @override
-  bool get showVerifiedOnly => true;
+  bool get showVerifiedOnly => on;
 }
 
 const _verified = ProofVerificationSummary(
@@ -56,6 +60,8 @@ void main() {
     late _MockNostrClient nostrClient;
     late List<List<String>> requests;
     late VideoEventService service;
+    late _ProvenanceSetting setting;
+    late VideoVisibilityPolicy policy;
 
     /// A service whose gate gets [answers] from the backend.
     void build(
@@ -63,7 +69,7 @@ void main() {
       bool disposeOnTearDown = true,
     }) {
       final gate = ProofVerdictGate(
-        verifiedOnly: () => true,
+        verifiedOnly: () => setting.showVerifiedOnly,
         lookUpVerdicts: (ids) async {
           requests.add(ids);
           return {for (final id in ids) id: ?answers[id]};
@@ -71,13 +77,14 @@ void main() {
         batchWindow: Duration.zero,
       );
       addTearDown(gate.dispose);
+      policy = testVideoVisibilityPolicy(
+        provenanceFilterService: setting,
+        proofVerdicts: gate,
+      );
       service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
-        visibilityPolicy: testVideoVisibilityPolicy(
-          provenanceFilterService: _VerifiedOnly(),
-          proofVerdicts: gate,
-        ),
+        visibilityPolicy: policy,
         proofVerdicts: gate,
       );
       if (disposeOnTearDown) addTearDown(service.dispose);
@@ -91,6 +98,7 @@ void main() {
       nostrClient = _MockNostrClient();
       when(() => nostrClient.publicKey).thenReturn('');
       requests = [];
+      setting = _ProvenanceSetting();
     });
 
     group('a video a relay sends', () {
@@ -152,6 +160,31 @@ void main() {
 
           expect(requests, hasLength(1));
           expect(shown(SubscriptionType.hashtag), isEmpty);
+        },
+      );
+      test(
+        'stored before "verified only" was on is asked about when resent',
+        () async {
+          final event = _revision(1000);
+          setting.on = false;
+          build({event.id: _verified});
+          service.handleEventForTesting(event, feed);
+          expect(shown(), equals([event.id]));
+
+          setting.on = true;
+          expect(policy.decide(service.getVideos(feed).single).visible, isNull);
+          var notified = 0;
+          service
+            ..addListener(() => notified++)
+            ..handleEventForTesting(event, feed);
+          await pumpEventQueue();
+
+          expect(requests, hasLength(1));
+          expect(notified, greaterThan(0));
+          expect(
+            policy.decide(service.getVideos(feed).single).visible,
+            isNotNull,
+          );
         },
       );
     });

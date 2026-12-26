@@ -78,11 +78,13 @@ class ProofVerdictGate {
   var _failures = 0;
   var _disposed = false;
 
+  /// Whether "verified only" is on, so a video without a verdict waits.
+  bool get waitsForVerdicts => !_disposed && _verifiedOnly();
+
   /// Whether [video] has to wait for its verdict before "verified only" can
   /// accept it.
   bool awaitsVerdict(VideoEvent video) =>
-      !_disposed &&
-      _verifiedOnly() &&
+      waitsForVerdicts &&
       video.id.isNotEmpty &&
       video.proofSummary == null &&
       !video.countsAsArchiveVine &&

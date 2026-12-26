@@ -2081,7 +2081,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       final alreadySeen = NIP71VideoKinds.isVideoKind(event.kind)
           ? seenEventIds.contains(eventIdLower)
           : !seenEventIds.add(eventIdLower);
-      if (alreadySeen) return;
+      if (alreadySeen) {
+        // Kept from before "verified only": a feed showing it waits likewise.
+        if (_proofVerdicts?.waitsForVerdicts ?? false) {
+          final stored = _eventLists[subscriptionType]!
+              .where((e) => e.id.toLowerCase() == eventIdLower)
+              .firstOrNull;
+          if (stored != null) _heldForVerdict(stored, (_) => notifyListeners());
+        }
+        return;
+      }
 
       if (event.kind == _eventDeletionKind) {
         _handleObservedDeletionEvent(event);
