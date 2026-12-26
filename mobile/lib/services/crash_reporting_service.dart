@@ -321,10 +321,29 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     customKeys: customKeys,
   );
 
+  /// Records a framework error the app recovers from as a non-fatal, with the
+  /// information [details] collects.
+  ///
+  /// The information travels inside the report. A [log] call beside it would
+  /// not do: Android runs each call on a thread pool, in no fixed order.
+  Future<void> recordRecoveredFlutterError(
+    FlutterErrorDetails details, {
+    required String reason,
+  }) => _recordError(
+    details.exception,
+    details.stack,
+    reason: reason,
+    information: [
+      for (final node in details.informationCollector?.call() ?? const [])
+        redactLogSecrets('$node'),
+    ],
+  );
+
   Future<void> _recordError(
     Object? exception,
     StackTrace? stack, {
     String? reason,
+    List<String> information = const [],
     Map<String, Object> customKeys = const {},
   }) {
     final suppression = exception == null
@@ -356,8 +375,12 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     final safeException = exception == null ? null : _withoutSecrets(exception);
     final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
-      (crashlytics) =>
-          crashlytics.recordError(safeException, stack, reason: safeReason),
+      (crashlytics) => crashlytics.recordError(
+        safeException,
+        stack,
+        reason: safeReason,
+        information: information,
+      ),
       what: 'record error',
     );
   }
