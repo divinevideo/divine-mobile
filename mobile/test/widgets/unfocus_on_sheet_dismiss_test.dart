@@ -4,7 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/screens/comments/widgets/unfocus_on_sheet_dismiss.dart';
+import 'package:openvine/widgets/unfocus_on_sheet_dismiss.dart';
 
 void main() {
   group(UnfocusOnSheetDismiss, () {
