@@ -7,12 +7,27 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/blocs/profile_video_search/profile_video_search_bloc.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+/// Serves [_catalog] as a creator's videos and filters them for real.
+class _CatalogRepository extends VideosRepository {
+  _CatalogRepository(this._catalog) : super(nostrClient: _MockNostrClient());
+
+  final List<VideoEvent> _catalog;
+
+  @override
+  Stream<List<VideoEvent>> loadAuthorCatalog(String authorPubkey) =>
+      Stream.value(_catalog);
+}
 
 const _privateKeyQuery =
     'my key nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
@@ -45,6 +60,7 @@ void main() {
         () => repository.applyContentPreferences(
           any(),
           includeFeedShape: false,
+          includeReplyOnly: true,
         ),
       ).thenAnswer(
         (invocation) => [
@@ -233,6 +249,24 @@ void main() {
           expect(bloc.state.query, equals('Disney songs'));
           expect(bloc.state.results, equals([_songs]));
         },
+      );
+
+      final threadOnlyReply = _songs.copyWith(
+        eventKind: EventKind.videoVertical,
+        videoUrl: 'https://media.divine.video/songs.mp4',
+        rawTags: {'E': 'd' * 64, 'e': 'd' * 64},
+      );
+      blocTest<ProfileVideoSearchBloc, ProfileVideoSearchState>(
+        'finds a reply kept in its thread, which the profile also lists',
+        build: () => ProfileVideoSearchBloc(
+          videosRepository: _CatalogRepository([threadOnlyReply]),
+          authorPubkey: syntheticTestPubkey,
+        )..add(const ProfileVideoSearchStarted()),
+        act: (bloc) => bloc.add(
+          const ProfileVideoSearchQueryChanged('disney'),
+        ),
+        wait: _debounce,
+        verify: (bloc) => expect(bloc.state.results, equals([threadOnlyReply])),
       );
 
       blocTest<ProfileVideoSearchBloc, ProfileVideoSearchState>(

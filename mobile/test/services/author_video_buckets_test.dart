@@ -101,6 +101,79 @@ void main() {
       expect(afterRemove.map((video) => video.id), ['a-new-id']);
     });
 
+    group('removeOlderByVine', () {
+      test('drops the older revision and keeps the other videos', () {
+        final others = [
+          _video('other-tag', pubkey: _authorA, createdAt: 103),
+          _video(
+            'other-kind',
+            pubkey: _authorA,
+            createdAt: 102,
+            vineId: 'vine',
+          ).copyWith(eventKind: 34235),
+          // A bucket also holds what its author reposted.
+          _video(
+            'other-author',
+            pubkey: _authorB,
+            createdAt: 101,
+            vineId: 'vine',
+          ),
+        ];
+        final buckets = AuthorVideoBuckets()
+          ..seed(_authorA, [
+            _video('old', pubkey: _authorA, createdAt: 100, vineId: 'vine'),
+            ...others,
+          ]);
+        expect(buckets.videosFor(_authorA), hasLength(4));
+
+        buckets.removeOlderByVine(
+          _video('new', pubkey: _authorA, createdAt: 200, vineId: 'vine'),
+        );
+
+        expect(buckets.videosFor(_authorA), others);
+      });
+
+      test('keeps a revision that is newer than the hidden one', () {
+        final newest = _video(
+          'newest',
+          pubkey: _authorA,
+          createdAt: 300,
+          vineId: 'vine',
+        );
+        final buckets = AuthorVideoBuckets()..seed(_authorA, [newest]);
+
+        buckets.removeOlderByVine(
+          _video('hidden', pubkey: _authorA, createdAt: 200, vineId: 'vine'),
+        );
+
+        expect(buckets.videosFor(_authorA), [newest]);
+      });
+
+      test('lets the lower event id win when the timestamps are equal', () {
+        VideoEvent revision(String id) =>
+            _video(id, pubkey: _authorA, createdAt: 100, vineId: 'vine');
+        final shown = revision('b');
+        final buckets = AuthorVideoBuckets()..seed(_authorA, [shown]);
+
+        expect(buckets.removeOlderByVine(revision('c')), isFalse);
+        expect(buckets.videosFor(_authorA), [shown]);
+
+        expect(buckets.removeOlderByVine(revision('a')), isTrue);
+        expect(buckets.videosFor(_authorA), isEmpty);
+      });
+
+      test('leaves an author without a bucket without one', () {
+        final buckets = AuthorVideoBuckets();
+
+        final removed = buckets.removeOlderByVine(
+          _video('a', pubkey: _authorA, createdAt: 100),
+        );
+
+        expect(removed, isFalse);
+        expect(buckets.contains(_authorA), isFalse);
+      });
+    });
+
     group('replaceByStableId', () {
       // A normal (34235) and a short (34236) video are different addresses
       // even when they share a d tag, so neither may merge into the other.

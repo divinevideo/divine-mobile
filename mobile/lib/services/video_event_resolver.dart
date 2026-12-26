@@ -10,6 +10,8 @@ import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 /// Callback to subscribe to Nostr events.
 typedef NostrSubscribeById = Stream<Event> Function(List<Filter> filters);
@@ -20,23 +22,27 @@ typedef NostrSubscribeById = Stream<Event> Function(List<Filter> filters);
 /// 2. Personal event cache via [PersonalEventCacheService.getEventById]
 /// 3. Relay fetch via [Filter.ids]
 ///
+/// A video that a block or the viewer's source settings hide resolves to null.
 /// When [allowOwnContentBypass] is true and the resolved video's author
-/// matches [viewerPubkeyHex], the Divine-hosted-only hide filter is bypassed
-/// so the owner can always reach their own content (e.g. for editing).
+/// matches [viewerPubkeyHex], that check is bypassed so the owner can always
+/// reach their own content (e.g. for editing).
 ///
 /// See `tasks/issues/4390-unified-video-resolver.md` and issue #4390.
 class VideoEventResolver {
   VideoEventResolver({
     required VideoEventService videoEventService,
+    required VideoVisibilityPolicy visibilityPolicy,
     required PersonalEventCacheService personalEventCache,
     required NostrSubscribeById subscribe,
     required String? Function() viewerPubkeyHex,
   }) : _videoEventService = videoEventService,
+       _visibilityPolicy = visibilityPolicy,
        _personalEventCache = personalEventCache,
        _subscribe = subscribe,
        _viewerPubkeyHex = viewerPubkeyHex;
 
   final VideoEventService _videoEventService;
+  final VideoVisibilityPolicy _visibilityPolicy;
   final PersonalEventCacheService _personalEventCache;
   final NostrSubscribeById _subscribe;
   final String? Function() _viewerPubkeyHex;
@@ -104,7 +110,7 @@ class VideoEventResolver {
         return true;
       }
     }
-    return !_videoEventService.shouldHideVideo(video);
+    return !_visibilityPolicy.isBlockedOrSourceHidden(video);
   }
 
   VideoEvent? _tryParse(Event event) {

@@ -1,5 +1,5 @@
-// ABOUTME: Tests the block/mute bus bridge — VideoEventService subscribes to
-// ContentBlocklistRepository.changes and emits removedVideoIds for every
+// ABOUTME: Tests the block/mute bus bridge — VideoEventService listens to the
+// blocklist changes it is given and emits removedVideoIds for every
 // cached video by the affected author when an "addition" event fires.
 
 import 'dart:async';
@@ -13,19 +13,12 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
+
+import '../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
-
-/// A repository whose change feed the test owns, so the test can see whether
-/// anything is still listening to it.
-class _ChangesSpyRepository extends ContentBlocklistRepository {
-  _ChangesSpyRepository(this._changes);
-
-  final StreamController<BlocklistChange> _changes;
-
-  @override
-  Stream<BlocklistChange> get changes => _changes.stream;
-}
 
 VideoEvent _video({required String id, required String pubkey}) {
   final now = DateTime.now();
@@ -58,13 +51,14 @@ void main() {
         () => nostrClient.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
 
+      // No prefs — in-memory blocklist for the test.
+      blocklistRepo = ContentBlocklistRepository();
       service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
+        blocklistChanges: blocklistRepo.changes,
       );
-      // No prefs — in-memory blocklist for the test.
-      blocklistRepo = ContentBlocklistRepository();
-      service.setBlocklistRepository(blocklistRepo);
     });
 
     tearDown(() {
@@ -164,16 +158,15 @@ void main() {
       when(
         () => localNostr.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
+      final changes = StreamController<BlocklistChange>.broadcast();
+      addTearDown(changes.close);
       final localService = VideoEventService(
         localNostr,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
+        blocklistChanges: changes.stream,
       );
-      final changes = StreamController<BlocklistChange>.broadcast();
-      addTearDown(changes.close);
-      final localRepo = _ChangesSpyRepository(changes);
-      addTearDown(localRepo.dispose);
 
-      localService.setBlocklistRepository(localRepo);
       expect(
         changes.hasListener,
         isTrue,
@@ -189,91 +182,53 @@ void main() {
     });
   });
 
-  // Regression for #4782: detail/by-id surfaces (sound detail, video detail,
-  // curated lists, notifications) gate only on shouldHideVideo and bypass the
-  // reception-time blocklist filter, so shouldHideVideo itself must consult the
-  // blocklist or a blocked/muted author's/reposter's videos leak onto those
-  // surfaces.
-  group('VideoEventService.shouldHideVideo blocklist filtering', () {
-    late VideoEventService service;
-    late ContentBlocklistRepository blocklistRepo;
-    late _MockNostrClient nostrClient;
+  // Regression for #4782: sound pages, lists and notifications read a loaded
+  // video by its id, after the check on arrival.
+  group('VideoEventService getVideoById', () {
+    final author = testPubkeyFromSeed(1);
+    final reposter = testPubkeyFromSeed(2);
+    var hidden = false;
 
-    setUp(() {
-      nostrClient = _MockNostrClient();
-      when(() => nostrClient.isInitialized).thenReturn(true);
-      when(() => nostrClient.connectedRelayCount).thenReturn(1);
-      when(
-        () => nostrClient.subscribe(any()),
-      ).thenAnswer((_) => const Stream<Event>.empty());
-      service = VideoEventService(
-        nostrClient,
-        crashReporter: const SilentCrashReporter(),
-      );
-      blocklistRepo = ContentBlocklistRepository();
-      service.setBlocklistRepository(blocklistRepo);
-    });
-
-    tearDown(() {
-      service.dispose();
-      blocklistRepo.dispose();
-    });
-
-    test('hides a video whose author is filtered from feeds', () async {
-      const author =
-          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-      await blocklistRepo.blockUser(author);
-
-      expect(service.shouldHideVideo(_video(id: 'v1', pubkey: author)), isTrue);
-    });
-
-    test(
-      'hides a repost whose visible reposter is filtered from feeds',
-      () async {
-        const author =
-            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-        const reposter =
-            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-        await blocklistRepo.blockUser(reposter);
-
-        final repost = _video(id: 'v1', pubkey: author).copyWith(
+    for (final (name, policy) in [
+      (
+        'by an account that is now hidden',
+        VideoVisibilityPolicy(
+          isAuthorBlocked: (pubkey) => hidden && pubkey == author,
+        ),
+      ),
+      (
+        'whose reposter is now blocked',
+        VideoVisibilityPolicy(
+          isReposterBlocked: (pubkey) => hidden && pubkey == reposter,
+        ),
+      ),
+      (
+        'from a source that is now turned off',
+        VideoVisibilityPolicy(isSourceHidden: (_) => hidden),
+      ),
+    ]) {
+      test('leaves out a loaded video $name', () {
+        hidden = false;
+        final nostrClient = _MockNostrClient();
+        when(() => nostrClient.publicKey).thenReturn('');
+        final service = VideoEventService(
+          nostrClient,
+          crashReporter: const SilentCrashReporter(),
+          visibilityPolicy: policy,
+        );
+        addTearDown(service.dispose);
+        final video = _video(id: 'v1', pubkey: author).copyWith(
           isRepost: true,
           reposterPubkey: reposter,
           reposterPubkeys: [reposter],
         );
+        service.addVideoEvent(video);
+        expect(service.getVideoById(video.id), equals(video));
 
-        expect(service.shouldHideVideo(repost), isTrue);
-      },
-    );
+        hidden = true;
 
-    test('does not hide a non-blocked author (Divine-host filter off)', () {
-      const author =
-          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-      expect(
-        service.shouldHideVideo(_video(id: 'v1', pubkey: author)),
-        isFalse,
-      );
-    });
-
-    test('does not throw and returns false with no blocklist repository', () {
-      final localNostr = _MockNostrClient();
-      when(() => localNostr.isInitialized).thenReturn(true);
-      when(() => localNostr.connectedRelayCount).thenReturn(1);
-      when(
-        () => localNostr.subscribe(any()),
-      ).thenAnswer((_) => const Stream<Event>.empty());
-      final localService = VideoEventService(
-        localNostr,
-        crashReporter: const SilentCrashReporter(),
-      );
-      addTearDown(localService.dispose);
-
-      const author =
-          'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
-      expect(
-        localService.shouldHideVideo(_video(id: 'v1', pubkey: author)),
-        isFalse,
-      );
-    });
+        expect(service.getVideoById(video.id), isNull);
+      });
+    }
   });
 }

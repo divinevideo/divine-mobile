@@ -28594,6 +28594,12 @@ abstract class AppLocalizations {
   /// **'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.'**
   String get verifyConfirmationIncludedNotActive;
 
+  /// Shown above the Restore purchases button on the Divine Confirmation screen when this account started a purchase that Divine never received, for example one the store approved after the app was closed. The person may or may not have been charged.
+  ///
+  /// In en, this message translates to:
+  /// **'Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.'**
+  String get verifyConfirmationUnfinishedPurchase;
+
   /// Shown in place of a button that would buy Divine Confirmation when this build cannot be billed by a store: on the Divine Confirmation screen, on the link-an-account screen, in the sheet shown when a sign-in link is refused for Divine Confirmation, and under a linked account on the verify dashboard in place of the Renew Confirmation button. Placeholder until #8278.
   ///
   /// In en, this message translates to:

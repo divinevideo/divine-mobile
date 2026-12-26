@@ -1,5 +1,5 @@
-// ABOUTME: Regression test for the #6714 PR review — videoEventServiceProvider
-// ABOUTME: must attach the same FeedAspectRatioPreferenceService instance the
+// ABOUTME: Regression test for the #6714 PR review — the visibility policy
+// ABOUTME: must read the same FeedAspectRatioPreferenceService instance the
 // ABOUTME: settings toggle mutates, so a live flip re-filters list surfaces.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,7 +15,7 @@ import '../helpers/test_provider_overrides.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('videoEventServiceProvider aspect-ratio wiring (#6714 review)', () {
+  group('videoVisibilityPolicyProvider aspect-ratio wiring (#6714 review)', () {
     late ProviderContainer container;
 
     setUp(() async {
@@ -33,9 +33,9 @@ void main() {
 
     test(
       'a preference flip made through feedAspectRatioPreferenceServiceProvider '
-      'is reflected by VideoEventService.filterVideoList',
+      'is reflected by VideosRepository.applyContentPreferences',
       () async {
-        final service = container.read(videoEventServiceProvider);
+        final repository = container.read(videosRepositoryProvider);
         final preference = container.read(
           feedAspectRatioPreferenceServiceProvider,
         );
@@ -54,20 +54,19 @@ void main() {
         );
 
         expect(
-          service.filterVideoList([square, portrait]).map((v) => v.id),
-          containsAll(<String>['square1', 'portrait1']),
+          repository.applyContentPreferences([square, portrait]),
+          [square, portrait],
         );
 
         await preference.setPreference(FeedAspectRatioPreference.squareOnly);
 
         expect(
-          service.filterVideoList([square, portrait]).map((v) => v.id),
-          equals(['square1']),
+          repository.applyContentPreferences([square, portrait]),
+          [square],
           reason:
-              'VideoEventService must filter against the exact preference '
-              'instance the settings toggle mutates. Dropping the '
-              'setFeedAspectRatioPreferenceService(...) call in '
-              'videoEventServiceProvider leaves this list unfiltered.',
+              'The policy must read the exact preference instance the settings '
+              'toggle mutates. Leaving it out of videoVisibilityPolicyProvider '
+              'leaves this list unfiltered.',
         );
       },
     );

@@ -13,6 +13,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
@@ -22,7 +23,9 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -51,6 +54,34 @@ class _FakeVideoEvent extends Fake implements VideoEvent {}
 
 class _MockProvenanceFilter extends Mock
     implements VideoProvenanceFilterService {}
+
+/// Trusted labels that name flashing lights on every video, or nothing.
+class _TrustedLabels extends Fake implements ModerationLabelService {
+  _TrustedLabels({required this.flashing});
+
+  final bool flashing;
+
+  @override
+  List<ModerationLabel> getContentWarnings(String eventId) => [
+    if (flashing)
+      ModerationLabel(
+        labelerPubkey: 'd' * 64,
+        labelValue: ContentLabel.flashingLights.value,
+        targetEventId: eventId,
+      ),
+  ];
+
+  @override
+  List<ModerationLabel> getContentWarningsByAddressableId(
+    String addressableId,
+  ) => const [];
+
+  @override
+  List<ModerationLabel> getContentWarningsByHash(String sha256) => const [];
+
+  @override
+  List<ModerationLabel> getLabelsForPubkey(String pubkey) => const [];
+}
 
 /// Toggleable version counter that simulates contentFilterVersionProvider
 /// changing when the user changes a filter preference.
@@ -282,9 +313,10 @@ void main() {
           videoUrl: 'https://example.com/video.mp4',
         );
         final repository = container.read(videosRepositoryProvider);
-        final service = container.read(videoEventServiceProvider);
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(video);
         expect(repository.applyContentPreferences([video]), [video]);
-        expect(service.shouldHideVideo(video), isFalse);
+        expect(service.getVideoById(video.id), video);
         final route = await repository.lookupVideoForRouteId(video.id);
         expect(route, isA<VideoRouteFound>());
         expect((route as VideoRouteFound).video.id, video.id);
@@ -295,10 +327,10 @@ void main() {
           isTrue,
         );
         expect(repository.applyContentPreferences([video]), isEmpty);
-        expect(service.shouldHideVideo(video), isTrue);
+        expect(service.getVideoById(video.id), isNull);
         session.update(const NostrSessionReadiness.signedOut());
         expect(repository.applyContentPreferences([video]), isEmpty);
-        expect(service.shouldHideVideo(video), isTrue);
+        expect(service.getVideoById(video.id), isNull);
       },
     );
 
@@ -357,9 +389,9 @@ void main() {
         );
 
         // Home keeps the loader it was built with, while signer readiness
-        // rebuilds this provider for the same account.
+        // rebuilds the policy, and with it this provider, for the same account.
         final kept = container.read(videosRepositoryProvider);
-        container.invalidate(videosRepositoryProvider);
+        container.invalidate(videoVisibilityPolicyProvider);
         expect(
           identical(container.read(videosRepositoryProvider), kept),
           isFalse,
@@ -419,9 +451,9 @@ void main() {
       expect(replaced, ['e' * 64]);
     });
 
-    for (final provenance in [false, true]) {
+    for (final replaced in ['host', 'provenance', 'moderation label']) {
       test(
-        'canonical filters replace ${provenance ? 'provenance' : 'host'} service instances',
+        'canonical filters replace $replaced service instances',
         () async {
           final selection = StateProvider<bool>((ref) => false);
           final nextHost = _MockDivineHostFilterService();
@@ -430,6 +462,11 @@ void main() {
           final nextProvenance = _MockProvenanceFilter();
           when(() => oldProvenance.showVerifiedOnly).thenReturn(false);
           when(() => nextProvenance.showVerifiedOnly).thenReturn(true);
+          final oldLabels = _TrustedLabels(flashing: false);
+          final nextLabels = _TrustedLabels(flashing: true);
+          when(
+            () => mockContentFilter.getPreference(ContentLabel.flashingLights),
+          ).thenReturn(ContentFilterPreference.hide);
           final container = ProviderContainer(
             overrides: [
               appVersionProvider.overrideWithValue('test'),
@@ -446,39 +483,49 @@ void main() {
                 _StaticDivineHostFilterVersion.new,
               ),
               divineHostFilterServiceProvider.overrideWith(
-                (ref) => !provenance && ref.watch(selection)
+                (ref) => replaced == 'host' && ref.watch(selection)
                     ? nextHost
                     : mockDivineHost,
               ),
               videoProvenanceFilterServiceProvider.overrideWith(
-                (ref) => provenance && ref.watch(selection)
+                (ref) => replaced == 'provenance' && ref.watch(selection)
                     ? nextProvenance
                     : oldProvenance,
+              ),
+              moderationLabelServiceProvider.overrideWith(
+                (ref) => replaced == 'moderation label' && ref.watch(selection)
+                    ? nextLabels
+                    : oldLabels,
               ),
             ],
           );
           addTearDown(container.dispose);
-          final video = VideoEvent(
-            id: 'c' * 64,
-            pubkey: 'a' * 64,
+          final event = Event(
+            'a' * 64,
+            NIP71VideoKinds.addressableShortVideo,
+            [
+              ['d', 'clip'],
+              ['url', 'https://example.com/video.mp4'],
+            ],
+            '',
             createdAt: 1770000000,
-            timestamp: DateTime.utc(2026),
-            content: '',
-            videoUrl: 'https://example.com/video.mp4',
           );
-          final firstService = container.read(videoEventServiceProvider);
+          final video = VideoEvent.fromNostrEvent(event);
+          final firstService = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(event, SubscriptionType.discovery);
           final firstRepository = container.read(videosRepositoryProvider);
-          expect(firstService.shouldHideVideo(video), isFalse);
+          expect(firstService.getVideoById(video.id), video);
           expect(firstRepository.applyContentPreferences([video]), [video]);
           container.read(selection.notifier).state = true;
           await container.pump();
-          final replacementService = container.read(videoEventServiceProvider);
+          final replacementService = container.read(videoEventServiceProvider)
+            ..handleEventForTesting(event, SubscriptionType.discovery);
           final replacementRepository = container.read(
             videosRepositoryProvider,
           );
           expect(replacementService, isNot(same(firstService)));
           expect(replacementRepository, isNot(same(firstRepository)));
-          expect(replacementService.shouldHideVideo(video), isTrue);
+          expect(replacementService.getVideoById(video.id), isNull);
           expect(
             replacementRepository.applyContentPreferences([video]),
             isEmpty,

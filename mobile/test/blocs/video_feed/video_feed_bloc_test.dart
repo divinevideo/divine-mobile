@@ -319,7 +319,10 @@ void main() {
           (n) => createTestVideo((n + 10).toRadixString(16).padLeft(64, '0')),
         );
         when(
-          () => mockVideosRepository.applyContentPreferences(any()),
+          () => mockVideosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         final session = ClassicFeedSession(
           loadPage: (_) async => HomeFeedResult(
@@ -357,8 +360,12 @@ void main() {
       final removed = StreamController<String>.broadcast(sync: true);
       addTearDown(removed.close);
       final video = createTestVideo('1' * 64);
-      when(() => mockVideosRepository.applyContentPreferences(any()))
-          .thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
+      when(
+        () => mockVideosRepository.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       final session = ClassicFeedSession(
         removedVideoIds: removed.stream,
         loadPage: (_) async => HomeFeedResult(
@@ -959,7 +966,10 @@ void main() {
         tunedVideo = createTestVideo('c' * 64);
         classicsRequests = [];
         when(
-          () => mockVideosRepository.applyContentPreferences(any()),
+          () => mockVideosRepository.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
         ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
         classicsSession = ClassicFeedSession(
           loadPage: (request) async {

@@ -130,7 +130,9 @@ void main() {
         nostrClient: _MockNostrClient(),
         funnelcakeApiClient: funnelcake,
         inMemoryFeedCache: InMemoryFeedCache(),
-        blockFilter: blocked.contains,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isAuthorBlocked: blocked.contains,
+        ),
         viewerPubkey: () => _viewer,
         seenVideoLookup: SeenVideoLookup(
           wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>

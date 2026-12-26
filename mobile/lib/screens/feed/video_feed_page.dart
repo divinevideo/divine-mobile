@@ -160,7 +160,6 @@ class VideoFeedPage extends ConsumerWidget {
                     : videosRepository,
                 preferences: sharedPreferences,
                 viewerPubkey: viewerPubkey,
-                isUnavailable: unavailabilityGate.isVideoBroken,
               );
               return VideoFeedBloc(
                 videosRepository: videosRepository,
@@ -1068,12 +1067,9 @@ ClassicFeedSession _homeClassicSession(
         .doOnData((current) => analytics = current)
         .switchMap((current) => current.privacyChanges),
     isUnavailable: isUnavailable,
-    filter: (videos) {
-      final repository = ref.read(videosRepositoryProvider);
-      return repository
-          .applyContentPreferences(videos)
-          .where((video) => !repository.isVideoKnownDeleted(video))
-          .toList();
-    },
+    // [isUnavailable] keeps a video found gone after the viewer reached it.
+    filter: (videos) => ref
+        .read(videosRepositoryProvider)
+        .applyContentPreferences(videos, includeUnavailable: true),
   )..setActive(active: false);
 }

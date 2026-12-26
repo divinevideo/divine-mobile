@@ -9,13 +9,13 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/watch_history/watch_history_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/watch_history/watch_history_screen.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -32,14 +32,18 @@ void main() {
         'blocked from it', (tester) async {
       final seenVideosService = _MockSeenVideosService();
       final videosRepository = _MockVideosRepository();
+      final watched = [_video('a'), _video('b', author: 2)];
       final blocked = <String>{};
       when(seenVideosService.initialize).thenAnswer((_) async {});
       when(
         seenVideosService.getSeenVideoIdsByRecency,
       ).thenAnswer((_) => ['a', 'b']);
-      when(
-        () => videosRepository.removedVideoIds,
-      ).thenAnswer((_) => const Stream.empty());
+      stubVideoVisibility(
+        videosRepository,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isAuthorBlocked: blocked.contains,
+        ),
+      );
       when(
         () => videosRepository.getVideosForList(
           any(),
@@ -48,8 +52,8 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => [
-          for (final id in ['a', 'b'])
-            if (!blocked.contains(id)) _video(id),
+          for (final video in watched)
+            if (!blocked.contains(video.pubkey)) video,
         ],
       );
       await tester.pumpWidget(
@@ -57,9 +61,6 @@ void main() {
           additionalOverrides: [
             seenVideosServiceProvider.overrideWithValue(seenVideosService),
             videosRepositoryProvider.overrideWithValue(videosRepository),
-            blockedVideoFilterProvider.overrideWithValue(
-              (video) => blocked.contains(video.id),
-            ),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -77,7 +78,7 @@ void main() {
         ..push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
       await tester.pumpAndSettle();
 
-      blocked.add('a');
+      blocked.add(watched.first.pubkey);
       ProviderScope.containerOf(
         view,
       ).read(blocklistVersionProvider.notifier).increment();
@@ -228,9 +229,9 @@ void main() {
   });
 }
 
-VideoEvent _video(String id) => VideoEvent(
+VideoEvent _video(String id, {int author = 1}) => VideoEvent(
   id: id,
-  pubkey: testPubkeyFromSeed(1),
+  pubkey: testPubkeyFromSeed(author),
   createdAt: 1700000000,
   content: '',
   timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
