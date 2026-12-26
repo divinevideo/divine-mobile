@@ -263,6 +263,25 @@ void main() {
           expect(kept, equals('usable'));
         });
 
+        test('keeps it when the sign-in being saved has expired', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'spent',
+              expiresAt: DateTime.utc(2000),
+              grantType: KeycastSession.authorizationCodeGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'usable',
+              expiresAt: later,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+          );
+
+          expect(kept, equals('usable'));
+        });
+
         test('replaces it with a new sign-in that expires sooner', () async {
           final kept = await tokenLeftBySaving(
             _oauthSession(_pubkeyA, refresh: 'signed-in', expiresAt: earlier),
@@ -275,6 +294,25 @@ void main() {
           );
 
           expect(kept, equals('signed-in'));
+        });
+
+        test('replaces a sign-in that expires later', () async {
+          final kept = await tokenLeftBySaving(
+            _oauthSession(
+              _pubkeyA,
+              refresh: 'refreshed',
+              expiresAt: earlier,
+              grantType: KeycastSession.refreshTokenGrant,
+            ),
+            over: _oauthSession(
+              _pubkeyA,
+              refresh: 'signed-in',
+              expiresAt: later,
+              grantType: KeycastSession.authorizationCodeGrant,
+            ),
+          );
+
+          expect(kept, equals('refreshed'));
         });
       });
 

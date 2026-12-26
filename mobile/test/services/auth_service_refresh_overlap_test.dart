@@ -27,6 +27,9 @@ class _MockUserDataCleanupService extends Mock
 /// Rotates refresh tokens the way Keycast does: each one works once.
 class _RotatingKeycast {
   bool reachable = true;
+
+  /// Holds back the answer to a refresh the server has already carried out.
+  Completer<void>? answerHeld;
   int _generation = 0;
 
   int get refreshes => _generation;
@@ -39,11 +42,13 @@ class _RotatingKeycast {
       return http.Response(jsonEncode({'error': 'invalid_grant'}), 400);
     }
     _generation++;
+    final generation = _generation;
+    await answerHeld?.future;
     return http.Response(
       jsonEncode({
         'bunker_url': 'https://keycast.example.invalid',
-        'access_token': 'access-$_generation',
-        'refresh_token': currentRefreshToken,
+        'access_token': 'access-$generation',
+        'refresh_token': 'refresh-$generation',
         'expires_in': 3600,
       }),
       200,
@@ -80,9 +85,9 @@ void main() {
     late _RotatingKeycast keycast;
     late _ObservedStorage storage;
     late AuthServiceChannelMocks channels;
-    late AuthService authService;
+    late AuthService Function({Duration? startupTimeout}) buildService;
 
-    setUp(() async {
+    setUp(() {
       keycast = _RotatingKeycast();
       storage = _ObservedStorage();
       channels = AuthServiceChannelMocks.install();
@@ -116,23 +121,20 @@ void main() {
         httpClient: MockClient(keycast.respond),
       );
       addTearDown(client.close);
-      authService = AuthService(
-        backgroundActivityManager: BackgroundActivityManager(),
-        userDataCleanupService: cleanupService,
-        keyStorage: SecureKeyStorage(
-          securityConfig: const SecurityConfig(requireHardwareBacked: false),
-        ),
-        flutterSecureStorage: storage,
-        oauthClient: client,
-      );
-      addTearDown(authService.dispose);
-
-      // Offline at launch: the account comes back signed in with an expired
-      // login, which the app refreshes once it is online again.
-      keycast.reachable = false;
-      await ignoringDiscoveryErrors(authService.initialize);
-      await pumpEventQueue();
-      keycast.reachable = true;
+      buildService = ({startupTimeout}) {
+        final service = AuthService(
+          backgroundActivityManager: BackgroundActivityManager(),
+          userDataCleanupService: cleanupService,
+          keyStorage: SecureKeyStorage(
+            securityConfig: const SecurityConfig(requireHardwareBacked: false),
+          ),
+          flutterSecureStorage: storage,
+          oauthClient: client,
+          startupNetworkOperationTimeout: startupTimeout,
+        );
+        addTearDown(service.dispose);
+        return service;
+      };
     });
 
     tearDown(AuthServiceChannelMocks.remove);
@@ -143,6 +145,13 @@ void main() {
             as String?;
 
     test('keep the newest token when a token request overlaps', () async {
+      // Offline at launch: the account comes back signed in with an expired
+      // login, which the app refreshes once it is online again.
+      final authService = buildService();
+      keycast.reachable = false;
+      await ignoringDiscoveryErrors(authService.initialize);
+      await pumpEventQueue();
+      keycast.reachable = true;
       expect(authService.isAuthenticated, isTrue);
       expect(authService.hasExpiredOAuthSession, isTrue);
       expect(keycast.refreshes, isZero);
@@ -171,6 +180,33 @@ void main() {
       expect(refreshed, isTrue);
       expect(keycast.refreshes, equals(1));
       expect(accessToken, equals('access-1'));
+      expect(savedSessionToken(), equals(keycast.currentRefreshToken));
+      expect(
+        channels.secureStorage['keycast_refresh_token'],
+        equals(keycast.currentRefreshToken),
+      );
+    });
+
+    test('keep the newest token when Keycast answers after startup has '
+        'stopped waiting', () async {
+      final answerHeld = keycast.answerHeld = Completer<void>();
+      final authService = buildService(startupTimeout: Duration.zero);
+      // Startup has given up waiting and is about to save the session it
+      // loaded, which queues behind the refresh still running.
+      final fellBack = authService.authStateStream.firstWhere(
+        (state) => state == AuthState.authenticating,
+      );
+
+      final launch = ignoringDiscoveryErrors(authService.initialize);
+      await fellBack;
+      await pumpEventQueue();
+      expect(keycast.refreshes, equals(1));
+      expect(savedSessionToken(), equals('refresh-0'));
+      answerHeld.complete();
+      await launch;
+      await pumpEventQueue();
+
+      expect(authService.isAuthenticated, isTrue);
       expect(savedSessionToken(), equals(keycast.currentRefreshToken));
       expect(
         channels.secureStorage['keycast_refresh_token'],

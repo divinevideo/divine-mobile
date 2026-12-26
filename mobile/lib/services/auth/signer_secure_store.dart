@@ -325,14 +325,15 @@ class SignerSecureStore {
 
   /// Whether [stored] came from a later refresh for the same account as [than].
   ///
-  /// Only refreshes are compared: a new sign-in always replaces what is
-  /// stored. An earlier refresh, put back by a rolled-back account switch,
+  /// A new sign-in always replaces what is stored. One that has already expired
+  /// is not new: startup saves the session it loaded when Keycast is slow to
+  /// renew it. An earlier refresh, put back by a rolled-back account switch,
   /// expires sooner and is replaced as well.
   bool _isLaterRefresh(KeycastSession stored, {required KeycastSession than}) {
     final storedExpiry = stored.expiresAt;
     final savedExpiry = than.expiresAt;
     return stored.wasMintedByRefresh &&
-        than.wasMintedByRefresh &&
+        (than.wasMintedByRefresh || than.isExpired) &&
         stored.userPubkey != null &&
         stored.userPubkey == than.userPubkey &&
         stored.refreshToken != than.refreshToken &&
