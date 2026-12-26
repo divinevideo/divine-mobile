@@ -336,12 +336,10 @@ class NewVideosFeed extends _$NewVideosFeed {
     );
   }
 
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) {
-    final videoEventService = ref.read(videoEventServiceProvider);
-    return videoEventService.filterVideoList(
-      videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-    );
-  }
+  List<VideoEvent> _filterVideos(List<VideoEvent> videos) =>
+      _videosRepository.applyContentPreferences(
+        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+      );
 
   /// Latest keeps [newFeedVideosPerCreator] videos per creator. The server
   /// already caps New Diviners at three per creator.

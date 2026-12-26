@@ -16,6 +16,8 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 import '../helpers/test_pubkeys.dart';
 
@@ -98,6 +100,7 @@ void main() {
       nostrClient,
       eventRouter: eventRouter,
       crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: const VideoVisibilityPolicy(),
       performanceMonitor: const NoOpPerformanceTraceMonitor(),
       connectionService: connectionService,
     );

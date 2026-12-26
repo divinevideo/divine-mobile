@@ -90,6 +90,9 @@ class ConfirmationPurchaseState extends Equatable {
     this.product,
     this.access = ConfirmationAccess.unknown,
     this.failure,
+    this.hasUnfinishedPurchase = false,
+    this.hasUnclaimedPurchase = false,
+    this.isRechecking = false,
   });
 
   /// Where the screen stands.
@@ -104,6 +107,20 @@ class ConfirmationPurchaseState extends Equatable {
 
   /// Why the last checkout or restore failed, until dismissed.
   final ConfirmationPurchaseFailure? failure;
+
+  /// Whether this account had started a purchase that was never claimed when
+  /// the screen opened, such as one the store approved after the app closed.
+  /// Only a restore can finish it.
+  final bool hasUnfinishedPurchase;
+
+  /// Whether the store took a purchase while this screen was open that Divine
+  /// couldn't accept. Buying again could charge twice, so only a restore is
+  /// offered.
+  final bool hasUnclaimedPurchase;
+
+  /// Whether the verifier is being asked again about a "not active yet"
+  /// status.
+  final bool isRechecking;
 
   /// Whether a checkout is open, from tapping buy until Divine settles it
   /// and the verifier answers.
@@ -123,7 +140,8 @@ class ConfirmationPurchaseState extends Equatable {
   bool get canBuy =>
       product != null &&
       status == ConfirmationPurchaseStatus.ready &&
-      !hasConfirmation;
+      !hasConfirmation &&
+      !hasUnclaimedPurchase;
 
   /// Whether the restore control works, on a build a store can bill. It
   /// doesn't need a product: an earlier purchase can outlive the store's
@@ -133,6 +151,12 @@ class ConfirmationPurchaseState extends Equatable {
           status == ConfirmationPurchaseStatus.unavailable) &&
       !hasConfirmation;
 
+  /// Whether asking the verifier again can move a "not active yet" status on.
+  bool get canRecheck =>
+      !isRechecking &&
+      (status == ConfirmationPurchaseStatus.receivedNotActive ||
+          status == ConfirmationPurchaseStatus.includedNotActive);
+
   /// Returns a copy with the given fields replaced. [clearFailure] drops
   /// [failure].
   ConfirmationPurchaseState copyWith({
@@ -141,15 +165,30 @@ class ConfirmationPurchaseState extends Equatable {
     ConfirmationAccess? access,
     ConfirmationPurchaseFailure? failure,
     bool clearFailure = false,
+    bool? hasUnfinishedPurchase,
+    bool? hasUnclaimedPurchase,
+    bool? isRechecking,
   }) {
     return ConfirmationPurchaseState(
       status: status ?? this.status,
       product: product ?? this.product,
       access: access ?? this.access,
       failure: clearFailure ? null : failure ?? this.failure,
+      hasUnfinishedPurchase:
+          hasUnfinishedPurchase ?? this.hasUnfinishedPurchase,
+      hasUnclaimedPurchase: hasUnclaimedPurchase ?? this.hasUnclaimedPurchase,
+      isRechecking: isRechecking ?? this.isRechecking,
     );
   }
 
   @override
-  List<Object?> get props => [status, product, access, failure];
+  List<Object?> get props => [
+    status,
+    product,
+    access,
+    failure,
+    hasUnfinishedPurchase,
+    hasUnclaimedPurchase,
+    isRechecking,
+  ];
 }

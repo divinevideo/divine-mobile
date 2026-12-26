@@ -49,6 +49,7 @@ import '../helpers/divine_video_player_channel.dart';
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
 import '../helpers/large_screen_layout.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -150,7 +151,18 @@ void main() {
       CuratedListsState Function()? curatedListsState,
       int? initialListIndex,
       List<List<String>>? readVideoIds,
+      VideosRepository? videosRepository,
+      VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
+      DeletedVideoFilter? deletedFilter,
     }) {
+      final repository = videosRepository ?? _MockVideosRepository();
+      stubVideoVisibility(
+        repository,
+        visibilityPolicy: visibilityPolicy,
+        deletedFilter: deletedFilter,
+      );
+      final volume = _MockVideoVolumeCubit();
+      when(() => volume.state).thenReturn(const VideoVolumeState());
       final list = CuratedList(
         id: listId,
         name: listName,
@@ -181,6 +193,7 @@ void main() {
           // the grid's own tests do: its sync would hit unstubbed service
           // members the moment a tile renders.
           subscribedListVideoCacheProvider.overrideWithValue(null),
+          videosRepositoryProvider.overrideWithValue(repository),
           // Resolve the videos with an empty grid instead of leaving the
           // grid area on the loading spinner. Callers that override the same
           // providers themselves win via extraOverrides (last one applies).
@@ -206,7 +219,7 @@ void main() {
         ),
       );
 
-      return app;
+      return BlocProvider<VideoVolumeCubit>.value(value: volume, child: app);
     }
 
     void stubOwnedList({
@@ -2057,25 +2070,16 @@ void main() {
         ];
         final videos = StreamController<List<VideoEvent>>();
         addTearDown(videos.close);
-        registerFallbackValue(earlier);
-        final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        final volume = _MockVideoVolumeCubit();
-        when(() => volume.state).thenReturn(const VideoVolumeState());
         await tester.pumpWidget(
-          BlocProvider<VideoVolumeCubit>.value(
-            value: volume,
-            child: buildSubject(
-              videoIds: list,
-              initialListIndex: 1,
-              overrideVideoEvents: false,
-              extraOverrides: [
-                videoEventServiceProvider.overrideWithValue(videoService),
-                videoEventsByIdsProvider(
-                  list,
-                ).overrideWith((ref) => videos.stream),
-              ],
-            ),
+          buildSubject(
+            videoIds: list,
+            initialListIndex: 1,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider(
+                list,
+              ).overrideWith((ref) => videos.stream),
+            ],
           ),
         );
         videos.add([selected]);
@@ -2240,34 +2244,31 @@ void main() {
         int? initialListIndex = 2,
         bool communityWarnings = false,
         List<Override> extraOverrides = const [],
-      }) {
-        final volume = _MockVideoVolumeCubit();
-        when(() => volume.state).thenReturn(const VideoVolumeState());
-        return BlocProvider<VideoVolumeCubit>.value(
-          value: volume,
-          child: buildSubject(
-            videoIds: references,
-            videoEvents:
-                videoEvents ??
-                [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
-            discoveredList: roadTrip(isSeries: true),
-            initialListIndex: initialListIndex,
-            extraOverrides: [
-              for (final flag in [
-                FeatureFlag.seriesPlayer,
-                FeatureFlag.seriesContinuousPlayback,
-              ])
-                isFeatureEnabledProvider(flag).overrideWithValue(true),
-              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
-                  .overrideWithValue(communityWarnings),
-              videoEventServiceProvider.overrideWithValue(
-                VisibleTestVideoEventService(),
-              ),
-              ...extraOverrides,
-            ],
+        VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
+        DeletedVideoFilter? deletedFilter,
+      }) => buildSubject(
+        videoIds: references,
+        videoEvents:
+            videoEvents ??
+            [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
+        discoveredList: roadTrip(isSeries: true),
+        initialListIndex: initialListIndex,
+        visibilityPolicy: visibilityPolicy,
+        deletedFilter: deletedFilter,
+        extraOverrides: [
+          for (final flag in [
+            FeatureFlag.seriesPlayer,
+            FeatureFlag.seriesContinuousPlayback,
+          ])
+            isFeatureEnabledProvider(flag).overrideWithValue(true),
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+              .overrideWithValue(communityWarnings),
+          videoEventServiceProvider.overrideWithValue(
+            createMockVideoEventService(),
           ),
-        );
-      }
+          ...extraOverrides,
+        ],
+      );
 
       void answerNativePlayer(WidgetTester tester) {
         const channel = MethodChannel('divine_video_player');
@@ -2316,6 +2317,45 @@ void main() {
           part(3).id,
         ]);
       });
+
+      bool isFirstPart(VideoEvent video) => video.id == part(1).id;
+      for (final (reason, visibilityPolicy, deletedFilter) in [
+        (
+          'is hidden from the viewer',
+          VideoVisibilityPolicy(isSourceHidden: isFirstPart),
+          null,
+        ),
+        ('was deleted', const VideoVisibilityPolicy(), isFirstPart),
+      ]) {
+        testWidgets('uses the feed when an episode elsewhere in the series '
+            '$reason', (tester) async {
+          _usePhoneWindow(tester);
+          // Without an answer the one-video player gives up, and the feed
+          // would show for that reason instead.
+          answerNativePlayer(tester);
+
+          await tester.pumpWidget(
+            compatibleSeries(
+              visibilityPolicy: visibilityPolicy,
+              deletedFilter: deletedFilter,
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(SeriesContinuousPlayer), findsNothing);
+          final feedState = tester
+              .element(find.byType(FullscreenFeedContent))
+              .read<FullscreenFeedBloc>()
+              .state;
+          expect(feedState.videos.map((video) => video.id), [
+            part(2).id,
+            part(3).id,
+          ]);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+      }
 
       testWidgets('a grid tap waits on the feed when the broken-video '
           'tracker is hydrating again', (tester) async {
@@ -3322,9 +3362,7 @@ void main() {
             listId: 'owned-list',
             listName: 'Owned List',
             videoEvents: [video],
-            extraOverrides: [
-              videosRepositoryProvider.overrideWithValue(videosRepository),
-            ],
+            videosRepository: videosRepository,
           ),
         );
         await tester.pump();

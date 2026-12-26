@@ -89,13 +89,19 @@ final confirmationAccessReaderProvider = Provider<ConfirmationAccessReader>((
 });
 
 /// Asks afresh whether the signed-in user holds Divine Confirmation, for a
-/// check they started: the signer may ask them to approve it. The developer
-/// override applies as in [confirmationAccessReaderProvider].
+/// check they started: the signer may ask them to approve it.
+///
+/// The developer override applies as in [confirmationAccessReaderProvider],
+/// except a forced [ConfirmationAccess.hasNot]. Buying opens the store on this
+/// answer, so a forced one could charge someone who already holds it. The
+/// verifier is asked instead; the screens still show the forced answer.
 final confirmationAccessCheckProvider = Provider<ConfirmationAccessCheck>((
   ref,
 ) {
   final override = ref.watch(_appliedConfirmationAccessOverrideProvider);
-  if (override != null) return () async => override;
+  if (override != null && override != ConfirmationAccess.hasNot) {
+    return () async => override;
+  }
   final repository = ref.watch(identityClaimsRepositoryProvider);
   return () => repository.confirmationAccess(allowPrompt: true);
 });

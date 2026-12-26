@@ -103,6 +103,8 @@ class ProfileVideoSearchBloc
       entries,
       nearMissesAsFallback: true,
     ),
+    // As on the profile itself, which lists replies and every shape.
     includeFeedShape: false,
+    includeReplyOnly: true,
   );
 }

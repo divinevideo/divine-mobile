@@ -33,7 +33,6 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
-import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -390,27 +389,25 @@ class _FullscreenFeedBody extends ConsumerWidget {
     // Resolved once and handed to the bloc as plain objects / bound methods.
     // The bloc outlives this element — a route pop closes it while its guard
     // round trip is still in flight — so nothing passed into `create:` may
-    // close over `ref` (#9341). The service can be replaced on client recovery
-    // or account changes, so async removals use the reattaching gate below.
-    // The existing filter and removal stream remain scoped to this feed.
-    final videoEventService = ref.read(videoEventServiceProvider);
-    // Viewer-aware block predicate (blocks ∪ mutes ∪ blocked-us ∪ muted-us) —
-    // the same `shouldFilterFromFeeds` every other feed surface filters with.
-    // Both checks read live blocklist state on each call. A video the viewer
-    // chose to see past their own filter keeps only the block check.
-    final isBlocked = ref.read(blockedVideoFilterProvider);
+    // close over `ref` (#9341). The repository can be replaced on client
+    // recovery or account changes, so async removals use the reattaching gate
+    // below. The existing filter and removal stream remain scoped to this feed.
+    final videosRepository = ref.read(videosRepositoryProvider);
+    // Both checks read the viewer's current blocks and settings on each call.
+    // A video the viewer chose to see past their own filter keeps only the
+    // block check.
     final overriddenId = screen.filterOverriddenVideoId;
     bool hideFilter(VideoEvent video) =>
         (screen.replaceInPlaceOnAdvance &&
-            videoEventService.isVideoEventKnownDeleted(video)) ||
+            videosRepository.isVideoKnownDeleted(video)) ||
         (video.id == overriddenId
-            ? isBlocked(video)
-            : videoEventService.shouldHideVideo(video));
+            ? videosRepository.isBlocked(video)
+            : videosRepository.isBlockedOrSourceHidden(video));
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,
     // independent of whichever widget opened the route. See #3383.
-    final removedIdsStream = videoEventService.removedVideoIds;
+    final removedIdsStream = videosRepository.removedVideoIds;
 
     // Per-identity tracker + guard behind one object that never rebuilds and
     // reads live state on every call: before their async init resolves it

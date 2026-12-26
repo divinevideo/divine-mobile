@@ -298,8 +298,10 @@ void main() {
             videosRepositoryProvider.overrideWith(
               (ref) => VideosRepository(
                 nostrClient: nostrClient,
-                blockFilter: (pubkey) =>
-                    ref.read(_hiddenAccountsProvider).contains(pubkey),
+                visibilityPolicy: VideoVisibilityPolicy(
+                  isAuthorBlocked: (pubkey) =>
+                      ref.read(_hiddenAccountsProvider).contains(pubkey),
+                ),
               ),
             ),
             hiddenAuthorFilterProvider.overrideWith(

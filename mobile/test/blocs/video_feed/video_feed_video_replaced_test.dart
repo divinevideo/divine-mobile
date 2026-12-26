@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -15,6 +16,8 @@ import 'package:videos_repository/videos_repository.dart';
 import '../../helpers/feed_bloc_test_helper.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -64,6 +67,14 @@ VideoEvent _revision(
   eventKind: 34236,
 );
 
+VideoEvent _threadOnlyReply(
+  String id, {
+  int createdAt = 1700000000,
+  String title = 'Title',
+}) => _revision(id, createdAt: createdAt, title: title).copyWith(
+  rawTags: {'E': '7' * 64, 'e': '7' * 64},
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_revision('0'));
@@ -82,7 +93,13 @@ void main() {
           .thenAnswer((_) => const Stream.empty());
       when(() => videos.replacedVideos).thenAnswer((_) => replacements.stream);
       when(() => videos.isVideoKnownDeleted(any())).thenReturn(false);
-      when(() => videos.applyContentPreferences(any())).thenAnswer(
+      when(
+        () => videos.applyContentPreferences(
+          any(),
+          includeReplyOnly: any(named: 'includeReplyOnly'),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      ).thenAnswer(
         (call) => call.positionalArguments.single as List<VideoEvent>,
       );
     });
@@ -175,7 +192,12 @@ void main() {
       ),
       act: (_) {
         final edited = _revision('3', createdAt: 1700000500);
-        when(() => videos.applyContentPreferences([edited])).thenReturn([]);
+        when(
+          () => videos.applyContentPreferences(
+            [edited],
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenReturn([]);
         replacements.add(edited);
       },
       wait: Duration.zero,
@@ -187,6 +209,86 @@ void main() {
         ),
       ],
     );
+
+    // A list can name a thread-only reply, which other feeds leave out.
+    final threadOnly = _threadOnlyReply('3', createdAt: 1700000500);
+    for (final (name, state, edit, shown) in [
+      (
+        'one that stays in its thread shows in an opened list',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.subscribedList(
+            listId: 'replies',
+            listName: 'Replies',
+          ),
+          videos: [_threadOnlyReply('1')],
+        ),
+        threadOnly,
+        ['3' * 64],
+      ),
+      (
+        'one that stays in its thread shows in Following when a list names it',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [_threadOnlyReply('1')],
+          videoListSources: {
+            '1' * 64: const {'replies'},
+          },
+        ),
+        threadOnly,
+        ['3' * 64],
+      ),
+      (
+        'one that stays in its thread leaves Following when no list names it',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [
+            _revision('1'),
+            _revision('2', dTag: 'other'),
+          ],
+          videoListSources: {
+            '2' * 64: const {'replies'},
+          },
+        ),
+        threadOnly,
+        ['2' * 64],
+      ),
+      (
+        'one that has expired leaves Following',
+        VideoFeedBlocState(
+          source: const VideoFeedSource.following(),
+          videos: [
+            _revision('1'),
+            _revision('2', dTag: 'other'),
+          ],
+        ),
+        _revision(
+          '3',
+          createdAt: 1700000500,
+        ).copyWith(expirationTimestamp: 1700000600),
+        ['2' * 64],
+      ),
+    ]) {
+      feedBlocTest(
+        'of the edits the app announces, $name',
+        build: () => VideoFeedBloc(
+          videosRepository: VideosRepository(nostrClient: _MockNostrClient()),
+          replacedVideosStream: replacements.stream,
+          followRepository: _MockFollowRepository(),
+          curatedListRepository: _MockCuratedListRepository(),
+          homeFeedCache: cache,
+        ),
+        seed: () => state.copyWith(status: VideoFeedStatus.success),
+        act: (_) => replacements.add(edit),
+        wait: Duration.zero,
+        expect: () => [
+          isA<VideoFeedBlocState>().having(
+            (state) => state.videos.map((video) => video.id).toList(),
+            'videos',
+            shown,
+          ),
+        ],
+      );
+    }
 
     feedBlocTest(
       'applies preferences using retained server metadata',
@@ -202,7 +304,12 @@ void main() {
         ],
       ),
       act: (_) {
-        when(() => videos.applyContentPreferences(any())).thenAnswer((call) {
+        when(
+          () => videos.applyContentPreferences(
+            any(),
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenAnswer((call) {
           final candidate =
               (call.positionalArguments.single as List<VideoEvent>).single;
           return [
@@ -338,7 +445,12 @@ void main() {
           () => rebuilt.replacedVideos,
         ).thenAnswer((_) => rebuiltReplacements.stream);
         when(() => rebuilt.isVideoKnownDeleted(any())).thenReturn(false);
-        when(() => rebuilt.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => rebuilt.applyContentPreferences(
+            any(),
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
       },

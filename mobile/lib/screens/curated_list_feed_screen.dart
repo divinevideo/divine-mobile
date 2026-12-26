@@ -1066,11 +1066,11 @@ class _ListBody extends ConsumerWidget {
       final reactionsEnabled = context.select<FeedReactionsCubit?, bool>(
         (cubit) => cubit?.state ?? false,
       );
-      final videoService = ref.watch(videoEventServiceProvider);
+      final videosRepository = ref.watch(videosRepositoryProvider);
       final brokenVideos = ref.watch(brokenVideoTrackerProvider);
       bool isEpisodeUnavailable(VideoEvent video) =>
-          videoService.isVideoEventKnownDeleted(video) ||
-          videoService.shouldHideVideo(video) ||
+          videosRepository.isVideoKnownDeleted(video) ||
+          videosRepository.isBlockedOrSourceHidden(video) ||
           (brokenVideos.value?.isVideoBroken(video.id) ?? false);
       // Windows reports only global time for playlists, which cannot position
       // captions within an episode. Single-clip playback has a local clock.

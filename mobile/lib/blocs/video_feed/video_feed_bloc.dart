@@ -424,10 +424,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       return;
     }
     final snapshot = classicSession.state;
-    final videos = _withoutRemovedVideos(
-      _removalRepository.applyContentPreferences(snapshot.videos),
+    final videos = _removalRepository.applyContentPreferences(
+      snapshot.videos,
       // The session keeps the playing prefix stable during live marks.
-      filterUnavailable: false,
+      includeUnavailable: true,
     );
     final activeKey = state.videos.isEmpty
         ? null
@@ -2220,7 +2220,13 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
     final previous = state.videos[index];
     final merged = mergeRepublishedVideo(previous, republished);
-    final allowed = _removalRepository.applyContentPreferences([merged]);
+    final allowed = _removalRepository.applyContentPreferences(
+      [merged],
+      // Only a list can hold a thread-only reply.
+      includeReplyOnly:
+          state.source.type == VideoFeedSourceType.subscribedList ||
+          state.videoListSources.containsKey(previous.id),
+    );
     if (allowed.isEmpty) {
       _onVideoRemoved(VideoFeedVideoRemoved(previous.id), emit);
       return;
