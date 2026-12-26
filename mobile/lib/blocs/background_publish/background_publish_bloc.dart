@@ -13,6 +13,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'background_publish_event.dart';
@@ -33,12 +34,14 @@ class BackgroundPublishBloc
     Future<void> Function(DivineVideoDraft draft, String? signedVideo)?
     challengeVideoSuccess,
     Future<void> Function(DivineVideoDraft draft)? challengeDraftCleanup,
+    void Function(PublishResult result)? onRetrySettled,
   }) : _videoPublishServiceFactory = videoPublishServiceFactory,
        _draftStorageService = draftStorageService,
        _foregroundSession = foregroundSession,
        _challengeHandoff = challengeHandoff,
        _challengeVideoSuccess = challengeVideoSuccess,
        _challengeDraftCleanup = challengeDraftCleanup,
+       _onRetrySettled = onRetrySettled,
        super(const BackgroundPublishState()) {
     on<BackgroundPublishRequested>(_onBackgroundPublishRequested);
     on<_BackgroundPublishQueued>(
@@ -63,6 +66,11 @@ class BackgroundPublishBloc
   final Future<void> Function(DivineVideoDraft draft, String? signedVideo)?
   _challengeVideoSuccess;
   final Future<void> Function(DivineVideoDraft draft)? _challengeDraftCleanup;
+
+  /// Receives the result of every retry this bloc started. A first publish
+  /// reports to the screen that started it, but a retry has no other caller
+  /// to show the warnings its result carries.
+  final void Function(PublishResult result)? _onRetrySettled;
 
   /// Keeps the process foregrounded for the whole publish so the in-process
   /// steps after the OS-backed upload (signing, relay broadcast) survive app
@@ -548,6 +556,20 @@ class BackgroundPublishBloc
         draft: uploadToRetry.draft,
         publishmentProcess: newPublishProcess,
       ),
+    );
+
+    final onRetrySettled = _onRetrySettled;
+    if (onRetrySettled == null) return;
+    runDetached(
+      newPublishProcess.then(
+        onRetrySettled,
+        onError: (_) {
+          // The queued event above reports what the publish throws.
+        },
+      ),
+      'show the warnings of a retried publish',
+      logName: 'BackgroundPublishBloc',
+      category: LogCategory.video,
     );
   }
 

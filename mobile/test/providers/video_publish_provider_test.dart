@@ -8,8 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:db_client/db_client.dart' show AppDatabase;
-import 'package:dm_repository/dm_repository.dart'
-    show CollaboratorInviteRetrySummary, DmRepository;
+import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,6 +40,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -441,79 +441,6 @@ void main() {
       },
     );
 
-    test('collaborator invite warning message handles singular failure', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteWarningMessage(l10n, 1),
-        l10n.videoPublishCollaboratorInviteWarning(1),
-      );
-    });
-
-    test('collaborator invite warning message handles plural failures', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteWarningMessage(l10n, 2),
-        l10n.videoPublishCollaboratorInviteWarning(2),
-      );
-    });
-
-    test(
-      'collaborator invite retry message prioritizes transient failures',
-      () {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-
-        expect(
-          notifier.collaboratorInviteRetryResultMessage(
-            l10n,
-            const CollaboratorInviteRetrySummary(
-              attemptedCount: 3,
-              successCount: 1,
-              failureCount: 1,
-              blockedCount: 1,
-            ),
-          ),
-          l10n.videoPublishCollaboratorInviteWarning(1),
-        );
-      },
-    );
-
-    test('collaborator invite retry message reports terminal blocks apart '
-        'from failures', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteRetryResultMessage(
-          l10n,
-          const CollaboratorInviteRetrySummary(
-            attemptedCount: 1,
-            successCount: 0,
-            failureCount: 0,
-            blockedCount: 1,
-          ),
-        ),
-        l10n.profileCollaboratorInviteBlockedResult(1),
-      );
-    });
-
-    test('collaborator invite retry message reads as sent when all '
-        'delivered', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteRetryResultMessage(
-          l10n,
-          const CollaboratorInviteRetrySummary(
-            attemptedCount: 2,
-            successCount: 2,
-            failureCount: 0,
-          ),
-        ),
-        l10n.profileCollaboratorInviteRetryResult(0),
-      );
-    });
-
     test(
       'preferredSocialVerificationMethods prefers oauth then public proof',
       () {
@@ -751,8 +678,10 @@ void main() {
           () => backgroundPublishBloc.stream,
         ).thenAnswer((_) => const Stream.empty());
 
+        final settled = <PublishResult>[];
         final container = ProviderContainer(
           overrides: [
+            publishWarningsProvider.overrideWithValue(settled.add),
             sharedPreferencesProvider.overrideWithValue(prefs),
             draftStorageServiceProvider.overrideWithValue(draftStorage),
             authServiceProvider.overrideWithValue(authService),
@@ -804,6 +733,13 @@ void main() {
         ownershipCheck.complete(true);
 
         await expectLater(publish, completes);
+        expect(settled, [
+          isA<PublishError>().having(
+            (error) => error.kind,
+            'kind',
+            PublishErrorKind.accountChanged,
+          ),
+        ]);
       },
     );
 
