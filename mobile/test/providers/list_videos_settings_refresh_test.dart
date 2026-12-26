@@ -298,6 +298,58 @@ void main() {
       expect(subscription.read().value?.map((video) => video.id), [older.id]);
     });
 
+    test('an entry that names no revision does not show an expired older one '
+        'while the reposter of the newer one is blocked', () async {
+      final reposter = testPubkeyFromSeed(3);
+      final expiresAt = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 2;
+      final older = _video(_plainId).copyWith(
+        eventKind: 34236,
+        addressableDTag: 'edited',
+        expirationTimestamp: expiresAt,
+      );
+      when(() => nostr.readEvents(any())).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEventForTesting(older, SubscriptionType.discovery);
+      // An open list met the older revision before it expired.
+      final first = container.listen(byId, (_, _) {});
+      addTearDown(first.close);
+      await pumpEventQueue();
+      await Future<void>.delayed(
+        DateTime.fromMillisecondsSinceEpoch(
+          expiresAt * 1000 + 50,
+        ).difference(DateTime.now()),
+      );
+      expect(older.isExpired, isTrue);
+
+      container.invalidate(videoEventServiceProvider);
+      container
+          .read(videoEventServiceProvider)
+          .addVideoEventForTesting(
+            older.copyWith(
+              id: _affectedId,
+              eventCreatedAt: older.nostrCreatedAt + 1,
+              expirationTimestamp: expiresAt + 3600,
+              reposterPubkey: reposter,
+              reposterPubkeys: [reposter],
+            ),
+            SubscriptionType.homeFeed,
+          );
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+      final subscription = container.listen(
+        videoEventsByIdsProvider(['34236:$_author:edited']),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
     group('while the reposter of a newer revision is blocked', () {
       Event revision(int createdAt) => Event(
         _author,

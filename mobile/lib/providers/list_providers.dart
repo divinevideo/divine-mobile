@@ -624,9 +624,12 @@ Stream<List<VideoEvent>> _listVideos({
 
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
+  // So does a revision met earlier, which can have expired since (NIP-40).
   VideoEvent? visible(VideoEvent? pooled) {
     final video = relayOnly ? pooled?.withArchiveClaim : pooled;
-    return video == null || videoEventService.shouldHideVideo(video)
+    return video == null ||
+            video.isExpired ||
+            videoEventService.shouldHideVideo(video)
         ? null
         : repository.applyContentPreferences([
             video,
