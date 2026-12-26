@@ -715,6 +715,7 @@ const _knownUntranslatedDebt = <String>{
   'verifyConfirmationErrorRefused',
   'verifyConfirmationReceivedNotActive',
   'verifyConfirmationIncludedNotActive',
+  'verifyConfirmationUnfinishedPurchase',
   // Real public community Rooms privacy notice.
   'messagesPublicRoomsDisclosure',
   'messagesRoomRetiredDraft',

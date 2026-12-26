@@ -200,9 +200,15 @@ class _Offer extends StatelessWidget {
     final l10n = context.l10n;
     switch (state.status) {
       case ConfirmationPurchaseStatus.receivedNotActive:
-        return _NotActiveYet(l10n.verifyConfirmationReceivedNotActive);
+        return _NotActiveYet(
+          l10n.verifyConfirmationReceivedNotActive,
+          isRechecking: state.isRechecking,
+        );
       case ConfirmationPurchaseStatus.includedNotActive:
-        return _NotActiveYet(l10n.verifyConfirmationIncludedNotActive);
+        return _NotActiveYet(
+          l10n.verifyConfirmationIncludedNotActive,
+          isRechecking: state.isRechecking,
+        );
       default:
         break;
     }
@@ -225,12 +231,23 @@ class _Offer extends StatelessWidget {
       isLoading: state.status == ConfirmationPurchaseStatus.restoring,
       onPressed: state.canRestore ? cubit.restore : null,
     );
+    // A failure says what to do itself.
+    final restoreHint =
+        (state.hasUnfinishedPurchase || state.hasUnclaimedPurchase) &&
+            !state.inCheckout &&
+            state.failure == null
+        ? _Note(l10n.verifyConfirmationUnfinishedPurchase)
+        : null;
     final product = state.product;
-    if (product == null) {
+    if (product == null || state.hasUnclaimedPurchase) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
-        children: [_Note(l10n.verifyConfirmationUnavailable), restore],
+        children: [
+          if (product == null) _Note(l10n.verifyConfirmationUnavailable),
+          ?restoreHint,
+          restore,
+        ],
       );
     }
     return Column(
@@ -244,6 +261,7 @@ class _Offer extends StatelessWidget {
           onPressed: state.canBuy ? cubit.buy : null,
         ),
         const SizedBox(height: 16),
+        ?restoreHint,
         restore,
         const SubscriptionTerms(),
       ],
@@ -346,11 +364,12 @@ class _AlreadyHave extends StatelessWidget {
 
 /// Divine Confirmation should be held but the verifier doesn't confirm it
 /// yet. Offers no way to buy, so a Supporter or a fresh buyer isn't charged
-/// again, only the way back.
+/// again: only asking again, and the way back.
 class _NotActiveYet extends StatelessWidget {
-  const _NotActiveYet(this.message);
+  const _NotActiveYet(this.message, {required this.isRechecking});
 
   final String message;
+  final bool isRechecking;
 
   @override
   Widget build(BuildContext context) {
@@ -360,6 +379,15 @@ class _NotActiveYet extends StatelessWidget {
       children: [
         Semantics(liveRegion: true, child: _Note(message)),
         DivineButton(
+          label: context.l10n.profileSetupCheckAgain,
+          expanded: true,
+          isLoading: isRechecking,
+          onPressed: isRechecking
+              ? null
+              : context.read<ConfirmationPurchaseCubit>().recheck,
+        ),
+        DivineButton(
+          type: DivineButtonType.link,
           label: context.l10n.commonBack,
           expanded: true,
           onPressed: () => context.safePop(fallback: VerifyPage.path),

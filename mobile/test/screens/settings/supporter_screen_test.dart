@@ -80,6 +80,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
+    bool Function()? canOpenStore,
   }) {
     purchasedProductIds.add(productId);
     purchasedTier = quotedTier;
@@ -117,6 +118,7 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async => SupporterEntitlement.inactive;
 
   @override
@@ -131,7 +133,8 @@ class _EmptyValidator extends Fake implements EntitlementValidator {
       const Stream<SupporterEntitlement>.empty();
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => const Stream.empty();
+  Stream<EntitlementLifecycleChange> get lifecycleChanges =>
+      const Stream.empty();
 
   @override
   Stream<SupporterPurchaseProof> get purchaseProofChanges =>
