@@ -5329,7 +5329,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Tippe in einem Video auf Sound verwenden, um ihn hier zu speichern.';
+      'Öffne den Sound eines Videos und tippe auf Speichern, um ihn hier zu behalten.';
 
   @override
   String get soundsAddSound => 'Sound hinzufügen';

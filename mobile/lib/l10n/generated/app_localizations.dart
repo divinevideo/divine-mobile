@@ -8723,7 +8723,7 @@ abstract class AppLocalizations {
   /// No description provided for @soundsSavedEmptyDescription.
   ///
   /// In en, this message translates to:
-  /// **'Tap Use Sound on a video to save it here.'**
+  /// **'Open the sound on a video and tap Save to keep it here.'**
   String get soundsSavedEmptyDescription;
 
   /// Label of the row at the top of the My Sounds list that adds a sound, picked from the device or recorded, and the title of the screen it opens.
@@ -8852,7 +8852,7 @@ abstract class AppLocalizations {
   /// **'Remove sound'**
   String get soundsRemoveSavedSound;
 
-  /// Label of the button that commits the saved-sound label and hashtag edits and closes the sheet.
+  /// Button on a sound's page that saves the sound to My Sounds, and the button that commits the saved-sound label and hashtag edits and closes the sheet.
   ///
   /// In en, this message translates to:
   /// **'Save'**

@@ -4011,7 +4011,7 @@
   "soundsAddSilent": "Walang maririnig sa sound na ito, kaya hindi ito maidadagdag.",
   "soundsImportAccountChanged": "Nagpalit ka ng account, kaya hindi naidagdag ang sound na ito.",
   "soundsSavedEmptyTitle": "Wala pang naka-save na sound",
-  "soundsSavedEmptyDescription": "I-tap ang Use Sound sa isang video para i-save ito dito.",
+  "soundsSavedEmptyDescription": "Buksan ang sound ng isang video at i-tap ang I-save para mapunta ito dito.",
   "soundsRemoveSavedSound": "Alisin ang sound",
   "savedSoundSaveAction": "I-save",
   "savedSoundPausePreviewAction": "I-pause ang preview",

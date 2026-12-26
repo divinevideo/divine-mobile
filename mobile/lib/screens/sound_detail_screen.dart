@@ -14,6 +14,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/saved_sound.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -27,7 +28,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_update_stream.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
-import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
+import 'package:openvine/widgets/library/saved_sound_status_tile.dart';
 import 'package:openvine/widgets/list_action_buttons.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
@@ -94,7 +95,9 @@ class _SoundPanelHeader extends StatelessWidget {
 ///
 /// Features:
 /// - Hero with the sound's title, credit, duration, and video count
-/// - Use Sound button to select for recording
+/// - Save button that adds it to My Sounds, or Use Sound when the editor's
+///   sound picker opened the page
+/// - Row saying the sound is saved, which opens its private details
 /// - Preview button to play/stop audio preview
 /// - Grid of videos using this sound
 class SoundDetailScreen extends ConsumerStatefulWidget {
@@ -317,10 +320,14 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     }
   }
 
+  /// Whether the page picks the sound for a video instead of saving it.
+  ///
+  /// Only the picker that pushed the page waits for the answer. A page
+  /// reloaded on the web, or opened from a link, saves as usual.
+  bool get _picksForVideo => widget.choosesForVideo && context.canPop();
+
   void _onUseSound() {
-    // Only the picker that pushed the page waits for the answer. A page
-    // reloaded on the web, or opened from a link, saves as usual.
-    if (widget.choosesForVideo && context.canPop()) {
+    if (_picksForVideo) {
       // The picker attaches the sound; leaving the page stops its preview.
       context.safePop(result: true);
       return;
@@ -513,18 +520,20 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     final usageCountAsync = ref.watch(soundUsageCountProvider(soundEventId));
     final canReuseSound = _canReuseSound();
     final reuseAllowed = _reuseTerms();
-    SavedSoundsBloc? savedSoundsBloc;
+    SavedSound? savedSound;
     try {
-      savedSoundsBloc = inherited_provider.Provider.of<SavedSoundsBloc>(
-        context,
-        listen: false,
+      savedSound = context.select<SavedSoundsBloc, SavedSound?>(
+        (bloc) => bloc.state.sounds
+            .where((record) => record.id == widget.sound.id)
+            .firstOrNull,
       );
     } on inherited_provider.ProviderNotFoundException {
       // Standalone embeds can display sound details without a saved library.
     }
+    final picksForVideo = _picksForVideo;
 
     // Everything above the grid scrolls with it, so a short viewport — or a
-    // credit, tags and the saved sound editor stacking up — never squeezes
+    // credit, tags and the saved sound row stacking up — never squeezes
     // the grid into a slot barely one row tall.
     final headerSlivers = <Widget>[
       SliverToBoxAdapter(
@@ -534,19 +543,8 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
           reuseAllowed: reuseAllowed,
         ),
       ),
-      if (savedSoundsBloc != null)
-        SliverToBoxAdapter(
-          child: BlocBuilder<SavedSoundsBloc, SavedSoundsState>(
-            bloc: savedSoundsBloc,
-            builder: (context, state) {
-              final records = state.sounds.where(
-                (record) => record.id == widget.sound.id,
-              );
-              if (records.isEmpty) return const SizedBox.shrink();
-              return SavedSoundDetailsEditor(sound: records.first);
-            },
-          ),
-        ),
+      if (savedSound != null)
+        SliverToBoxAdapter(child: SavedSoundStatusTile(sound: savedSound)),
       SliverToBoxAdapter(
         child: _SoundPanelHeader(
           title: showsSourceVideo ? context.l10n.soundSourceVideo : null,
@@ -563,9 +561,13 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
               semanticIdentifier: 'sound_detail_preview_button',
               onPressed: _togglePreview,
             ),
-            if (canReuseSound)
+            // Saving is done once; the row above then says so. The picker can
+            // still choose a sound that is already saved.
+            if (canReuseSound && (picksForVideo || savedSound == null))
               DivineButton(
-                label: context.l10n.soundUseSound,
+                label: picksForVideo
+                    ? context.l10n.soundUseSound
+                    : context.l10n.savedSoundSaveAction,
                 leadingIcon: DivineIconName.plus,
                 semanticIdentifier: 'sound_detail_use_button',
                 onPressed: _onUseSound,
@@ -1052,8 +1054,7 @@ class _VideosGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // One widget for every state of the query, so the scroll view and the
-    // header slivers inside it — the saved sound editor's fields among them —
-    // keep their state when the ids arrive.
+    // header slivers inside it keep their state when the ids arrive.
     return _VideosGridContent(
       audioEventId: audioEventId,
       videoIds: ref.watch(videosUsingSoundProvider(audioEventId)),

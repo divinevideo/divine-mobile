@@ -5282,7 +5282,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'اضغط على استخدام الصوت في فيديو لحفظه هنا.';
+      'لإبقاء صوت هنا، افتح صوت الفيديو ثم اضغط على حفظ.';
 
   @override
   String get soundsAddSound => 'إضافة صوت';

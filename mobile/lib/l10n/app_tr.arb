@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Seslerden kaldırıldı",
   "soundsSaveFailed": "O ses kaydedilemedi. Tekrar dene.",
   "soundsRemoveFailed": "O ses kaldırılamadı. Tekrar dene.",
-  "soundsSavedEmptyDescription": "Bir videoda Sesi Kullan'a dokunarak burada kaydedin.",
+  "soundsSavedEmptyDescription": "Bir videonun sesini aç ve burada saklamak için Kaydet'e dokun.",
   "soundsSavedEmptyTitle": "Henüz kaydedilmiş ses yok",
   "soundsSavedToLibrary": "Seslere kaydedildi",
   "videoEditorAudioCategoryMySounds": "Seslerim",

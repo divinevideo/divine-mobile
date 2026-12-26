@@ -5316,7 +5316,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Toque em Usar som em um vídeo para salvá-lo aqui.';
+      'Abra o som de um vídeo e toque em Salvar para guardá-lo aqui.';
 
   @override
   String get soundsAddSound => 'Adicionar som';

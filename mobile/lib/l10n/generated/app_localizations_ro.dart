@@ -5415,7 +5415,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Atinge Folosește sunetul pe un videoclip pentru a-l salva aici.';
+      'Deschide sunetul unui videoclip și atinge Salvează ca să-l păstrezi aici.';
 
   @override
   String get soundsAddSound => 'Adaugă sunet';

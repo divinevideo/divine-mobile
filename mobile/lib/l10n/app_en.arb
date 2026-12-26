@@ -4066,7 +4066,7 @@
   "soundsSavedToLibrary": "Saved to Sounds",
   "soundsAlreadySavedToLibrary": "Already in Sounds",
   "soundsSavedEmptyTitle": "No saved sounds yet",
-  "soundsSavedEmptyDescription": "Tap Use Sound on a video to save it here.",
+  "soundsSavedEmptyDescription": "Open the sound on a video and tap Save to keep it here.",
   "soundsAddSound": "Add sound",
   "@soundsAddSound": {
     "description": "Label of the row at the top of the My Sounds list that adds a sound, picked from the device or recorded, and the title of the screen it opens."
@@ -4153,7 +4153,7 @@
   "soundsRemoveSavedSound": "Remove sound",
   "savedSoundSaveAction": "Save",
   "@savedSoundSaveAction": {
-    "description": "Label of the button that commits the saved-sound label and hashtag edits and closes the sheet."
+    "description": "Button on a sound's page that saves the sound to My Sounds, and the button that commits the saved-sound label and hashtag edits and closes the sheet."
   },
   "savedSoundPausePreviewAction": "Pause preview",
   "@savedSoundPausePreviewAction": {

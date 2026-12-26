@@ -5427,7 +5427,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'వీడియోను ఇక్కడ సేవ్ చేయడానికి సౌండ్ ఉపయోగించండి నొక్కండి.';
+      'వీడియోలోని సౌండ్‌ను తెరిచి, దాన్ని ఇక్కడ ఉంచడానికి సేవ్ చేయండి నొక్కండి.';
 
   @override
   String get soundsAddSound => 'సౌండ్ జోడించండి';

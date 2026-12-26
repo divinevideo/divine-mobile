@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Eliminat din Sunete",
   "soundsSaveFailed": "Nu am putut salva acel sunet. Încearcă din nou.",
   "soundsRemoveFailed": "Nu am putut elimina acel sunet. Încearcă din nou.",
-  "soundsSavedEmptyDescription": "Atinge Folosește sunetul pe un videoclip pentru a-l salva aici.",
+  "soundsSavedEmptyDescription": "Deschide sunetul unui videoclip și atinge Salvează ca să-l păstrezi aici.",
   "soundsSavedEmptyTitle": "Niciun sunet salvat încă",
   "soundsSavedToLibrary": "Salvat în Sunete",
   "videoEditorAudioCategoryMySounds": "Sunetele mele",

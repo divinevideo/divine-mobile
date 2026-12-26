@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Verwijderd uit Sounds",
   "soundsSaveFailed": "Dat geluid kon niet worden opgeslagen. Probeer het opnieuw.",
   "soundsRemoveFailed": "Dat geluid kon niet worden verwijderd. Probeer het opnieuw.",
-  "soundsSavedEmptyDescription": "Tik op Sound gebruiken in een video om die hier op te slaan.",
+  "soundsSavedEmptyDescription": "Open het geluid van een video en tik op Opslaan om het hier te bewaren.",
   "soundsSavedEmptyTitle": "Nog geen opgeslagen sounds",
   "soundsSavedToLibrary": "Opgeslagen in Sounds",
   "videoEditorAudioCategoryMySounds": "Mijn sounds",

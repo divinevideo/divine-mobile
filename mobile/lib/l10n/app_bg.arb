@@ -4959,7 +4959,7 @@
   "soundsRemovedFromLibrary": "Премахнат от Звуци",
   "soundsSaveFailed": "Този звук не можа да се запази. Опитай пак.",
   "soundsRemoveFailed": "Този звук не можа да се премахне. Опитай пак.",
-  "soundsSavedEmptyDescription": "Натисни Използвай звук във видео, за да го запазиш тук.",
+  "soundsSavedEmptyDescription": "Отвори звука на някое видео и натисни Запази, за да го пазиш тук.",
   "soundsSavedEmptyTitle": "Все още няма запазени звуци",
   "soundsSavedToLibrary": "Запазен в Звуци",
   "videoEditorAudioCategoryMySounds": "Моите звуци",

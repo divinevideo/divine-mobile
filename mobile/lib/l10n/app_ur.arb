@@ -2346,7 +2346,7 @@
   "soundsAddSilent": "اس ساؤنڈ میں کچھ سنائی نہیں دیتا، اس لیے اسے شامل نہیں کیا جا سکتا۔",
   "soundsImportAccountChanged": "آپ نے اکاؤنٹ بدل لیا، اس لیے یہ ساؤنڈ شامل نہیں ہوا۔",
   "soundsSavedEmptyTitle": "ابھی کوئی محفوظ آواز نہیں",
-  "soundsSavedEmptyDescription": "کسی ویڈیو پر آواز استعمال کریں پر ٹیپ کریں تاکہ وہ یہاں محفوظ ہو جائے۔",
+  "soundsSavedEmptyDescription": "کسی ویڈیو کی آواز کھولیں اور اسے یہاں رکھنے کے لیے محفوظ کریں پر ٹیپ کریں۔",
   "soundsRemoveSavedSound": "آواز ہٹائیں",
   "savedSoundSaveAction": "محفوظ کریں",
   "savedSoundPausePreviewAction": "پیش نظارہ روکیں",

@@ -4852,7 +4852,7 @@
   "soundsRemovedFromLibrary": "Supprimé de Sons",
   "soundsSaveFailed": "Impossible d'enregistrer ce son. Réessaie.",
   "soundsRemoveFailed": "Impossible de retirer ce son. Réessaie.",
-  "soundsSavedEmptyDescription": "Touche Utiliser le son sur une vidéo pour l'enregistrer ici.",
+  "soundsSavedEmptyDescription": "Ouvre le son d'une vidéo et touche Enregistrer pour le garder ici.",
   "soundsSavedEmptyTitle": "Aucun son enregistré pour le moment",
   "soundsSavedToLibrary": "Enregistré dans Sons",
   "videoEditorAudioCategoryMySounds": "Mes sons",

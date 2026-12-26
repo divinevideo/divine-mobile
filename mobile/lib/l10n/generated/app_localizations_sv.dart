@@ -5260,7 +5260,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Tryck på Använd ljud i en video för att spara det här.';
+      'Öppna ljudet i en video och tryck på Spara för att ha det här.';
 
   @override
   String get soundsAddSound => 'Lägg till ljud';

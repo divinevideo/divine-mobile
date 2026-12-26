@@ -5317,7 +5317,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Натисни Използвай звук във видео, за да го запазиш тук.';
+      'Отвори звука на някое видео и натисни Запази, за да го пазиш тук.';
 
   @override
   String get soundsAddSound => 'Добави звук';

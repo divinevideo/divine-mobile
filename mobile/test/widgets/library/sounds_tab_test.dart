@@ -802,7 +802,7 @@ void main() {
 
       expect(find.text('No saved sounds yet'), findsOneWidget);
       expect(
-        find.text('Tap Use Sound on a video to save it here.'),
+        find.text('Open the sound on a video and tap Save to keep it here.'),
         findsOneWidget,
       );
     });
