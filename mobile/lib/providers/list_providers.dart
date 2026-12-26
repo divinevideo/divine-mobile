@@ -413,6 +413,40 @@ bool _relaysOnly(
   required String? viewer,
 }) => list == null || !list.publiclyNames(videoRefs, viewer: viewer);
 
+/// Watches whether [refsOf] the stored list [listId] are read from the relays
+/// alone ([_relaysOnly]), so that saving the list public or private reads it
+/// again that way. A private list's tiles can pass by a Vine's tag and date,
+/// which a public list leaves to Funnelcake's mark.
+void _watchRelaysOnly(
+  Ref ref,
+  String listId,
+  List<String> Function(CuratedList list) refsOf,
+) {
+  final notifier = ref.watch(curatedListsStateProvider.notifier);
+  final viewer = _viewer(ref);
+  ref.watch(
+    curatedListsStateProvider.select((_) {
+      final list = notifier.service?.getListById(listId);
+      return _relaysOnly(
+        list,
+        list == null ? const [] : refsOf(list),
+        viewer: viewer,
+      );
+    }),
+  );
+}
+
+/// [videoRefs] of the stored [list] as they are read: for a series only the
+/// episodes ([CuratedList.seriesEpisodes]), in their order.
+List<String> _readOrder(CuratedList? list, List<String> videoRefs) {
+  if (list == null || !list.isSeries) return videoRefs;
+  final present = videoRefs.toSet();
+  return [
+    for (final episode in list.seriesEpisodes)
+      if (present.contains(episode)) episode,
+  ];
+}
+
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
 /// when that is from the relays alone.
@@ -429,6 +463,8 @@ bool _relaysOnly(
 @riverpod
 Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
   _watchVideoVisibility(ref);
+  // In any play order: what counts is which of them the list names.
+  _watchRelaysOnly(ref, listId, (list) => _readOrder(list, list.videoEventIds));
 
   return _curatedListVideoEvents(
     listId: listId,
@@ -453,16 +489,7 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     name: 'CuratedListVideoEvents',
     category: LogCategory.video,
   );
-  final videoRefs = await videoIdsFuture;
-  final orderedRefs = list == null || !list.isSeries
-      ? videoRefs
-      : () {
-          final present = videoRefs.toSet();
-          return [
-            for (final episode in list.seriesEpisodes)
-              if (present.contains(episode)) episode,
-          ];
-        }();
+  final orderedRefs = _readOrder(list, await videoIdsFuture);
   yield* _listVideos(
     videoRefs: orderedRefs,
     live: live,
@@ -516,6 +543,7 @@ Stream<List<VideoEvent>> storedListVideoEventsByIds(
   List<String> videoIds,
 ) {
   _watchVideoVisibility(ref);
+  _watchRelaysOnly(ref, listId, (_) => videoIds);
   ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
   return _videoEventsByIds(

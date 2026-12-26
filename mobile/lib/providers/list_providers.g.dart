@@ -579,7 +579,7 @@ final class CuratedListVideoEventsProvider
 }
 
 String _$curatedListVideoEventsHash() =>
-    r'007b2f1b87a3e918114b662ffc6856430bffa427';
+    r'79bf25368d4fd91dce4b0f848dde9443d0d126d6';
 
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
@@ -805,7 +805,7 @@ final class StoredListVideoEventsByIdsProvider
 }
 
 String _$storedListVideoEventsByIdsHash() =>
-    r'6cef30747873733de41bebffd7cde0853266a57c';
+    r'e2c360290bb1c54ee0e64b498473e38ed6c0741f';
 
 /// The videos of some items of the stored list [listId], as [_listVideos]
 /// reads them. [_relaysOnly] says when that is from the relays alone.

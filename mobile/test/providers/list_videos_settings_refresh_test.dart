@@ -50,6 +50,9 @@ class _StoredLists extends CuratedListsState {
 
   @override
   Future<List<CuratedList>> build() async => const [];
+
+  /// Emits [lists] as saving a change to one of them does.
+  void saved(List<CuratedList> lists) => state = AsyncData(lists);
 }
 
 typedef _VideoList = (
@@ -2052,36 +2055,46 @@ void main() {
         verify(() => funnelcake.getVideosByIds([vine.id]));
       });
 
-      test('read for a private list is not shown on its page once public '
-          'until Funnelcake marks it', () async {
-        await container
-            .read(videoProvenanceFilterServiceProvider)
-            .setShowVerifiedOnly(true);
-        storeList(privateList);
-        final shown = <List<String>>[];
-        final recording = container.listen(curated, (_, next) {
-          if (next.isLoading) return;
-          shown.add([for (final video in next.requireValue) video.id]);
+      for (final (reader, list)
+          in <(String, ProviderListenable<AsyncValue<List<VideoEvent>>>)>[
+            ('its page', curated),
+            (
+              'a page of some of its videos',
+              storedListVideoEventsByIdsProvider(_listId, [vine.id]),
+            ),
+          ]) {
+        test('read for a private list is not shown on $reader once the list '
+            'is saved public, until Funnelcake marks it', () async {
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          storeList(privateList);
+          final shown = <List<String>>[];
+          final recording = container.listen(list, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+          await pumpEventQueue();
+          expect(shown.last, [vine.id]);
+
+          final answered = Completer<List<VideoStats>>();
+          when(
+            () => funnelcake.getVideosByIds([vine.id]),
+          ).thenAnswer((_) => answered.future);
+          storeList(ownList);
+          shown.clear();
+          (container.read(curatedListsStateProvider.notifier) as _StoredLists)
+              .saved([ownList]);
+          await pumpEventQueue();
+
+          expect(shown, isNotEmpty);
+          expect(shown, everyElement(isEmpty));
+          answered.complete([answer(vine)]);
+          await pumpEventQueue();
+          expect(shown.last, [vine.id]);
         });
-        addTearDown(recording.close);
-        await pumpEventQueue();
-        expect(shown.last, [vine.id]);
-
-        final answered = Completer<List<VideoStats>>();
-        when(
-          () => funnelcake.getVideosByIds([vine.id]),
-        ).thenAnswer((_) => answered.future);
-        storeList(ownList);
-        shown.clear();
-        container.invalidate(curated);
-        await pumpEventQueue();
-
-        expect(shown, isNotEmpty);
-        expect(shown, everyElement(isEmpty));
-        answered.complete([answer(vine)]);
-        await pumpEventQueue();
-        expect(shown.last, [vine.id]);
-      });
+      }
 
       test('loaded with its label is not read again on the page of a public '
           'list', () async {
