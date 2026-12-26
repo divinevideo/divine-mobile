@@ -27,17 +27,15 @@ abstract final class DmReadMarker {
   /// returns null when there is none to send.
   ///
   /// A reader only ever moves a cursor forward, so a conversation left out
-  /// keeps what earlier markers said about it. One with so many participants
-  /// that no marker could carry it takes no other's place.
+  /// keeps what earlier markers said about it. A room too large for the space
+  /// left does not keep out smaller ones read before it.
   static String? encode(Map<String, int> cursors) {
     final kept = <MapEntry<String, int>>[];
-    final empty = _encodedLength(_content(const {}));
-    var bytes = empty;
+    var bytes = _encodedLength(_content(const {}));
     for (final entry in cursors.entries.toList().reversed) {
       // The entry with the comma that separates it, without its braces.
       final size = _encodedLength(jsonEncode({entry.key: entry.value})) - 3;
-      if (empty + size > maxEncodedBytes) continue;
-      if (bytes + size > maxEncodedBytes) break;
+      if (bytes + size > maxEncodedBytes) continue;
       bytes += size;
       kept.add(entry);
     }

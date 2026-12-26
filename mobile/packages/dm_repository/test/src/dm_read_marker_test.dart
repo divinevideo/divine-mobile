@@ -47,10 +47,31 @@ void main() {
       );
     });
 
+    String roomOf(int people) => [
+      for (var i = 0; i < people; i++) i.toRadixString(16).padLeft(64, '0'),
+    ].join(',');
+
+    test('a room that fits only alone keeps no smaller one out', () {
+      final room = roomOf(431);
+      final others = {for (var i = 0; i < 50; i++) _tuple(i): 1700000000 + i};
+
+      expect(_read(DmReadMarker.encode({room: 1700000050})!), {
+        room: 1700000050,
+      });
+      expect(
+        _read(
+          DmReadMarker.encode({
+            ...others,
+            room: 1700000050,
+            _tuple(51): 1700000051,
+          })!,
+        ),
+        {...others, _tuple(51): 1700000051},
+      );
+    });
+
     group('with a room of too many people to fit any marker', () {
-      final room = [
-        for (var i = 0; i < 450; i++) i.toRadixString(16).padLeft(64, '0'),
-      ].join(',');
+      final room = roomOf(450);
 
       test('carries the other conversations', () {
         final content = DmReadMarker.encode({
