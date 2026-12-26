@@ -615,11 +615,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           );
           return;
         }
-        final source = draft.copyWith(clearFinalRenderedClip: true);
-        final plan = finalRenderedClip == null
-            ? source.remainingSeriesPlan
-            : draft.remainingSeriesPlan;
-        if (plan.hasSliver(source.remainingSeriesPlan)) {
+        final timeline = draft
+            .copyWith(clearFinalRenderedClip: true)
+            .remainingSeriesPlan;
+        final saved = draft.remainingSeriesPlan;
+        final savedRender = draft.finalRenderedClip;
+        // With everything out, only joining the series or cleanup is left.
+        // That renders nothing, so what an older render held still counts.
+        final isAllOut =
+            savedRender != null &&
+            saved.firstIndex > 0 &&
+            saved.windows.isEmpty &&
+            !saved.missesFootage(timeline, savedRender.duration);
+        final plan = finalRenderedClip == null && !isAllOut ? timeline : saved;
+        if (plan.hasSliver(timeline)) {
           final message = currentAppL10n(sharedPreferences)
               .videoSeriesPartTooShort;
           setError(message);

@@ -768,9 +768,16 @@ void main() {
       registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
     });
 
-    for (final missing in [false, true]) {
+    // The last one is all out, in an older version's render that ended a frame
+    // before its timeline.
+    for (final (missing, finished) in [
+      (false, false),
+      (true, false),
+      (false, true),
+    ]) {
       testWidgets(
-        'posts a parked series using the parked row as source (missing: $missing)',
+        'posts a parked series using the parked row as source '
+        '(missing: $missing, finished: $finished)',
         (
           tester,
         ) async {
@@ -781,8 +788,14 @@ void main() {
           final draft = _renderedDraft().copyWith(
             finalRenderedClip: _renderedDraft().finalRenderedClip!.copyWith(
               video: EditorVideo.file(file.path),
-              duration: const Duration(seconds: 12),
+              duration: finished
+                  ? const Duration(milliseconds: 5967)
+                  : const Duration(seconds: 12),
             ),
+            finalRenderVersion: finished ? 1 : null,
+            seriesPublishedUntil: finished
+                ? const Duration(milliseconds: 5967)
+                : null,
             id: '${VideoEditorConstants.publishPrefixId}_1',
             sourceDraftId: VideoEditorConstants.autoSaveId,
             maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
