@@ -80,29 +80,34 @@ final _realCorruptionException = SqliteException(
 
 void main() {
   group('indicatesFullStorage', () {
-    for (final (code, reason) in [
-      (13, 'a write that ran out of space'),
-      (14, 'a journal that could not be created'),
-    ]) {
-      final error = Exception('SqliteException($code): while executing');
+    final full = Exception('SqliteException(13): while executing');
 
-      test('recognises $reason', () {
-        expect(indicatesFullStorage(error), isTrue);
-      });
+    test('recognises a write that ran out of space', () {
+      expect(indicatesFullStorage(full), isTrue);
+    });
 
-      test('recognises $reason inside a failed rollback', () {
-        expect(
-          indicatesFullStorage(
-            CouldNotRollBackException(
-              error,
-              StackTrace.empty,
-              Exception('SqliteException(1): no transaction is active'),
-            ),
+    test('recognises it inside a failed rollback', () {
+      expect(
+        indicatesFullStorage(
+          CouldNotRollBackException(
+            full,
+            StackTrace.empty,
+            Exception('SqliteException(1): no transaction is active'),
           ),
-          isTrue,
-        );
-      });
-    }
+        ),
+        isTrue,
+      );
+    });
+
+    // A missing folder or a refused permission gives this code too.
+    test('ignores a file that could not be opened', () {
+      expect(
+        indicatesFullStorage(
+          Exception('SqliteException(14): unable to open database file'),
+        ),
+        isFalse,
+      );
+    });
 
     test('ignores other failures, and a code quoted in bound values', () {
       expect(indicatesFullStorage(Exception(_corruptionError)), isFalse);
