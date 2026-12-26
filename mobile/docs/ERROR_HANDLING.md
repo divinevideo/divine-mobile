@@ -51,3 +51,18 @@ the source of truth.
 - [`crash_reporting_service.dart`](../lib/services/crash_reporting_service.dart)
   — Firebase Crashlytics facade exposing `recordError`, `setCustomKey`, and
   breadcrumb `log`.
+- [`framework_error_diagnostics.dart`](../lib/observability/framework_error_diagnostics.dart)
+  — adds the app's state to a Flutter framework error, for a stack that holds
+  only framework code. Look for the `App state:` line in the report's log.
+- [`crash_navigation_recorder.dart`](../lib/router/crash_navigation_recorder.dart)
+  — keeps the `screen` and `screen_overlays` keys, and leaves a breadcrumb for
+  every screen, and for dialogs, sheets and pages on the root navigator. Screens
+  are named by route pattern, never by location.
+
+What belongs to one error goes into its information
+(`FlutterErrorDetails.informationCollector`), not into a `log` or
+`setCustomKey` call beside the report. Android runs each of those calls on a
+thread pool, so they can arrive after the report they were meant for. The
+line stays in the log for the rest of the session, so in a later report the
+last `App state:` line is the one that belongs to it. A recovered error sends
+only that line: what the framework collects can name a file on the device.

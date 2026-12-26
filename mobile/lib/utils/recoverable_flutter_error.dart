@@ -4,12 +4,14 @@ import 'dart:io'
 
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
+import 'package:openvine/observability/framework_error_diagnostics.dart';
 import 'package:openvine/utils/expected_network_error.dart';
 
 const _recoverableMediaLoadReason = 'Recoverable media load failure';
 const _recoverableHeroFlightReason = 'Recoverable hero flight layout failure';
 const _imageDecodeAllocationReason =
     'Recoverable image decode allocation failure';
+const _malformedTextReason = 'Recoverable malformed text';
 const _expectedNetworkFailureReason = 'Expected network failure';
 const _recoverableMediaHosts = <String>{
   'media.divine.video',
@@ -207,6 +209,12 @@ RecoverableFlutterError? classifyRecoverableFlutterError(
 
   if (isHeroFlightLayoutFailure) {
     return (reason: _recoverableHeroFlightReason, report: true);
+  }
+
+  // Flutter draws a replacement character and carries on. Still worth a
+  // report: the text is wrong on screen, and something cut it.
+  if (isReplacedMalformedText(details)) {
+    return (reason: _malformedTextReason, report: true);
   }
 
   return null;

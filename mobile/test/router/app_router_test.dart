@@ -17,9 +17,11 @@ import 'package:openvine/features/guest_classics/guest_classics_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/supporter_providers.dart';
+import 'package:openvine/router/crash_navigation_recorder.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
@@ -34,11 +36,15 @@ import 'package:openvine/screens/search_results/view/search_results_page.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_provider_overrides.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockCrashReportingService extends Mock
+    implements CrashReportingService {}
 
 class _MockDmRepository extends Mock implements DmRepository {
   @override
@@ -490,6 +496,56 @@ void main() {
         expect(protectedMatch.uri.toString(), WelcomeScreen.path);
       },
     );
+  });
+
+  group('crash reports', () {
+    testWidgets('are told which screen the router shows', (tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final sharedPreferences = await SharedPreferences.getInstance();
+      final crashReporting = _MockCrashReportingService();
+      when(
+        () => crashReporting.setCustomKey(any(), any<dynamic>()),
+      ).thenAnswer((_) async {});
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+          crashReportingServiceProvider.overrideWithValue(crashReporting),
+          authServiceProvider.overrideWith((ref) {
+            final authService = _MockAuthService();
+            when(
+              () => authService.authStateStream,
+            ).thenAnswer((_) => const Stream.empty());
+            when(
+              () => authService.authState,
+            ).thenReturn(AuthState.unauthenticated);
+            when(() => authService.hasExpiredOAuthSession).thenReturn(false);
+            return authService;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      final router = container.read(goRouterProvider);
+      await tester.pumpWidget(const SizedBox());
+
+      router.go(VideoRecorderScreen.path);
+      final matches = await router.routeInformationParser
+          .parseRouteInformationWithDependencies(
+            router.routeInformationProvider.value,
+            tester.element(find.byType(SizedBox)),
+          );
+      await router.routerDelegate.setNewRoutePath(matches);
+
+      verify(
+        () => crashReporting.setCustomKey(
+          CrashNavigationRecorder.screenKey,
+          VideoRecorderScreen.path,
+        ),
+      ).called(1);
+      expect(
+        router.routerDelegate.builder.observers,
+        contains(isA<CrashNavigationRecorder>()),
+      );
+    });
   });
 
   group('feature-flagged settings routes', () {
