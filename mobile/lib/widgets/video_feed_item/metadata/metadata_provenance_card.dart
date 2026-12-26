@@ -120,6 +120,7 @@ class _VerifiedPill extends StatelessWidget {
 }
 
 /// A green tick marks a passed check. A muted cross means unconfirmed.
+/// A screen reader hears the row as one label that says which it is.
 class _ProvenanceCheck extends StatelessWidget {
   const _ProvenanceCheck({required this.label, required this.passed});
 
@@ -129,9 +130,13 @@ class _ProvenanceCheck extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    final l10n = context.l10n;
     return Semantics(
       container: true,
-      checked: passed,
+      label: passed
+          ? l10n.metadataVerificationCheckPassedSemanticsLabel(label)
+          : l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(label),
+      excludeSemantics: true,
       child: Row(
         spacing: 8,
         children: [

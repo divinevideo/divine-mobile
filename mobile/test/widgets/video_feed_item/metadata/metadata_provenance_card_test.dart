@@ -1,8 +1,6 @@
 // ABOUTME: Tests the provenance card of the desktop panel: what it claims about
 // ABOUTME: a video, and that it claims nothing without proof
 
-import 'dart:ui' show CheckedState;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -53,12 +51,20 @@ void main() {
           ),
         );
 
-    bool isChecked(WidgetTester tester, String label) =>
-        tester
-            .getSemantics(find.bySemanticsLabel(label))
-            .flagsCollection
-            .isChecked ==
-        CheckedState.isTrue;
+    /// Whether a screen reader hears [label] as passed. It fails unless
+    /// the row is announced as exactly one of passed or unconfirmed.
+    bool isChecked(WidgetTester tester, String label) {
+      final passed = find.bySemanticsLabel(
+        l10n.metadataVerificationCheckPassedSemanticsLabel(label),
+      );
+      final unconfirmed = find.bySemanticsLabel(
+        l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(label),
+      );
+      final heardPassed = passed.evaluate().length;
+      final heardUnconfirmed = unconfirmed.evaluate().length;
+      expect(heardPassed + heardUnconfirmed, 1, reason: label);
+      return heardPassed == 1;
+    }
 
     testWidgets('says a video the backend verified on its phone was recorded '
         'in Divine', (tester) async {
