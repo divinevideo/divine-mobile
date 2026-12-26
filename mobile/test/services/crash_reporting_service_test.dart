@@ -372,6 +372,14 @@ void main() {
             ),
           ).thenAnswer((_) async {});
           when(
+            () => crashlytics.recordError(
+              any(),
+              any(),
+              information: any(named: 'information'),
+              fatal: any(named: 'fatal'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
             () => crashlytics.recordFlutterFatalError(any()),
           ).thenAnswer((_) async {});
         });
@@ -382,14 +390,31 @@ void main() {
           final stack = StackTrace.current;
 
           FlutterError.onError!(
-            FlutterErrorDetails(exception: quotingTicket, stack: stack),
+            FlutterErrorDetails(
+              exception: quotingTicket,
+              stack: stack,
+              informationCollector: () => [
+                ErrorDescription(
+                  'App state: near ["dm_push_ticket","$ticket"]',
+                ),
+              ],
+            ),
           );
 
-          final reported = verify(
-            () => crashlytics.recordError(captureAny(), stack, fatal: true),
-          ).captured.single.toString();
+          final captured = verify(
+            () => crashlytics.recordError(
+              captureAny(),
+              stack,
+              information: captureAny(named: 'information'),
+              fatal: true,
+            ),
+          ).captured;
+          final reported = captured[0].toString();
           expect(reported, contains('insert failed'));
           expect(reported, isNot(contains(ticket)));
+          final information = (captured[1] as Iterable<Object>).join('\n');
+          expect(information, contains('App state: near'));
+          expect(information, isNot(contains(ticket)));
           verifyNever(() => crashlytics.recordFlutterFatalError(any()));
         });
 

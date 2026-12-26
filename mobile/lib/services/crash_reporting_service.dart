@@ -143,6 +143,7 @@ class CrashReportingService implements DeduplicatingCrashReporter {
               : crashlytics.recordError(
                   redacted,
                   errorDetails.stack,
+                  information: _informationOf(errorDetails),
                   fatal: true,
                 ),
           'record a fatal Flutter framework error',
@@ -333,11 +334,13 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     details.exception,
     details.stack,
     reason: reason,
-    information: [
-      for (final node in details.informationCollector?.call() ?? const [])
-        redactLogSecrets('$node'),
-    ],
+    information: _informationOf(details),
   );
+
+  static List<String> _informationOf(FlutterErrorDetails details) => [
+    for (final node in details.informationCollector?.call() ?? const [])
+      redactLogSecrets('$node'),
+  ];
 
   Future<void> _recordError(
     Object? exception,
