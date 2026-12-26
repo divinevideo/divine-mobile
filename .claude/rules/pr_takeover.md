@@ -37,14 +37,23 @@ true; same-repo PRs can report `false` even when you can push.
 | Case | What it means | Which rules apply |
 |---|---|---|
 | `author.login` == you | **You are the author.** Not a takeover. | Author gates (§3, §4). Takeover gates do not apply — you cannot review or approve your own PR. |
-| `author.login` != you, `isCrossRepository` false | **Same-repo takeover.** | Every gate in `PR_REVIEW.md` §"Shared takeover gates", then §3, §4. |
+| `author.login` != you, `isCrossRepository` false | **Same-repo takeover.** | Every gate in `PR_REVIEW.md` §"Shared pull-request modification rules", then §3, §4. |
 | `isCrossRepository` true | **Fork PR.** | Takeover gates *plus* `maintainerCanModify` must be true. If false, you cannot push — use suggested changes or a review comment. |
+
+A direct request to review a ready PR opened by a current `divinevideo`
+member (`gh api orgs/divinevideo/members/<login>` returns 204) includes
+pushing clear, in-scope fixes to it. You need no further confirmation for
+them, except on the sensitive paths [§4](#4-scope-commits-and-history) names.
+A PR opened by anyone else needs separate human authorization before you
+modify its branch.
 
 Additional read-only cases, regardless of authorship:
 
 - `isDraft` true → read-only unless the author explicitly asked for
   implementation.
 - The request was framed as feedback-only → read-only.
+- The review is private, report-only, no-edit or delegated to you by another
+  agent, or a maintainer hold applies → read-only.
 
 **Never discover authorship by trial and error.** If your first
 signal that you are the author is GitHub rejecting the call —
@@ -127,7 +136,8 @@ or an unsubmitted `PENDING` review does not deliver a verdict.
 | Review outcome on an open pull request | Submit |
 | --- | --- |
 | Review complete, sufficient evidence, no unresolved merge-blocking findings | `APPROVE` (`gh pr review --approve`), including when there are optional suggestions |
-| Verified unresolved finding that must be fixed before merge and that you are not authorized to resolve directly (or that needs a named owner decision) | `REQUEST_CHANGES` (`gh pr review --request-changes`), with the defect, evidence, and required remediation |
+| Clear merge-blocking finding whose fix [§1](#1-establish-authorship-before-you-touch-anything) and [§4](#4-scope-commits-and-history) let you push | No change request. Push the fix, review the resulting head, and submit the verdict for that head with the handback ([§4](#4-scope-commits-and-history)) |
+| Verified unresolved merge blocker you cannot fix yourself: it needs a decision from the author or a named owner, or you may not or cannot push the fix | `REQUEST_CHANGES` (`gh pr review --request-changes`), with the defect, evidence, required remediation or decision, and why you did not push a fix |
 | Partial review, missing evidence needed to decide, draft feedback, or explicitly advisory feedback | `COMMENT` (`gh pr review --comment`), stating why no approval/change-request verdict is possible and what remains |
 | Review complete, but the acting account authored the pull request | `COMMENT` (`gh pr review --comment`), stating the conclusion, that GitHub cannot accept a self-approval, and which eligible reviewer owes the verdict |
 
@@ -146,18 +156,22 @@ limits. Missing essential validation means the review is incomplete, not clean.
 Approval records the reviewer's conclusion; it does not waive required CI,
 independent review, owner approval, or the author's merge decision.
 
-Posting authority does not grant branch-modification authority. When a blocker
-is verified and you are not authorized to fix the branch, request changes.
-When remediation is authorized, fix and validate it, then review the resulting
-head. Approving after you fixed the branch yourself is the normal takeover
-flow, not an exception to it — `PR_REVIEW.md`'s "Branch modification
-responsibilities" says to submit `APPROVED` after pushing validated fixes.
-The one thing that does defeat it is a repository rule naming independent
-re-derivation specifically, such as funnelcake's adversarial performance
-review (`PR_REVIEW.md`, "Independent verification by a separate agent
-session"). Only when a rule like that governs the change does writing the fix
-yourself fail to satisfy it; an ordinary takeover fix-and-approve needs
-nothing further.
+Fix before you request changes. When a verified blocker has a clear fix and
+[§1](#1-establish-authorship-before-you-touch-anything) and
+[§4](#4-scope-commits-and-history) let you push it, fix and validate it, then
+review the resulting head. A change request for a clear fix costs a round trip:
+the author's agent applies exactly the fix you described, and you have to look
+again. Request changes only for a blocker that remains because it needs a
+decision from the author or a named owner, or because you may not or cannot
+push the fix.
+
+Approving after you fixed the branch yourself is the normal takeover flow, not
+an exception to it. Having written the fix does not cover its review, though:
+the resulting head needs the fresh independent model review that `PR_REVIEW.md`
+requires, or the handback says that it is missing. A repository rule naming
+independent re-derivation specifically, such as funnelcake's adversarial
+performance review (`PR_REVIEW.md`, "Independent verification by a separate
+agent session"), has to be met as well.
 
 Before submitting, read the authenticated login and the pull request's author,
 `state`, `isDraft`, `mergedAt`, and `headRefOid`. If the acting account is the
@@ -380,8 +394,12 @@ thread merely because a fix was pushed.
    verdict, identify that reviewer and request their re-review when
    authorized; your approval does not clear their change request. Never switch
    credentials to impersonate the original reviewer.
-5. If verified blockers remain, retain or submit `REQUEST_CHANGES` and update
-   the outstanding list. If re-review is incomplete, explain the missing
+5. If verified blockers remain, push the clear fixes yourself where
+   [§1](#1-establish-authorship-before-you-touch-anything) and
+   [§4](#4-scope-commits-and-history) allow it, instead of sending the author
+   another round. For blockers you may not or cannot fix, or whose fix
+   the author reverted or declined, retain or submit `REQUEST_CHANGES` and
+   update the outstanding list. If re-review is incomplete, explain the missing
    evidence without clearing the prior blocker. Do not submit a duplicate
    verdict solely to restate an unchanged finding. For a draft, report the
    verified findings as advisory feedback and leave approval until it is ready.
@@ -442,6 +460,32 @@ must state the blocking cause and what unblocks it.
 ## 4. Scope, commits, and history
 
 - Keep changes within the intent and reasonable scope of the PR.
+- Before pushing review fixes to someone else's PR, turn auto-merge off if it
+  is on (`gh pr merge <number> --disable-auto`), whoever turned it on, and say
+  so in the handback. Otherwise the fixes can merge before the author has seen
+  them. Turning it back on is up to the author.
+- Check right before that push that the PR is not in the merge queue. For a
+  queued PR `--disable-auto` exits 0 but changes nothing, GitHub rejects the
+  push, and the PR can merge without your fix:
+
+  ```bash
+  gh api graphql -f query='{ repository(owner:"divinevideo",name:"divine-mobile"){
+    pullRequest(number:NNN){ isInMergeQueue } } }'
+  ```
+
+  If it is queued, do not push. Submit the finding as `REQUEST_CHANGES` at
+  once and ask the author to take the PR out of the queue: the change request
+  alone may not stop the merge. If it merges first, follow the rule for merged
+  PRs in [Submit an explicit review verdict](#submit-an-explicit-review-verdict).
+- If it is not queued and you turned auto-merge off, tell the author in a short
+  comment right away that it is off and that a fix is coming. If the push then
+  fails, say that too. This is not the handback, which still waits for the
+  checks ([§3](#3-do-not-hand-back-until-checks-are-green)).
+- In the handback, ask the author to review the pushed commits and merge,
+  adjust, or revert them.
+- Do not push a fix again after the author reverted it or declined the
+  finding. If it still blocks merge, request changes with the evidence and
+  leave the decision to the author or the named owner.
 - Push each distinct finding as its own commit where practical, so the
   author can revert one without losing the others.
 - Do not force-push someone else's branch unless a rebase is required
