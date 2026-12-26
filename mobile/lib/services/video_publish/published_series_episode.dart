@@ -124,12 +124,13 @@ class PublishedSeriesEpisode {
   /// [draft]'s series, and returns whether nothing is left to add: the series
   /// holds it now, or the series is gone for good.
   ///
-  /// A series is gone for good when it was deleted, or is no longer by the
-  /// account that is still signed in and published [episode]. The episodes
-  /// after it then go out without joining it, as a scheduled episode does,
-  /// instead of waiting for a series that cannot come back. One that is only
-  /// out of reach (offline, signed out, the account switched) still returns
-  /// false, so the next episode waits and the series stays in order.
+  /// A series is gone for good when it was deleted or made private, or is no
+  /// longer by the account that is still signed in and published [episode].
+  /// The episodes after it then go out without joining it, as a scheduled
+  /// episode does, instead of waiting for a series that does not take them.
+  /// One that is only out of reach (offline, signed out, the account switched)
+  /// still returns false, so the next episode waits and the series stays in
+  /// order.
   ///
   /// Safe to repeat: an episode the series already holds is not added twice.
   /// Never throws.
