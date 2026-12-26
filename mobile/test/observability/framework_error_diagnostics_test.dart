@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/framework_error_diagnostics.dart';
 
 final _halfEmoji = String.fromCharCode(0xD83D);
@@ -58,7 +59,11 @@ void main() {
       FlutterError.onError = (details) => described.add(used.describe(details));
       try {
         await tester.pumpWidget(
-          MaterialApp(home: Scaffold(body: child)),
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: child),
+          ),
         );
       } finally {
         FlutterError.onError = previousOnError;
