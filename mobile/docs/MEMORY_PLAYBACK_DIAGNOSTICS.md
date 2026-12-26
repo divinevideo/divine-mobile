@@ -25,6 +25,11 @@ report `unavailable` and the after-dispose detector stays idle. On Android,
   disposed instances still owning players, and cumulative texture frames.
   Counts cover all engines, not just the Dart isolate. They measure ownership,
   not every retained AVFoundation allocation. Platform-view frames are excluded.
+  It also carries `graphicsFootprintBytes` and `mediaFootprintBytes`, the parts
+  of the footprint the OS charges to GPU and media memory, and
+  `memoryLimitRemainingBytes`, how much the process may still allocate before
+  the OS kills it. Each is `-1` when the OS does not say, and missing from
+  binaries that predate it.
 - `mem_lifecycle`: Flutter state, foreground gate, time in that state, observer
   age, trigger, memory-pressure count, and frame delta/sample interval when
   comparable. Observer age is not OS process uptime and resets when the root
@@ -64,10 +69,11 @@ not produce one. Use local logs and Instruments too. Existing crash-reporting
 collection policy is unchanged.
 
 Renders are the exception: `InterruptedRenderMonitor` keeps a marker on disk
-while a render runs and, on iOS and macOS, samples the same native footprint
-every 250 ms. A render the process did not live to finish is reported on the
-next launch as an `InterruptedRenderException`, with the footprint trend where
-one was sampled, so a memory kill during an export does leave a report.
+while a render runs and, on iOS and macOS, samples the same native footprint,
+its graphics and media parts, and the remaining memory limit every 250 ms. A
+render the process did not live to finish is reported on the next launch as an
+`InterruptedRenderException`, with the footprint trend where one was sampled, so
+a memory kill during an export does leave a report.
 
 ## Reproduce and diagnose
 
