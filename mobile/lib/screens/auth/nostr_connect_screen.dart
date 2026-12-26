@@ -9,13 +9,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
-import 'package:openvine/extensions/go_router_pending_shell_extension.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/navigation/back_navigation_executor.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -481,7 +481,10 @@ class _NostrConnectScreenState extends ConsumerState<NostrConnectScreen> {
 
   void _goBack() {
     // Sign-in already sent the app home; this screen is about to be replaced.
-    if (GoRouter.of(context).isAwaitingShellBuild) return;
+    final configuration = GoRouter.of(
+      context,
+    ).routerDelegate.currentConfiguration;
+    if (!allActiveShellNavigatorsMounted(configuration)) return;
     context.safePop(fallback: RoutePaths.welcome);
   }
 
