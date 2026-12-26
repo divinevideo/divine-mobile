@@ -130,6 +130,21 @@ class ProofVerdictGate {
           copy,
   ];
 
+  /// Hands every video it holds back unchanged once "verified only" is off,
+  /// when none of them waits for a verdict any more, and stops asking. A
+  /// request already out hands its videos back when it ends.
+  void handBackIfNotWaiting() {
+    if (_disposed || waitsForVerdicts) return;
+    _timer?.cancel();
+    _timer = null;
+    _failures = 0;
+    final held = [for (final videos in _waiting.values) ...videos];
+    _waiting.clear();
+    for (final (video, onAnswered) in held) {
+      _answer(video, onAnswered);
+    }
+  }
+
   /// Stops asking and drops every video it holds.
   void dispose() {
     if (_disposed) return;
@@ -177,6 +192,7 @@ class ProofVerdictGate {
       _waiting
         ..clear()
         ..addAll(retried);
+      if (!waitsForVerdicts) return handBackIfNotWaiting();
       final backoff = retryDelay * pow(2, min(_failures - 1, 5));
       _schedule(backoff > maxRetryDelay ? maxRetryDelay : backoff);
       return;
@@ -189,24 +205,30 @@ class ProofVerdictGate {
       final verdict = verdicts[id];
       _remember(id, verdict);
       for (final (video, onAnswered) in held) {
-        // One holder's failure must not keep the others' videos back.
-        try {
-          onAnswered(
-            verdict == null ? video : video.copyWith(proofSummary: verdict),
-          );
-        } on Object catch (error, stackTrace) {
-          Log.error(
-            'Showing a relay video after its proof verdict failed',
-            name: 'ProofVerdictGate',
-            category: LogCategory.video,
-            error: error,
-            stackTrace: stackTrace,
-          );
-        }
+        _answer(
+          verdict == null ? video : video.copyWith(proofSummary: verdict),
+          onAnswered,
+        );
       }
     }
     if (_disposed) return;
     _schedule(batchWindow);
+  }
+
+  /// Hands [video] to [onAnswered]. One holder's failure must not keep the
+  /// others' videos back.
+  void _answer(VideoEvent video, void Function(VideoEvent) onAnswered) {
+    try {
+      onAnswered(video);
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Showing a relay video after its proof verdict failed',
+        name: 'ProofVerdictGate',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   _RememberedVerdict? _remembered(String id) {

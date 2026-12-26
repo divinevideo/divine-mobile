@@ -103,5 +103,23 @@ void main() {
         verifyNever(() => client.getBulkVideoStats(any()));
       });
     });
+
+    test('hands a held video back once "verified only" is turned off', () {
+      when(() => client.isAvailable).thenReturn(false);
+
+      fakeAsync((async) {
+        final gate = container.read(proofVerdictGateProvider);
+        VideoEvent? answered;
+        gate.hold(_video, (video) => answered = video);
+        async.elapse(const Duration(seconds: 1));
+        expect(answered, isNull);
+
+        provenanceFilter.setShowVerifiedOnly(false).ignore();
+        async.flushMicrotasks();
+
+        expect(answered?.id, equals(_video.id));
+        expect(answered?.proofSummary, isNull);
+      });
+    });
   });
 }

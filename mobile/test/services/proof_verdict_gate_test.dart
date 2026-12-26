@@ -403,6 +403,67 @@ void main() {
         });
       });
 
+      test('hands what it holds back unchanged once "verified only" is off, '
+          'asking no more', () {
+        fakeAsync((async) {
+          var lookups = 0;
+          gate = ProofVerdictGate(
+            verifiedOnly: () => verifiedOnly,
+            lookUpVerdicts: (_) async {
+              lookups++;
+              throw const ProofVerdictsUnavailable();
+            },
+          );
+          final video = _video(1);
+          final released = <VideoEvent>[];
+          gate.hold(video, released.add);
+          async.elapse(gate.batchWindow);
+          expect(lookups, equals(1));
+
+          verifiedOnly = false;
+          gate.handBackIfNotWaiting();
+          async.elapse(ProofVerdictGate.maxRetryDelay);
+
+          expect(released.map((video) => video.id), equals([video.id]));
+          expect(released.single.proofSummary, isNull);
+          expect(lookups, equals(1));
+        });
+      });
+
+      test('keeps holding when told while "verified only" is still on', () {
+        fakeAsync((async) {
+          final released = <VideoEvent>[];
+          gate
+            ..hold(_video(1), released.add)
+            ..handBackIfNotWaiting();
+
+          expect(released, isEmpty);
+          expect(gate.awaitsVerdict(_video(2)), isTrue);
+        });
+      });
+
+      test('hands back a batch whose lookup fails after "verified only" '
+          'went off', () {
+        fakeAsync((async) {
+          final lookup = Completer<Map<String, ProofVerificationSummary>>();
+          gate = ProofVerdictGate(
+            verifiedOnly: () => verifiedOnly,
+            lookUpVerdicts: (_) => lookup.future,
+          );
+          final released = <VideoEvent>[];
+          gate.hold(_video(1), released.add);
+          async.elapse(gate.batchWindow);
+
+          verifiedOnly = false;
+          gate.handBackIfNotWaiting();
+          expect(released, isEmpty);
+          lookup.completeError(const ProofVerdictsUnavailable());
+          async.flushMicrotasks();
+
+          expect(released.map((video) => video.id), equals([_video(1).id]));
+        });
+      });
+
       test('waits no longer than the longest retry delay', () {
         fakeAsync((async) {
           var lookups = 0;

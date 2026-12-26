@@ -22,6 +22,12 @@ final proofVerdictGateProvider = Provider<ProofVerdictGate>((ref) {
       };
     },
   );
-  ref.onDispose(gate.dispose);
+  // Turning "verified only" off frees what the gate holds at once, rather
+  // than once the backend can be asked.
+  provenanceFilter.addListener(gate.handBackIfNotWaiting);
+  ref.onDispose(() {
+    provenanceFilter.removeListener(gate.handBackIfNotWaiting);
+    gate.dispose();
+  });
   return gate;
 });
