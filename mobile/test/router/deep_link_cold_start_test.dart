@@ -1,5 +1,5 @@
 // ABOUTME: A link that opens the app before startup has settled
-// ABOUTME: Runs DeepLinkCoordinator against the app's real router
+// ABOUTME: Runs the link handler against the app's real router
 
 import 'dart:async';
 
@@ -8,17 +8,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/minor_account_review_status.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/app_router.dart';
-import 'package:openvine/router/deep_link_coordinator.dart';
 import 'package:openvine/router/providers/redirect_provider.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/router/sign_in_link_keeper.dart';
+import 'package:openvine/screens/auth/email_verification_screen.dart';
 import 'package:openvine/screens/auth/nostr_connect_screen.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
+import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
+import 'package:openvine/screens/minor_account_review_screen.dart';
+import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,6 +84,8 @@ void main() {
       listId: 'synthetic-list',
     );
 
+    final home = VideoFeedPage.pathForIndex(0);
+    late MinorAccountReviewStatus currentReviewStatus;
     late AuthState authState;
     late StreamController<AuthState> authStates;
     late MockAuthService authService;
@@ -87,8 +95,11 @@ void main() {
     Future<void> buildRouter(
       WidgetTester tester, {
       required AuthState startState,
+      MinorAccountReviewStatus? reviewStatus,
+      bool findPeopleEnabled = false,
     }) async {
       resetNavigationState();
+      currentReviewStatus = reviewStatus ?? MinorAccountReviewStatus.active();
       authState = startState;
       authStates = StreamController<AuthState>.broadcast();
       authService = createMockAuthService();
@@ -113,12 +124,14 @@ void main() {
             () => _NotReadyNostrSession(viewer),
           ),
           currentMinorAccountReviewStatusProvider.overrideWith(
-            (ref) async => MinorAccountReviewStatus.active(),
+            (ref) async => currentReviewStatus,
           ),
           currentAccountDeletionAttemptProvider.overrideWith(
             (ref) async => null,
           ),
           hasFollowingInCacheProvider.overrideWithValue(true),
+          isFeatureEnabledProvider(FeatureFlag.findPeople)
+              .overrideWithValue(findPeopleEnabled),
         ],
       );
       addTearDown(() async {
@@ -150,10 +163,9 @@ void main() {
       await tester.pump();
     }
 
-    void openLink() => DeepLinkCoordinator(
-      router: router,
-      authService: authService,
-    ).handle(AsyncValue.data(listLink));
+    void openLink([DeepLink? link]) => container
+        .read(signInLinkKeeperProvider)
+        .handle(AsyncValue.data(link ?? listLink));
 
     Future<void> moveAuthTo(WidgetTester tester, AuthState next) async {
       authState = next;
@@ -182,7 +194,7 @@ void main() {
 
     bool onUnknownPage() => router.routerDelegate.currentConfiguration.isError;
 
-    testWidgets('never ends a sign-in on the unknown page', (tester) async {
+    testWidgets('opens above home after signing in', (tester) async {
       await buildRouter(tester, startState: AuthState.unauthenticated);
       openLink();
       await mountApp(tester);
@@ -193,7 +205,27 @@ void main() {
 
       await moveAuthTo(tester, AuthState.authenticated);
       expect(onUnknownPage(), isFalse, reason: '${routerError()}');
-      expect(location(), equals(VideoFeedPage.pathForIndex(0)));
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('opens a shared video after key import', (tester) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      router.go(WelcomeScreen.loginOptionsPath);
+      await tester.pump();
+      unawaited(router.push<void>(RoutePaths.keyImport));
+      await tester.pump();
+
+      final videoPath = VideoDetailScreen.pathForId(
+        'shared-video',
+        author: listOwner,
+      );
+      openLink(DeepLinkService.parseDeepLink('https://divine.video$videoPath'));
+      await tester.pump();
+      expect(location(), equals(RoutePaths.keyImport));
+
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, videoPath]));
     });
 
     testWidgets('stays open for a signed-in account across a refresh', (
@@ -266,11 +298,12 @@ void main() {
 
       expect(onUnknownPage(), isFalse, reason: '${routerError()}');
       expect(location(), equals(WelcomeScreen.path));
+
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
     });
 
-    testWidgets('keeps a sign-in through a signer app underneath', (
-      tester,
-    ) async {
+    testWidgets('waits for a sign-in through a signer app', (tester) async {
       await buildRouter(tester, startState: AuthState.unauthenticated);
       await mountApp(tester);
       unawaited(router.push<void>(NostrConnectScreen.path));
@@ -283,8 +316,182 @@ void main() {
       // Leaving the signer-app page would cancel the sign-in.
       expect(
         openPages(),
-        equals([WelcomeScreen.path, NostrConnectScreen.path, listLocation]),
+        equals([WelcomeScreen.path, NostrConnectScreen.path]),
       );
+
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('leaves the sign-in form it arrives on in place', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      router.go(WelcomeScreen.loginOptionsPath);
+      await tester.pump();
+
+      openLink();
+      await tester.pump();
+      expect(openPages(), equals([WelcomeScreen.loginOptionsPath]));
+
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('opens after a sign-in page that goes to Explore itself', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      router.go(EmailVerificationScreen.path);
+      await tester.pump();
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([EmailVerificationScreen.path]));
+
+      final explore = ExploreScreen.pathForTab('popular');
+      router.go(explore);
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([explore, listLocation]));
+    });
+
+    testWidgets('waits for new-account setup to finish', (tester) async {
+      await buildRouter(
+        tester,
+        startState: AuthState.unauthenticated,
+        findPeopleEnabled: true,
+      );
+      await mountApp(tester);
+      router.go(EmailVerificationScreen.path);
+      await tester.pump();
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      router.go(RoutePaths.findPeople);
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([RoutePaths.findPeople]));
+
+      router.go(home);
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('opens once', (tester) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
+
+      router.go(home);
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([home]));
+    });
+
+    testWidgets('does not reopen when a restore already showed it', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.checking);
+      await mountApp(tester);
+      openLink();
+      await tester.pump();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([listLocation]));
+
+      router.go(home);
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([home]));
+    });
+
+    testWidgets('gives way to a newer one', (tester) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      openLink(
+        const DeepLink(type: DeepLinkType.hashtag, hashtag: 'synthetic'),
+      );
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('survives a sign-in that fails', (tester) async {
+      await buildRouter(tester, startState: AuthState.unauthenticated);
+      await mountApp(tester);
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticating);
+      await moveAuthTo(tester, AuthState.unauthenticated);
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('waits behind age review and never reaches the next account', (
+      tester,
+    ) async {
+      await buildRouter(
+        tester,
+        startState: AuthState.unauthenticated,
+        reviewStatus: const MinorAccountReviewStatus(
+          restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
+        ),
+      );
+      await mountApp(tester);
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([MinorAccountReviewScreen.path]));
+
+      await moveAuthTo(tester, AuthState.unauthenticated);
+      currentReviewStatus = MinorAccountReviewStatus.active();
+      container.invalidate(currentMinorAccountReviewStatusProvider);
+      await container.read(currentMinorAccountReviewStatusProvider.future);
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home]));
+    });
+
+    testWidgets('opens once age review clears the account', (tester) async {
+      await buildRouter(
+        tester,
+        startState: AuthState.unauthenticated,
+        reviewStatus: const MinorAccountReviewStatus(
+          restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
+        ),
+      );
+      await mountApp(tester);
+      openLink();
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([MinorAccountReviewScreen.path]));
+
+      // A second delivery of the URL still has to wait behind review.
+      openLink();
+      await tester.pump();
+      expect(openPages(), equals([MinorAccountReviewScreen.path]));
+
+      currentReviewStatus = MinorAccountReviewStatus.active();
+      container.invalidate(currentMinorAccountReviewStatusProvider);
+      await container.read(currentMinorAccountReviewStatusProvider.future);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      expect(openPages(), equals([home, listLocation]));
+    });
+
+    testWidgets('is not made of the page someone signs out from', (
+      tester,
+    ) async {
+      await buildRouter(tester, startState: AuthState.authenticated);
+      await mountApp(tester);
+      openLink();
+      await tester.pump();
+      expect(openPages(), equals([home, listLocation]));
+
+      await moveAuthTo(tester, AuthState.unauthenticated);
+      expect(location(), equals(WelcomeScreen.path));
+      await moveAuthTo(tester, AuthState.authenticated);
+      expect(openPages(), equals([home]));
     });
 
     testWidgets('keeps the open page underneath while a signed-in account '

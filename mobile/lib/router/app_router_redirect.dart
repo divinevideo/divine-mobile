@@ -181,7 +181,7 @@ String _minorAccountReviewLoadingPath(String fromLocation) {
 String? _reviewStatusWaitTarget(String? from) {
   if (from == null || from.isEmpty) return null;
   final path = Uri.parse(from).path;
-  if (_isAuthEntryLocation(path) ||
+  if (isAuthEntryLocation(path) ||
       path == MinorAccountReviewLoadingScreen.path) {
     return null;
   }
@@ -239,7 +239,8 @@ String? _moderationConversationId(
   reviewCase: reviewCase,
 );
 
-bool _isAuthEntryLocation(String location) {
+/// Whether this location belongs to sign-in or a public account gate.
+bool isAuthEntryLocation(String location) {
   return location == WelcomeScreen.path ||
       location.startsWith('${WelcomeScreen.path}/') ||
       location.startsWith(KeyImportScreen.path) ||
@@ -598,7 +599,7 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
 
   // Auth routes don't require authentication — user is in the
   // process of logging in.
-  final isAuthRoute = _isAuthEntryLocation(location);
+  final isAuthRoute = isAuthEntryLocation(location);
 
   if (deletionRecoveryGateActive &&
       !isDeletionRecoveryRoute &&
