@@ -287,6 +287,30 @@ void main() {
       });
     });
 
+    testWidgets('closing the public notice keeps it closed on reopen', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final notice = find.text(l10n.messagesPublicTestDisclosure);
+
+      await pumpPage(tester, account: _own);
+      await tester.tap(find.text(l10n.messagesRooms));
+      await tester.pump();
+      expect(notice, findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+      await tester.pump();
+      expect(notice, findsNothing);
+      expect(find.text('introductions'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpPage(tester, account: _peer);
+      await tester.tap(find.text(l10n.messagesRooms));
+      await tester.pump();
+      expect(find.text('introductions'), findsOneWidget);
+      expect(notice, findsNothing);
+    });
+
     testWidgets('auth teardown hides Rooms even before the key is cleared', (
       tester,
     ) async {

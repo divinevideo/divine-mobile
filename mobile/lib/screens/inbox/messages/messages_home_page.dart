@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/chat/public_room_notice_cubit.dart';
 import 'package:openvine/blocs/messages/messages_navigation_cubit.dart';
 import 'package:openvine/blocs/rooms/rooms_cubit.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
@@ -19,6 +20,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/inbox/messages/messages_home_view.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_gate.dart';
@@ -135,25 +137,66 @@ class _MessagesContent extends ConsumerWidget {
                 ],
               ),
             )
-          : RoomsView(
-              isTest: !catalog.isReal,
-              communities: catalog.communities,
-              activity: summaries,
-              channelIdFor: (_, channel) => catalog.channelId(channel),
+          : _Rooms(
+              // The two notices are remembered apart.
+              key: ValueKey(catalog.isReal),
+              catalog: catalog,
+              summaries: summaries,
               onRetry: onRetry,
-              onRoomSelected: (community, channel) => runDetached(
-                context.pushNamed<void>(
-                  'chat',
-                  queryParameters: {
-                    'community': community,
-                    'channel': channel,
-                  },
-                ),
-                'open community room',
-                logName: 'MessagesHomePage',
-                category: LogCategory.ui,
-              ),
             ),
+    );
+  }
+}
+
+class _Rooms extends ConsumerWidget {
+  const _Rooms({
+    required this.catalog,
+    required this.summaries,
+    required this.onRetry,
+    super.key,
+  });
+  final ConcordRoomCatalog catalog;
+  final Map<String, RoomActivitySummary> summaries;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isTest = !catalog.isReal;
+    return BlocProvider(
+      create: (_) => PublicRoomNoticeCubit(
+        // Stable for the life of the app.
+        sharedPreferences: ref.read(sharedPreferencesProvider),
+        isTest: isTest,
+      ),
+      child: BlocBuilder<PublicRoomNoticeCubit, bool>(
+        builder: (context, noticeDismissed) => RoomsView(
+          isTest: isTest,
+          onNoticeDismissed: noticeDismissed
+              ? null
+              : () => runDetached(
+                  context.read<PublicRoomNoticeCubit>().dismiss(),
+                  'remember closed public room notice',
+                  logName: 'MessagesHomePage',
+                  category: LogCategory.ui,
+                ),
+          communities: catalog.communities,
+          activity: summaries,
+          channelIdFor: (_, channel) => catalog.channelId(channel),
+          onRetry: onRetry,
+          onRoomSelected: (community, channel) => runDetached(
+            context.pushNamed<void>(
+              'chat',
+              queryParameters: {
+                'community': community,
+                'channel': channel,
+              },
+            ),
+            'open community room',
+            logName: 'MessagesHomePage',
+            category: LogCategory.ui,
+          ),
+        ),
+      ),
     );
   }
 }

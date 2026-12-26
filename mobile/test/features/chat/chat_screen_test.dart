@@ -117,7 +117,6 @@ void main() {
           createdAt: 1,
         );
         final state = ChatState(
-          isTestCommunity: false,
           communities: [
             ChatCommunity(
               community,
@@ -207,7 +206,6 @@ void main() {
         createdAt: 1,
       );
       final state = ChatState(
-        isTestCommunity: false,
         communities: [
           ChatCommunity(community, 'Synthetic', [channel]),
         ],
@@ -284,7 +282,6 @@ void main() {
           createdAt: 1,
         );
         final state = ChatState(
-          isTestCommunity: false,
           communities: [
             ChatCommunity(community, 'Synthetic', [channel]),
           ],
@@ -431,7 +428,6 @@ void main() {
       );
       final state = ChatState(
         account: self,
-        isTestCommunity: false,
         pendingIds: [own.id],
       );
       when(() => cubit.state).thenReturn(state);
@@ -700,7 +696,7 @@ void main() {
             const Locale('en'),
           ).messagesPublicTestDisclosure,
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
     for (final key in [

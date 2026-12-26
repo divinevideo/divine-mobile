@@ -49,7 +49,6 @@ enum ChatLoadFailure {
 class ChatState {
   const ChatState({
     this.account = '',
-    this.isTestCommunity = true,
     this.messages = const [],
     this.reactions = const {},
     this.communities = const [
@@ -70,7 +69,6 @@ class ChatState {
     this.retiredPendingIds = const [],
   });
   final String account;
-  final bool isTestCommunity;
   final List<ChatMessage> messages;
   final Map<String, Map<String, int>> reactions;
   final List<ChatCommunity> communities;
@@ -102,7 +100,6 @@ class ChatState {
     List<String>? retiredPendingIds,
   }) => ChatState(
     account: account,
-    isTestCommunity: isTestCommunity,
     messages: messages ?? this.messages,
     reactions: reactions ?? this.reactions,
     communities: communities,
