@@ -329,11 +329,30 @@ class C2paCreatorBindingSigner {
     final report = jsonDecode(json) as Map<String, dynamic>;
     return (
       digest: C2paHardBinding.activeDigest(report),
-      layout: C2paManifestLayout.ofReport(
+      layout: _layoutOf(report, filePath),
+    );
+  }
+
+  /// Null when the layout cannot be taken: it only serves a report, so it must
+  /// not cost the file its credit.
+  static C2paManifestLayout? _layoutOf(
+    Map<String, dynamic> report,
+    String filePath,
+  ) {
+    try {
+      return C2paManifestLayout.ofReport(
         report,
         fileBytes: _stamp(filePath)?.bytes,
-      ),
-    );
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Could not take the layout of a manifest',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+      );
+      return null;
+    }
   }
 
   /// The PEM certificate chain ProofSign signs with, from the configuration

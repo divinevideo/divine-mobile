@@ -73,7 +73,7 @@ class C2paManifestLayout {
 
   /// How many parts [differencesFrom] names, so a manifest that differs
   /// throughout still fits in a crash report.
-  static const maxNamedParts = 12;
+  static const maxNamedParts = 8;
 
   /// The size of the whole file, or null when it could not be read. Both
   /// passes copy the same footage, so a difference is the manifest's own.
@@ -86,7 +86,8 @@ class C2paManifestLayout {
   /// Says how [signed], the file that was kept, differs from this layout.
   ///
   /// The `signature` section always differs: a layout pass has no timestamp
-  /// and signs with zeros.
+  /// and signs with zeros. A reader does not give the size C2PA padded the
+  /// signature to, so a change there shows only as another file size.
   String differencesFrom(C2paManifestLayout signed) {
     final bindingFields = [
       for (final field in {..._hardBinding.keys, ...signed._hardBinding.keys})
