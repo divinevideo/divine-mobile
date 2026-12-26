@@ -48,6 +48,8 @@ class VideoInteractionsBloc
     int? initialCommentCount,
     int? initialRepostCount,
     bool includeVideoReplies = false,
+    bool Function()? isRelayReady,
+    Stream<bool> Function()? relayReadyStream,
   }) : _eventId = eventId,
        _authorPubkey = authorPubkey,
        _likesRepository = likesRepository,
@@ -64,6 +66,8 @@ class VideoInteractionsBloc
        _archivedLikeCount = archivedLikeCount,
        _includeVideoReplies = includeVideoReplies,
        _consumptionAnalytics = consumptionAnalytics,
+       _isRelayReady = isRelayReady,
+       _relayReadyStream = relayReadyStream,
        super(
          VideoInteractionsState(
            likeCount: initialLikeCount,
@@ -72,6 +76,7 @@ class VideoInteractionsBloc
          ),
        ) {
     on<VideoInteractionsFetchRequested>(_onFetchRequested);
+    on<_VideoInteractionsRelayRecoveryRequested>(_onRelayRecoveryRequested);
     // Toggle handlers fire-and-forget the publish (see _onLikeToggled),
     // so they return in microseconds and do not benefit from a
     // droppable transformer. Rapid double-taps on the same video are
@@ -87,6 +92,7 @@ class VideoInteractionsBloc
     on<_VideoInteractionsRepostSettled>(_onRepostSettled);
     on<VideoInteractionsSubscriptionRequested>(_onSubscriptionRequested);
     on<VideoInteractionsCommentCountUpdated>(_onCommentCountUpdated);
+    on<VideoInteractionsServerCountsSynced>(_onServerCountsSynced);
   }
 
   final String _eventId;
@@ -97,6 +103,11 @@ class VideoInteractionsBloc
   final RepostsRepository _repostsRepository;
   final bool _includeVideoReplies;
   final ConsumptionAnalyticsTracker _consumptionAnalytics;
+  final bool Function()? _isRelayReady;
+  final Stream<bool> Function()? _relayReadyStream;
+  StreamSubscription<bool>? _relayRecoverySubscription;
+  bool _hasRetriedAfterRelayReady = false;
+  bool _isRelayRecoveryFetchInFlight = false;
 
   /// Addressable ID for repost operations (format: `kind:pubkey:d-tag`).
   /// Null if the video doesn't have a d-tag (non-addressable event).
@@ -210,6 +221,31 @@ class VideoInteractionsBloc
     if (state.status == VideoInteractionsStatus.success) return;
     if (state.status == VideoInteractionsStatus.loading) return;
 
+    await _runFetch(isRelayRecovery: false, emit: emit);
+  }
+
+  Future<void> _onRelayRecoveryRequested(
+    _VideoInteractionsRelayRecoveryRequested event,
+    Emitter<VideoInteractionsState> emit,
+  ) async {
+    if (_isRelayRecoveryFetchInFlight ||
+        state.status == VideoInteractionsStatus.loading) {
+      return;
+    }
+    _isRelayRecoveryFetchInFlight = true;
+    try {
+      await _runFetch(isRelayRecovery: true, emit: emit);
+    } finally {
+      _isRelayRecoveryFetchInFlight = false;
+    }
+  }
+
+  Future<void> _runFetch({
+    required bool isRelayRecovery,
+    required Emitter<VideoInteractionsState> emit,
+  }) async {
+    final wasRelayReady = _isRelayReady?.call() ?? true;
+
     // Snapshot the interactive fields. Fetch and toggle handlers run
     // concurrently (default transformer). If a tap lands while we await
     // the relay round-trips below, state.* drifts from the snapshot and
@@ -222,7 +258,9 @@ class VideoInteractionsBloc
     final preFetchRepostCount = state.repostCount;
     final preFetchCommentCount = state.commentCount;
 
-    emit(state.copyWith(status: VideoInteractionsStatus.loading));
+    if (!isRelayRecovery) {
+      emit(state.copyWith(status: VideoInteractionsStatus.loading));
+    }
 
     try {
       // Check if liked (fast - from local cache). Falls back to the
@@ -290,22 +328,46 @@ class VideoInteractionsBloc
       final commentCount = preFetchCommentCount ?? fetchedCommentCount;
       final repostCount = preFetchRepostCount ?? fetchedRepostCount;
 
+      final nextLikeCount = state.isLiked != preFetchIsLiked
+          ? null
+          : state.likeCount == preFetchLikeCount
+          ? likeCount
+          : _mergeIncomingServerCount(state.likeCount, likeCount);
+      final nextRepostCount = state.isReposted != preFetchIsReposted
+          ? null
+          : state.repostCount == preFetchRepostCount
+          ? repostCount
+          : _mergeIncomingServerCount(state.repostCount, repostCount);
+      final nextCommentCount = state.commentCount == preFetchCommentCount
+          ? commentCount
+          : _mergeIncomingServerCount(state.commentCount, commentCount);
+
       emit(
         state.copyWith(
           status: VideoInteractionsStatus.success,
           isLiked: state.isLiked == preFetchIsLiked ? isLiked : null,
-          likeCount: state.likeCount == preFetchLikeCount ? likeCount : null,
+          likeCount: nextLikeCount,
           isReposted: state.isReposted == preFetchIsReposted
               ? isReposted
               : null,
-          repostCount: state.repostCount == preFetchRepostCount
-              ? repostCount
-              : null,
-          commentCount: state.commentCount == preFetchCommentCount
-              ? commentCount
-              : null,
+          repostCount: nextRepostCount,
+          commentCount: nextCommentCount,
         ),
       );
+
+      final isRelayReadyNow = _isRelayReady?.call() ?? true;
+      final hadInconclusiveCounts =
+          fetchedLikeCount == null ||
+          (preFetchCommentCount == null && fetchedCommentCount == null) ||
+          (preFetchRepostCount == null && fetchedRepostCount == null) ||
+          !wasRelayReady ||
+          !isRelayReadyNow;
+      if (!isRelayRecovery &&
+          !_hasRetriedAfterRelayReady &&
+          hadInconclusiveCounts &&
+          (!wasRelayReady || !isRelayReadyNow)) {
+        _scheduleRelayRecovery(relayReadyNow: isRelayReadyNow);
+      }
     } catch (e, stackTrace) {
       Log.error(
         'VideoInteractionsBloc: Failed to fetch for $_eventId - $e',
@@ -317,7 +379,33 @@ class VideoInteractionsBloc
       // Still mark as success if we have partial data
       // The UI can handle null counts gracefully
       emit(state.copyWith(status: VideoInteractionsStatus.success));
+
+      final isRelayReadyNow = _isRelayReady?.call() ?? true;
+      if (!isRelayRecovery &&
+          !_hasRetriedAfterRelayReady &&
+          (!wasRelayReady || !isRelayReadyNow)) {
+        _scheduleRelayRecovery(relayReadyNow: isRelayReadyNow);
+      }
     }
+  }
+
+  void _scheduleRelayRecovery({required bool relayReadyNow}) {
+    if (isClosed || _hasRetriedAfterRelayReady) return;
+    if (relayReadyNow) {
+      _hasRetriedAfterRelayReady = true;
+      add(const _VideoInteractionsRelayRecoveryRequested());
+      return;
+    }
+    final streamFactory = _relayReadyStream;
+    if (streamFactory == null || _relayRecoverySubscription != null) return;
+    _relayRecoverySubscription = streamFactory().listen((ready) {
+      if (!ready || isClosed || _hasRetriedAfterRelayReady) return;
+      _hasRetriedAfterRelayReady = true;
+      final sub = _relayRecoverySubscription;
+      _relayRecoverySubscription = null;
+      if (sub != null) unawaited(sub.cancel());
+      add(const _VideoInteractionsRelayRecoveryRequested());
+    });
   }
 
   /// Handle like toggle request.
@@ -591,5 +679,53 @@ class VideoInteractionsBloc
     // handled automatically by CommentsRepository.loadComments(), which updates
     // _commentCountCache with the authoritative count on every full load.
     emit(state.copyWith(commentCount: event.commentCount));
+  }
+
+  static int? _mergeIncomingServerCount(int? current, int? incoming) {
+    if (incoming == null) return current;
+    if (current == null) return incoming;
+    return math.max(current, incoming);
+  }
+
+  void _onServerCountsSynced(
+    VideoInteractionsServerCountsSynced event,
+    Emitter<VideoInteractionsState> emit,
+  ) {
+    final nextLikeCount = _mergeIncomingServerCount(
+      state.likeCount,
+      event.likeCount,
+    );
+    final nextCommentCount = _mergeIncomingServerCount(
+      state.commentCount,
+      event.commentCount,
+    );
+    final nextRepostCount = _mergeIncomingServerCount(
+      state.repostCount,
+      event.repostCount,
+    );
+
+    if (nextLikeCount == state.likeCount &&
+        nextCommentCount == state.commentCount &&
+        nextRepostCount == state.repostCount) {
+      return;
+    }
+
+    emit(
+      state.copyWith(
+        likeCount: nextLikeCount,
+        commentCount: nextCommentCount,
+        repostCount: nextRepostCount,
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    final sub = _relayRecoverySubscription;
+    _relayRecoverySubscription = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    return super.close();
   }
 }

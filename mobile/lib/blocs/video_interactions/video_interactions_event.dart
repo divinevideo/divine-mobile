@@ -55,6 +55,35 @@ class VideoInteractionsCommentCountUpdated extends VideoInteractionsEvent {
   List<Object?> get props => [commentCount];
 }
 
+/// Synchronizes updated server-provided interaction counts when the backing
+/// `VideoEvent` receives hydrated stats after mount (for example, when
+/// background bulk-stats hydration finishes past the initial timeout).
+class VideoInteractionsServerCountsSynced extends VideoInteractionsEvent {
+  const VideoInteractionsServerCountsSynced({
+    this.likeCount,
+    this.commentCount,
+    this.repostCount,
+  });
+
+  /// Updated total like count seed (archived + live), or null if unknown.
+  final int? likeCount;
+
+  /// Updated total comment count seed (archived + live), or null if unknown.
+  final int? commentCount;
+
+  /// Updated total repost count seed (archived + live), or null if unknown.
+  final int? repostCount;
+
+  @override
+  List<Object?> get props => [likeCount, commentCount, repostCount];
+}
+
+/// Internal event dispatched when relays transition from disconnected to
+/// connected after an inconclusive initial interaction fetch.
+class _VideoInteractionsRelayRecoveryRequested extends VideoInteractionsEvent {
+  const _VideoInteractionsRelayRecoveryRequested();
+}
+
 /// Internal event dispatched when a fire-and-forget like publish settles.
 ///
 /// `_onLikeToggled` emits the optimistic state and returns immediately,

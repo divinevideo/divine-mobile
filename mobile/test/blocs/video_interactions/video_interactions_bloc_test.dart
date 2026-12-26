@@ -2361,6 +2361,222 @@ void main() {
       );
     });
 
+    group('VideoInteractionsServerCountsSynced', () {
+      blocTest<VideoInteractionsBloc, VideoInteractionsState>(
+        'updates stale zero counts when hydrated server stats arrive later',
+        build: () => createBloc(
+          addressableId: testAddressableId,
+          initialLikeCount: 0,
+          initialCommentCount: 0,
+          initialRepostCount: 0,
+        ),
+        seed: () => const VideoInteractionsState(
+          status: VideoInteractionsStatus.success,
+          likeCount: 0,
+          commentCount: 0,
+          repostCount: 0,
+        ),
+        act: (bloc) => bloc.add(
+          const VideoInteractionsServerCountsSynced(
+            likeCount: 8,
+            commentCount: 3,
+            repostCount: 2,
+          ),
+        ),
+        expect: () => [
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 8,
+            commentCount: 3,
+            repostCount: 2,
+          ),
+        ],
+      );
+
+      blocTest<VideoInteractionsBloc, VideoInteractionsState>(
+        'fills null counts from hydrated server stats and never lowers higher '
+        'counts',
+        build: () => createBloc(addressableId: testAddressableId),
+        seed: () => const VideoInteractionsState(
+          status: VideoInteractionsStatus.success,
+          likeCount: 10,
+        ),
+        act: (bloc) => bloc.add(
+          const VideoInteractionsServerCountsSynced(
+            likeCount: 4,
+            commentCount: 2,
+            repostCount: 1,
+          ),
+        ),
+        expect: () => [
+          const VideoInteractionsState(
+            status: VideoInteractionsStatus.success,
+            likeCount: 10,
+            commentCount: 2,
+            repostCount: 1,
+          ),
+        ],
+      );
+    });
+
+    group('relay reconnect recovery', () {
+      test(
+        'retries and recovers counts when relays transition from 0 connected '
+        'to connected after an inconclusive initial fetch',
+        () async {
+          var relayReady = false;
+          final relayController = StreamController<bool>.broadcast();
+          addTearDown(relayController.close);
+
+          var likeCalls = 0;
+          var commentCalls = 0;
+          var repostCalls = 0;
+
+          when(
+            () => mockLikesRepository.isLikedResolvingCoordinate(
+              eventId: testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockRepostsRepository.isReposted(testAddressableId),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockLikesRepository.getLikeCount(
+              testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async {
+            likeCalls++;
+            return relayReady ? 6 : null;
+          });
+          when(
+            () => mockCommentsRepository.getCommentsCount(
+              testEventId,
+              rootAddressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async {
+            commentCalls++;
+            return relayReady ? 2 : null;
+          });
+          when(
+            () => mockRepostsRepository.getRepostCount(testAddressableId),
+          ).thenAnswer((_) async {
+            repostCalls++;
+            return relayReady ? 1 : null;
+          });
+
+          final bloc = VideoInteractionsBloc(
+            eventId: testEventId,
+            authorPubkey: testAuthorPubkey,
+            likesRepository: mockLikesRepository,
+            commentsRepository: mockCommentsRepository,
+            repostsRepository: mockRepostsRepository,
+            addressableId: testAddressableId,
+            consumptionAnalytics: mockConsumptionAnalytics,
+            isRelayReady: () => relayReady,
+            relayReadyStream: () => relayController.stream,
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoInteractionsFetchRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.status, VideoInteractionsStatus.success);
+          expect(bloc.state.likeCount, isNull);
+          expect(likeCalls, equals(1));
+          expect(commentCalls, equals(1));
+          expect(repostCalls, equals(1));
+
+          // Disconnected status updates are ignored.
+          relayController.add(false);
+          await pumpEventQueue();
+          expect(likeCalls, equals(1));
+
+          // Relay reconnect triggers one recovery fetch.
+          relayReady = true;
+          relayController.add(true);
+          await pumpEventQueue();
+
+          expect(bloc.state.likeCount, equals(6));
+          expect(bloc.state.commentCount, equals(2));
+          expect(bloc.state.repostCount, equals(1));
+          expect(likeCalls, equals(2));
+          expect(commentCalls, equals(2));
+          expect(repostCalls, equals(2));
+
+          // Subsequent relay emissions do not spam extra fetches.
+          relayController.add(true);
+          await pumpEventQueue();
+          expect(likeCalls, equals(2));
+        },
+      );
+
+      test(
+        'retries immediately when relays reconnect while the initial 0-relay '
+        'fetch is still in flight',
+        () async {
+          var relayReady = false;
+          final firstLikeCompleter = Completer<int?>();
+          var likeCalls = 0;
+
+          when(
+            () => mockLikesRepository.isLikedResolvingCoordinate(
+              eventId: testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockRepostsRepository.isReposted(testAddressableId),
+          ).thenAnswer((_) async => false);
+          when(
+            () => mockLikesRepository.getLikeCount(
+              testEventId,
+              addressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) {
+            likeCalls++;
+            return likeCalls == 1
+                ? firstLikeCompleter.future
+                : Future<int?>.value(4);
+          });
+          when(
+            () => mockCommentsRepository.getCommentsCount(
+              testEventId,
+              rootAddressableId: testAddressableId,
+            ),
+          ).thenAnswer((_) async => relayReady ? 1 : null);
+          when(
+            () => mockRepostsRepository.getRepostCount(testAddressableId),
+          ).thenAnswer((_) async => relayReady ? 0 : null);
+
+          final bloc = VideoInteractionsBloc(
+            eventId: testEventId,
+            authorPubkey: testAuthorPubkey,
+            likesRepository: mockLikesRepository,
+            commentsRepository: mockCommentsRepository,
+            repostsRepository: mockRepostsRepository,
+            addressableId: testAddressableId,
+            consumptionAnalytics: mockConsumptionAnalytics,
+            isRelayReady: () => relayReady,
+            relayReadyStream: () => const Stream<bool>.empty(),
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoInteractionsFetchRequested());
+          await pumpEventQueue();
+
+          // Relays come online before the initial 0-relay call finishes.
+          relayReady = true;
+          firstLikeCompleter.complete(null);
+          await pumpEventQueue();
+
+          expect(bloc.state.likeCount, equals(4));
+          expect(likeCalls, equals(2));
+        },
+      );
+    });
+
     group('close', () {
       test('cancels repository subscriptions', () async {
         final bloc = createBloc(addressableId: testAddressableId);

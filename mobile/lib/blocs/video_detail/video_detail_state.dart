@@ -97,10 +97,30 @@ class VideoDetailState extends Equatable {
     isVerifyingAge: isVerifyingAge ?? this.isVerifyingAge,
   );
 
+  /// Metadata-sensitive signature for [video] so [Equatable] detects live stats
+  /// hydration or label updates even though `VideoEvent.==` is ID-only.
+  static String? _videoMetadataSignature(VideoEvent? video) {
+    if (video == null) return null;
+    return [
+      video.id,
+      video.stableId,
+      '${video.originalLoops ?? ''}',
+      '${video.liveLoops ?? ''}',
+      '${video.loopCountSnapshot?.count ?? ''}',
+      video.rawTags['views'] ?? '',
+      '${video.nostrLikeCount ?? ''}',
+      '${video.nostrCommentCount ?? ''}',
+      '${video.nostrRepostCount ?? ''}',
+      '${video.proofSummary?.status ?? ''}',
+      ...video.warnLabels,
+    ].join('|');
+  }
+
   @override
   List<Object?> get props => [
     status,
     video,
+    _videoMetadataSignature(video),
     routeId,
     expectedAuthor,
     fallbackRouteIds,

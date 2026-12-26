@@ -17,10 +17,22 @@ sealed class VideoRouteLookupResult {
 /// A playable video the viewer is allowed to see.
 final class VideoRouteFound extends VideoRouteLookupResult {
   /// Creates a result carrying the playable [video].
-  const VideoRouteFound(this.video);
+  ///
+  /// When [hydration] is non-null, bulk-stats hydration is still finishing
+  /// (or retrying after a transient failure) in the background; awaiting it
+  /// yields the refreshed [VideoRouteLookupResult] once live stats arrive.
+  const VideoRouteFound(this.video, {this.hydration});
 
-  /// The resolved, hydrated video.
+  /// The resolved video (may be playable before background stats hydration
+  /// completes).
   final VideoEvent video;
+
+  /// Optional background bulk-stats hydration continuation.
+  ///
+  /// Non-null when the lookup returned the playable video before stats
+  /// hydration finished (for example, when bulk-stats exceeded the initial
+  /// wait timeout or scheduled a transient retry).
+  final Future<VideoRouteLookupResult?>? hydration;
 }
 
 /// A video that resolved and parsed, then was removed by the viewer's

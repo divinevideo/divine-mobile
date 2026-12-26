@@ -98,6 +98,7 @@ void main() {
         () => videos.lookupVideoForRouteId(
           any(),
           fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          onPlayable: any(named: 'onPlayable'),
         ),
       ).thenAnswer(
         (_) async => viewer.age.isAdultContentVerified

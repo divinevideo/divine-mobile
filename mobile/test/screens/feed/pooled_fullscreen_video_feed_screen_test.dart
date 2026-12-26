@@ -2355,6 +2355,7 @@ void main() {
           () => repository.lookupVideoForRouteId(
             any(),
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            onPlayable: any(named: 'onPlayable'),
           ),
         ).thenAnswer((_) async {
           lookups++;
