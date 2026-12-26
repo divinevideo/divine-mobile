@@ -241,6 +241,10 @@ class IdentityClaimsRepository {
   /// predate it, and are carried forward on the first write.
   static const int identityEventKind = 10011;
 
+  /// NIP-98 HTTP auth event kind, for the Confirmation access check when it
+  /// may prompt.
+  static const int _nip98EventKind = 27235;
+
   /// How long [confirmationAccess] waits for the passive signer. A local key
   /// signs at once; a remote signer that hangs would otherwise hold the
   /// shared check open, so it gives up as unknown, as the app's other
