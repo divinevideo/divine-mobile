@@ -396,6 +396,52 @@ void main() {
       expect(public.read().value, isEmpty);
     });
 
+    test('an older revision does not lend "could not check" to an edit that '
+        'adds a Vine tag', () async {
+      // The older revision passes the camera-verified setting by its proof,
+      // the edit by neither proof nor mark.
+      Event revision(int createdAt, {bool tagged = false}) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'clip'],
+          ['url', 'https://media.divine.video/clip.mp4'],
+          ['m', 'video/mp4'],
+          if (tagged) ['platform', 'vine'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = revision(1787236269);
+      final edit = revision(1787236270, tagged: true);
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(
+          VideoEvent.fromNostrEvent(older).copyWith(
+            proofSummary: const ProofVerificationSummary(
+              status: 'verified',
+              version: 1,
+            ),
+            isArchiveVerificationUnknown: true,
+          ),
+          SubscriptionType.discovery,
+        )
+        ..addVideoEventForTesting(
+          VideoEvent.fromNostrEvent(edit),
+          SubscriptionType.profile,
+        );
+      await container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+      final subscription = container.listen(
+        videoEventsByIdsProvider([older.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value, isEmpty);
+    });
+
     group('while the reposter of a newer revision is blocked', () {
       Event revision(int createdAt) => Event(
         _author,
