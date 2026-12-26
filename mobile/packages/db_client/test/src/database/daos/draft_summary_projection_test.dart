@@ -90,17 +90,10 @@ void main() {
     });
 
     // A payload can only be read through a JSON function, and SQLite calls
-    // none where an index already holds the answer.
+    // none where an index already holds the answer. The table's narrower
+    // indexes on the same columns must not be picked over that one.
     test('summary is answered without opening a payload', () async {
       await seed('owned', account: owner);
-      // Only databases from before Drift created this table have these two.
-      await db.customStatement(
-        'CREATE INDEX idx_draft_publish_status ON drafts (publish_status)',
-      );
-      await db.customStatement(
-        'CREATE INDEX idx_draft_last_modified ON drafts (last_modified DESC)',
-      );
-
       Future<Iterable<String>> jsonCalls() async {
         await db.draftsDao.getDraftSummaries(ownerPubkey: owner);
         final program = await db
