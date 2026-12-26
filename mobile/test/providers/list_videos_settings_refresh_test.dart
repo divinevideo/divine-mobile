@@ -1865,6 +1865,25 @@ void main() {
         });
       });
 
+      test('leaves the page of a public list once it has expired, though '
+          'Funnelcake leaves the expiry out', () async {
+        storeList(ownList);
+        final relayCopy = VideoEvent.fromNostrEvent(vine);
+        // The pool refuses an event that has expired when it arrives, not one
+        // that expires while held, so the expiry is put on a held copy.
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(relayCopy, SubscriptionType.discovery)
+          ..updateVideoEvent(
+            relayCopy.copyWith(
+              expirationTimestamp:
+                  DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1,
+            ),
+          );
+
+        expect(await open(), isEmpty);
+        verify(() => funnelcake.getVideosByIds([vine.id]));
+      });
+
       test('loaded with its label is not read again on the page of a public '
           'list', () async {
         storeList(ownList);

@@ -167,11 +167,19 @@ class _KnownRevisions {
 }
 
 /// [video] with what the server told [other], another copy of the same event:
-/// its moderation labels, its proof and its place in the Vine archive.
+/// its moderation labels, its proof and its place in the Vine archive. Also
+/// with the event's NIP-40 expiry, which a Funnelcake copy can leave out.
 VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
   if (other == null) return video;
   final proof = _laterProof(video.proofSummary, other.proofSummary);
-  final answered = mergeArchiveAnswer(video, other);
+  final expiry = video.expirationTimestamp ?? other.expirationTimestamp;
+  final expiring = expiry == video.expirationTimestamp
+      ? video
+      : video.copyWith(
+          expirationTimestamp: expiry,
+          rawTags: {...video.rawTags, 'expiration': '$expiry'},
+        );
+  final answered = mergeArchiveAnswer(expiring, other);
   return _withLabels(
     proof == answered.proofSummary
         ? answered
