@@ -5961,6 +5961,33 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(VinylTurn(params: ["speed": 0]).at(1_300_000), 0)
   }
 
+  func testVinylDoesNotJumpWhenAFadePassesTheMidpoint() {
+    let cases: [[String: Any]] = [
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000, "fadeOutUs": 2_000_000],
+    ]
+    for params in cases {
+      let turn = VinylTurn(params: params)
+      let fade = EffectFade.read(params)
+      let durationUs: Int64 = 4_000_000
+      var previous: Double?
+      for frame in 0...120 {
+        let timeUs = durationUs * Int64(frame) / 120
+        let formed = fade.at(timeUs)
+        let ready = formed * formed * (3 - 2 * formed)
+        let angle = turn.at(timeUs) * ready
+        if let prev = previous {
+          let delta = abs(atan2(sin(angle - prev), cos(angle - prev)))
+          XCTAssertLessThan(delta, 0.25, "\(params) jumped at frame \(frame)")
+        }
+        previous = angle
+      }
+    }
+  }
+
   func testLenticularTiltsAsTheKotlinCardDoes() {
     // Worked out independently of both; the Kotlin test pins the same numbers.
     let card = LenticularTilt(params: [:])

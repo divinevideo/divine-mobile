@@ -101,7 +101,7 @@ void main() {
     vec2 id = floor(g);
     vec3 h = hash3(id + 51.0 * layer);
     vec2 d = g - id - vec2(0.5, 0.25 + 0.5 * h.y);
-    float grain = smoothstep(0.2 + 0.25 * h.z, 0.05, abs(d.x)) * smoothstep(0.13, 0.03, abs(d.y) * (1.1 - 0.2 * layer));
+    float grain = (1.0 - smoothstep(0.05, 0.2 + 0.25 * h.z, abs(d.x))) * (1.0 - smoothstep(0.03, 0.13, abs(d.y) * (1.1 - 0.2 * layer)));
     grain *= step(h.x, k * gust * (0.62 - 0.1 * layer)) * (0.35 + 0.5 * h.z);
     color = mix(color, sand * (0.75 + 0.75 * h.z), grain * min(4.0 * k, 1.0));
   }

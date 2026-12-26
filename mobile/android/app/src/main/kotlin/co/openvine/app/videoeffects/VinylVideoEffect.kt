@@ -169,23 +169,50 @@ class VinylTurn(params: Map<String, Any?>) {
 
     private val speed = ShaderVideoEffect.numberOf(params, "speed", 1f, 0f, 3f).toDouble()
 
-    private val windowUs: Double =
-        (params[EffectFade.DURATION_PARAM] as? Number)?.toDouble()
-            ?.takeIf { it.isFinite() && it > 0 }
-            ?: NATURAL_WINDOW_US
+    private val windowUs: Double
+
+    private val split: Double
+
+    init {
+        val rawDuration =
+            (params[EffectFade.DURATION_PARAM] as? Number)?.toDouble()
+                ?.takeIf { it.isFinite() && it > 0 }
+        windowUs = rawDuration ?: NATURAL_WINDOW_US
+        var fadeIn =
+            (params[EffectFade.FADE_IN_PARAM] as? Number)?.toDouble()
+                ?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+        var fadeOut =
+            if (rawDuration != null) {
+                (params[EffectFade.FADE_OUT_PARAM] as? Number)?.toDouble()
+                    ?.takeIf { it.isFinite() && it > 0 } ?: 0.0
+            } else {
+                0.0
+            }
+        val total = fadeIn + fadeOut
+        if (rawDuration != null && total > rawDuration) {
+            fadeIn *= rawDuration / total
+            fadeOut *= rawDuration / total
+        }
+        // Switch between winding from the start and winding back to the end in
+        // the middle of the stretch where the record is fully formed, so the
+        // full-turn shift happens at ready == 1 even when a fade reaches past
+        // the window's midpoint.
+        split = ((fadeIn + (windowUs - fadeOut)) / (2.0 * windowUs)).coerceIn(0.0, 1.0)
+    }
 
     /**
      * The record's turn, in radians, [effectTimeUs] after its window started.
      *
-     * It counts from the window's nearer end, so a fade that scales it winds
-     * the record up from level and back to it.
+     * It counts from the window's start while fading in and from its end while
+     * fading out, switching where the record is fully formed so a fade that
+     * scales it winds the record up from level and back to it without a jump.
      */
     fun at(effectTimeUs: Long): Float {
         if (speed == 0.0) return 0f
         val turns = max(1.0, floor(windowUs * speed / PERIOD_US + 0.5))
         val passed = effectTimeUs / windowUs
         val share = passed - floor(passed)
-        return (-2 * PI * turns * (if (share < 0.5) share else share - 1)).toFloat()
+        return (-2 * PI * turns * (if (share < split) share else share - 1)).toFloat()
     }
 
     companion object {

@@ -179,22 +179,38 @@ struct VinylTurn {
 
   private let speed: Double
   private let windowUs: Double
+  private let split: Double
 
   init(params: [String: Any]) {
     speed = ShaderVideoEffect.readNumber(params, "speed", fallback: 1, in: 0...3)
-    let window = (params[EffectFade.durationParam] as? NSNumber)?.doubleValue ?? 0
-    windowUs = window.isFinite && window > 0 ? window : Self.naturalWindowUs
+    let rawDuration = (params[EffectFade.durationParam] as? NSNumber)?.doubleValue
+    let hasDuration = rawDuration.map { $0.isFinite && $0 > 0 } ?? false
+    windowUs = hasDuration ? rawDuration! : Self.naturalWindowUs
+    let rawIn = (params[EffectFade.fadeInParam] as? NSNumber)?.doubleValue ?? 0
+    let rawOut = (params[EffectFade.fadeOutParam] as? NSNumber)?.doubleValue ?? 0
+    var fadeIn = rawIn.isFinite ? max(0, rawIn) : 0
+    var fadeOut = hasDuration && rawOut.isFinite ? max(0, rawOut) : 0
+    let total = fadeIn + fadeOut
+    if hasDuration, total > windowUs {
+      fadeIn *= windowUs / total
+      fadeOut *= windowUs / total
+    }
+    // Switch between winding from the start and winding back to the end in the
+    // middle of the stretch where the record is fully formed, so the full-turn
+    // shift happens at ready == 1 even when a fade reaches past the midpoint.
+    split = min(1, max(0, (fadeIn + (windowUs - fadeOut)) / (2 * windowUs)))
   }
 
   /// The record's turn, in radians, `effectTimeUs` after its window started.
   ///
-  /// It counts from the window's nearer end, so a fade that scales it winds
-  /// the record up from level and back to it.
+  /// It counts from the window's start while fading in and from its end while
+  /// fading out, switching where the record is fully formed so a fade that
+  /// scales it winds the record up from level and back to it without a jump.
   func at(_ effectTimeUs: Int64) -> Double {
     guard speed > 0 else { return 0 }
     let turns = max(1, (windowUs * speed / Self.periodUs + 0.5).rounded(.down))
     let passed = Double(effectTimeUs) / windowUs
     let share = passed - passed.rounded(.down)
-    return -2 * .pi * turns * (share < 0.5 ? share : share - 1)
+    return -2 * .pi * turns * (share < split ? share : share - 1)
   }
 }

@@ -1,9 +1,13 @@
 package co.openvine.app.videoeffects
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.sin
 
 class VinylTurnTest {
 
@@ -38,5 +42,36 @@ class VinylTurnTest {
         assertEquals((-PI / 2).toFloat(), slow.at(250_000), 1e-5f)
 
         assertEquals(0f, VinylTurn(mapOf("speed" to 0)).at(1_300_000), 0f)
+    }
+
+    @Test
+    fun doesNotJumpWhenAFadePassesTheMidpoint() {
+        val cases = listOf(
+            mapOf("durationUs" to 4_000_000L, "fadeInUs" to 3_000_000L),
+            mapOf("durationUs" to 4_000_000L, "fadeInUs" to 4_000_000L),
+            mapOf("durationUs" to 4_000_000L, "fadeOutUs" to 3_000_000L),
+            mapOf("durationUs" to 4_000_000L, "fadeOutUs" to 4_000_000L),
+            mapOf("durationUs" to 4_000_000L, "fadeInUs" to 3_000_000L, "fadeOutUs" to 2_000_000L),
+        )
+        for (params in cases) {
+            val turn = VinylTurn(params)
+            val fade = EffectFade.of(params)
+            val durationUs = params["durationUs"] as Long
+            var previous: Double? = null
+            for (frame in 0..120) {
+                val timeUs = durationUs * frame / 120
+                val formed = fade.at(timeUs).toDouble()
+                val ready = formed * formed * (3.0 - 2.0 * formed)
+                val angle = turn.at(timeUs).toDouble() * ready
+                if (previous != null) {
+                    val delta = abs(atan2(sin(angle - previous), cos(angle - previous)))
+                    assertTrue(
+                        "$params jumped ${Math.toDegrees(delta)} deg at frame $frame",
+                        delta < 0.25,
+                    )
+                }
+                previous = angle
+            }
+        }
     }
 }

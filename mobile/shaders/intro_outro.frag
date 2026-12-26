@@ -658,7 +658,7 @@ void main() {
       }
     }
     float wiped = 1.0 - smoothstep(-0.02 * s, 0.012 * s, away - hand);
-    float smear = 0.16 * noise(vec2(trail / (0.012 * s), 2.0 * x.x)) * smoothstep(1.0, 0.6, 1.0 - k);
+    float smear = 0.16 * noise(vec2(trail / (0.012 * s), 2.0 * x.x)) * (1.0 - smoothstep(0.6, 1.0, 1.0 - k));
     float left = (1.0 - wiped * (1.0 - smear)) * (1.0 - smoothstep(0.72, 1.0, 1.0 - k));
     // Fog comes in from the edges and in patches.
     vec2 m = abs(p - c) / c;
