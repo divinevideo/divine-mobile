@@ -17,6 +17,7 @@ import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
@@ -27,6 +28,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -56,6 +58,28 @@ class _StoredLists extends CuratedListsState {
   void saved(List<CuratedList> lists) => state = AsyncData(lists);
 }
 
+/// Adds warnings of a trusted labeler that name an event by its id.
+class _TrustedLabels extends ModerationLabelService {
+  _TrustedLabels({
+    required super.accountPreferences,
+    required super.nostrClient,
+    required super.authService,
+    required super.sharedPreferences,
+  }) : super(canQueryRelays: () => false);
+
+  final byEvent = <String, String>{};
+
+  @override
+  List<ModerationLabel> getContentWarnings(String eventId) => [
+    if (byEvent[eventId] case final value?)
+      ModerationLabel(
+        labelerPubkey: testPubkeyFromSeed(4),
+        labelValue: value,
+        targetEventId: eventId,
+      ),
+  ];
+}
+
 typedef _VideoList = (
   ProviderListenable<AsyncValue<List<VideoEvent>>>,
   ProviderListenable<Future<List<VideoEvent>>>,
@@ -75,6 +99,7 @@ void main() {
     late _MockFunnelcakeApiClient funnelcake;
     late _MockCuratedListService listService;
     late List<String> listIds;
+    late _TrustedLabels trustedLabels;
 
     setUpAll(() => registerFallbackValue(<Filter>[]));
 
@@ -108,6 +133,16 @@ void main() {
           authServiceProvider.overrideWithValue(auth),
           nostrServiceProvider.overrideWithValue(nostr),
           funnelcakeApiClientProvider.overrideWithValue(funnelcake),
+          moderationLabelServiceProvider.overrideWith((ref) {
+            trustedLabels = _TrustedLabels(
+              accountPreferences: ref.watch(accountPreferenceStoreProvider),
+              nostrClient: nostr,
+              authService: auth,
+              sharedPreferences: preferences,
+            );
+            ref.onDispose(trustedLabels.dispose);
+            return trustedLabels;
+          }),
           curatedListsStateProvider.overrideWith(
             () => _StoredLists(listService),
           ),
@@ -2320,6 +2355,151 @@ void main() {
             },
           );
         }
+
+        test(
+          'gets the warning a trusted labeler gave the edit by its id',
+          () async {
+            const warning = ContentLabel.flashingLights;
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(warning, ContentFilterPreference.warn);
+            final edited = edit();
+            container.read(moderationLabelServiceProvider);
+            trustedLabels.byEvent[edited.id] = warning.value;
+
+            final shown = await openWith(edited);
+
+            expect(shown?.map((video) => video.id), [vine.id]);
+            expect(shown?.single.warnLabels, [warning.value]);
+          },
+        );
+
+        test("stays when a trusted labeler's warning on it names no category, "
+            'its creator names one the viewer allows and the edit has '
+            'none', () async {
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(
+                ContentLabel.spoiler,
+                ContentFilterPreference.show,
+              );
+          final original = Event(
+            _author,
+            vine.kind,
+            [
+              ...vine.tags,
+              ['content-warning', ContentLabel.spoiler.value],
+            ],
+            '',
+            createdAt: vine.createdAt,
+          );
+          container.read(moderationLabelServiceProvider);
+          trustedLabels.byEvent[original.id] = 'flashing images';
+          storeList(ownList.copyWith(videoEventIds: [original.id]));
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => const []);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(original),
+              SubscriptionType.discovery,
+            )
+            ..handleEventForTesting(edit(), SubscriptionType.profile);
+
+          expect((await open())?.map((video) => video.id), [original.id]);
+        });
+
+        for (final (preference, isShown) in [
+          (ContentFilterPreference.warn, true),
+          (ContentFilterPreference.hide, false),
+        ]) {
+          test(
+            'leaves the edit ${isShown ? 'its warning' : 'hidden'} in a list '
+            'that names it, when Funnelcake answers for it without the '
+            'warning',
+            () async {
+              const warning = ContentLabel.flashingLights;
+              await container
+                  .read(contentFilterServiceProvider)
+                  .setPreference(warning, preference);
+              final warned = edit(warning: warning.value);
+              await openWith(warned);
+              when(
+                () => funnelcake.getVideosByIds([warned.id]),
+              ).thenAnswer((_) async => [answer(warned)]);
+
+              final other = videoEventsByIdsProvider([warned.id]);
+              final subscription = container.listen(other, (_, _) {});
+              addTearDown(subscription.close);
+              await pumpEventQueue();
+
+              expect(
+                subscription.read().value?.map((video) => video.warnLabels),
+                [
+                  if (isShown) [warning.value],
+                ],
+              );
+            },
+          );
+        }
+
+        test('stays away once deleted by its id, also after signing in, when '
+            'the viewer hides the edit', () async {
+          storeList(ownList.copyWith(videoEventIds: [coordinate]));
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => const []);
+          when(
+            () => funnelcake.getVideosByAuthor(pubkey: any(named: 'pubkey')),
+          ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+          when(() => nostr.queryEvents(any())).thenAnswer((_) async => []);
+          when(() => nostr.readEvents(any())).thenAnswer(
+            (_) async =>
+                const QueryResult(events: [], endedBy: QueryEnd.complete),
+          );
+          final edited = VideoEvent.fromNostrEvent(edit());
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEventForTesting(
+                VideoEvent.fromNostrEvent(vine)
+                    .copyWith(isVerifiedArchive: true),
+                SubscriptionType.discovery,
+              );
+          expect((await open())?.map((video) => video.id), [vine.id]);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(edited, SubscriptionType.discovery)
+            ..handleEventForTesting(
+              Event(
+                _author,
+                EventKind.eventDeletion,
+                [
+                  ['e', vine.id],
+                ],
+                '',
+                createdAt: edited.createdAt + 1,
+              ),
+              SubscriptionType.profile,
+            );
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+          expect(container.read(curated).value?.map((video) => video.id), [
+            edited.id,
+          ]);
+
+          container.invalidate(videoEventServiceProvider);
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEventForTesting(edited, SubscriptionType.discovery);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          expect(container.read(curated).value, isEmpty);
+        });
 
         for (final (whence, isHidden) in [
           ('that only a relay sent', true),

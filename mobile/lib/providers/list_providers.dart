@@ -179,12 +179,15 @@ class _KnownRevisions {
   void rememberHiddenEdit(VideoEvent edit) {
     final address = ListVideoOrder.addressOf(edit);
     if (address == null) return;
-    _hiddenEdits.putIfAbsent(address, () => {})[edit.id.toLowerCase()] = edit;
+    final id = edit.id.toLowerCase();
+    _hiddenEdits.putIfAbsent(address, () => {})[id] = edit;
+    if (_events[id] case final known?) {
+      _events[id] = _withCreatorWarningsOf(known, edit);
+    }
   }
 
   /// The newest known revision of [video] that is newer than it and not
-  /// deleted, with the creator's warnings from every copy of it. [video] has to
-  /// be remembered.
+  /// deleted. [video] has to be remembered.
   VideoEvent? newestEditOf(
     VideoEvent video, {
     required bool Function(VideoEvent) isDeleted,
@@ -194,10 +197,7 @@ class _KnownRevisions {
       ...revisionsOf(video),
       ...?_hiddenEdits[_addresses[video.id.toLowerCase()]]?.values,
     ]) {
-      if (newest != null && edit.id.toLowerCase() == newest.id.toLowerCase()) {
-        newest = _withCreatorWarningsOf(newest, edit);
-      } else if (isNewerVideoRevision(edit, newest ?? video) &&
-          !isDeleted(edit)) {
+      if (isNewerVideoRevision(edit, newest ?? video) && !isDeleted(edit)) {
         newest = edit;
       }
     }
@@ -207,8 +207,12 @@ class _KnownRevisions {
   /// Remembers [video], with what is known of the event already.
   void remember(VideoEvent video) {
     final id = video.id.toLowerCase();
-    _events[id] = _withAnswersOf(video, _events[id]);
     final address = ListVideoOrder.addressOf(video);
+    final known = _withAnswersOf(video, _events[id]);
+    final hidden = _hiddenEdits[address]?[id];
+    _events[id] = hidden == null
+        ? known
+        : _withCreatorWarningsOf(known, hidden);
     // A copy that lacks the d-tag has the event's id in its address instead.
     if (address == null ||
         _addresses.containsKey(id) && address.dTag.toLowerCase() == id) {
@@ -852,13 +856,16 @@ Stream<List<VideoEvent>> _listVideos({
 
   // [shown] with the viewer's warnings for what the creator says of the video
   // in its newest edit, or null when the viewer hides that. The edit is judged
-  // on its own: a warning that names no category counts as nudity only beside
-  // none that does.
+  // on its own, with its own id and file: a trusted labeler can name either,
+  // and a warning that names no category counts as nudity only beside none that
+  // does.
   VideoEvent? withEditWarnings(VideoEvent shown) {
     final edit = live.newestEditOf(shown, isDeleted: isDeleted);
     if (edit == null) return shown;
     final edited = visible(
       shown.copyWith(
+        id: edit.id,
+        sha256: edit.sha256,
         contentWarningLabels: edit.contentWarningLabels,
         hashtags: edit.hashtags,
       ),
@@ -869,17 +876,15 @@ Stream<List<VideoEvent>> _listVideos({
   // A copy can lack the labels that hide the video, or be older than a hidden
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
-    if (copy == null) return null;
+    if (copy == null || isDeleted(copy)) return null;
     live.remember(copy);
     if (videoEventService.newerRevisionOf(copy) case final edit?) {
       live.rememberHiddenEdit(edit);
     }
-    bool isCopy(VideoEvent video) =>
-        video.id.toLowerCase() == copy.id.toLowerCase();
     // An edit its creator deleted replaces nothing.
     final revisions = [
       for (final video in live.revisionsOf(copy))
-        if (isCopy(video) || !isDeleted(video)) video,
+        if (!isDeleted(video)) video,
     ];
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
@@ -901,7 +906,9 @@ Stream<List<VideoEvent>> _listVideos({
       return visible(video);
     }
 
-    final own = revisions.indexWhere(isCopy);
+    final own = revisions.indexWhere(
+      (video) => video.id.toLowerCase() == copy.id.toLowerCase(),
+    );
     if (own > 0) {
       final (newest, older) = (revisions.first, revisions[own]);
       // Funnelcake marks only the exact event it archived, so an edit that

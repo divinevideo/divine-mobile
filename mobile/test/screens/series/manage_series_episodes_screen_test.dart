@@ -688,6 +688,7 @@ void main() {
           includeUnavailable: any(named: 'includeUnavailable'),
         ),
       );
+      verify(() => videosRepository.isVideoKnownDeleted(any()));
       verifyNoMoreInteractions(videosRepository);
     }
 
