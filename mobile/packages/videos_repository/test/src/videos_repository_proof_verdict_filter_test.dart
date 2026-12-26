@@ -51,6 +51,26 @@ Event _relayVideo(
   ],
 });
 
+/// A newer revision [id] of the relay video at [dTag], playing [file].
+Event _relayEdit(
+  String id, {
+  required String dTag,
+  required String file,
+  required int createdAt,
+}) => Event.fromJson({
+  'id': id,
+  'pubkey': _pubkey,
+  'created_at': createdAt,
+  'kind': EventKind.videoVertical,
+  'content': '',
+  'sig': 'a' * 128,
+  'tags': [
+    ['d', dTag],
+    ['url', 'https://media.divine.video/$file.mp4'],
+    ['verification', 'verified_mobile'],
+  ],
+});
+
 /// A distinct event id for the [n]th generated row.
 String _rowId(int n) => n.toRadixString(16).padLeft(64, '0');
 
@@ -173,6 +193,168 @@ void main() {
       );
 
       expect(videos.map((video) => video.id), equals([_acceptedId]));
+    });
+
+    group('reports a video the backend could not be asked about', () {
+      setUp(() {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+      });
+
+      test('to a read of handed-over events', () async {
+        final unanswered = <String>[];
+
+        final videos = await repository.visibleVideosFromEvents(
+          [_relayVideo(_acceptedId, createdAt: 1704067200)],
+          onUnanswered: (video) => unanswered.add(video.id),
+        );
+
+        expect(videos, isEmpty);
+        expect(unanswered, equals([_acceptedId]));
+      });
+
+      test('to a relay read by address', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(
+            events: [_relayVideo(_acceptedId, createdAt: 1704067200)],
+            endedBy: QueryEnd.complete,
+          ),
+        );
+        final unanswered = <String>[];
+
+        final read = await repository.getVideosFromRelaysByAddressableIds(
+          [_address(_acceptedId)],
+          onUnanswered: (video) => unanswered.add(video.id),
+        );
+
+        expect(read.videos, isEmpty);
+        expect(unanswered, equals([_acceptedId]));
+      });
+
+      test('to a read by address', () async {
+        final unanswered = <String>[];
+
+        final videos = await repository.getVideosByAddressableIds(
+          [_address(_acceptedId)],
+          onUnanswered: (video) => unanswered.add(video.id),
+        );
+
+        expect(videos, isEmpty);
+        expect(unanswered, equals([_acceptedId]));
+      });
+    });
+
+    group('members feed relay merge', () {
+      final editId = '5' * 64;
+      final relayOnlyId = '6' * 64;
+
+      void serve({
+        required List<Event> relay,
+        Map<String, ProofVerificationSummary>? verdicts,
+      }) {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getVideosByAuthors(
+            authors: any(named: 'authors'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+            before: any(named: 'before'),
+            sort: any(named: 'sort'),
+          ),
+        ).thenAnswer(
+          (_) async => RecentVideosResponse(
+            videos: [_restRow(_acceptedId, verified: true)],
+            serverItemCount: 1,
+            hasMore: false,
+          ),
+        );
+        when(
+          () => nostr.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: relay, timedOut: false, noRelays: false),
+        );
+        when(() => api.getBulkVideoStats(any())).thenAnswer((call) async {
+          if (verdicts == null) throw Exception('bulk stats unavailable');
+          final ids = call.positionalArguments.first as List<String>;
+          return BulkVideoStatsResponse(
+            stats: {
+              for (final id in ids)
+                if (verdicts[id] case final verdict?)
+                  id: BulkVideoStatsEntry(
+                    eventId: id,
+                    reactions: 0,
+                    comments: 0,
+                    reposts: 0,
+                    proofSummary: verdict,
+                  ),
+            },
+          );
+        });
+      }
+
+      Future<List<String>> shown() async => [
+        for (final video in await repository.getVideosByAuthors(
+          authorPubkeys: [_pubkey],
+        ))
+          video.id,
+      ];
+
+      test('leaves out a relay-only video the backend could not be asked '
+          'about beside an edit it replaced', () async {
+        serve(
+          relay: [
+            // The same file keeps the API row's verdict.
+            _relayEdit(
+              editId,
+              dTag: _acceptedId,
+              file: _acceptedId,
+              createdAt: 1704067300,
+            ),
+            _relayVideo(relayOnlyId, createdAt: 1704067250),
+          ],
+        );
+
+        expect(await shown(), equals([editId]));
+      });
+
+      test('replaces a verified row with an edit of another file the backend '
+          'verifies', () async {
+        serve(
+          relay: [
+            _relayEdit(
+              editId,
+              dTag: _acceptedId,
+              file: 'other',
+              createdAt: 1704067300,
+            ),
+          ],
+          verdicts: {editId: _verified},
+        );
+
+        expect(await shown(), equals([editId]));
+      });
+
+      test('keeps the verified row when the backend rejects an edit of '
+          'another file', () async {
+        serve(
+          relay: [
+            _relayEdit(
+              editId,
+              dTag: _acceptedId,
+              file: 'other',
+              createdAt: 1704067300,
+            ),
+          ],
+          verdicts: {editId: _rejection},
+        );
+
+        expect(await shown(), equals([_acceptedId]));
+      });
     });
 
     test('reports a rejected video as hidden to a route lookup', () async {
@@ -393,6 +575,27 @@ void main() {
           expect(result.videos.map((video) => video.id), equals([_acceptedId]));
         },
       );
+
+      test('keeps a verified API row on refresh behind an edit the backend '
+          'could not be asked about', () async {
+        when(() => api.isDisposed).thenReturn(false);
+        when(
+          () => api.getBulkVideoStats(any()),
+        ).thenThrow(Exception('bulk stats unavailable'));
+        stubRecentApi([_restRow(_acceptedId, verified: true)]);
+        stubRelayRefresh([
+          _relayEdit(
+            '5' * 64,
+            dTag: _acceptedId,
+            file: 'other',
+            createdAt: 1704067300,
+          ),
+        ]);
+
+        final result = await repository.getNewVideos(skipCache: true);
+
+        expect(result.videos.map((video) => video.id), equals([_acceptedId]));
+      });
 
       test('shows a relay video on refresh once its verdict accepts it', () {
         stubRecentApi(const []);

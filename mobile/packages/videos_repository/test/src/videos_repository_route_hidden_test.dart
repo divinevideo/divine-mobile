@@ -155,6 +155,57 @@ void main() {
       verify(() => storage.getEventsByDTag(_eventId)).called(1);
     });
 
+    test(
+      'goes on to the relays past a cached revision the settings hide',
+      () async {
+        const newerId =
+            'c2440ed755f6a4ccabf91adaa28e90a3940fdabd2537110ad945f8d41b2e22e1';
+        final onDivine = Event.fromJson({
+          ..._offHostVideo().toJson(),
+          'id': newerId,
+          'created_at': 1765250900,
+          'tags': [
+            ['d', _dTag],
+            ['url', 'https://media.divine.video/$_dTag.mp4'],
+          ],
+        });
+        final storage = _MockVideoLocalStorage();
+        when(() => storage.getEventsByIds(any())).thenAnswer((_) async => []);
+        when(
+          () => storage.getEventsByDTag(_dTag),
+        ).thenAnswer((_) async => [_offHostVideo()]);
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) async => [onDivine]);
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenThrow(const FunnelcakeException('no stats'));
+        final repo = VideosRepository(
+          nostrClient: nostr,
+          funnelcakeApiClient: funnelcake,
+          localStorage: storage,
+          // Stands in for the app's "only show Divine-hosted videos" filter.
+          visibilityPolicy: testVisibilityPolicy(
+            hides: (video) =>
+                !Uri.parse(video.videoUrl ?? '').host.endsWith('.divine.video'),
+          ),
+        );
+
+        final result = await repo.lookupVideoForRouteId(
+          '34236:$_pubkey:$_dTag',
+        );
+
+        expect(
+          result,
+          isA<VideoRouteFound>().having(
+            (found) => found.video.id,
+            'id',
+            newerId,
+          ),
+        );
+      },
+    );
+
     test('reports a genuinely absent video as missing', () async {
       final repo = build();
 
