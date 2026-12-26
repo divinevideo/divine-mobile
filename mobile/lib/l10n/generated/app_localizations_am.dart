@@ -5153,7 +5153,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'ድምፅን እዚህ ለማስቀመጥ በቪዲዮ ላይ ድምፅ ተጠቀም የሚለውን ይንኩ።';
+      'ድምፅን እዚህ ለማስቀመጥ በቪዲዮ ላይ ያለውን ድምፅ ይክፈቱና አስቀምጥ የሚለውን ይንኩ።';
 
   @override
   String get soundsAddSound => 'ድምፅ ያክሉ';

@@ -5216,7 +5216,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get soundsSavedEmptyDescription =>
-      'Bir videoda Sesi Kullan\'a dokunarak burada kaydedin.';
+      'Bir videonun sesini aç ve burada saklamak için Kaydet\'e dokun.';
 
   @override
   String get soundsAddSound => 'Ses ekle';

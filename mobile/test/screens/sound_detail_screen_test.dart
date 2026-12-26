@@ -35,6 +35,7 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
+import 'package:openvine/widgets/library/saved_sound_status_tile.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:riverpod/misc.dart' show Override;
@@ -1251,7 +1252,7 @@ void main() {
         expect(find.textContaining('CC BY 4.0'), findsOneWidget);
         expect(find.text('#field-recording'), findsOneWidget);
         expect(find.text('Credit only'), findsOneWidget);
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
       });
 
       testWidgets('has Preview button', (tester) async {
@@ -1278,7 +1279,7 @@ void main() {
         expect(_divineIcon(DivineIconName.play), findsWidgets);
       });
 
-      testWidgets('has Use Sound button', (tester) async {
+      testWidgets('has Save button', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -1298,7 +1299,7 @@ void main() {
 
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
         expect(_divineIcon(DivineIconName.plus), findsOneWidget);
       });
     });
@@ -1346,7 +1347,7 @@ void main() {
         audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
       ];
 
-      testWidgets('hides Use Sound when audio reuse is unspecified', (
+      testWidgets('hides Save when audio reuse is unspecified', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1357,14 +1358,14 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
         expect(_divineIcon(DivineIconName.plus), findsNothing);
         // Preview stays available for the un-adoptable sound.
         expect(find.text('Preview'), findsOneWidget);
       });
 
       testWidgets(
-        'shows Use Sound for a reusable original sound reached without a '
+        'shows Save for a reusable original sound reached without a '
         'source video',
         (tester) async {
           // Regression: the resolved reuse path (and deep links) pass only the
@@ -1378,7 +1379,7 @@ void main() {
           );
           await tester.pump();
 
-          expect(find.text('Use Sound'), findsOneWidget);
+          expect(find.text('Save'), findsOneWidget);
           expect(find.text('Remixing allowed'), findsOneWidget);
           expect(find.text('Credit only'), findsNothing);
         },
@@ -1407,7 +1408,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Save'), findsNothing);
         expect(find.text('Credit only'), findsNothing);
         expect(find.text('Remixing allowed'), findsNothing);
 
@@ -1415,11 +1416,11 @@ void main() {
         consentCompleter.complete(true);
         await tester.pumpAndSettle();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
         expect(find.text('Remixing allowed'), findsOneWidget);
       });
 
-      testWidgets('shows Use Sound for the creator viewing their own sound', (
+      testWidgets('shows Save for the creator viewing their own sound', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1431,10 +1432,10 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
-      testWidgets('shows Use Sound for a legacy-policy verified archive', (
+      testWidgets('shows Save for a legacy-policy verified archive', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -1452,7 +1453,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('an explicit decline still permits the sound owner', (
@@ -1469,7 +1470,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
       });
 
       testWidgets('a malformed marker still permits the sound owner', (
@@ -1484,7 +1485,44 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
+      });
+
+      testWidgets('keeps the saved row for a sound whose reuse was declined', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final sound = originalSound(marker: 'false');
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final service = SavedSoundsService(sharedPreferences);
+        await service.saveSound(sound);
+
+        await tester.pumpWidget(
+          SavedSoundsScope(
+            service: service,
+            mediaProbe: _NoopSavedSoundMediaProbe(),
+            child: createTestWidget(
+              child: SoundDetailScreen(sound: sound),
+              overrides: [
+                ...gridOverrides(),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.savedSoundSaveAction), findsNothing);
+        expect(find.text(l10n.soundsSavedToLibrary), findsOneWidget);
+
+        await tester.tap(find.byType(SavedSoundStatusTile));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('saved_sound_label_field')),
+          findsOneWidget,
+        );
       });
     });
 
@@ -1676,7 +1714,7 @@ void main() {
       });
 
       testWidgets(
-        'tapping Use Sound saves sound to library and stays on detail screen',
+        'tapping Save saves sound to library and stays on detail screen',
         (tester) async {
           final testSound = createTestAudioEvent(id: 'sound1');
           SharedPreferences.setMockInitialValues({});
@@ -1717,12 +1755,13 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Tap Use Sound
-          await tester.tap(find.text('Use Sound'));
+          // Tap Save
+          await tester.tap(find.text('Save'));
           await tester.pumpAndSettle();
 
           verifyNever(() => mockGoRouter.pop<bool>(true));
-          expect(find.text('Saved to Sounds'), findsOneWidget);
+          expect(find.byType(SavedSoundStatusTile), findsOneWidget);
+          expect(find.text('Save'), findsNothing);
           expect(
             SavedSoundsService(
               sharedPreferences,
@@ -1841,11 +1880,12 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          await tester.tap(find.text('Use Sound'));
+          await tester.tap(find.text('Save'));
           await tester.pumpAndSettle();
 
           verifyNever(() => mockGoRouter.go(any()));
-          expect(find.text('Saved to Sounds'), findsOneWidget);
+          expect(find.byType(SavedSoundStatusTile), findsOneWidget);
+          expect(find.text('Save'), findsNothing);
           expect(
             SavedSoundsService(
               sharedPreferences,
@@ -1942,7 +1982,7 @@ void main() {
         },
       );
 
-      testWidgets('Use Sound stops preview if playing', (tester) async {
+      testWidgets('saving stops preview if playing', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
         SharedPreferences.setMockInitialValues({});
         final sharedPreferences = await SharedPreferences.getInstance();
@@ -1988,8 +2028,8 @@ void main() {
         reset(mockAudioService);
         when(() => mockAudioService.stop()).thenAnswer((_) async {});
 
-        // Tap Use Sound
-        await tester.tap(find.text('Use Sound'));
+        // Tap Save
+        await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
         // Verify stop was called (at least once - may be called again during disposal)
@@ -2018,7 +2058,7 @@ void main() {
         VideoEvent editOf({required bool allowsReuse}) =>
             editWithMarker('$allowsReuse');
 
-        /// Starts the preview, taps Use Sound while stopping it is held,
+        /// Starts the preview, taps Save while stopping it is held,
         /// delivers [edit], then lets the preview finish stopping.
         ///
         /// [staleGrant] makes the consent lookup keep granting whatever the
@@ -2096,7 +2136,7 @@ void main() {
 
           final stopped = Completer<void>();
           when(() => mockAudioService.stop()).thenAnswer((_) => stopped.future);
-          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.tap(find.text(l10n.savedSoundSaveAction));
           await tester.pump();
           await tester.pump();
           verify(() => mockAudioService.stop()).called(1);
@@ -2522,7 +2562,7 @@ void main() {
               ),
             )
             .map((text) => text.data);
-        expect(panelTexts, equals(['Preview', 'Use Sound']));
+        expect(panelTexts, equals(['Preview', 'Save']));
       });
 
       testWidgets('labels the source video grid', (tester) async {
@@ -2553,7 +2593,7 @@ void main() {
         );
       });
 
-      testWidgets('puts Preview before Use Sound', (tester) async {
+      testWidgets('puts Preview before Save', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -2575,7 +2615,7 @@ void main() {
 
         expect(
           tester.getCenter(find.text('Preview')).dx,
-          lessThan(tester.getCenter(find.text('Use Sound')).dx),
+          lessThan(tester.getCenter(find.text('Save')).dx),
         );
       });
 
@@ -2601,7 +2641,7 @@ void main() {
 
         final panel = _roundedPanelAround(find.text('Preview'));
         expect(panel, findsOneWidget);
-        expect(_roundedPanelAround(find.text('Use Sound')), findsOneWidget);
+        expect(_roundedPanelAround(find.text('Save')), findsOneWidget);
         expect(
           (tester.widget<DecoratedBox>(panel).decoration as BoxDecoration)
               .color,
@@ -2848,7 +2888,7 @@ void main() {
     });
 
     group('Theme Compliance', () {
-      testWidgets('Use Sound button has green background', (tester) async {
+      testWidgets('Save button has green background', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -2868,8 +2908,8 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Find the Use Sound button by text
-        expect(find.text('Use Sound'), findsOneWidget);
+        // Find the Save button by text
+        expect(find.text('Save'), findsOneWidget);
 
         // Verify it exists (the button styling is tested implicitly
         // by verifying the widget tree renders correctly)
@@ -2991,7 +3031,7 @@ void main() {
         expect(find.textContaining('profile npub1'), findsOneWidget);
       });
 
-      testWidgets('use sound button shows existing saved feedback', (
+      testWidgets('says a saved sound is saved and offers no second save', (
         tester,
       ) async {
         final testSound = createTestAudioEvent(id: 'sound1');
@@ -3032,11 +3072,63 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('Saved to Sounds'), findsOneWidget);
+        expect(find.text('Save'), findsNothing);
+        expect(find.text('Use Sound'), findsNothing);
+        expect(find.text('Preview'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+      });
+
+      testWidgets('still picks an already saved sound for the video', (
+        tester,
+      ) async {
+        final testSound = createTestAudioEvent(id: 'sound1');
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        await SavedSoundsService(sharedPreferences).saveSound(testSound);
+
+        await tester.pumpWidget(
+          SavedSoundsScope(
+            service: SavedSoundsService(sharedPreferences),
+            mediaProbe: _NoopSavedSoundMediaProbe(),
+            child: ProviderScope(
+              overrides: [
+                ..._screenTestOverrides(),
+                authServiceProvider.overrideWithValue(createMockAuthService()),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(0)),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(<String>[])),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+              child: MockGoRouterProvider(
+                goRouter: mockGoRouter,
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  theme: VineTheme.theme,
+                  home: SoundDetailScreen(
+                    sound: testSound,
+                    choosesForVideo: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Saved to Sounds'), findsOneWidget);
+
         await tester.tap(find.text('Use Sound'));
         await tester.pumpAndSettle();
 
-        verifyNever(() => mockGoRouter.pop<bool>(true));
-        expect(find.text('Already in Sounds'), findsOneWidget);
+        verify(() => mockGoRouter.pop<Object>(true)).called(1);
       });
 
       testWidgets('rechecks permission before adding a sound to the library', (
@@ -3071,9 +3163,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Use Sound'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
 
-        await tester.tap(find.text('Use Sound'));
+        await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
 
         expect(service.loadSounds(), isEmpty);
@@ -3316,7 +3408,7 @@ void main() {
           expect(find.text(l10n.soundRemixingAllowed), findsOneWidget);
           expect(find.text(l10n.soundCreditOnly), findsNothing);
 
-          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.tap(find.text(l10n.savedSoundSaveAction));
           await tester.pumpAndSettle();
 
           final saved = savedSoundsService.loadSavedSounds();
@@ -3402,7 +3494,7 @@ void main() {
 
           expect(find.text(l10n.soundCreditOnly), findsOneWidget);
           expect(find.text(l10n.soundRemixingAllowed), findsNothing);
-          expect(find.text(l10n.soundUseSound), findsOneWidget);
+          expect(find.text(l10n.savedSoundSaveAction), findsOneWidget);
 
           mockVideoEventService.onVideoUpdated?.call(replacement);
           await tester.pumpAndSettle();
@@ -3410,7 +3502,7 @@ void main() {
           expect(find.text('Edited title'), findsOneWidget);
           expect(find.text(l10n.soundCreditOnly), findsOneWidget);
           expect(find.text(l10n.soundRemixingAllowed), findsNothing);
-          expect(find.text(l10n.soundUseSound), findsOneWidget);
+          expect(find.text(l10n.savedSoundSaveAction), findsOneWidget);
         },
       );
 
@@ -3476,6 +3568,11 @@ void main() {
           );
           await tester.pump();
           await tester.pump();
+
+          // The grid's spinner keeps running, so nothing here can settle.
+          await tester.tap(find.byType(SavedSoundStatusTile));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
 
           final editorFinder = find.byType(SavedSoundDetailsEditor);
           expect(editorFinder, findsOneWidget);
