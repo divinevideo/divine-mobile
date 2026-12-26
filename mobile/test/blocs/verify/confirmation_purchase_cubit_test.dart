@@ -1423,6 +1423,26 @@ void main() {
           expect(cubit.state.hasConfirmation, isTrue);
         });
 
+        test('asks again about one restored while the verifier said has '
+            'not', () async {
+          final cubit = build();
+          addTearDown(cubit.close);
+          await start(cubit);
+          await cubit.restore();
+          final first = check.completer = Completer();
+          repository.restoredController.add('divine.supporter.monthly');
+          await pumpEventQueue();
+          repository.restoredController.add(_product.productId);
+          await pumpEventQueue();
+
+          check.completer = Completer()..complete(_has);
+          first.complete(_hasNot);
+          await pumpEventQueue();
+
+          expect(check.calls, 2);
+          expect(cubit.state, _ready.copyWith(access: _has));
+        });
+
         test("another product's restore does not bring Buy back after an "
             'unaccepted payment', () async {
           final cubit = build();

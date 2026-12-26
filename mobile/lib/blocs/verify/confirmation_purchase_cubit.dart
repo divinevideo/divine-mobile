@@ -74,9 +74,13 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// may ask the signer.
   bool _restoreAsked = false;
 
-  /// Whether [_handleRestored] is waiting on the verifier, so a restore that
-  /// brings back several purchases asks the signer once.
+  /// Whether [_handleRestored] is waiting on the verifier. Purchases restored
+  /// meanwhile wait in [_uncheckedRestores], so the signer isn't asked for
+  /// each one at once.
   bool _checkingRestored = false;
+
+  /// Product IDs of restored purchases the verifier wasn't asked about yet.
+  final _uncheckedRestores = <String>{};
 
   /// Listens for checkout and claim updates, reads whether the user holds
   /// Confirmation, and with [loadStore] asks the store for the product.
@@ -388,7 +392,11 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// that can't sign without asking would otherwise never show it, and the
   /// screen would go on offering what they just restored.
   Future<void> _handleRestored(String productId) async {
-    if (!_restoreAsked || _checkingRestored || state.hasConfirmation) return;
+    if (!_restoreAsked || state.hasConfirmation) return;
+    if (_checkingRestored) {
+      _uncheckedRestores.add(productId);
+      return;
+    }
     if (!state.canRestore &&
         state.status != ConfirmationPurchaseStatus.restoring) {
       return;
@@ -400,9 +408,21 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
       ),
     );
     _checkingRestored = true;
-    final access = await _takeAccess(_checkConfirmationAccess);
+    _uncheckedRestores.add(productId);
+    // A "has not" may be older than a purchase restored while it was asked
+    // for, so ask again about that one. Any other answer is the last word: it
+    // is held, or the signer or verifier can't say.
+    ConfirmationAccess? access;
+    var thisProduct = false;
+    do {
+      thisProduct |= _uncheckedRestores.contains(state.product?.productId);
+      _uncheckedRestores.clear();
+      access = await _takeAccess(_checkConfirmationAccess);
+      if (isClosed) return;
+    } while (access == ConfirmationAccess.hasNot &&
+        _uncheckedRestores.isNotEmpty);
+    _uncheckedRestores.clear();
     _checkingRestored = false;
-    if (isClosed) return;
     emit(
       state.copyWith(
         status: state.status == ConfirmationPurchaseStatus.restoring
@@ -410,9 +430,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
             : null,
         // Accepted, and still not held: it has run out, so it can be bought.
         // Another product's claim says nothing about this one's payment.
-        hasUnclaimedPurchase:
-            access == ConfirmationAccess.hasNot &&
-                productId == state.product?.productId
+        hasUnclaimedPurchase: access == ConfirmationAccess.hasNot && thisProduct
             ? false
             : null,
       ),

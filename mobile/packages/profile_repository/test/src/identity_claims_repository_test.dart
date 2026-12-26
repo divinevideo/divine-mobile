@@ -5418,6 +5418,38 @@ void main() {
         expect(await repo.confirmationAccess(), ConfirmationAccess.has);
       });
 
+      test('a declined prompt does not erase the yes a newer passive check '
+          'kept', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+        final declined = Completer<Event?>();
+        final prompts = <Future<Event?>>[
+          Future.value(_event(id: _eventId(6), kind: 27235)),
+          declined.future,
+        ];
+        final repo = IdentityClaimsRepository(
+          verifierClient: client,
+          signEvent:
+              ({
+                required kind,
+                required content,
+                required tags,
+                createdAt,
+              }) => prompts.removeAt(0),
+          signPassively: ({required content, required tags}) => signAnswer(),
+        );
+        await repo.confirmationAccess(allowPrompt: true);
+
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        final passive = repo.confirmationAccess(refresh: true);
+        expect(await passive, ConfirmationAccess.has);
+        declined.complete(null);
+
+        expect(await asked, ConfirmationAccess.unknown);
+        expect(await repo.confirmationAccess(), ConfirmationAccess.has);
+      });
+
       test('takes a newer definite answer', () async {
         final first = Completer<bool?>();
         stubVerifier(() => first.future);

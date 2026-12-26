@@ -883,8 +883,9 @@ class IdentityClaimsRepository {
             return newer;
           }
           // This answer stands, so it is the one to remember, unless a third
-          // check has started since.
-          if (identical(latest, _latestConfirmationAccess)) {
+          // check has started since. A declined prompt is no answer.
+          if (answer.access != ConfirmationAccess.unknown &&
+              identical(latest, _latestConfirmationAccess)) {
             _rememberConfirmationAccess(answer.access);
           }
           return answer;
