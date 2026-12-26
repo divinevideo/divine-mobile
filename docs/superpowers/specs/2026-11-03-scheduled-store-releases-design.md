@@ -535,9 +535,11 @@ Provenance records are unchanged and still bind each build to its source.
   the blocker returns.
 - **Stall alarm.** A store or public TestFlight channel that has something new to
   ship, but whose live build has not changed for six days, gets its own issue
-  with every reason the tick gave. It repeats every two days until a release is
-  live. It watches the outcome, so it also catches blockers the train does not
-  recognize (2026-12-26, after the Mac app sat unsent for weeks).
+  with every reason the tick gave. A finished build that is invalid or never
+  reached the store counts as something to ship. It repeats every two days until
+  a release is live or nothing is left to ship. It watches the outcome, so it
+  also catches blockers the train does not recognize (2026-12-26, after the Mac
+  app sat unsent for weeks).
 - Public TestFlight waits while the TestFlight review details have no demo
   sign-in or notes, because a reviewer could not check the build. Builds Apple
   already approved are not held.
