@@ -46,8 +46,8 @@ void main() {
       );
       final leaked = <Object>[];
 
-      // go_router runs a redirect like this, and a provider first read there
-      // starts its request inside that zone.
+      // go_router runs a redirect like this, and a provider rebuilt by a
+      // read there starts its request inside that zone.
       late Future<Object?> outcome;
       runZonedGuarded(() {
         outcome = client

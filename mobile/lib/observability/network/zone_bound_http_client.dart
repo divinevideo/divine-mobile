@@ -16,8 +16,8 @@ import 'package:http/http.dart' as http;
 /// on top of the error the request itself received.
 ///
 /// The app has more than one error zone: go_router runs every redirect inside
-/// its own `runZonedGuarded`, and a provider first read there starts its
-/// request in that zone (#12554). `KeycastRpc` does the same for its own
+/// its own `runZonedGuarded`, and a provider rebuilt by a read there starts
+/// its request in that zone (#12554). `KeycastRpc` does the same for its own
 /// client.
 class ZoneBoundHttpClient extends http.BaseClient {
   ZoneBoundHttpClient(this._inner);
