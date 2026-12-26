@@ -14,7 +14,7 @@ Validated against: `mobile/lib/services/openvine_media_cache.dart`,
 `mobile/lib/services/performance_monitoring_service.dart`,
 `mobile/lib/services/media_cache_budget.dart`,
 `mobile/lib/services/media_cache_budget_service.dart`, and
-`mobile/lib/startup/app_bootstrap.dart` on 2026-11-13.
+`mobile/lib/startup/app_bootstrap.dart` on 2026-12-26.
 
 Two caches can hold video bytes on disk. They serve different paths and only
 one of them is meant to hold a given video. (On iOS and macOS a player also
@@ -53,6 +53,15 @@ With `FeatureFlag.b2PlaybackCanary` on, a video served from the B2 original is
 cached nowhere: the feed skips the media-cache lookup and the prefetch for it,
 and the player cache bypasses its host.
 
+Bunny delivery works the same way. A video that is routed to
+`media-bunny.divine.video` skips the media-cache lookup and the player cache,
+and its fallback URLs carry a `Cache-Control: no-store` header, so the player
+cache skips those too. The two flags differ in what they keep out of the
+prefetch: with `FeatureFlag.bunnyPlayback` (Android and iOS) the server picks
+the videos as they open, so the feed prefetches none that could be picked; with
+`FeatureFlag.bunnyPlaybackCanary` only the paths in the build's
+`BUNNY_PLAYBACK_PATHS` are affected.
+
 ## What bypasses the player cache
 
 `CacheBypassDataSource` routes a request around `SimpleCache` when any of these
@@ -63,13 +72,14 @@ holds:
   Before #8029 every media-cache hit went through the write-through cache and
   ExoPlayer stored a second copy of the file, invisible to Settings → Storage
   and outside its "Clear cache".
-- it carries request headers. Viewer-auth headers (age-gated content) are what
-  carry them in practice; the player decides on the presence of headers rather
-  than on how the origin marks the response, so those bytes are never
-  persisted.
-- it goes to a B2 playback host (`media-b2.divine.video` or
-  `media-b2-cdn.divine.video`), so every open checks the endpoint's policy
-  instead of replaying an earlier copy.
+- it carries request headers other than `X-Playback-Load-Id`, the id the feed
+  adds to correlate a load's requests. In practice those are the viewer-auth
+  headers of age-gated content and the `Cache-Control: no-store` of a Bunny
+  fallback; the player decides on the presence of headers rather than on how
+  the origin marks the response, so those bytes are never persisted.
+- it goes to a B2 or Bunny playback host (`media-b2.divine.video`,
+  `media-b2-cdn.divine.video` or `media-bunny.divine.video`), so every open
+  checks the endpoint's policy instead of replaying an earlier copy.
 
 ## iOS and macOS
 
@@ -80,11 +90,14 @@ that loops whole (the feed's case — one clip, `trimToCommonTrackEnd`, no
 `.m3u8` extension) loads through the plugin's `CachingAssetLoader`. When the
 file is at most 16 MB the loader downloads it once into a temporary
 `divine-loop-<uuid>.mp4` so its audio can be decoded without a second fetch; a
-larger file, or one with no length, is fetched range by range instead. The
-loader sends the clip's request headers itself, so a viewer-authenticated clip
-is written there too. The file is deleted when the player moves to other clips,
-stops or is disposed, so no player reads it again. One left behind by an app
-that was killed is deleted when the next run starts.
+larger file, or one with no length, is fetched range by range instead, and so
+is a clip from `media-bunny.divine.video` or with a `Cache-Control: no-store`
+header. A feed player that is not playing yet downloads only what AVFoundation
+asks for, and the rest of the file once it plays. The loader sends the clip's
+request headers itself, so a viewer-authenticated clip is written there too. The
+file is deleted when the player moves to other clips, stops or is disposed, so
+no player reads it again. One left behind by an app that was killed is deleted
+when the next run starts.
 
 A build before #8029 replaced `URLCache.shared` with a 500 MB cache whose
 disk-path component was `divine_video_cache`, even though the player never
