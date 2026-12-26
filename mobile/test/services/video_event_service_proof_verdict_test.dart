@@ -35,22 +35,19 @@ const _verified = ProofVerificationSummary(
 
 final String _author = testPubkeyFromSeed(1);
 
-Event _revision(
-  int createdAt, {
-  List<String> hashtags = const ['cats'],
-  String file = 'held-video',
-}) => Event(
-  _author,
-  NIP71VideoKinds.addressableShortVideo,
-  [
-    ['d', 'held-video'],
-    ['url', 'https://media.divine.video/$file.mp4'],
-    ['m', 'video/mp4'],
-    for (final hashtag in hashtags) ['t', hashtag],
-  ],
-  'revision $createdAt',
-  createdAt: createdAt,
-);
+Event _revision(int createdAt, {List<String> hashtags = const ['cats']}) =>
+    Event(
+      _author,
+      NIP71VideoKinds.addressableShortVideo,
+      [
+        ['d', 'held-video'],
+        ['url', 'https://media.divine.video/held-video.mp4'],
+        ['m', 'video/mp4'],
+        for (final hashtag in hashtags) ['t', hashtag],
+      ],
+      'revision $createdAt',
+      createdAt: createdAt,
+    );
 
 void main() {
   setUpAll(() {
@@ -70,6 +67,7 @@ void main() {
     void build(
       Map<String, ProofVerificationSummary> answers, {
       bool disposeOnTearDown = true,
+      DateTime Function()? now,
     }) {
       final gate = ProofVerdictGate(
         verifiedOnly: () => setting.showVerifiedOnly,
@@ -78,6 +76,7 @@ void main() {
           return {for (final id in ids) id: ?answers[id]};
         },
         batchWindow: Duration.zero,
+        now: now,
       );
       addTearDown(gate.dispose);
       policy = testVideoVisibilityPolicy(
@@ -192,11 +191,33 @@ void main() {
       );
     });
 
+    group('a video the backend has not judged yet', () {
+      test('is shown when resent after it was verified', () async {
+        final event = _revision(1000);
+        const present = ProofVerificationSummary(status: 'present', version: 1);
+        final answers = {event.id: present};
+        var now = DateTime.utc(2026, 12);
+        build(answers, now: () => now);
+
+        service.handleEventForTesting(event, feed);
+        await pumpEventQueue();
+        expect(requests, hasLength(1));
+        expect(shown(), isEmpty);
+
+        now = now.add(const Duration(minutes: 3));
+        answers[event.id] = _verified;
+        service.handleEventForTesting(event, feed);
+        await pumpEventQueue();
+
+        expect(requests, hasLength(2));
+        expect(shown(), equals([event.id]));
+      });
+    });
+
     group('an edit', () {
       test('leaves the copy it replaces shown while it waits', () async {
         final older = _revision(1000);
-        // A caption-only edit takes over the verdict and does not wait.
-        final newer = _revision(2000, file: 'other');
+        final newer = _revision(2000);
         build({older.id: _verified, newer.id: _verified});
         service.handleEventForTesting(older, feed);
         await pumpEventQueue();
@@ -210,58 +231,11 @@ void main() {
       });
 
       test(
-        'of another file the backend has no verdict for removes the copy it '
-        'replaces',
-        () async {
-          final older = _revision(1000);
-          final newer = _revision(2000, file: 'other');
-          build({older.id: _verified});
-          service.handleEventForTesting(older, feed);
-          await pumpEventQueue();
-          expect(shown(), equals([older.id]));
-
-          service.handleEventForTesting(newer, feed);
-          await pumpEventQueue();
-
-          expect(shown(), isEmpty);
-        },
-      );
-
-      test(
-        'of the caption only keeps the verdict of the copy it replaces',
+        'the backend has no verdict for removes the copy it replaces',
         () async {
           final older = _revision(1000);
           final newer = _revision(2000);
           build({older.id: _verified});
-          service.handleEventForTesting(older, feed);
-          await pumpEventQueue();
-
-          service.handleEventForTesting(newer, feed);
-          await pumpEventQueue();
-
-          expect(shown(), equals([newer.id]));
-          expect(
-            service.getVideos(feed).single.proofSummary,
-            equals(_verified),
-          );
-        },
-      );
-
-      test(
-        'of the caption only stays out once the backend rejected it',
-        () async {
-          final older = _revision(1000);
-          final newer = _revision(2000);
-          build({
-            older.id: _verified,
-            newer.id: const ProofVerificationSummary(
-              status: 'invalid',
-              version: 1,
-            ),
-          });
-          // Another feed learns the edit's own verdict first.
-          service.handleEventForTesting(newer, SubscriptionType.hashtag);
-          await pumpEventQueue();
           service.handleEventForTesting(older, feed);
           await pumpEventQueue();
           expect(shown(), equals([older.id]));

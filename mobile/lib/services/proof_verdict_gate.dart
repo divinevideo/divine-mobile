@@ -7,7 +7,7 @@ import 'dart:math';
 import 'package:models/models.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart'
-    show isNewerVideoRevision, mergeProofSummary;
+    show laterProofSummary;
 
 /// The backend's proof verdict for each of the event ids it has one for.
 ///
@@ -104,28 +104,15 @@ class ProofVerdictGate {
       !video.countsAsArchiveVine &&
       _remembered(video.id) == null;
 
-  /// [video] with the verdict the backend gave an earlier copy of it, if any.
-  /// Asks about nothing.
+  /// [video] with the verdict the backend gave an earlier copy of it, if any:
+  /// of that and the one [video] carries, the later check. Asks about nothing.
   VideoEvent withKnownVerdict(VideoEvent video) {
-    if (video.proofSummary != null) return video;
-    final verdict = _remembered(video.id)?.verdict;
-    return verdict == null ? video : video.copyWith(proofSummary: verdict);
-  }
-
-  /// [video] with the backend's decided verdict on it when known, or else
-  /// that of a revision among [sent] it replaces that plays the same file:
-  /// the answer describes the media, so a caption edit keeps it. Asks about
-  /// nothing.
-  VideoEvent withCarriedVerdict(VideoEvent video, Iterable<VideoEvent> sent) {
-    final own = withKnownVerdict(video);
-    final verdict = own.proofSummary?.verdict;
-    if (verdict == .verified || verdict == .rejected) return own;
-    final carried = [
-      for (final old in sent)
-        if (old.id == video.id || isNewerVideoRevision(video, old))
-          ?mergeProofSummary(video, withKnownVerdict(old)),
-    ].firstOrNull;
-    return own.copyWith(proofSummary: carried);
+    final known = _remembered(video.id)?.verdict;
+    if (known == null) return video;
+    final later = laterProofSummary(video.proofSummary, known);
+    return identical(later, video.proofSummary)
+        ? video
+        : video.copyWith(proofSummary: later);
   }
 
   /// Holds [video] when it [awaitsVerdict] and returns whether it did.

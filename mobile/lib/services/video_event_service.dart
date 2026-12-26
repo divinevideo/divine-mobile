@@ -2178,10 +2178,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
 
         try {
-          final parsed = VideoEvent.fromNostrEvent(event);
-          final sent = _revisionsSent(parsed);
-          final videoEvent =
-              _proofVerdicts?.withCarriedVerdict(parsed, sent) ?? parsed;
+          final videoEvent = VideoEvent.fromNostrEvent(event);
           // A deleted revision must not replace the older one still standing.
           if (isVideoEventKnownDeleted(videoEvent)) return;
           // Its verdict decides, so the copy an edit replaces stays meanwhile.
@@ -2194,6 +2191,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             return;
           }
           final visible = _visible(videoEvent, subscriptionType);
+
+          // Debug: Special logging for Classic Vines content
+          if (videoEvent.pubkey == AppConstants.classicVinesPubkey) {
+            Log.info(
+              '🌟 Received Classic Vines video: ${videoEvent.title ?? videoEvent.id}',
+              name: 'VideoEventService',
+              category: LogCategory.video,
+            );
+          }
 
           // Handle replaceable events (NIP-33)
           if (!_handleReplaceableVideoEvent(
