@@ -3806,6 +3806,7 @@
   "videoEditorLayerAnimationFade": "Dissolvenza",
   "videoEditorLayerAnimationScale": "Scala",
   "videoEditorLayerAnimationScaleFrom": "Scala da",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Ciclo",
   "videoEditorLayerAnimationWiggle": "Oscillazione",
   "videoEditorLayerAnimationBounce": "Rimbalzo",

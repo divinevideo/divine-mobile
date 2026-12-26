@@ -13407,6 +13407,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'ከመጠን';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'ማጉላት';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'ድግግሞሽ';
 
   @override

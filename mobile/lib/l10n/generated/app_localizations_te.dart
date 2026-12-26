@@ -14008,6 +14008,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'స్కేల్ నుండి';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'జూమ్';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'లూప్';
 
   @override

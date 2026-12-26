@@ -13112,6 +13112,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => '시작 크기';
 
   @override
+  String get videoEditorLayerAnimationZoom => '줌';
+
+  @override
   String get videoEditorLayerAnimationLoop => '반복';
 
   @override

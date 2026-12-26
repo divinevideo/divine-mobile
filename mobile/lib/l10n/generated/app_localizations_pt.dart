@@ -13827,6 +13827,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Escalar de';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Zoom';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Loop';
 
   @override

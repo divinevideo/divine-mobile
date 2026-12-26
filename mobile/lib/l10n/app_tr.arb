@@ -3607,6 +3607,7 @@
   "videoEditorLayerAnimationFade": "Solma",
   "videoEditorLayerAnimationScale": "Ölçek",
   "videoEditorLayerAnimationScaleFrom": "Ölçek başlangıcı",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Döngü",
   "videoEditorLayerAnimationWiggle": "Sallanma",
   "videoEditorLayerAnimationBounce": "Zıplama",

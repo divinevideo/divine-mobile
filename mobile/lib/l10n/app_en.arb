@@ -9420,7 +9420,7 @@
   },
   "videoEditorDropsSizeLabel": "Size",
   "@videoEditorDropsSizeLabel": {
-    "description": "Slider label in the Drops effect settings: how large the glass drops are."
+    "description": "Slider label in the Drops effect settings: how large the glass drops are. Also the label above the slider that sets how large the Zoom layer animation has the layer where it is fully faded, in percent of its size."
   },
   "videoEditorDropsSpeedLabel": "Speed",
   "@videoEditorDropsSpeedLabel": {
@@ -11864,6 +11864,10 @@
   "videoEditorLayerAnimationScaleFrom": "Scale from",
   "@videoEditorLayerAnimationScaleFrom": {
     "description": "Section label above the slider that sets the starting size for a scale animation (0% to 100%)."
+  },
+  "videoEditorLayerAnimationZoom": "Zoom",
+  "@videoEditorLayerAnimationZoom": {
+    "description": "Layer animation type next to Scale, and the opposite of it: the layer grows past its own size and fades out as if flying towards the viewer (Leave), or comes from there, large and see-through, and shrinks into place (Enter)."
   },
   "videoEditorLayerAnimationLoop": "Loop",
   "@videoEditorLayerAnimationLoop": {

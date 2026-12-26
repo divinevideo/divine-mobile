@@ -3160,6 +3160,7 @@
   "videoEditorLayerAnimationFade": "페이드",
   "videoEditorLayerAnimationScale": "크기",
   "videoEditorLayerAnimationScaleFrom": "시작 크기",
+  "videoEditorLayerAnimationZoom": "줌",
   "videoEditorLayerAnimationLoop": "반복",
   "videoEditorLayerAnimationWiggle": "흔들기",
   "videoEditorLayerAnimationBounce": "튕기기",

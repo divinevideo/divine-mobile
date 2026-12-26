@@ -6236,6 +6236,7 @@
     "description": "Layer animation type that scales the layer from a smaller size up to full size (or back)."
   },
   "videoEditorLayerAnimationScaleFrom": "起始缩放",
+  "videoEditorLayerAnimationZoom": "放大",
   "videoEditorLayerAnimationLoop": "循环",
   "videoEditorLayerAnimationWiggle": "摇摆",
   "videoEditorLayerAnimationBounce": "弹跳",

@@ -13649,6 +13649,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorLayerAnimationScaleFrom => 'Thu phóng từ';
 
   @override
+  String get videoEditorLayerAnimationZoom => 'Phóng to';
+
+  @override
   String get videoEditorLayerAnimationLoop => 'Lặp lại';
 
   @override

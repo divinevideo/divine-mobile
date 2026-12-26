@@ -3814,6 +3814,7 @@
   "videoEditorLayerAnimationFade": "Fundido",
   "videoEditorLayerAnimationScale": "Escala",
   "videoEditorLayerAnimationScaleFrom": "Escalar desde",
+  "videoEditorLayerAnimationZoom": "Zoom",
   "videoEditorLayerAnimationLoop": "Bucle",
   "videoEditorLayerAnimationWiggle": "Balanceo",
   "videoEditorLayerAnimationBounce": "Rebote",
