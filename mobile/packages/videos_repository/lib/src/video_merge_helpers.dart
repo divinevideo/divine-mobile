@@ -130,6 +130,18 @@ bool keepsUncheckedArchive(VideoEvent older, VideoEvent edit) =>
     older.isOriginalVine &&
     hasSameMedia(edit, older);
 
+/// [video] with the viewer's warnings for [revision], another revision of it,
+/// added to its own.
+///
+/// An older revision can stay on screen after an edit in which the creator
+/// warns of what the same video shows.
+VideoEvent withWarningsOf(VideoEvent video, VideoEvent revision) {
+  final warnings = {...video.warnLabels, ...revision.warnLabels};
+  return warnings.length == video.warnLabels.length
+      ? video
+      : video.copyWith(warnLabels: warnings.toList());
+}
+
 /// Whether [candidate] wins over [previous] at their shared address per NIP-01.
 bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     candidate.nostrCreatedAt > previous.nostrCreatedAt ||

@@ -329,6 +329,18 @@ void main() {
           expect(shown(old, video().copyWith(id: 'newer')), equals([old]));
         });
 
+        test("gives it the newer one's warning", () {
+          final newer = video([
+            _urlTag,
+            ['content-warning', 'violence'],
+          ]).copyWith(id: 'newer');
+
+          final kept = shown(video(), newer).single;
+
+          expect(kept.id, isNot(newer.id));
+          expect(kept.warnLabels, equals(['violence']));
+        });
+
         test('drops it once the newer one is hidden', () {
           final newer = video([
             _urlTag,

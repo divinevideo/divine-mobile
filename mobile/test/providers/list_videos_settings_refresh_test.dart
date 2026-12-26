@@ -1781,7 +1781,7 @@ void main() {
         'pubkey': _author,
         'created_at': event.createdAt,
         'kind': event.kind,
-        'd_tag': 'classic',
+        'd_tag': event.tags.firstWhere((tag) => tag.first == 'd')[1],
         'title': 'A classic',
         'thumbnail': 'https://media.divine.video/classic.jpg',
         'video_url': event.tags.firstWhere((tag) => tag.first == 'url')[1],
@@ -1967,7 +1967,7 @@ void main() {
 
       // Funnelcake marks the exact event it archived, so neither the relays
       // nor Funnelcake return an edit with the mark.
-      Event edit({String file = 'classic', int? at}) => Event(
+      Event edit({String file = 'classic', int? at, String? warning}) => Event(
         _author,
         vine.kind,
         [
@@ -1977,6 +1977,7 @@ void main() {
             else
               tag,
           ['title', 'Edited'],
+          if (warning != null) ['content-warning', warning],
         ],
         '',
         createdAt: at ?? vine.createdAt + 1,
@@ -2042,6 +2043,86 @@ void main() {
           expect(shown?.map((video) => video.id), [vine.id]);
         });
 
+        for (final (preference, warnings) in [
+          (ContentFilterPreference.show, <String>[]),
+          (
+            ContentFilterPreference.warn,
+            [ContentLabel.flashingLights.value],
+          ),
+          (ContentFilterPreference.hide, null),
+        ]) {
+          test('on the page of a public list '
+              '${warnings == null ? 'is hidden' : 'has warnings $warnings'} '
+              'when the edit warns of flashing lights and the viewer chose '
+              '${preference.name}', () async {
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(ContentLabel.flashingLights, preference);
+
+            final shown = await openWith(
+              edit(warning: ContentLabel.flashingLights.value),
+            );
+
+            expect(shown?.map((video) => video.id), [
+              if (warnings != null) vine.id,
+            ]);
+            expect(shown?.singleOrNull?.warnLabels, warnings);
+          });
+        }
+
+        test('gets the warning of an edit that arrives while the page of a '
+            'public list is read', () async {
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(
+                ContentLabel.flashingLights,
+                ContentFilterPreference.warn,
+              );
+          storeList(ownList.copyWith(videoEventIds: [vine.id, _plainId]));
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+              SubscriptionType.discovery,
+            );
+          final read = Completer<List<VideoStats>>();
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) => read.future);
+          expect((await open())?.single.warnLabels, isEmpty);
+
+          service.handleEventForTesting(
+            edit(warning: ContentLabel.flashingLights.value),
+            SubscriptionType.profile,
+          );
+          read.complete(const []);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), contains(vine.id));
+          expect(
+            shown?.firstWhere((video) => video.id == vine.id).warnLabels,
+            [ContentLabel.flashingLights.value],
+          );
+        });
+
+        test('keeps the warning of the edit on the page of a public list read '
+            'again after signing in emptied the pool', () async {
+          const warning = ContentLabel.flashingLights;
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(warning, ContentFilterPreference.warn);
+          await openWith(edit(warning: warning.value));
+
+          container.invalidate(videoEventServiceProvider);
+          await pumpEventQueue();
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          final shown = container.read(curated).value;
+          expect(shown?.map((video) => video.id), [vine.id]);
+          expect(shown?.single.warnLabels, [warning.value]);
+        });
+
         test('leaves the page of a public list when only camera-verified '
             'videos show and the edit has another file', () async {
           expect(await openWith(edit(file: 'other')), isEmpty);
@@ -2087,6 +2168,51 @@ void main() {
           expect(service.getVideoEventById(vine.id), isNotNull);
           expect(shown.last, [vine.id]);
         });
+      });
+
+      test('leaves the page of a public list when it is not found again, '
+          'though Funnelcake answers for a video whose address differs in case '
+          'alone', () async {
+        final other = Event(
+          _author,
+          vine.kind,
+          [
+            for (final tag in vine.tags)
+              if (tag.first == 'd') ['d', 'Classic'] else tag,
+          ],
+          '',
+          createdAt: vine.createdAt + 1,
+        );
+        var found = [answer(vine)];
+        when(
+          () => funnelcake.getVideosByCoordinates(any()),
+        ).thenAnswer((_) async => found);
+        storeList(
+          ownList.copyWith(
+            videoEventIds: [coordinate, '${vine.kind}:$_author:Classic'],
+          ),
+        );
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        expect((await open())?.map((video) => video.id), [vine.id]);
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => []);
+        when(
+          () => funnelcake.getVideosByAuthor(pubkey: any(named: 'pubkey')),
+        ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+
+        found = [answer(other, archived: false)];
+        // Signing in does this, and empties the pool.
+        container.invalidate(videoEventServiceProvider);
+        await pumpEventQueue();
+        container.invalidate(curated);
+        await pumpEventQueue();
+
+        expect(container.read(curated).value, isEmpty);
       });
 
       for (final (file, isShown) in [('classic', true), ('other', false)]) {

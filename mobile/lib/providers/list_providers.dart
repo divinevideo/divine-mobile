@@ -814,9 +814,28 @@ Stream<List<VideoEvent>> _listVideos({
             ? true
             : null,
       );
-      if (allowed(0) == null) return null;
+      final replacement = allowed(0);
+      if (replacement == null) return null;
+      final shown = allowed(own);
+      return shown == null ? null : withWarningsOf(shown, replacement);
     }
     return allowed(own);
+  }
+
+  // Judges the tile at [key] by all that is known of its video by now: takes it
+  // away, or gives it the warnings a later edit brought. Returns whether it
+  // changed.
+  bool judgeAgain(String key) {
+    final tile = tiles[key]!;
+    final judged = stillVisible(tile);
+    if (judged == null) {
+      tiles.remove(key);
+      return true;
+    }
+    final warned = withWarningsOf(tile, judged);
+    if (identical(warned, tile)) return false;
+    tiles[key] = warned;
+    return true;
   }
 
   // Applies what Funnelcake knows of a video that it returned and the viewer's
@@ -830,27 +849,28 @@ Stream<List<VideoEvent>> _listVideos({
     // revision is, so an edit that keeps the file and lacks only the archive
     // mark does not take it off.
     if (!isNewerVideoRevision(video, shown)) return false;
-    if (stillVisible(shown) != null) {
-      // Funnelcake just answered for this video, so the read has found it.
-      unconfirmed.remove(shown.feedDedupKey);
+    // [feedDedupKey] ignores case, which an address does not.
+    if (ListVideoOrder.addressOf(video) != ListVideoOrder.addressOf(shown)) {
       return false;
     }
-    tiles.remove(video.feedDedupKey);
-    return true;
+    final key = shown.feedDedupKey;
+    final changed = judgeAgain(key);
+    // Funnelcake just answered for this video, so the read has found it.
+    if (tiles.containsKey(key)) unconfirmed.remove(key);
+    return changed;
   }
 
-  // Takes away the tiles that an edit has hidden since the last look at the
-  // pool, and returns whether there were any.
-  bool dropHidden() {
+  // Judges every tile again after another look at the pool, and returns whether
+  // any changed.
+  bool judgeTilesAgain() {
     videoEventService = live.videoEventService ?? videoEventService;
     repository = live.videosRepository ?? repository;
     lookAtPool();
-    final hidden = [
-      for (final MapEntry(:key, :value) in tiles.entries)
-        if (stillVisible(value) == null) key,
-    ];
-    hidden.forEach(tiles.remove);
-    return hidden.isNotEmpty;
+    var changed = false;
+    for (final key in tiles.keys.toList()) {
+      if (judgeAgain(key)) changed = true;
+    }
+    return changed;
   }
 
   // Only a stand-in has no position of its own.
@@ -954,7 +974,7 @@ Stream<List<VideoEvent>> _listVideos({
       )) {
         var changed = withheldChanged;
         withheldChanged = false;
-        if (dropHidden()) changed = true;
+        if (judgeTilesAgain()) changed = true;
         for (final found in videos) {
           // A read from the relays alone asks no server, so it carries only
           // the claim, which [visible] makes again.
@@ -996,7 +1016,7 @@ Stream<List<VideoEvent>> _listVideos({
   }
 
   unconfirmed.forEach(tiles.remove);
-  if (refsToRead.isNotEmpty) dropHidden();
+  if (refsToRead.isNotEmpty) judgeTilesAgain();
   yield showTiles();
 }
 

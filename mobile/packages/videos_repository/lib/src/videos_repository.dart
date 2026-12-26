@@ -5755,7 +5755,8 @@ class VideosRepository {
   /// cache). Known deleted videos and those the policy hides are removed;
   /// surviving videos have their `warnLabels` rewritten to reflect the
   /// viewer's current settings. A video whose newest known revision the policy
-  /// hides is removed too: its creator replaced what it shows.
+  /// hides is removed too: its creator replaced what it shows. One whose newest
+  /// known revision carries a warning gets that warning as well.
   ///
   /// The defaults suit a feed. The flags leave out one rule each, as for
   /// [VideoVisibilityPolicy.decide]; every other rule still applies.
@@ -5778,21 +5779,25 @@ class VideosRepository {
           now: now,
         )
         .visible;
-    bool isReplacementHidden(VideoEvent video) {
+    VideoEvent? judgedWithReplacement(VideoEvent video) {
+      final visible = visibleCopy(video);
       final newer = _newerRevisionOf?.call(video);
-      if (newer == null || isVideoKnownDeleted(newer)) return false;
-      final judged = mergeRepublishedVideo(video, newer).copyWith(
-        isArchiveVerificationUnknown: keepsUncheckedArchive(video, newer)
-            ? true
-            : null,
+      if (visible == null || newer == null || isVideoKnownDeleted(newer)) {
+        return visible;
+      }
+      final replacement = visibleCopy(
+        mergeRepublishedVideo(video, newer).copyWith(
+          isArchiveVerificationUnknown: keepsUncheckedArchive(video, newer)
+              ? true
+              : null,
+        ),
       );
-      return visibleCopy(judged) == null;
+      return replacement == null ? null : withWarningsOf(visible, replacement);
     }
 
     final visible = [
       for (final video in videos)
-        if (!isVideoKnownDeleted(video) && !isReplacementHidden(video))
-          ?visibleCopy(video),
+        if (!isVideoKnownDeleted(video)) ?judgedWithReplacement(video),
     ];
     _onVisibleVideos?.call(visible);
     return visible;
