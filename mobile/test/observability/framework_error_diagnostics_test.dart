@@ -151,7 +151,7 @@ void main() {
           _BioEditor(controller),
         )).first;
 
-        for (var i = 0; i < FrameworkErrorDiagnostics.maxFieldSearches; i++) {
+        for (var i = 0; i < FrameworkErrorDiagnostics.maxFieldReports; i++) {
           expect(
             _informationOf(diagnostics.describe(malformed)),
             contains('malformed text field:'),
@@ -162,6 +162,32 @@ void main() {
           contains('text fields not searched'),
         );
       });
+    });
+
+    testWidgets('still finds a field after malformed text elsewhere', (
+      tester,
+    ) async {
+      final controller = TextEditingController(text: _halfEmoji);
+      addTearDown(controller.dispose);
+      final diagnostics = FrameworkErrorDiagnostics();
+      for (var i = 0; i <= FrameworkErrorDiagnostics.maxFieldReports; i++) {
+        await pumpAndDescribe(
+          tester,
+          Text('$i$_halfEmoji'),
+          diagnostics: diagnostics,
+        );
+      }
+
+      final described = await pumpAndDescribe(
+        tester,
+        _BioEditor(controller),
+        diagnostics: diagnostics,
+      );
+
+      expect(
+        _informationOf(described.first),
+        contains('malformed text field:'),
+      );
     });
 
     group('any framework error', () {

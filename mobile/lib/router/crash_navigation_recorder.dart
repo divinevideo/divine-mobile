@@ -7,14 +7,22 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 
-/// Leaves a crash-report breadcrumb for every screen, dialog and sheet that
-/// opens, and keeps the [screenKey] and [overlaysKey] keys current.
+/// Leaves a crash-report breadcrumb for every screen the router shows and for
+/// every dialog, sheet and page opened on the root navigator, and keeps the
+/// [screenKey] and [overlaysKey] keys current.
+///
+/// What opens on a tab's own navigator is not seen.
 ///
 /// A screen is named by its route pattern, such as `/profile/:npub`, and never
 /// by its location, which names accounts and videos.
 class CrashNavigationRecorder extends NavigatorObserver {
   /// Creates a [CrashNavigationRecorder] writing to [_reporter].
-  CrashNavigationRecorder(this._reporter);
+  ///
+  /// Switching accounts replaces the router, and the old one never reports
+  /// what it had open as closed, so a new recorder starts the key over.
+  CrashNavigationRecorder(this._reporter) {
+    _publishOverlays();
+  }
 
   /// Crash-report key holding the pattern of the open route.
   static const screenKey = 'screen';
@@ -30,13 +38,19 @@ class CrashNavigationRecorder extends NavigatorObserver {
 
   final CrashReporter _reporter;
   final _overlays = <Route<dynamic>>[];
-  String? _screen;
+
+  /// The match last recorded. Its location stays in here: it only tells one
+  /// profile from the next, which share a pattern.
+  (String screen, LocalKey? page, String? location)? _recorded;
 
   /// Records the screen [matches] shows.
   void recordMatches(RouteMatchList matches) {
     final screen = _patternOf(matches);
-    if (screen == null || screen == _screen) return;
-    _screen = screen;
+    if (screen == null) return;
+    final last = matches.isError ? null : matches.last;
+    final shown = (screen, last?.pageKey, last?.matchedLocation);
+    if (shown == _recorded) return;
+    _recorded = shown;
     _reporter.log('Screen: $screen');
     unawaited(_reporter.setCustomKey(screenKey, screen));
   }

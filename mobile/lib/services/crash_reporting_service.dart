@@ -322,19 +322,23 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     customKeys: customKeys,
   );
 
-  /// Records a framework error the app recovers from as a non-fatal, with the
-  /// information [details] collects.
+  /// Records a framework error the app recovers from as a non-fatal, together
+  /// with [appState].
   ///
-  /// The information travels inside the report. A [log] call beside it would
-  /// not do: Android runs each call on a thread pool, in no fixed order.
+  /// The two go out in one call. A [log] call beside the report would not do:
+  /// Android runs each call on a thread pool, in no fixed order.
+  ///
+  /// What the framework collected about the error is left out, because it can
+  /// quote what the app was working on. A failed local image names its file.
   Future<void> recordRecoveredFlutterError(
     FlutterErrorDetails details, {
     required String reason,
+    required String appState,
   }) => _recordError(
     details.exception,
     details.stack,
     reason: reason,
-    information: _informationOf(details),
+    information: [redactLogSecrets(appState)],
   );
 
   static List<String> _informationOf(FlutterErrorDetails details) => [

@@ -2,7 +2,6 @@
 // ABOUTME: reported, for errors whose stack holds nothing but framework code.
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
@@ -24,9 +23,13 @@ bool isReplacedMalformedText(FlutterErrorDetails details) =>
 /// what the stack cannot say. It never records text a person typed or read:
 /// a text field is described by its widgets and by sizes and positions.
 class FrameworkErrorDiagnostics {
-  /// How often the widget tree is searched for a text field in one session.
-  /// A field that cannot be drawn fails again on every layout.
-  static const maxFieldSearches = 3;
+  /// How many malformed text fields are described in one session. A field
+  /// that cannot be drawn fails again on every layout.
+  static const maxFieldReports = 3;
+
+  /// How often the widget tree is searched for one in a session. Malformed
+  /// text outside any field starts a search too, so this is the higher limit.
+  static const maxTreeSearches = 20;
 
   /// How many widgets above a text field are named.
   static const maxAncestors = 80;
@@ -36,27 +39,34 @@ class FrameworkErrorDiagnostics {
   static const _imageLibrary = 'image resource service';
 
   int _errors = 0;
-  int _fieldSearches = 0;
+  int _fieldReports = 0;
+  int _treeSearches = 0;
   ({String type, String library, DateTime at})? _previous;
 
-  /// Returns [details] with the app's state added to its information, which
+  /// Returns [details] with [stateAt] added to its information, which
   /// Crashlytics logs together with the error.
-  ///
-  /// The state is read now rather than when the information is collected, and
-  /// nothing thrown while reading it escapes.
   FlutterErrorDetails describe(FlutterErrorDetails details) {
+    final state = stateAt(details);
+    final collect = details.informationCollector;
+    return details.copyWith(
+      informationCollector: () => [
+        ...?collect?.call(),
+        ErrorDescription(state),
+      ],
+    );
+  }
+
+  /// The app's state at the moment [details] is reported.
+  ///
+  /// It holds nothing from [details] but the kind of error, and nothing thrown
+  /// while reading the state escapes.
+  String stateAt(FlutterErrorDetails details) {
     final facts = [
       _describeSafely(() => _describeHistory(details)),
       _describeSafely(_describeApp),
       if (isReplacedMalformedText(details)) _describeSafely(_describeFields),
     ];
-    final collect = details.informationCollector;
-    return details.copyWith(
-      informationCollector: () => [
-        ...?collect?.call(),
-        _PlainDescription('App state: ${facts.join('; ')}'),
-      ],
-    );
+    return 'App state: ${facts.join('; ')}';
   }
 
   static String _describeSafely(String Function() describe) {
@@ -96,8 +106,10 @@ class FrameworkErrorDiagnostics {
   }
 
   String _describeFields() {
-    if (_fieldSearches >= maxFieldSearches) return 'text fields not searched';
-    _fieldSearches++;
+    if (_fieldReports >= maxFieldReports || _treeSearches >= maxTreeSearches) {
+      return 'text fields not searched';
+    }
+    _treeSearches++;
     final malformed = <String>[];
     var searched = 0;
     void visit(Element element) {
@@ -113,9 +125,11 @@ class FrameworkErrorDiagnostics {
     }
 
     WidgetsBinding.instance.rootElement?.visitChildren(visit);
-    return malformed.isEmpty
-        ? 'no malformed text in $searched text field(s)'
-        : malformed.join('; ');
+    if (malformed.isEmpty) {
+      return 'no malformed text in $searched text field(s)';
+    }
+    _fieldReports++;
+    return malformed.join('; ');
   }
 
   /// Describes [field], or returns null when all it draws is well formed.
@@ -180,18 +194,4 @@ class FrameworkErrorDiagnostics {
     }
     return null;
   }
-}
-
-/// A description that keeps its text in release builds, where every other
-/// [DiagnosticsNode] prints as `Instance of …`.
-class _PlainDescription extends ErrorDescription {
-  _PlainDescription(this._text) : super(_text);
-
-  final String _text;
-
-  @override
-  String toString({
-    TextTreeConfiguration? parentConfiguration,
-    DiagnosticLevel minLevel = DiagnosticLevel.info,
-  }) => _text;
 }

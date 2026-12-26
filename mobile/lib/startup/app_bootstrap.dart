@@ -238,8 +238,9 @@ FlutterExceptionHandler frameworkErrorHandler({
       if (recoverable.report) {
         unawaited(
           crashReporting.recordRecoveredFlutterError(
-            frameworkErrors.describe(details),
+            details,
             reason: recoverable.reason,
+            appState: frameworkErrors.stateAt(details),
           ),
         );
       }

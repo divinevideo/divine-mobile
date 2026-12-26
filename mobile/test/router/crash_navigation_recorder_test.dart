@@ -106,6 +106,38 @@ void main() {
       );
     });
 
+    testWidgets('records one profile opened from another, but not a '
+        'refresh', (tester) async {
+      await pumpApp(tester);
+
+      router.push('/profile/a').ignore();
+      await tester.pumpAndSettle();
+      router.push('/profile/b').ignore();
+      await tester.pumpAndSettle();
+      router.refresh();
+      await tester.pumpAndSettle();
+
+      expect(
+        reporter.logs,
+        equals([
+          'Screen: /home',
+          'Screen: /profile/:npub',
+          'Screen: /profile/:npub',
+        ]),
+      );
+    });
+
+    test('starts with nothing open above the screen', () {
+      final reporter = _RecordingReporter();
+
+      CrashNavigationRecorder(reporter);
+
+      expect(
+        reporter.keys,
+        equals({CrashNavigationRecorder.overlaysKey: 'none'}),
+      );
+    });
+
     testWidgets('does not quote an address no route matches', (tester) async {
       await pumpApp(tester);
 

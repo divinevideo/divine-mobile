@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,24 +113,32 @@ void main() {
       );
     });
 
-    testWidgets('removes a secret from the information it sends', (
+    testWidgets('does not send the path of a local image that fails', (
       tester,
     ) async {
-      final secret = 'nsec1${'q' * 58}';
+      final directory = Directory.systemTemp.createTempSync('private_name_');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File('${directory.path}/broken.jpg')
+        ..writeAsBytesSync([1, 2, 3, 4]);
+      final testOnError = FlutterError.onError;
+      late final FlutterErrorDetails details;
+      await tester.runAsync(() async {
+        final failed = Completer<FlutterErrorDetails>();
+        FlutterError.onError = failed.complete;
+        FileImage(file)
+            .resolve(ImageConfiguration.empty)
+            .addListener(ImageStreamListener((_, _) {}));
+        details = await failed.future;
+      });
+      FlutterError.onError = testOnError;
+      expect(details.informationCollector!().join(), contains(directory.path));
 
-      handler(
-        FlutterErrorDetails(
-          exception: ArgumentError('string is not well-formed UTF-16'),
-          library: 'painting library',
-          silent: true,
-          informationCollector: () => [ErrorDescription('near $secret')],
-        ),
-      );
+      handler(details);
       await tester.pump();
 
-      final information = crashlytics.nonFatals.single.information;
-      expect(information, contains('near '));
-      expect(information, isNot(contains(secret)));
+      final report = crashlytics.nonFatals.single;
+      expect(report.information, contains('App state: '));
+      expect('$report', isNot(contains('private_name_')));
     });
   });
 }
