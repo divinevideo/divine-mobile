@@ -565,10 +565,13 @@ class FunnelcakeApiClient {
   /// A 204 acknowledges applied, duplicate, and stale sequences alike.
   /// Callers retry uncertain requests with the same [update] and fresh auth.
   /// [isCurrent] lets supporting transports reject retired lifecycle retries.
+  /// [timeout] overrides the client's default request timeout when a caller
+  /// needs a tighter bound (such as an iOS background transition).
   Future<void> recordNotificationActivity(
     NotificationActivityUpdate update, {
     Map<String, String>? authHeaders,
     bool Function()? isCurrent,
+    Duration? timeout,
   }) async {
     if (!isAvailable) throw const FunnelcakeNotConfiguredException();
     final uri = notificationActivityUri;
@@ -586,7 +589,7 @@ class FunnelcakeApiClient {
       final response = await _httpClient
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(_timeout);
+          .timeout(timeout ?? _timeout);
       if (response.statusCode != 204) {
         throw FunnelcakeApiException(
           message: 'Failed to report notification activity',

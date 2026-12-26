@@ -13315,3 +13315,256 @@ final class MainThreadWatchdogTests: XCTestCase {
     XCTAssertTrue(watchdog.take().isEmpty)
   }
 }
+
+/// Native coverage for `BackgroundTaskChannel` — verifies acquire/release,
+/// expiration idempotency, reused UIKit identifiers, `.invalid` handling, and
+/// synchronous `didEnterBackgroundNotification` handoff without invoking
+/// `UIApplication.shared`.
+final class BackgroundTaskChannelTests: XCTestCase {
+  private static let codec = FlutterStandardMethodCodec.sharedInstance()
+
+  private func invoke(
+    on messenger: FakeBinaryMessenger,
+    _ method: String,
+    _ arguments: Any? = nil
+  ) throws -> Any? {
+    let handler = try XCTUnwrap(messenger.handlers[BackgroundTaskChannel.channelName])
+    var answer: Any?
+    var answered = false
+    handler(Self.codec.encode(FlutterMethodCall(methodName: method, arguments: arguments))) {
+      reply in
+      XCTAssertFalse(answered, "\(method) answered twice")
+      answered = true
+      answer = reply.flatMap { Self.codec.decodeEnvelope($0) }
+    }
+    XCTAssertTrue(answered, "\(method) did not answer")
+    return answer
+  }
+
+  func testBeginAndEndEndsMatchingTaskIdOnce() throws {
+    let messenger = FakeBinaryMessenger()
+    var begunNames: [String?] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { name, _ in
+        begunNames.append(name)
+        return UIBackgroundTaskIdentifier(rawValue: 42)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token = try XCTUnwrap(
+      try invoke(on: messenger, "begin", ["name": "notification_activity_background"]) as? Int
+    )
+    XCTAssertEqual(begunNames, ["notification_activity_background"])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 42)])
+  }
+
+  func testExpirationHandlerEndsTaskAndMakesLaterEndIdempotent() throws {
+    let messenger = FakeBinaryMessenger()
+    var expirationHandlers: [() -> Void] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        expirationHandlers.append(handler)
+        return UIBackgroundTaskIdentifier(rawValue: 101)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "test"]) as? Int)
+    XCTAssertEqual(expirationHandlers.count, 1)
+
+    expirationHandlers[0]()
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 101)])
+
+    // Late Dart finally end must not end the task a second time.
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 101)])
+  }
+
+  func testLateEndOfExpiredTokenDoesNotEndNewerTaskReusingSameUiKitId() throws {
+    let messenger = FakeBinaryMessenger()
+    var expirationHandlers: [() -> Void] = []
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        expirationHandlers.append(handler)
+        // Simulate UIKit reusing rawValue 7 after the first task expired.
+        return UIBackgroundTaskIdentifier(rawValue: 7)
+      },
+      endTask: { id in
+        endedIds.append(id)
+      },
+      observeLifecycle: false
+    )
+
+    let token1 = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "first"]) as? Int)
+    expirationHandlers[0]()
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 7)])
+
+    let token2 = try XCTUnwrap(try invoke(on: messenger, "begin", ["name": "second"]) as? Int)
+    XCTAssertNotEqual(token1, token2)
+
+    // Late end for token1 must NOT end token2 even though both used rawValue 7.
+    _ = try invoke(on: messenger, "end", ["taskId": token1])
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 7)])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token2])
+    XCTAssertEqual(endedIds, [
+      UIBackgroundTaskIdentifier(rawValue: 7),
+      UIBackgroundTaskIdentifier(rawValue: 7),
+    ])
+  }
+
+  func testInvalidBackgroundTaskReturnsNilWithoutEnding() throws {
+    let messenger = FakeBinaryMessenger()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in .invalid },
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
+    )
+
+    let token = try invoke(on: messenger, "begin", ["name": "declined"])
+    XCTAssertNil(token)
+    XCTAssertTrue(endedIds.isEmpty)
+  }
+
+  func testSynchronousExpirationEndsTaskImmediatelyAndReturnsNil() throws {
+    let messenger = FakeBinaryMessenger()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, handler in
+        handler()
+        return UIBackgroundTaskIdentifier(rawValue: 88)
+      },
+      endTask: { id in endedIds.append(id) },
+      observeLifecycle: false
+    )
+
+    let token = try invoke(on: messenger, "begin", ["name": "immediate_expiry"])
+    XCTAssertNil(token)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 88)])
+  }
+
+  func testEndRequiresTaskIdArgument() throws {
+    let messenger = FakeBinaryMessenger()
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in .invalid },
+      endTask: { _ in },
+      observeLifecycle: false
+    )
+
+    let error = try XCTUnwrap(try invoke(on: messenger, "end", [:]) as? FlutterError)
+    XCTAssertEqual(error.code, "INVALID_ARGUMENT")
+  }
+
+  func testDidEnterBackgroundBridgeHandsOffSeamlesslyToDartBegin() throws {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var events: [String] = []
+    var nextRawId = 10
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { name, _ in
+        let rawId = nextRawId
+        nextRawId += 1
+        events.append("begin:\(name ?? "nil"):\(rawId)")
+        return UIBackgroundTaskIdentifier(rawValue: rawId)
+      },
+      endTask: { id in
+        events.append("end:\(id.rawValue)")
+      },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertEqual(events, ["begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10"])
+
+    let token = try XCTUnwrap(
+      try invoke(on: messenger, "begin", ["name": "notification_activity_background"]) as? Int
+    )
+    // Dart's task (11) must be active BEFORE the bridge task (10) ends.
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+    ])
+
+    _ = try invoke(on: messenger, "end", ["taskId": token])
+    XCTAssertEqual(events, [
+      "begin:\(BackgroundTaskChannel.transitionBridgeTaskName):10",
+      "begin:notification_activity_background:11",
+      "end:10",
+      "end:11",
+    ])
+  }
+
+  func testWillEnterForegroundEndsUnclaimedBridgeTask() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 55) },
+      endTask: { id in endedIds.append(id) },
+      notificationCenter: center,
+      bridgeTimeout: 10.0,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    XCTAssertTrue(endedIds.isEmpty)
+
+    center.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 55)])
+  }
+
+  func testUnclaimedBridgeTaskExpiresAfterBridgeTimeout() {
+    let messenger = FakeBinaryMessenger()
+    let center = NotificationCenter()
+    let ended = expectation(description: "bridge task ended after cap timeout")
+    var endedIds: [UIBackgroundTaskIdentifier] = []
+
+    BackgroundTaskChannel.setup(
+      messenger: messenger,
+      beginTask: { _, _ in UIBackgroundTaskIdentifier(rawValue: 66) },
+      endTask: { id in
+        endedIds.append(id)
+        ended.fulfill()
+      },
+      notificationCenter: center,
+      bridgeTimeout: 0.05,
+      observeLifecycle: true
+    )
+
+    center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    wait(for: [ended], timeout: 1.0)
+    XCTAssertEqual(endedIds, [UIBackgroundTaskIdentifier(rawValue: 66)])
+  }
+}

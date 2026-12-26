@@ -222,6 +222,12 @@ extension FlutterError: @retroactive Error {}
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
+    // Short iOS background execution window for critical lifecycle work
+    // (such as reporting background notification presence before suspension).
+    BackgroundTaskChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
 
@@ -1261,5 +1267,288 @@ enum InstagramStoryShareChannel {
 
   private static func error(_ code: String, _ message: String) -> FlutterError {
     FlutterError(code: code, message: message, details: nil)
+  }
+}
+
+/// The iOS side of `IosBackgroundTaskService`.
+///
+/// Requests short-lived `UIApplication` background execution windows keyed by
+/// monotonic opaque tokens so Dart can finish critical lifecycle HTTP requests
+/// (such as reporting background notification presence) before iOS suspends the
+/// isolate. Also listens synchronously to `didEnterBackgroundNotification` to
+/// hold a brief bridge task across the `main -> Dart -> main` method-channel
+/// handoff (preventing immediate suspension on screen lock). Every granted task
+/// is ended at most once — either when Dart calls `end`, when the bridge hands
+/// off/expires, or when iOS invokes the expiration handler.
+final class BackgroundTaskChannel {
+  static let channelName = "divine/background_task"
+  static let transitionBridgeTaskName = "divine.background_transition"
+  static let defaultBridgeTimeout: TimeInterval = 2.0
+
+  enum Method {
+    static let begin = "begin"
+    static let end = "end"
+  }
+
+  enum Argument {
+    static let name = "name"
+    static let taskId = "taskId"
+  }
+
+  typealias BeginTask =
+    (_ name: String?, _ expirationHandler: @escaping () -> Void)
+    -> UIBackgroundTaskIdentifier
+  typealias EndTask = (_ identifier: UIBackgroundTaskIdentifier) -> Void
+
+  // Process-lifetime, like the channel. Holds no engine reference.
+  private static var shared: BackgroundTaskChannel?
+
+  private let lock = NSLock()
+  private let beginTask: BeginTask
+  private let endTask: EndTask
+  private let notificationCenter: NotificationCenter
+  private let bridgeTimeout: TimeInterval
+  private var nextToken = 1
+  private var activeTasks: [Int: UIBackgroundTaskIdentifier] = [:]
+  private var pendingTokens: Set<Int> = []
+  private var expiredSynchronouslyTokens: Set<Int> = []
+  private var bridgeToken: Int?
+  private var bridgeExpiryWorkItem: DispatchWorkItem?
+  private var observers: [NSObjectProtocol] = []
+
+  init(
+    beginTask: @escaping BeginTask = { name, handler in
+      UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: handler)
+    },
+    endTask: @escaping EndTask = { identifier in
+      UIApplication.shared.endBackgroundTask(identifier)
+    },
+    notificationCenter: NotificationCenter = .default,
+    bridgeTimeout: TimeInterval = defaultBridgeTimeout,
+    observeLifecycle: Bool = true
+  ) {
+    self.beginTask = beginTask
+    self.endTask = endTask
+    self.notificationCenter = notificationCenter
+    self.bridgeTimeout = bridgeTimeout
+    if observeLifecycle {
+      installLifecycleObservers()
+    }
+  }
+
+  deinit {
+    removeLifecycleObservers()
+    endAll()
+  }
+
+  static func setup(
+    messenger: FlutterBinaryMessenger,
+    beginTask: @escaping BeginTask = { name, handler in
+      UIApplication.shared.beginBackgroundTask(withName: name, expirationHandler: handler)
+    },
+    endTask: @escaping EndTask = { identifier in
+      UIApplication.shared.endBackgroundTask(identifier)
+    },
+    notificationCenter: NotificationCenter = .default,
+    bridgeTimeout: TimeInterval = defaultBridgeTimeout,
+    observeLifecycle: Bool = true
+  ) {
+    let instance = BackgroundTaskChannel(
+      beginTask: beginTask,
+      endTask: endTask,
+      notificationCenter: notificationCenter,
+      bridgeTimeout: bridgeTimeout,
+      observeLifecycle: observeLifecycle
+    )
+    let previous = shared
+    shared = instance
+    previous?.teardown()
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        instance.handle(call, result: result)
+      }
+  }
+
+  /// Begins a background task and returns a monotonic opaque token, or `nil`
+  /// when iOS declines to grant background execution time (`.invalid`).
+  func begin(name: String?) -> Int? {
+    let token = beginTrackedTask(name: name)
+    // Dart now owns an explicit task (or iOS declined one); end any short
+    // lifecycle bridge task after the new task is already active so there is
+    // no unprotected gap between them.
+    endBridgeTask()
+    return token
+  }
+
+  /// Ends the background task for `token` if it is still active. Idempotent.
+  func end(token: Int) {
+    lock.lock()
+    let taskId = activeTasks.removeValue(forKey: token)
+    if bridgeToken == token {
+      bridgeToken = nil
+      bridgeExpiryWorkItem?.cancel()
+      bridgeExpiryWorkItem = nil
+    }
+    lock.unlock()
+    if let taskId {
+      endTask(taskId)
+    }
+  }
+
+  /// Removes notification observers and ends every active background task.
+  func teardown() {
+    removeLifecycleObservers()
+    endAll()
+  }
+
+  /// Ends every currently active background task.
+  func endAll() {
+    lock.lock()
+    let remaining = activeTasks
+    activeTasks.removeAll()
+    pendingTokens.removeAll()
+    expiredSynchronouslyTokens.removeAll()
+    bridgeToken = nil
+    let workItem = bridgeExpiryWorkItem
+    bridgeExpiryWorkItem = nil
+    lock.unlock()
+    workItem?.cancel()
+    for taskId in remaining.values {
+      endTask(taskId)
+    }
+  }
+
+  private func installLifecycleObservers() {
+    let enterBackground = notificationCenter.addObserver(
+      forName: UIApplication.didEnterBackgroundNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.beginBridgeTask()
+    }
+    let enterForeground = notificationCenter.addObserver(
+      forName: UIApplication.willEnterForegroundNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.endBridgeTask()
+    }
+    observers = [enterBackground, enterForeground]
+  }
+
+  private func removeLifecycleObservers() {
+    for observer in observers {
+      notificationCenter.removeObserver(observer)
+    }
+    observers.removeAll()
+  }
+
+  private func beginBridgeTask() {
+    let newToken = beginTrackedTask(name: Self.transitionBridgeTaskName)
+    guard let newToken else { return }
+
+    let workItem = DispatchWorkItem { [weak self] in
+      self?.end(token: newToken)
+    }
+    lock.lock()
+    let previousToken = bridgeToken
+    let previousWorkItem = bridgeExpiryWorkItem
+    bridgeToken = newToken
+    bridgeExpiryWorkItem = workItem
+    lock.unlock()
+
+    previousWorkItem?.cancel()
+    if let previousToken {
+      end(token: previousToken)
+    }
+    DispatchQueue.main.asyncAfter(
+      deadline: .now() + bridgeTimeout,
+      execute: workItem
+    )
+  }
+
+  private func endBridgeTask() {
+    lock.lock()
+    let token = bridgeToken
+    let workItem = bridgeExpiryWorkItem
+    bridgeToken = nil
+    bridgeExpiryWorkItem = nil
+    lock.unlock()
+
+    workItem?.cancel()
+    if let token {
+      end(token: token)
+    }
+  }
+
+  private func beginTrackedTask(name: String?) -> Int? {
+    lock.lock()
+    let token = nextToken
+    nextToken += 1
+    pendingTokens.insert(token)
+    lock.unlock()
+
+    let taskId = beginTask(name) { [weak self] in
+      self?.expire(token: token)
+    }
+
+    guard taskId != .invalid else {
+      lock.lock()
+      pendingTokens.remove(token)
+      expiredSynchronouslyTokens.remove(token)
+      lock.unlock()
+      return nil
+    }
+
+    lock.lock()
+    pendingTokens.remove(token)
+    if expiredSynchronouslyTokens.remove(token) != nil {
+      lock.unlock()
+      endTask(taskId)
+      return nil
+    }
+    activeTasks[token] = taskId
+    lock.unlock()
+    return token
+  }
+
+  private func expire(token: Int) {
+    lock.lock()
+    if let taskId = activeTasks.removeValue(forKey: token) {
+      if bridgeToken == token {
+        bridgeToken = nil
+        bridgeExpiryWorkItem?.cancel()
+        bridgeExpiryWorkItem = nil
+      }
+      lock.unlock()
+      endTask(taskId)
+    } else if pendingTokens.contains(token) {
+      expiredSynchronouslyTokens.insert(token)
+      lock.unlock()
+    } else {
+      lock.unlock()
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+    switch call.method {
+    case Method.begin:
+      let name = args?[Argument.name] as? String
+      result(begin(name: name))
+    case Method.end:
+      guard let taskId = args?[Argument.taskId] as? Int else {
+        result(FlutterError(
+          code: "INVALID_ARGUMENT",
+          message: "taskId is required",
+          details: nil
+        ))
+        return
+      }
+      end(token: taskId)
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
   }
 }
