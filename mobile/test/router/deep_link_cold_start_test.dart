@@ -24,9 +24,11 @@ import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_provider_overrides.dart';
@@ -407,6 +409,55 @@ void main() {
       await tester.pump();
       expect(openPages(), equals([home]));
     });
+
+    testWidgets(
+      'does not reopen a redirected profile link after a restore already '
+      'showed it',
+      (tester) async {
+        final otherNpub = NostrKeyUtils.encodePubKey(listOwner);
+        final profileLink = DeepLink(
+          type: DeepLinkType.profile,
+          npub: otherNpub,
+        );
+        final profileViewLocation = OtherProfileScreen.pathForNpub(otherNpub);
+
+        await buildRouter(tester, startState: AuthState.checking);
+        await mountApp(tester);
+        openLink(profileLink);
+        await tester.pump();
+        await moveAuthTo(tester, AuthState.authenticated);
+        expect(openPages(), equals([profileViewLocation]));
+
+        router.go(home);
+        await tester.pump();
+        await tester.pump();
+        expect(openPages(), equals([home]));
+      },
+    );
+
+    testWidgets(
+      'opens a subsequent link immediately after a restore redirected a '
+      'profile link',
+      (tester) async {
+        final otherNpub = NostrKeyUtils.encodePubKey(listOwner);
+        final profileLink = DeepLink(
+          type: DeepLinkType.profile,
+          npub: otherNpub,
+        );
+        final profileViewLocation = OtherProfileScreen.pathForNpub(otherNpub);
+
+        await buildRouter(tester, startState: AuthState.checking);
+        await mountApp(tester);
+        openLink(profileLink);
+        await tester.pump();
+        await moveAuthTo(tester, AuthState.authenticated);
+        expect(openPages(), equals([profileViewLocation]));
+
+        openLink(listLink);
+        await tester.pump();
+        expect(openPages(), equals([profileViewLocation, listLocation]));
+      },
+    );
 
     testWidgets('gives way to a newer one', (tester) async {
       await buildRouter(tester, startState: AuthState.unauthenticated);

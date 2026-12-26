@@ -44,7 +44,7 @@ class SignInLinkKeeper {
   final DeepLinkCoordinator _coordinator;
   late final StreamSubscription<AuthState> _authSubscription;
 
-  ({DeepLink link, Uri destination})? _pending;
+  ({DeepLink link, bool opened})? _pending;
   bool _hasAuthenticated;
   bool _replayScheduled = false;
 
@@ -57,20 +57,22 @@ class SignInLinkKeeper {
         final authState = _authService.authState;
         final path = _visibleUri.path;
         if (authState != AuthState.authenticated) {
-          _pending = (link: value, destination: Uri.parse(destination));
           // During a cold restore the destination can open immediately and
           // survive into the restored session. Leave an in-progress form or
           // signer screen on top so a new link cannot interrupt sign-in.
           if ((path.isEmpty && _isSignedOut(authState)) ||
               (isAuthEntryLocation(path) &&
                   (_isSignedOut(authState) || path != RoutePaths.welcome))) {
+            _pending = (link: value, opened: false);
             return;
           }
+          _pending = (link: value, opened: true);
         } else if (_pending case final pending?
-            when !_isLandingPage && _visibleUri != pending.destination) {
+            when _isHoldingRoute(path) ||
+                (!pending.opened && !_isLandingPage)) {
           // The platform can deliver the same URL twice while sign-in is
           // finishing. Keep it behind the same gates as the first event.
-          _pending = (link: value, destination: Uri.parse(destination));
+          _pending = (link: value, opened: false);
           _scheduleReplay();
           return;
         } else {
@@ -88,9 +90,15 @@ class SignInLinkKeeper {
   void _authChanged(AuthState state) {
     if (state == AuthState.authenticated) {
       _hasAuthenticated = true;
-    } else if (_hasAuthenticated && _isSignedOut(state)) {
-      _hasAuthenticated = false;
-      _pending = null;
+    } else if (_isSignedOut(state)) {
+      if (_hasAuthenticated) {
+        _hasAuthenticated = false;
+        _pending = null;
+      } else if (_pending case final pending?) {
+        // Restore failed and auth replaced any page opened during startup
+        // with Welcome, so the link still needs to replay after sign-in.
+        _pending = (link: pending.link, opened: false);
+      }
     }
     _scheduleReplay();
   }
@@ -102,6 +110,12 @@ class SignInLinkKeeper {
   }
 
   bool get _isLandingPage => isAuthEntryRedirectLanding(_visibleUri.path);
+
+  bool _isHoldingRoute(String path) =>
+      path.isEmpty ||
+      isAuthEntryLocation(path) ||
+      isAccountGateLocation(path) ||
+      path == RoutePaths.findPeople;
 
   void _scheduleReplay() {
     if (_pending == null ||
@@ -120,11 +134,11 @@ class SignInLinkKeeper {
           _authService.authState != AuthState.authenticated) {
         return;
       }
-      if (_visibleUri == pending.destination) {
-        _pending = null;
-      } else if (_isLandingPage) {
+      if (_isLandingPage) {
         _pending = null;
         _coordinator.handle(AsyncData(pending.link));
+      } else if (pending.opened && !_isHoldingRoute(_visibleUri.path)) {
+        _pending = null;
       }
     });
     binding.ensureVisualUpdate();

@@ -252,6 +252,15 @@ bool isAuthEntryLocation(String location) {
       location == MinorAccountReviewUnder13Screen.path;
 }
 
+/// Whether this location belongs to an account-status gate that holds the
+/// user before they reach the app's normal screens.
+bool isAccountGateLocation(String location) {
+  return location == MinorAccountReviewScreen.path ||
+      location == MinorAccountReviewLoadingScreen.path ||
+      location == MinorAccountReviewUnder13SupportScreen.path ||
+      location == AccountDeletionRecoveryScreen.path;
+}
+
 // TODO(#12209): Remove once builds that linked to these locations have aged out.
 /// Locations of the parent-consent and parent-contact screens #12205 removed.
 ///
