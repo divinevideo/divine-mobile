@@ -82,12 +82,18 @@ class VideoPublishService {
          currentPubkey: () => authService.currentPublicKeyHex,
          send: onCollabVideoPublished,
        ),
-       _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesEpisode = PublishedSeriesEpisode(
+         append: appendToSeries,
+         currentPubkey: () => authService.currentPublicKeyHex,
+       ),
        _seriesParts = SeriesPartsPublish(
          drafts: draftService,
          onProgress: onProgressChanged,
          cut: cutSeriesPart,
-         addEpisode: PublishedSeriesEpisode(append: appendToSeries).addAgain,
+         addEpisode: PublishedSeriesEpisode(
+           append: appendToSeries,
+           currentPubkey: () => authService.currentPublicKeyHex,
+         ).addAgain,
        ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
@@ -197,7 +203,8 @@ class VideoPublishService {
   ///
   /// Wraps the publish in a [PublishTimeline] so every run emits per-phase
   /// timing plus a summary line and a `video_publish` performance trace,
-  /// whichever way it ends.
+  /// whichever way it ends. A series has no timeline of its own, only one for
+  /// each part it publishes.
   ///
   /// A successful publish does *not* delete the draft. Reclaiming the draft
   /// row and its unreferenced media is `BackgroundPublishBloc`'s job
@@ -221,6 +228,8 @@ class VideoPublishService {
       if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }
+      // Out before the rest had a render, so every later result adds it.
+      PublishSuccess? resumedEpisode;
       try {
         _backgroundUploadId = null;
         final owner = authService.currentPublicKeyHex;
@@ -257,6 +266,7 @@ class VideoPublishService {
               );
               if (resumed.result != null) return resumed.result!;
               if (resumed.advanced != null) {
+                resumedEpisode = resumed.episode;
                 toRender = resumed.advanced!.copyWith(
                   clearFinalRenderedClip: true,
                 );
@@ -266,14 +276,16 @@ class VideoPublishService {
         }
         if (authService.currentPublicKeyHex != owner ||
             (seriesControl?.isSeriesParked(draft.id) ?? false)) {
-          return const PublishError(.accountChanged);
+          return const PublishError(
+            .accountChanged,
+          ).afterEpisodes(resumedEpisode);
         }
         // A surviving cut or final append can complete without sources.
         // Only an explicit edit may shorten a timeline before rendering.
         if ((toRender.finalRenderedClip == null ||
                 toRender.hasStaleFinalRender) &&
             toRender.clips.any((clip) => !clip.hasResolvableVideoFile)) {
-          return const PublishError(.interrupted);
+          return const PublishError(.interrupted).afterEpisodes(resumedEpisode);
         }
         final rendered = await recoverLegacyDraftRender(
           toRender,
@@ -282,21 +294,31 @@ class VideoPublishService {
         );
         if (rendered == null ||
             (seriesControl?.isSeriesParked(draft.id) ?? false)) {
-          return const PublishError(.accountChanged);
+          return const PublishError(
+            .accountChanged,
+          ).afterEpisodes(resumedEpisode);
         }
         if (!identical(rendered, toRender)) {
           // A retry must use the same render as an episode whose reply was lost.
           await (seriesControl?.saveSeriesProgress(rendered) ??
               draftService.saveDraft(rendered));
         }
-        return await _seriesParts.publish(
+        final result = await _seriesParts.publish(
           rendered,
           publishPart,
           control: seriesControl,
         );
-      } catch (error) {
+        return result.afterEpisodes(resumedEpisode);
+      } catch (error, stackTrace) {
+        Log.error(
+          'Publishing series draft ${draft.id} failed',
+          category: .video,
+          error: error,
+          stackTrace: stackTrace,
+        );
         // Keep the durable part/membership checkpoint intact on render failure.
-        return _publishErrorFor(error);
+        final failure = await _publishErrorFor(error);
+        return failure.afterEpisodes(resumedEpisode);
       }
     }
     final timeline = PublishTimeline(

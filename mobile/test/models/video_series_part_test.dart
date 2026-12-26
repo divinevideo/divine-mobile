@@ -382,11 +382,44 @@ void main() {
     test('covers a render too long for the parts of its timeline', () {
       final parts = plan(timelineMs: 12600, renderMs: 12640, cutsMs: [6300]);
 
+      expect(parts.windows, hasLength(3));
       expect(
         parts.windows.map((window) => window.duration),
         everyElement(lessThanOrEqualTo(VideoEditorConstants.maxDuration)),
       );
       expect(endsOf(parts).last, equals(12640));
+    });
+
+    test('adds no part for a frame past parts as long as a post may be', () {
+      expect(
+        endsOf(plan(timelineMs: 12600, renderMs: 12633, cutsMs: [6300])),
+        equals([6300, 12600]),
+      );
+    });
+
+    test('has nothing left when only the frame past the last part is', () {
+      final parts = plan(
+        timelineMs: 12600,
+        renderMs: 12633,
+        cutsMs: [6300],
+        published: 2,
+        publishedUntilMs: 12600,
+      );
+
+      expect(parts.firstIndex, equals(2));
+      expect(parts.windows, isEmpty);
+    });
+
+    test('keeps more than a frame past the parts already out', () {
+      final parts = plan(
+        timelineMs: 12600,
+        renderMs: 12640,
+        cutsMs: [6300],
+        published: 2,
+        publishedUntilMs: 12600,
+      );
+
+      expect(endsOf(parts), equals([12640]));
     });
 
     test('keeps the parts still to post after the first is out', () {

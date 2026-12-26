@@ -745,10 +745,13 @@ class DraftStorageService {
 
   Future<DivineVideoDraft?> _seriesForPost(DivineVideoDraft draft) async {
     final render = draft.finalRenderedClip;
-    if (render != null && !draft.hasStaleFinalRender) {
-      if (render.hasResolvableVideoFile) return draft;
+    if (render != null) {
+      if (!draft.hasStaleFinalRender && render.hasResolvableVideoFile) {
+        return draft;
+      }
       // Reconcile saved cuts, pending membership or final cleanup first.
       // Keep the original timeline for the publisher's exact window check.
+      // None of them needs the render, so one an update replaced still counts.
       final plan = draft.remainingSeriesPlan;
       if (plan.firstIndex > 0 && plan.windows.isEmpty) {
         return draft;
@@ -759,7 +762,6 @@ class DraftStorageService {
         );
         if (part != null &&
             part.sourceDraftId == draft.id &&
-            !part.hasStaleFinalRender &&
             (part.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
           return draft;
         }
@@ -889,9 +891,10 @@ class DraftStorageService {
     );
   }
 
-  // The publish copy owns the checkpoint until parking transfers it back
-  // to the source, or success consumes both rows. A parked copy that owns an
-  // unresolved attempt remains listable in place of its original source.
+  // A series' publish copy is hidden while it publishes and after it failed,
+  // and so is the original it was made from. Parking keeps the copy, which
+  // holds the progress a retry needs, so it is then listed in place of its
+  // original.
   Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) => {
     for (final row in rows) ...[
       if (_isActiveSeriesCopy(row)) row.id,

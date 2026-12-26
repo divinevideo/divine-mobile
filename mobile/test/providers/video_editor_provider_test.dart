@@ -36,6 +36,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
@@ -3503,6 +3504,9 @@ void main() {
       });
 
       test('leaves the parts out of a single post', () {
+        container.read(clipManagerProvider.notifier).setSeriesCuts(const [
+          Duration(seconds: 4),
+        ]);
         container
             .read(videoEditorProvider.notifier)
             .updateSeriesPart(1, title: 'The climb');
@@ -6200,6 +6204,32 @@ void main() {
       );
     });
 
+    test(
+      'saveDraftForLater saves a new draft after the gallery copy',
+      () async {
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+        final notifier = container.read(videoEditorProvider.notifier);
+        final copied = Completer<bool>();
+
+        final saving = notifier.saveDraftForLater(() => copied.future);
+        expect(container.read(videoEditorProvider).isSavingDraft, isTrue);
+        expect(
+          await notifier.saveDraftForLater(() async => true),
+          equals(DraftSaveOutcome.alreadyInProgress),
+        );
+        copied.complete(true);
+
+        expect(await saving, equals(DraftSaveOutcome.saved));
+        final saved =
+            verify(() => mockDraftStorage.saveDraft(captureAny()))
+                    .captured
+                    .single
+                as DivineVideoDraft;
+        expect(saved.id, isNot(VideoEditorConstants.autoSaveId));
+        expect(container.read(videoEditorProvider).isSavingDraft, isFalse);
+      },
+    );
+
     test('clears isSavingDraft and returns timedOut when the write hangs', () {
       // Reproduces the dead "Save for later" button: a draft write that never
       // resolves must not leave isSavingDraft stuck true for the session.
@@ -6854,6 +6884,77 @@ void main() {
       verifyNever(mockDraftStorage.deleteAutosavedDraft);
     });
 
+    group('when the last autosave failed', () {
+      setUp(() {
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenThrow(StateError('full'));
+        when(mockDraftStorage.moveSeriesAutosaveToDraft)
+            .thenAnswer((_) async => null);
+      });
+
+      Future<VideoEditorNotifier> failedAutosave(Duration duration) async {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(duration)
+          ..replaceClips([sessionClip], autosave: false);
+        final notifier = container.read(videoEditorProvider.notifier);
+        expect(await notifier.autosaveChanges(), isFalse);
+        return notifier;
+      }
+
+      test('the camera opens over a single video', () async {
+        final notifier = await failedAutosave(VideoEditorConstants.maxDuration);
+
+        await notifier.keepSeriesBeforeSingleVideo();
+
+        verify(mockDraftStorage.moveSeriesAutosaveToDraft).called(1);
+      });
+
+      test('a reaction that cannot be kept opens the camera only over a '
+          'single video', () async {
+        Future<void> openCameraWith(Duration duration) async {
+          final notifier = await failedAutosave(duration);
+          Future<void> fail() async => throw StateError('no reaction');
+          await expectLater(
+            notifier.retainAbandonedReaction(fail),
+            throwsStateError,
+          );
+          await notifier.keepSeriesBeforeSingleVideo();
+        }
+
+        await expectLater(
+          openCameraWith(VideoEditorConstants.maxDuration),
+          completes,
+        );
+        await expectLater(
+          openCameraWith(VideoEditorConstants.seriesMaxDuration),
+          throwsA(
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'no reaction',
+            ),
+          ),
+        );
+      });
+
+      test('the camera stays closed over a series', () async {
+        final notifier = await failedAutosave(
+          VideoEditorConstants.seriesMaxDuration,
+        );
+
+        await expectLater(
+          notifier.keepSeriesBeforeSingleVideo(),
+          throwsStateError,
+        );
+        verifyNever(mockDraftStorage.moveSeriesAutosaveToDraft);
+      });
+    });
+
     test('writes nothing when the autosave holds no clips', () async {
       stubAutosaveRow(autosave(clips: const []));
 
@@ -7109,6 +7210,86 @@ void main() {
       verify(
         () => mockDraftStorage.getDraftById(VideoEditorConstants.autoSaveId),
       ).called(1);
+    });
+  });
+
+  group('keepSeriesProgressOfMerge', () {
+    test('counts the posted footage of the merged clips as posted', () {
+      DivineVideoClip clip(String id, int seconds) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('/tmp/$id.mp4'),
+        duration: Duration(seconds: seconds),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+      final clips = [clip('first', 12), clip('second', 12)];
+      final merged = clip('merged', 24);
+      const posted = Duration(seconds: 6);
+      final container = ProviderContainer(
+        overrides: [
+          videoEditorProvider.overrideWith(
+            () => _SeededEditor(
+              VideoEditorProviderState(
+                seriesCheckpoint: const SeriesCheckpoint().withPrefix(
+                  clips,
+                  posted,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container
+          .read(videoEditorProvider.notifier)
+          .keepSeriesProgressOfMerge(merged, clips);
+
+      expect(
+        container.read(videoEditorProvider).seriesCheckpoint.publishedWindows([
+          merged,
+        ]),
+        const [VideoSeriesPartWindow(start: Duration.zero, end: posted)],
+      );
+    });
+
+    test('declines a merge too short to hold the merged clips', () {
+      DivineVideoClip clip(String id, int seconds) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('/tmp/$id.mp4'),
+        duration: Duration(seconds: seconds),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+      final clips = [clip('first', 12), clip('second', 12)];
+      final progress = const SeriesCheckpoint().withPrefix(
+        clips,
+        const Duration(seconds: 6),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          videoEditorProvider.overrideWith(
+            () => _SeededEditor(
+              VideoEditorProviderState(seriesCheckpoint: progress),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        container
+            .read(videoEditorProvider.notifier)
+            .keepSeriesProgressOfMerge(clip('merged', 20), clips),
+        isFalse,
+      );
+      expect(progress.isEmpty, isFalse);
+      expect(
+        container.read(videoEditorProvider).seriesCheckpoint,
+        progress,
+      );
     });
   });
 
@@ -7467,6 +7648,50 @@ void main() {
       },
     );
 
+    for (final (error, reason) in <(Object, VideoSeriesNotCreatedReason)>[
+      (
+        const FileSystemException(
+          'write',
+          '/clip.jpg',
+          OSError('No space left on device', 28),
+        ),
+        .storageFull,
+      ),
+      (Exception('SqliteException(13): while executing'), .storageFull),
+      (Exception('Write failed'), .notSaved),
+    ]) {
+      test(
+        'says ${reason.name} when saving the post fails with $error',
+        () async {
+          final container = await containerFor();
+          container
+              .read(clipManagerProvider.notifier)
+              .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+          when(
+            () => mockDraftStorage.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenThrow(error);
+
+          await expectLater(
+            container
+                .read(videoEditorProvider.notifier)
+                .createRequestedSeries(),
+            throwsA(
+              isA<VideoSeriesNotCreatedException>().having(
+                (e) => e.reason,
+                'reason',
+                reason,
+              ),
+            ),
+          );
+          expect(requests, isEmpty);
+        },
+      );
+    }
+
     test('a late series response cannot mutate the next draft', () async {
       final container = await containerFor();
       container
@@ -7510,6 +7735,28 @@ void main() {
       );
       expect(container.read(videoEditorProvider).seriesSelection, requested);
     });
+
+    test(
+      'a 60s recording whose series was not created names no save',
+      () async {
+        final container = await containerFor();
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        creation.complete(null);
+
+        await expectLater(
+          container.read(videoEditorProvider.notifier).createRequestedSeries(),
+          throwsA(
+            isA<VideoSeriesNotCreatedException>().having(
+              (e) => e.reason,
+              'reason',
+              VideoSeriesNotCreatedReason.notCreated,
+            ),
+          ),
+        );
+      },
+    );
 
     test('a second tap while it runs waits for the same creation', () async {
       final container = await containerFor();
@@ -8890,4 +9137,13 @@ void main() {
       },
     );
   });
+}
+
+class _SeededEditor extends VideoEditorNotifier {
+  _SeededEditor(this._seed);
+
+  final VideoEditorProviderState _seed;
+
+  @override
+  VideoEditorProviderState build() => _seed;
 }

@@ -4,8 +4,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dm_repository/dm_repository.dart'
-    show CollaboratorInviteRetrySummary;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +35,7 @@ import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_publish_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
@@ -440,37 +439,16 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     );
   }
 
+  /// Lets the next post start after an attempt that ended without an error to
+  /// show, such as one whose screen closed.
+  void _endPreparing() {
+    if (!ref.mounted || state.publishState != .preparing) return;
+    state = state.copyWith(publishState: .idle);
+  }
+
   /// Clears any error state.
   void clearError() {
     state = state.copyWith(publishState: .idle, errorMessage: '');
-  }
-
-  @visibleForTesting
-  String collaboratorInviteWarningMessage(
-    AppLocalizations l10n,
-    int failedCount,
-  ) {
-    return l10n.videoPublishCollaboratorInviteWarning(failedCount);
-  }
-
-  /// Picks the snackbar line for a finished collaborator-invite retry.
-  ///
-  /// Transient failures (still queued) take priority; a blocked invite (a
-  /// confirmed #176 policy block, or one addressed to its own creator, #8363)
-  /// is terminal and reported apart from "still needs to send"; otherwise
-  /// every invite was delivered.
-  @visibleForTesting
-  String collaboratorInviteRetryResultMessage(
-    AppLocalizations l10n,
-    CollaboratorInviteRetrySummary summary,
-  ) {
-    if (summary.failureCount > 0) {
-      return collaboratorInviteWarningMessage(l10n, summary.failureCount);
-    }
-    if (summary.blockedCount > 0) {
-      return l10n.profileCollaboratorInviteBlockedResult(summary.blockedCount);
-    }
-    return l10n.profileCollaboratorInviteRetryResult(0);
   }
 
   /// Publishes the video with ProofMode attestation and navigates to
@@ -501,9 +479,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       return;
     }
 
-    // Read before the first await: the failure copy below is still needed
-    // once an account switch has disposed this notifier.
+    // Read before the first await: the failure copy and the warnings below are
+    // still needed once an account switch has disposed this notifier.
     final sharedPreferences = ref.read(sharedPreferencesProvider);
+    final showWarnings = ref.read(publishWarningsProvider);
 
     Iterable<String> canonicalHashtags;
     try {
@@ -533,6 +512,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     final isCollabRoomPost = draft.collabRoomId != null;
 
     CreationAnalyticsPublishAttempt? publishAttempt;
+    var handedOff = false;
     try {
       publishAttempt = await creationTracker.publishStarted(recorderMode);
       Log.info(
@@ -635,11 +615,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           );
           return;
         }
-        final source = draft.copyWith(clearFinalRenderedClip: true);
-        final plan = finalRenderedClip == null
-            ? source.remainingSeriesPlan
-            : draft.remainingSeriesPlan;
-        if (plan.hasSliver(source.remainingSeriesPlan)) {
+        final timeline = draft
+            .copyWith(clearFinalRenderedClip: true)
+            .remainingSeriesPlan;
+        final saved = draft.remainingSeriesPlan;
+        final savedRender = draft.finalRenderedClip;
+        // With everything out, only joining the series or cleanup is left.
+        // That renders nothing, so what an older render held still counts.
+        final isAllOut =
+            savedRender != null &&
+            saved.firstIndex > 0 &&
+            saved.windows.isEmpty &&
+            !saved.missesFootage(timeline, savedRender.duration);
+        final plan = finalRenderedClip == null && !isAllOut ? timeline : saved;
+        if (plan.hasSliver(timeline)) {
           final message = currentAppL10n(sharedPreferences)
               .videoSeriesPartTooShort;
           setError(message);
@@ -906,7 +895,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         name: 'VideoPublishNotifier',
         category: .video,
       );
-      await _draftService.saveDraft(publishDraft);
+      final storage = _draftService;
+      await storage.saveDraft(publishDraft);
 
       Log.info(
         '📤 Uploading video',
@@ -915,6 +905,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       );
 
       if (!context.mounted) {
+        if (publishDraft.postsAsSeries) {
+          // Nothing uploads this copy, which hides its original from the
+          // Library, so list it as a draft in the original's place.
+          await storage.updatePublishStatus(
+            draftId: publishDraft.id,
+            status: PublishStatus.draft,
+          );
+        }
         await creationTracker.publishFailed(
           publishAttempt,
           reason: 'context_unmounted',
@@ -949,6 +947,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           publishmentProcess: publishmentProcess,
         ),
       );
+      handedOff = true;
       var didNavigate = false;
       final postPublishExperiment = ref.read(postPublishExperimentProvider);
 
@@ -1005,9 +1004,13 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             keepAutosavedDraft: isCollabRoomPost || draft.postsAsSeries,
           ),
         );
+      } else {
+        // Nothing resets this state later, and the upload is out of its hands.
+        _endPreparing();
       }
 
       final result = await publishmentProcess;
+      showWarnings(result);
 
       // Handle result
       switch (result) {
@@ -1018,27 +1021,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             name: 'VideoPublishNotifier',
             category: .video,
           );
-          if (result.hasInviteWarnings) {
-            _showCollaboratorInviteWarning(warnings: result.inviteWarnings);
-          }
-          if (result.audioReuseDegraded) {
-            _showAudioReuseDegradedWarning();
-          }
 
-        case PublishScheduled(
-          :final eventId,
-          :final publishAt,
-          :final audioReuseDegraded,
-        ):
+        case PublishScheduled(:final eventId, :final publishAt):
           await creationTracker.publishSucceeded(publishAttempt);
           Log.info(
             '📅 Video scheduled: $eventId for ${publishAt.toIso8601String()}',
             name: 'VideoPublishNotifier',
             category: .video,
           );
-          if (audioReuseDegraded) {
-            _showAudioReuseDegradedWarning();
-          }
 
         case PublishError(:final kind, :final serverName, :final rawFallback):
           final l10n = currentAppL10n(sharedPreferences);
@@ -1080,6 +1070,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       }
     } finally {
       _inFlightSourceDraftIds.remove(sourceDraftId);
+      // Once handed off, a state still preparing belongs to a later post.
+      if (!handedOff) _endPreparing();
       Log.info(
         '🏁 Publish process completed',
         name: 'VideoPublishNotifier',
@@ -1132,102 +1124,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 6),
       ),
-    );
-  }
-
-  /// The publish succeeded but the reusable sound the creator opted into did
-  /// not. Saying so beats a plain success snackbar that hides a dropped
-  /// sharing choice — the sound can still be attached by editing the video.
-  void _showAudioReuseDegradedWarning() {
-    final targetContext = NavigatorKeys.root.currentContext;
-    if (targetContext == null || !targetContext.mounted) return;
-
-    final messenger = ScaffoldMessenger.maybeOf(targetContext);
-    if (messenger == null) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(targetContext.l10n.publishAudioReuseDegradedWarning),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 8),
-      ),
-    );
-  }
-
-  /// Warns that some collaborator invites did not go out, offering a retry.
-  ///
-  /// Resolves l10n nullably for the same reason as the publish-success
-  /// snackbar in `main.dart`: a deactivated root element still reports
-  /// `mounted` while every ancestor lookup returns null (#7289).
-  void _showCollaboratorInviteWarning({
-    required List<CollaboratorInviteWarning> warnings,
-  }) {
-    final targetContext = NavigatorKeys.root.currentContext;
-    if (targetContext == null || !targetContext.mounted) return;
-
-    final l10n = Localizations.of<AppLocalizations>(
-      targetContext,
-      AppLocalizations,
-    );
-    final messenger = ScaffoldMessenger.maybeOf(targetContext);
-    if (l10n == null || messenger == null) return;
-
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(collaboratorInviteWarningMessage(l10n, warnings.length)),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 8),
-        action: SnackBarAction(
-          label: l10n.profileCollaboratorInviteRetryAction,
-          onPressed: () {
-            unawaited(
-              _retryCollaboratorInvites(
-                messenger: messenger,
-                warnings: warnings,
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Future<void> _retryCollaboratorInvites({
-    required ScaffoldMessengerState messenger,
-    required List<CollaboratorInviteWarning> warnings,
-  }) async {
-    final targetContext = NavigatorKeys.root.currentContext;
-    if (targetContext == null || !targetContext.mounted) return;
-    final l10n = Localizations.of<AppLocalizations>(
-      targetContext,
-      AppLocalizations,
-    );
-    if (l10n == null) return;
-    // A publish that finished after an account switch shows its warning with
-    // this notifier already disposed, and the repository holding its invites
-    // went with it.
-    final repository = ref.mounted
-        ? ref.read(collaboratorInviteRecoveryRepositoryProvider)
-        : null;
-    if (repository == null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.profileCollaboratorInviteRetryUnavailable),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    final summary = await repository.retryPendingCollaboratorInvitesForVideo(
-      videoAddress: warnings.first.videoAddress,
-      collaboratorPubkeys: warnings.map(
-        (warning) => warning.collaboratorPubkey,
-      ),
-    );
-    final message = collaboratorInviteRetryResultMessage(l10n, summary);
-    messenger.showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
   }
 

@@ -79,6 +79,48 @@ final _realCorruptionException = SqliteException(
 );
 
 void main() {
+  group('indicatesFullStorage', () {
+    final full = Exception('SqliteException(13): while executing');
+
+    test('recognises a write that ran out of space', () {
+      expect(indicatesFullStorage(full), isTrue);
+    });
+
+    test('recognises it inside a failed rollback', () {
+      expect(
+        indicatesFullStorage(
+          CouldNotRollBackException(
+            full,
+            StackTrace.empty,
+            Exception('SqliteException(1): no transaction is active'),
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    // A missing folder or a refused permission gives this code too.
+    test('ignores a file that could not be opened', () {
+      expect(
+        indicatesFullStorage(
+          Exception('SqliteException(14): unable to open database file'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('ignores other failures, and a code quoted in bound values', () {
+      expect(indicatesFullStorage(Exception(_corruptionError)), isFalse);
+      expect(
+        indicatesFullStorage(
+          Exception('SqliteException(19): constraint\nSqliteException(13)'),
+        ),
+        isFalse,
+      );
+      expect(indicatesFullStorage(StateError('closed')), isFalse);
+    });
+  });
+
   group('indicatesDatabaseCorruption', () {
     test('recognises SQLITE_CORRUPT', () {
       expect(indicatesDatabaseCorruption(Exception(_corruptionError)), isTrue);

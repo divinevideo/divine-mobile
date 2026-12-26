@@ -8,8 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:db_client/db_client.dart' show AppDatabase;
-import 'package:dm_repository/dm_repository.dart'
-    show CollaboratorInviteRetrySummary, DmRepository;
+import 'package:dm_repository/dm_repository.dart' show DmRepository;
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,6 +40,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/publish_warnings_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -441,79 +441,6 @@ void main() {
       },
     );
 
-    test('collaborator invite warning message handles singular failure', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteWarningMessage(l10n, 1),
-        l10n.videoPublishCollaboratorInviteWarning(1),
-      );
-    });
-
-    test('collaborator invite warning message handles plural failures', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteWarningMessage(l10n, 2),
-        l10n.videoPublishCollaboratorInviteWarning(2),
-      );
-    });
-
-    test(
-      'collaborator invite retry message prioritizes transient failures',
-      () {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-
-        expect(
-          notifier.collaboratorInviteRetryResultMessage(
-            l10n,
-            const CollaboratorInviteRetrySummary(
-              attemptedCount: 3,
-              successCount: 1,
-              failureCount: 1,
-              blockedCount: 1,
-            ),
-          ),
-          l10n.videoPublishCollaboratorInviteWarning(1),
-        );
-      },
-    );
-
-    test('collaborator invite retry message reports terminal blocks apart '
-        'from failures', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteRetryResultMessage(
-          l10n,
-          const CollaboratorInviteRetrySummary(
-            attemptedCount: 1,
-            successCount: 0,
-            failureCount: 0,
-            blockedCount: 1,
-          ),
-        ),
-        l10n.profileCollaboratorInviteBlockedResult(1),
-      );
-    });
-
-    test('collaborator invite retry message reads as sent when all '
-        'delivered', () {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-
-      expect(
-        notifier.collaboratorInviteRetryResultMessage(
-          l10n,
-          const CollaboratorInviteRetrySummary(
-            attemptedCount: 2,
-            successCount: 2,
-            failureCount: 0,
-          ),
-        ),
-        l10n.profileCollaboratorInviteRetryResult(0),
-      );
-    });
-
     test(
       'preferredSocialVerificationMethods prefers oauth then public proof',
       () {
@@ -751,8 +678,10 @@ void main() {
           () => backgroundPublishBloc.stream,
         ).thenAnswer((_) => const Stream.empty());
 
+        final settled = <PublishResult>[];
         final container = ProviderContainer(
           overrides: [
+            publishWarningsProvider.overrideWithValue(settled.add),
             sharedPreferencesProvider.overrideWithValue(prefs),
             draftStorageServiceProvider.overrideWithValue(draftStorage),
             authServiceProvider.overrideWithValue(authService),
@@ -796,6 +725,11 @@ void main() {
             any(that: isA<BackgroundPublishRequested>()),
           ),
         ).called(1);
+        // It navigated nowhere, so nothing else would let the next post start.
+        expect(
+          container.read(videoPublishProvider).publishState,
+          VideoPublishState.idle,
+        );
 
         // The switch mounts the next account's tree first and disposes the
         // previous container after that frame.
@@ -804,6 +738,13 @@ void main() {
         ownershipCheck.complete(true);
 
         await expectLater(publish, completes);
+        expect(settled, [
+          isA<PublishError>().having(
+            (error) => error.kind,
+            'kind',
+            PublishErrorKind.accountChanged,
+          ),
+        ]);
       },
     );
 
@@ -827,9 +768,16 @@ void main() {
       registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
     });
 
-    for (final missing in [false, true]) {
+    // The last one is all out, in an older version's render that ended a frame
+    // before its timeline.
+    for (final (missing, finished) in [
+      (false, false),
+      (true, false),
+      (false, true),
+    ]) {
       testWidgets(
-        'posts a parked series using the parked row as source (missing: $missing)',
+        'posts a parked series using the parked row as source '
+        '(missing: $missing, finished: $finished)',
         (
           tester,
         ) async {
@@ -840,8 +788,14 @@ void main() {
           final draft = _renderedDraft().copyWith(
             finalRenderedClip: _renderedDraft().finalRenderedClip!.copyWith(
               video: EditorVideo.file(file.path),
-              duration: const Duration(seconds: 12),
+              duration: finished
+                  ? const Duration(milliseconds: 5967)
+                  : const Duration(seconds: 12),
             ),
+            finalRenderVersion: finished ? 1 : null,
+            seriesPublishedUntil: finished
+                ? const Duration(milliseconds: 5967)
+                : null,
             id: '${VideoEditorConstants.publishPrefixId}_1',
             sourceDraftId: VideoEditorConstants.autoSaveId,
             maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
@@ -1087,6 +1041,7 @@ void main() {
     () {
       setUpAll(() {
         registerFallbackValue(_FakeDivineVideoDraft());
+        registerFallbackValue(PublishStatus.draft);
       });
 
       tearDown(() {
@@ -1435,6 +1390,34 @@ void main() {
           },
         );
 
+        testWidgets('renders the whole minute it posts', (tester) async {
+          final lengths = <Duration?>[];
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+                maxOutputDuration,
+              }) async {
+                lengths.add(maxOutputDuration);
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async => existing,
+          );
+          final context = tester.element(find.byType(SizedBox));
+
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, minuteDraft());
+
+          expect(lengths, [VideoEditorConstants.seriesMaxDuration]);
+        });
+
         testWidgets(
           'Library retries a failed series save without creating a second list',
           (tester) async {
@@ -1467,6 +1450,84 @@ void main() {
             expect(steps, ['address', 'create', 'save', 'save', 'render']);
           },
         );
+
+        testWidgets('stays in the Library when its screen closes before the '
+            'upload starts', (tester) async {
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async => existing,
+          );
+          final storage = container.read(draftStorageServiceProvider);
+          final saving = Completer<DivineVideoDraft>();
+          final saved = Completer<void>();
+          when(() => storage.saveDraft(any())).thenAnswer((call) {
+            saving.complete(
+              call.positionalArguments.single as DivineVideoDraft,
+            );
+            return saved.future;
+          });
+          when(
+            () => storage.updatePublishStatus(
+              draftId: any(named: 'draftId'),
+              status: any(named: 'status'),
+            ),
+          ).thenAnswer((_) async => true);
+          final publishing = container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(SizedBox)),
+                minuteDraft().copyWith(
+                  seriesSelection: existing,
+                  finalRenderedClip: clip(),
+                  proofManifestJson: jsonEncode(
+                    const NativeProofData(
+                      videoHash: 'abc123',
+                      creatorBindingAssertionLabel:
+                          'video.divine.nostr.creator_binding',
+                      creatorBindingPayloadJson: '{"version":1}',
+                    ).toJson(),
+                  ),
+                ),
+              );
+          final copy = await saving.future;
+          expect(copy.publishStatus, PublishStatus.publishing);
+
+          await tester.pumpWidget(const SizedBox());
+          saved.complete();
+          await publishing;
+
+          verify(
+            () => storage.updatePublishStatus(
+              draftId: copy.id,
+              status: PublishStatus.draft,
+            ),
+          ).called(1);
+
+          // The Library posts it with the same notifier.
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                navigatorKey: NavigatorKeys.root,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: const Scaffold(body: SizedBox()),
+              ),
+            ),
+          );
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.idle,
+          );
+          final steps = stopAtRender([]);
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(SizedBox)),
+                minuteDraft().copyWith(seriesSelection: existing),
+              );
+          expect(steps, ['render']);
+        });
 
         testWidgets(
           'Library rejects a trimmed sliver before creating a public series',

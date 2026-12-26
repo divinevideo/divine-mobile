@@ -18,6 +18,7 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
@@ -616,6 +617,67 @@ void main() {
       },
     );
 
+    testWidgets("sets a later part's cover after the preview is gone", (
+      tester,
+    ) async {
+      final parts = VideoSeriesPartsCubit(readFrame: (_, _) async => null)
+        ..selectPart(1);
+      addTearDown(parts.close);
+      final editor = _CoverRecordingNotifier(
+        VideoEditorProviderState(
+          finalRenderedClip: testClip.copyWith(
+            id: 'render',
+            duration: const Duration(seconds: 14),
+          ),
+        ),
+      );
+      final showsPreview = ValueNotifier(true);
+      addTearDown(showsPreview.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            clipManagerProvider.overrideWith(
+              () => _MockClipManagerNotifier(
+                [testClip],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              ),
+            ),
+            videoEditorProvider.overrideWith(() => editor),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder(
+                valueListenable: showsPreview,
+                builder: (_, shows, _) => shows
+                    ? BlocProvider.value(
+                        value: parts,
+                        child: const VideoMetadataCaptureClipPreview(),
+                      )
+                    : const SizedBox(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(DivineIconButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // As a rotation does that moves the preview beside the form.
+      showsPreview.value = false;
+      await tester.pump();
+      tester
+          .widget<VideoMetadataCoverScreen>(
+            find.byType(VideoMetadataCoverScreen),
+          )
+          .onCoverSelected!(const Duration(seconds: 7));
+
+      expect(editor.covers, [(1, const Duration(seconds: 7))]);
+    });
+
     testWidgets('open-preview stays activatable alongside the cover button', (
       tester,
     ) async {
@@ -698,4 +760,14 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
 
   @override
   VideoEditorProviderState build() => _state;
+}
+
+class _CoverRecordingNotifier extends _MockVideoEditorNotifier {
+  _CoverRecordingNotifier(super._state);
+
+  final covers = <(int, Duration)>[];
+
+  @override
+  void updateSeriesPartCover(int index, Duration timestamp) =>
+      covers.add((index, timestamp));
 }

@@ -68,8 +68,9 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       return context.mounted;
     });
 
-    // A save was already in flight (the button is normally disabled
-    // meanwhile); there's nothing to report or navigate.
+    // Another save or a post was running (the button is normally disabled
+    // meanwhile), or the screen or the session ended before the save began.
+    // There's nothing to report or navigate.
     if (outcome == DraftSaveOutcome.alreadyInProgress) return;
     if (!context.mounted) return;
 
@@ -144,10 +145,11 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     } on VideoSeriesScheduledException {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
-    } on VideoSeriesNotCreatedException {
+    } on VideoSeriesNotCreatedException catch (error) {
       if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
+        reason: error.reason,
         onRetry: () => _onPost(context, ref),
       );
     } finally {

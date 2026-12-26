@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:db_client/db_client.dart' show ClipsDao, DraftsDao;
+import 'package:db_client/db_client.dart'
+    show ClipsDao, DraftsDao, indicatesFullStorage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
@@ -63,9 +64,11 @@ import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
+import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/disk_full_error.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
@@ -99,8 +102,8 @@ enum DraftSaveOutcome {
   /// The draft was persisted to local storage.
   saved,
 
-  /// A save was already in flight, so this call did nothing. The save button is
-  /// normally disabled while saving, so this is a defensive case.
+  /// Nothing was saved: another save or a post was running, or the screen or
+  /// the editing session ended before this save began.
   alreadyInProgress,
 
   /// The write exceeded [VideoEditorConstants.draftSaveTimeout] — typically
@@ -1527,8 +1530,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Persists clips and metadata to local storage for later editing and returns
   /// a [DraftSaveOutcome] describing the result — [DraftSaveOutcome.saved],
-  /// [DraftSaveOutcome.alreadyInProgress] (a save was already running, so this
-  /// call was a no-op), [DraftSaveOutcome.timedOut] (the write exceeded
+  /// [DraftSaveOutcome.alreadyInProgress] (another save or a post was running,
+  /// so this call was a no-op), [DraftSaveOutcome.timedOut] (the write exceeded
   /// [VideoEditorConstants.draftSaveTimeout]), or [DraftSaveOutcome.failed] (the
   /// write threw; the cause is logged and reported to Crashlytics).
   ///
@@ -1981,6 +1984,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }) async {
     final draftService = _draftService;
     final session = _autosaveSession;
+    // Without a series there is nothing to keep, so a failed autosave of the
+    // session must not hold up the camera.
+    final mustKeep = !seriesOnly || _clipManager.postsAsSeries;
     void checkOwner() {
       if (!ref.mounted ||
           session != _autosaveSession ||
@@ -1989,7 +1995,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
-    if (_reactionRetentions.isNotEmpty) await _settleReactionRetentions();
+    if (mustKeep && _reactionRetentions.isNotEmpty) {
+      await _settleReactionRetentions();
+    }
     checkOwner();
     Future<bool>? pendingSave() => _autosaveTimer?.isActive ?? false
         ? flushPendingAutosave()
@@ -2005,7 +2013,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       checkOwner();
       pending = pendingSave();
     }
-    if (_autosaveFailure case final failure?) {
+    if (_autosaveFailure case final failure? when mustKeep) {
       Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
 
@@ -2117,6 +2125,26 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     if (next == current) return;
     state = state.copyWith(seriesParts: {...state.seriesParts, index: next});
     triggerAutosave();
+  }
+
+  /// Counts what [merged] shows of episodes already out as posted, like the
+  /// clips [from] it renders into one.
+  ///
+  /// Returns false, changing nothing, when that cannot be told: the merge has
+  /// to be dropped, or it would post footage again.
+  bool keepSeriesProgressOfMerge(
+    DivineVideoClip merged,
+    List<DivineVideoClip> from,
+  ) {
+    if (state.seriesCheckpoint.isEmpty) return true;
+    final checkpoint = state.seriesCheckpoint.withMerged(
+      merged,
+      // The timeline the merge rendered.
+      VideoEditorMergeService.withoutFlashTransitions(from),
+    );
+    if (checkpoint == null) return false;
+    state = state.copyWith(seriesCheckpoint: checkpoint);
+    return true;
   }
 
   /// Sets the cover of a later part of a 60s recording to the frame at
@@ -2694,6 +2722,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///   [VideoEditorProviderState.isValidToPostFor].
   /// * [VideoSeriesScheduledException] if a 60s recording has a post time.
   ///   Nothing was created or published.
+  /// * [VideoSeriesPartTooShortException] if a 60s recording has a part below
+  ///   [VideoEditorConstants.seriesMinPartDuration]. Nothing was created or
+  ///   published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2783,13 +2814,16 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// and its autosave at it, so a retry after it was created reuses it
   /// (#8105). A 60s recording whose series the creator left alone asks for
   /// one named after its first part. A tap while it runs waits for the same
-  /// creation. While series are off nothing is created, and the post goes out
-  /// in no series.
+  /// creation. While series are off nothing is created: a single video goes
+  /// out in no series, and publishing refuses a 60s recording.
   ///
   /// Throws:
   ///
   /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
   ///   before anything is created.
+  /// * [VideoSeriesPartTooShortException] if a 60s recording has a part below
+  ///   [VideoEditorConstants.seriesMinPartDuration], before anything is
+  ///   created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, a 60s recording is a video reply or a challenge entry, or
   ///   this editor was disposed meanwhile.
@@ -2833,7 +2867,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         requested is ExistingVideoSeries &&
         _autosaveFailure != null &&
         !await autosaveChanges()) {
-      throw const VideoSeriesNotCreatedException();
+      throw _seriesNotSaved();
     }
     if (requested is! NewVideoSeries) return;
     if (state.metadataLimitReachedFor(timeline)) {
@@ -2873,17 +2907,32 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         !isCurrent() ||
         state.seriesSelection != selection &&
             state.seriesSelection != created) {
-      throw const VideoSeriesNotCreatedException();
+      // Only a 60s recording gives up on its series over a failed save.
+      throw created == null && isCurrent() && timeline.postsAsSeries
+          ? _seriesNotSaved()
+          : const VideoSeriesNotCreatedException();
     }
     state = state.copyWith(clearPendingSeries: true);
     setSeriesSelection(created);
     await flushPendingAutosave();
     if (timeline.postsAsSeries && _autosaveFailure != null) {
-      throw const VideoSeriesNotCreatedException();
+      throw _seriesNotSaved();
     }
   }
 
   // === PRIVATE HELPERS ===
+
+  /// Why the series of a 60s recording is not ready: its draft could not be
+  /// saved, or, without a failed save, the series was not created.
+  VideoSeriesNotCreatedException _seriesNotSaved() =>
+      VideoSeriesNotCreatedException(switch (_autosaveFailure?.error) {
+        null => .notCreated,
+        final error
+            when isDiskFullFileSystemError(error) ||
+                indicatesFullStorage(error) =>
+          .storageFull,
+        _ => .notSaved,
+      });
 
   /// The reused sound to attribute when publishing a video assembled through
   /// the editor's "add music" flow, which appends sounds as timeline tracks
