@@ -16,6 +16,7 @@ import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/deep_link_coordinator.dart';
 import 'package:openvine/router/providers/redirect_provider.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/auth/nostr_connect_screen.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -239,6 +240,30 @@ void main() {
 
         expect(onUnknownPage(), isFalse, reason: '${routerError()}');
         expect(location(), equals(listLocation));
+      },
+    );
+
+    testWidgets(
+      'keeps a live signer pairing underneath when a link arrives',
+      (tester) async {
+        await buildRouter(tester, startState: AuthState.unauthenticated);
+        await mountApp(tester);
+        when(
+          () => authService.nostrConnectUrl,
+        ).thenReturn('nostrconnect://synthetic-pairing');
+        router.go(NostrConnectScreen.path);
+        await tester.pump();
+        await moveAuthTo(tester, AuthState.authenticating);
+        expect(location(), equals(NostrConnectScreen.path));
+
+        openLink();
+        await tester.pump();
+
+        expect(location(), equals(listLocation));
+        expect(
+          router.routerDelegate.currentConfiguration.uri.toString(),
+          equals(NostrConnectScreen.path),
+        );
       },
     );
 

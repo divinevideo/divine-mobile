@@ -176,10 +176,13 @@ class DeepLinkCoordinator {
     // has none before it is mounted, and the one shown while the account is
     // restored is replaced afterwards, taking the pushed page with it. A
     // restore through a remote signer (Keycast without a local key, bunker,
-    // Amber) passes through authenticating before it is authenticated.
+    // Amber) passes through authenticating before it is authenticated. Keep
+    // pushing while a live NIP-46 pairing is active so go() does not dispose
+    // NostrConnectScreen and cancel the pairing.
     if (_router.routerDelegate.currentConfiguration.isEmpty ||
         _authService.authState == AuthState.checking ||
-        _authService.authState == AuthState.authenticating) {
+        (_authService.authState == AuthState.authenticating &&
+            _authService.nostrConnectUrl == null)) {
       _router.go(location, extra: extra);
       return;
     }
