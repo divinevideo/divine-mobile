@@ -1360,7 +1360,8 @@ void main() {
         },
       );
 
-      test('reading one chat does not load the whole inbox', () async {
+      test('reading one chat does not load the whole inbox, which only the '
+          'later marker publish does', () async {
         await ingestConversation(messageAt: _baseCreatedAt + 50);
         conversationsDao.fullReads = 0;
 

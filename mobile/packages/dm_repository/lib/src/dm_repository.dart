@@ -1526,8 +1526,8 @@ class DmRepository {
   /// [_applyQueuedReadCursor] applies an entry as soon as an ingested message
   /// creates or updates the row; the drain's completion flushes every entry,
   /// which covers rows created any other way. Cleared on reset. A kill before
-  /// the row arrives loses the entry; it self-heals on the next read + marker
-  /// publish.
+  /// the row arrives loses the entry, until the conversation is read again or
+  /// a later marker names it; one that is full can leave it out.
   final Map<String, int> _pendingReadCursors = {};
 
   /// A single long-lived decrypt isolate, alive only for the duration of a
@@ -15454,13 +15454,13 @@ class DmRepository {
         for (final entry in journal.entries)
           entry.key: raised[entry.key] ?? entry.value,
       };
-      if (readMap.isEmpty) {
+      final content = DmReadMarker.encode(readMap);
+      if (content == null) {
         await lease.write(
           () async => _syncState?.acknowledgeReadRevision(owner, revision),
         );
         return;
       }
-      final content = DmReadMarker.encode(readMap);
       if (!lease.isCurrent) return;
       final published = await service.publishSelfApplicationMarkerDetailed(
         content: content,

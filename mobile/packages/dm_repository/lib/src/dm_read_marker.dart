@@ -23,20 +23,25 @@ abstract final class DmReadMarker {
   static const int maxEncodedBytes = 28672 - _rumorEnvelopeBytes;
   static const int _rumorEnvelopeBytes = 512;
 
-  /// Encodes [cursors], or as many as fit, taking the last entries first.
+  /// Encodes [cursors], or as many as fit, taking the last entries first, or
+  /// returns null when there is none to send.
   ///
   /// A reader only ever moves a cursor forward, so a conversation left out
-  /// keeps what earlier markers said about it.
-  static String encode(Map<String, int> cursors) {
+  /// keeps what earlier markers said about it. One with so many participants
+  /// that no marker could carry it takes no other's place.
+  static String? encode(Map<String, int> cursors) {
     final kept = <MapEntry<String, int>>[];
-    var bytes = _encodedLength(_content(const {}));
+    final empty = _encodedLength(_content(const {}));
+    var bytes = empty;
     for (final entry in cursors.entries.toList().reversed) {
       // The entry with the comma that separates it, without its braces.
-      bytes += _encodedLength(jsonEncode({entry.key: entry.value})) - 3;
-      if (bytes > maxEncodedBytes) break;
+      final size = _encodedLength(jsonEncode({entry.key: entry.value})) - 3;
+      if (empty + size > maxEncodedBytes) continue;
+      if (bytes + size > maxEncodedBytes) break;
+      bytes += size;
       kept.add(entry);
     }
-    return _content(Map.fromEntries(kept.reversed));
+    return kept.isEmpty ? null : _content(Map.fromEntries(kept.reversed));
   }
 
   static String _content(Map<String, int> cursors) =>

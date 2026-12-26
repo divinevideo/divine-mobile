@@ -25,7 +25,7 @@ void main() {
     test('carries every conversation that fits, in order', () {
       final cursors = {for (var i = 0; i < 50; i++) _tuple(i): 1700000000 + i};
 
-      final content = DmReadMarker.encode(cursors);
+      final content = DmReadMarker.encode(cursors)!;
 
       expect(jsonDecode(content), {'v': 1, 'read': cursors});
       expect(_read(content).keys, orderedEquals(cursors.keys));
@@ -38,13 +38,41 @@ void main() {
 
       expect(cursors, hasLength(5000));
 
-      final kept = _read(DmReadMarker.encode(cursors));
+      final kept = _read(DmReadMarker.encode(cursors)!);
 
       expect(kept.length, inInclusiveRange(150, 4999));
       expect(
         kept.keys,
         orderedEquals(cursors.keys.skip(cursors.length - kept.length)),
       );
+    });
+
+    group('with a room of too many people to fit any marker', () {
+      final room = [
+        for (var i = 0; i < 450; i++) i.toRadixString(16).padLeft(64, '0'),
+      ].join(',');
+
+      test('carries the other conversations', () {
+        final content = DmReadMarker.encode({
+          _tuple(1): 1700000001,
+          room: 1700000002,
+          _tuple(2): 1700000003,
+          '$room,${'f' * 64}': 1700000004,
+        });
+
+        expect(_read(content!), {
+          _tuple(1): 1700000001,
+          _tuple(2): 1700000003,
+        });
+      });
+
+      test('is null when there is nothing else', () {
+        expect(DmReadMarker.encode({room: 1700000002}), isNull);
+      });
+    });
+
+    test('is null without conversations', () {
+      expect(DmReadMarker.encode(const {}), isNull);
     });
 
     test(
@@ -60,7 +88,7 @@ void main() {
         await nostr.refreshPublicKey();
         final content = DmReadMarker.encode({
           for (var i = 0; i < 5000; i++) _tuple(i): 1700000000 + i,
-        });
+        })!;
 
         final wrap = await GiftWrapUtil.getGiftWrapEvent(
           nostr,

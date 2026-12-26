@@ -253,6 +253,21 @@ void main() {
           });
         },
       );
+
+      test('a room too large for any marker owes no publish', () async {
+        final room = [
+          for (var i = 0; i < 450; i++) i.toRadixString(16).padLeft(64, '0'),
+        ].join(',');
+        await sync.rememberReadCursors(owner, {room: 1000});
+        final owed = await sync.readPublicationSnapshot(owner);
+        expect(owed.revision, greaterThan(0));
+
+        await repository.flushPendingReadState();
+
+        expect(published, isEmpty);
+        final settled = await sync.readPublicationSnapshot(owner);
+        expect(settled.revision, 0);
+      });
     });
 
     test(
