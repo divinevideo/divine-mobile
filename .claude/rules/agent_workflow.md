@@ -180,6 +180,9 @@ gone, rather than blocking on ~1000 phantom errors.
 
 ## 2. Rebase when publishing, finalizing, or resolving conflicts
 
+This applies to a branch on which you wrote every commit. For any other
+branch, see [Branches with someone else's commits](#branches-with-someone-elses-commits).
+
 Before publishing a branch, before final handoff, and whenever GitHub
 reports merge conflicts, fetch the latest `origin/main` and rebase your
 branch onto it:
@@ -201,26 +204,50 @@ Push the review fix normally. The PR is squash-merged anyway, so a
 history-refresh rebase adds force-push risk without meaningful review
 value.
 
+### Branches with someone else's commits
+
+Never rebase, force-push or otherwise rewrite commits you did not write.
+That covers another person's PR and your own PR once a reviewer has pushed
+to it. A rewrite there replaces commits the other person may still be
+working on or has already reviewed. Only a maintainer's explicit
+authorization permits it.
+
+When GitHub reports merge conflicts or a stale base on such a branch, merge
+`main` in and push normally:
+
+```bash
+git fetch origin
+git merge origin/main
+# resolve any conflicts, re-run tests, then:
+git push
+```
+
+Without conflicts or a stale base, leave `main` out and push your commits on
+top of the live head. The PR is squash-merged, so the merge commit never
+reaches `main`. Shorebird patch lines take neither a rebase nor a merge from
+`main`; see [Shorebird release-patch exception](#shorebird-release-patch-exception).
+
 **Forbidden:**
 
 - Publishing a new branch, making a final handoff push, or pushing a
   branch with GitHub-reported merge conflicts (except the authorized reviewer
-  exception below) without first running
-  `git fetch origin && git rebase origin/main`.
+  exception below) without first bringing it up to date as described above:
+  rebased if every commit is yours, merged otherwise.
 - `git push --force` without `--lease`. `--force-with-lease` is
   mandatory on rebased feature branches so a concurrent push from a
   different machine isn't silently overwritten.
-- Merging `main` into a feature branch instead of rebasing — produces
-  noisy "Merge branch 'main' into..." commits and a non-linear history.
+- Rebasing or force-pushing a branch that carries commits you did not write.
+- Merging `main` into a branch whose commits are all yours instead of
+  rebasing — produces noisy "Merge branch 'main' into..." commits and a
+  non-linear history.
 
 An authorized reviewer may also push a narrowly scoped review fix onto an
 existing conflicted branch when the hook can compare the actual pushed tip
 against its known remote SHA and none of the pushed paths are conflicted.
 Missing baselines and changes to any conflicted file still block. This is a
 per-file check, including both paths of a rename, not a per-section check.
-Resolve conflicts by rebasing before final handoff or merge; this exception
-does not permit publishing a new conflicted branch. Otherwise, rebase onto
-fresh `origin/main`.
+Resolve the conflicts as described above before final handoff or merge; this
+exception does not permit publishing a new conflicted branch.
 
 ---
 
@@ -418,9 +445,9 @@ step 1.
 
 - Run the affected test suites locally.
 - Run `flutter analyze lib test integration_test`.
-- If this push requires a rebase under the workflow rules above, verify
-  the rebase onto `origin/main` did not break anything.
-- If this is a PR-review fix without a rebase, verify GitHub reports no
+- If this push requires a rebase or a merge of `origin/main` under the
+  workflow rules above, verify it did not break anything.
+- If this is a PR-review fix without either, verify GitHub reports no
   merge conflicts or the authorized reviewer exception above applies.
 - If anything is red, do not push. Fix it.
 

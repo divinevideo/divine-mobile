@@ -91,6 +91,8 @@ case "$status" in
         echo "Resolve conflicts before pushing:"
         echo "  git fetch origin ${BASE_REF#origin/}"
         echo "  git rebase $BASE_REF"
+        echo "If the branch carries commits you did not write, merge instead of rebasing:"
+        echo "  git merge $BASE_REF"
         exit 1
         ;;
     *)

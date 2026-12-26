@@ -178,7 +178,9 @@ Rules:
 - Rebase onto fresh `origin/main` before publishing or final handoff, and
   whenever GitHub reports merge conflicts. During PR review with no
   reported conflicts, push review fixes without a history-refresh rebase.
-- Never merge `main` into a feature branch. Always rebase.
+- Rebase only a branch whose commits are all yours, and never merge `main`
+  into one. On a branch that carries someone else's commits, merge `main` in to
+  resolve conflicts instead of rewriting their history.
 - Never stack PRs. Every PR targets `main`.
 
 ## Where To Work
@@ -336,7 +338,8 @@ Requirements:
 - End with a clean `git status`.
 - Rebase on `origin/main` before publishing or final handoff, and whenever
   GitHub reports merge conflicts; skip the rebase for review-only pushes
-  when GitHub reports no conflicts.
+  when GitHub reports no conflicts. If the branch carries someone else's
+  commits, merge `origin/main` in instead of rebasing.
 - Each PR should address a single GitHub issue whenever possible. Assign that
   issue to yourself before starting work when you have permission to do so. If
   you do not, ask a maintainer to assign or confirm ownership before you begin
