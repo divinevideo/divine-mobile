@@ -322,6 +322,9 @@ final class _PlaybackClock {
   DivineVideoPlayerController? _controller;
   StreamSubscription<DivineVideoPlayerState>? _subscription;
   bool _started = false;
+
+  /// The position in the last report, when that said playing.
+  Duration? _playingPosition;
   Duration? _playingSince;
   Duration? _stalledSince;
   Duration watched = Duration.zero;
@@ -342,11 +345,20 @@ final class _PlaybackClock {
   void _apply(DivineVideoPlayerState state) {
     final now = _now();
     if (state.isPlaying) {
-      _started = true;
+      // iOS and macOS report playing as soon as playback is requested, and
+      // buffering a moment later when data is short. Playback started once the
+      // position moved from one playing report to the next.
+      if (_playingPosition case final last? when state.position > last) {
+        _started = true;
+      }
+      _playingPosition = state.position;
       _playingSince ??= now;
-    } else if (_playingSince case final since?) {
-      watched += now - since;
-      _playingSince = null;
+    } else {
+      _playingPosition = null;
+      if (_playingSince case final since?) {
+        watched += now - since;
+        _playingSince = null;
+      }
     }
     // Buffering before playback first started is the start-up wait, which
     // the first-frame milestones already describe.
