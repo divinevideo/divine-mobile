@@ -151,6 +151,21 @@ void main() {
         );
 
         blocTest<NostrIdSearchCubit, NostrIdSearchState>(
+          'opens a video whose proof verdict could not be fetched',
+          setUp: () {
+            when(
+              () => videosRepository.lookupVideoForRouteId(hexId),
+            ).thenThrow(const ProofVerdictUnavailableException());
+          },
+          build: buildCubit,
+          act: (cubit) => cubit.queryChanged(hexId),
+          expect: () => const [
+            NostrIdSearchState(query: hexId),
+            NostrIdSearchState(query: hexId, action: OpenVideoAction(hexId)),
+          ],
+        );
+
+        blocTest<NostrIdSearchCubit, NostrIdSearchState>(
           'opens a cached profile when no video matches',
           setUp: () {
             stubVideo(const VideoRouteMissing(), routeId: authorHex);

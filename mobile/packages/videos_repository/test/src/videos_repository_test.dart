@@ -24744,7 +24744,7 @@ void main() {
       });
     });
 
-    group('visibleVideoFromEvent', () {
+    group('visibleVideosFromEvents', () {
       final event = _createVideoEvent(
         id: 'dtag1',
         pubkey: 'pubkey1',
@@ -24752,15 +24752,15 @@ void main() {
         createdAt: 1704067200,
       );
 
-      test('returns the video this viewer may see', () {
-        final video = repository.visibleVideoFromEvent(event);
+      test('returns the videos this viewer may see', () async {
+        final videos = await repository.visibleVideosFromEvents([event]);
 
-        expect(video?.id, equals(event.id));
-        expect(video?.vineId, equals('dtag1'));
+        expect(videos.map((video) => video.id), equals([event.id]));
+        expect(videos.single.vineId, equals('dtag1'));
         verifyNever(() => mockNostrClient.readEvents(any()));
       });
 
-      test('leaves out a video whose author the viewer blocked', () {
+      test('leaves out a video whose author the viewer blocked', () async {
         final blocking = VideosRepository(
           nostrClient: mockNostrClient,
           visibilityPolicy: testVisibilityPolicy(
@@ -24768,10 +24768,10 @@ void main() {
           ),
         );
 
-        expect(blocking.visibleVideoFromEvent(event), isNull);
+        expect(await blocking.visibleVideosFromEvents([event]), isEmpty);
       });
 
-      test('leaves out an event that is no video', () {
+      test('leaves out an event that is no video', () async {
         final note = Event.fromJson({
           'id': 'a' * 64,
           'pubkey': 'pubkey1',
@@ -24782,7 +24782,7 @@ void main() {
           'sig': '',
         });
 
-        expect(repository.visibleVideoFromEvent(note), isNull);
+        expect(await repository.visibleVideosFromEvents([note]), isEmpty);
       });
     });
 

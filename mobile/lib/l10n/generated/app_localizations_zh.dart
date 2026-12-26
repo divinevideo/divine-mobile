@@ -2594,8 +2594,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataVerificationInfoTitle => '这些检查的含义';
 
   @override
-  String get metadataVerificationInfoIntro =>
-      '对勾表示有哪些证明可用。单凭对勾并不能说明相应的证明已通过验证。';
+  String get metadataVerificationInfoIntro => '勾号表示这部分证明已通过检查。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2614,11 +2613,21 @@ class AppLocalizationsZh extends AppLocalizations {
       '随视频发布的 ProofMode 记录：文件指纹以及附带的各项证明。';
 
   @override
-  String get metadataVerificationInfoFootnote => '缺少某项检查并不代表视频是假的。这意味着缺少相应的证明。';
+  String get metadataVerificationInfoFootnote => '没有勾号表示我们无法确认这一部分，并不意味着视频是假的。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return '了解更多：$url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check：已通过';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check：未确认';
   }
 
   @override
@@ -16664,7 +16673,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -16678,7 +16687,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

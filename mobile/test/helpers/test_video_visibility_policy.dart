@@ -11,6 +11,7 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -25,6 +26,7 @@ VideoVisibilityPolicy testVideoVisibilityPolicy({
   FeedAspectRatioPreferenceService? feedAspectRatioPreferenceService,
   BrokenVideoTracker? Function()? brokenVideoTracker,
   String? Function()? viewerPubkey,
+  ProofVerdictGate? proofVerdicts,
 }) => createVideoVisibilityPolicy(
   blocklistRepository: blocklistRepository ?? _NobodyBlocked(),
   contentFilterService: contentFilterService ?? _EveryLabelShown(),
@@ -35,6 +37,7 @@ VideoVisibilityPolicy testVideoVisibilityPolicy({
       feedAspectRatioPreferenceService ?? _AnyShape(),
   brokenVideoTracker: brokenVideoTracker ?? () => null,
   viewerPubkey: viewerPubkey ?? () => null,
+  proofVerdicts: proofVerdicts,
 );
 
 class _NobodyBlocked extends Fake implements ContentBlocklistRepository {

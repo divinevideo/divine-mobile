@@ -24,6 +24,7 @@ import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -946,7 +947,7 @@ void main() {
     });
 
     group('a video whose proof the server rejected', () {
-      // The tag alone passes the camera-verified setting.
+      // The tag alone earns nothing: only the server's verdict counts.
       Event revision({
         required int createdAt,
         String file = 'clip',
@@ -1263,7 +1264,9 @@ void main() {
         }
       }
 
-      test('does not hide an edit with another file', () async {
+      // Only a verdict counts, so an edit nobody has judged stays hidden
+      // whatever its file; the server's own answer on it decides.
+      test('does not hide a verified edit with another file', () async {
         when(() => nostr.readEvents(any())).thenAnswer(
           (_) async =>
               const QueryResult(events: [], endedBy: QueryEnd.complete),
@@ -1275,7 +1278,7 @@ void main() {
             SubscriptionType.discovery,
           )
           ..addVideoEventForTesting(
-            VideoEvent.fromNostrEvent(edit),
+            judged(edit, 'verified'),
             SubscriptionType.profile,
           );
         await showVerifiedOnly();
@@ -3045,48 +3048,77 @@ void main() {
       });
     });
 
-    test('a camera-verified video stays when a relay sent an edit of the same '
-        'file that no server has judged', () async {
-      Event revision(int createdAt) => Event(
-        _author,
-        NIP71VideoKinds.addressableShortVideo,
-        [
-          ['d', 'edited'],
-          ['url', 'https://media.divine.video/edited.mp4'],
-          ['m', 'video/mp4'],
-          ['title', '$createdAt'],
-        ],
-        '',
-        createdAt: createdAt,
-      );
-      final original = VideoEvent.fromNostrEvent(revision(1787236269)).copyWith(
-        proofSummary: const ProofVerificationSummary(
-          status: 'verified',
-          version: 1,
-        ),
-      );
-      when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
-      await container
-          .read(videoProvenanceFilterServiceProvider)
-          .setShowVerifiedOnly(true);
-      final service = container.read(videoEventServiceProvider)
-        ..addVideoEvent(original)
-        ..handleEventForTesting(
-          revision(1787236270),
-          SubscriptionType.profile,
-        );
-      expect(service.newerRevisionOf(original), isNotNull);
-      final subscription = container.listen(
-        videoEventsByIdsProvider([original.id]),
-        (_, _) {},
-      );
-      addTearDown(subscription.close);
-      await pumpEventQueue();
+    for (final (whose, isAnswered) in [
+      ('waits for its verdict', false),
+      ('no server has judged', true),
+    ]) {
+      test(
+        'a camera-verified video stays when a relay sent an edit of the same '
+        'file that $whose',
+        () async {
+          Event revision(int createdAt) => Event(
+            _author,
+            NIP71VideoKinds.addressableShortVideo,
+            [
+              ['d', 'edited'],
+              ['url', 'https://media.divine.video/edited.mp4'],
+              ['m', 'video/mp4'],
+              ['title', '$createdAt'],
+            ],
+            '',
+            createdAt: createdAt,
+          );
+          final original = VideoEvent.fromNostrEvent(revision(1787236269))
+              .copyWith(
+                proofSummary: const ProofVerificationSummary(
+                  status: 'verified',
+                  version: 1,
+                ),
+              );
+          final edit = revision(1787236270);
+          when(() => nostr.queryEvents(any()))
+              .thenAnswer((_) async => const []);
+          when(() => funnelcake.isAvailable).thenReturn(isAnswered);
+          when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+            (_) async => const BulkVideoStatsResponse(stats: {}),
+          );
+          when(
+            () => funnelcake.getVideosByIds(any()),
+          ).thenAnswer((_) async => const []);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+          final gate = container.read(proofVerdictGateProvider);
+          final service = container.read(videoEventServiceProvider)
+            ..addVideoEvent(original)
+            ..handleEventForTesting(edit, SubscriptionType.profile);
+          expect(gate.heldRevisionsOf(original), hasLength(1));
+          if (isAnswered) {
+            final answered = Completer<void>();
+            gate.hold(
+              VideoEvent.fromNostrEvent(edit),
+              (_) => answered.complete(),
+            );
+            await answered.future;
+            expect(gate.heldRevisionsOf(original), isEmpty);
+          }
+          expect(
+            service.newerRevisionOf(original),
+            isAnswered ? isNotNull : isNull,
+          );
+          final subscription = container.listen(
+            videoEventsByIdsProvider([original.id]),
+            (_, _) {},
+          );
+          addTearDown(subscription.close);
+          await pumpEventQueue();
 
-      expect(subscription.read().value?.map((video) => video.id), [
-        original.id,
-      ]);
-    });
+          expect(subscription.read().value?.map((video) => video.id), [
+            original.id,
+          ]);
+        },
+      );
+    }
 
     group('with every video hidden and the relays silent', () {
       late List<Completer<List<Event>>> reads;
@@ -3162,13 +3194,14 @@ void main() {
       });
 
       test('an older revision does not replace a hidden newer one', () async {
+        // Another file each time: an edit of the same file keeps its verdict.
         Event revision({required int createdAt, bool verified = false}) =>
             Event(
               _author,
               NIP71VideoKinds.addressableShortVideo,
               [
                 ['d', 'edited'],
-                ['url', 'https://media.divine.video/edited.mp4'],
+                ['url', 'https://media.divine.video/edited-$createdAt.mp4'],
                 ['m', 'video/mp4'],
                 if (verified) ['verification', 'verified_web'],
               ],
@@ -3176,7 +3209,12 @@ void main() {
               createdAt: createdAt,
             );
         final olderEvent = revision(createdAt: 1787236269, verified: true);
-        final older = VideoEvent.fromNostrEvent(olderEvent);
+        final older = VideoEvent.fromNostrEvent(olderEvent).copyWith(
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+          ),
+        );
         final service = container.read(videoEventServiceProvider)
           ..addVideoEvent(older);
         final list = videoEventsByIdsProvider(['34236:$_author:edited']);

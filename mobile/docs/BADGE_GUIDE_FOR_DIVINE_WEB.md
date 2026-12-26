@@ -45,9 +45,8 @@ It has four visual tiers, but the visible text is always `Human Made`:
   - Trigger: `proofModeVerificationLevel == 'verified_mobile'`
   - Meaning: device attestation / hardware-backed proof
 - `verifiedWeb`
-  - Trigger A: `proofModeVerificationLevel == 'verified_web'`
-  - Trigger B: no proof tags, but AI score `< 0.5`
-  - Meaning: web crypto proof, or scan-only likely-human result
+  - Trigger: `proofModeVerificationLevel == 'verified_web'`
+  - Meaning: web crypto proof
 - `basicProof`
   - Trigger: `proofModeVerificationLevel == 'basic_proof'`
   - Meaning: basic proof metadata present
@@ -130,13 +129,14 @@ REST rows can carry a `proof` object with the backend's answer. `ProofVerificati
 | `status: verified` | verified | yes, whatever the tags say |
 | `status: invalid`, or any status the client does not know | rejected | no, whatever the tags say |
 | `status: present` or `unknown` with a failed check (`proofmode_parse_ok`, `pgp_signature_valid`, `device_attestation_valid` or `c2pa_manifest_valid` is `false`) | rejected | no, whatever the tags say |
-| `status: present` or `unknown` otherwise | undecided | as before: `video.hasProofMode` |
-| no `proof` | no answer | as before: `video.hasProofMode` |
+| `status: present` or `unknown` otherwise | undecided | no |
+| no `proof` | no answer | no |
 
-- `present` only says that the post carries proof parts. Once the backend judges proofs, it answers `verified`, `invalid` or another status instead, and clients become strict for that video without a release.
+- Only `verified` counts. The proof tags on an event are claims, not proof: `video.hasProofMode` still reports that they are there, but it no longer earns a badge or gets a video past verified-only.
+- `present` only says that the post carries proof parts. Until the backend answers `verified` for a video, it shows no `Human Made` badge, and verified-only hides it.
 - A check the backend did not run is left out or `null`. That is not a failed check.
 - A rejected proof counts as no proof: no `Human Made`, no verification section, and `Not Divine Hosted` for a file hosted elsewhere. An AI score does not bring `Human Made` back.
-- Relay events carry no `proof`. Mobile copies it from `/api/videos/stats/bulk` when the entry has one.
+- Relay events carry no `proof`. Mobile asks `/api/videos/stats/bulk` for it before judging a relay copy, and holds a live relay video until the answer comes back. A copy the backend has no answer for stays hidden under verified-only.
 - When two copies of one event carry an answer, the later `checked_at` wins. A newer revision takes over an answer only while its file is unchanged.
 
 ## Original Vine Inputs
@@ -249,19 +249,15 @@ Use this order.
    show Human Made (gold / silver / bronze based on verification level)
    stop
 
-6. If no proof, not rejected by the backend, and aiScore < 0.5:
-   show Human Made (silver)
-   stop
-
-7. If no proof and aiScore >= 0.5:
+6. If no proof and aiScore >= 0.5:
    show Possibly AI-Generated
    stop
 
-8. If Divine-hosted:
+7. If Divine-hosted:
    show no badge
    stop
 
-9. Otherwise:
+8. Otherwise:
    show Not Divine Hosted
 ```
 
@@ -290,7 +286,7 @@ Proof checklist items:
 - C2PA Content Credentials
 - Proof manifest
 
-Each item is shown as pass/fail based on whether the corresponding field exists.
+The checklist is shown only for a verified proof. Each item passes when the backend's matching check is `true` (`device_attestation_valid`, `pgp_signature_valid`, `c2pa_manifest_valid`, `proofmode_parse_ok`); a check it did not run shows as not confirmed. Tags alone never tick an item.
 
 ## Current Edge Cases To Preserve
 
@@ -301,16 +297,11 @@ If a video has both:
 - `verified_archive: true`
 - proof tags
 
-mobile still shows no `Human Made` badge. A video with proof tags and only a `platform: vine` tag shows `Human Made`, except in the cases listed under `Original`.
+mobile still shows no `Human Made` badge. A video whose proof the backend verified and that has only a `platform: vine` tag shows `Human Made`, except in the cases listed under `Original`.
 
-### Low AI score promotes proofless videos
+### A low AI score does not make a video Human Made
 
-If a video has:
-
-- no proof tags
-- AI score `< 0.5`
-
-mobile promotes it to `Human Made` instead of leaving it at:
+A video without a proof the backend verified never shows `Human Made`, whatever its AI score. Mobile leaves it at:
 
 - no visible badge
 - or `Not Divine Hosted`
@@ -355,8 +346,7 @@ function resolveBadge(video, aiResult) {
 
   const baseLevel = getVerificationLevel(video);
   const verdict = proofVerdict(video.proof); // see Backend Verdict
-  const hasProof =
-    verdict === "verified" || (verdict !== "rejected" && hasProofMode(video));
+  const hasProof = verdict === "verified";
   const isLikelyHuman = aiResult != null && aiResult.score < 0.5;
   const isPossiblyAI = aiResult != null && aiResult.score >= 0.5;
   const isDivineHosted = (video.videoUrl ?? "").toLowerCase().includes("divine.video");
@@ -366,10 +356,6 @@ function resolveBadge(video, aiResult) {
       return { kind: "human_made", tier: "platinum" };
     }
     return { kind: "human_made", tier: mapBaseLevelToTier(baseLevel) };
-  }
-
-  if (isLikelyHuman && verdict !== "rejected") {
-    return { kind: "human_made", tier: "silver" };
   }
 
   if (isPossiblyAI) {
@@ -405,5 +391,5 @@ If the web agent only remembers five things, they should be these:
 1. The server's `verified_archive` flag is the trusted Original Vine signal; `platform: vine` is display-only, and stands in only in the cases listed under `Original`, such as a row whose `archive_provenance_available` is not `true`.
 2. A verified archive Vine suppresses all other badge types.
 3. Proof-backed videos show `Human Made`, and the backend's verdict on the proof outranks the tags.
-4. Proofless videos with AI score `< 0.5` also show `Human Made` in silver.
-5. Proofless Divine-hosted videos have no visible badge unless AI or proof pushes them into a stronger trust state.
+4. Only a proof the backend verified shows `Human Made`; a low AI score does not.
+5. Proofless Divine-hosted videos have no visible badge.

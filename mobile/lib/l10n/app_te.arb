@@ -1420,7 +1420,7 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.",
+  "metadataVerificationInfoIntro": "టిక్ గుర్తు అంటే రుజువులోని ఆ భాగం తనిఖీలో ఉత్తీర్ణమైందని అర్థం.",
   "@metadataVerificationInfoIntro": {
     "description": "Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin."
   },
@@ -1440,11 +1440,13 @@
   "@metadataVerificationInfoProofManifest": {
     "description": "Explanation of the 'Proof manifest' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoFootnote": "ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.",
+  "metadataVerificationInfoFootnote": "టిక్ గుర్తు లేకపోతే ఆ భాగాన్ని మేము నిర్ధారించలేకపోయాం. అంతమాత్రాన వీడియో నకిలీ అని కాదు.",
   "@metadataVerificationInfoFootnote": {
     "description": "Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee."
   },
   "metadataVerificationInfoLearnMore": "ఇక్కడ మరింత తెలుసుకోండి {url}",
+  "metadataVerificationCheckPassedSemanticsLabel": "{check}: ఉత్తీర్ణమైంది",
+  "metadataVerificationCheckUnconfirmedSemanticsLabel": "{check}: నిర్ధారించబడలేదు",
   "@metadataVerificationInfoLearnMore": {
     "description": "Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.",
     "placeholders": {
@@ -9364,11 +9366,11 @@
     }
   },
   "videoDetailHiddenByContentFilterBody": "మీ కంటెంట్ ఫిల్టర్‌లు దీన్ని దాచిపెడుతున్నాయి.",
-  "videoDetailHiddenByProvenanceFilterBody": "దీనిలో కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేదు మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.",
+  "videoDetailHiddenByProvenanceFilterBody": "ఇది కెమెరా నుండి వచ్చిందని మేము ధృవీకరించలేదు, మరియు మీరు కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపించడానికి సెట్ చేసారు.",
   "videoDetailHiddenShowAnyway": "దీన్ని ఏమైనప్పటికీ చూపించు",
   "videoDetailHiddenOpenSettings": "సెట్టింగ్‌ని మార్చండి",
   "safetySettingsShowVerifiedOnly": "కెమెరా-ధృవీకరించబడిన వీడియోలను మాత్రమే చూపండి",
-  "safetySettingsShowVerifiedOnlySubtitle": "కెమెరాకు తిరిగి క్యాప్చర్ చైన్ లేకుండా వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.",
+  "safetySettingsShowVerifiedOnlySubtitle": "కెమెరా రుజువును మేము ధృవీకరించని వీడియోలను దాచండి. Vine ఆర్కైవ్ వీడియోలు ఎల్లప్పుడూ చూపబడతాయి.",
   "accountStatusTitle": "ఖాతా స్థితి",
   "@accountStatusTitle": {
     "description": "Title of the account status screen, and of the settings row that opens it."

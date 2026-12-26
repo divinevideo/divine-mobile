@@ -35,9 +35,10 @@ class VideoSourceVisibilityPolicy {
   ///
   /// * [divineHostedOnly] — hosting. Whether we serve the media and can
   ///   therefore moderate or take it down.
-  /// * [verifiedOnly] — provenance. Whether the media carries a capture
-  ///   chain (C2PA / ProofMode) tracing it back to a camera, by the same rule
-  ///   as the Human-Made badge ([VideoEvent.hasAcceptedProof]).
+  /// * [verifiedOnly] — provenance. Whether the backend has verified the
+  ///   media's capture chain (C2PA / ProofMode), by the same rule as the
+  ///   Human-Made badge ([VideoEvent.hasAcceptedProof]). A video the backend
+  ///   has not answered about is hidden too, even when it carries a chain.
   ///
   /// A creator can publish verified media on their own host, and unverified
   /// media can sit on ours, so satisfying one axis says nothing about the

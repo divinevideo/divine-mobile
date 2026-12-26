@@ -1,8 +1,6 @@
 // ABOUTME: Tests the provenance card of the desktop panel: what it claims about
 // ABOUTME: a video, and that it claims nothing without proof
 
-import 'dart:ui' show CheckedState;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -53,12 +51,20 @@ void main() {
           ),
         );
 
-    bool isChecked(WidgetTester tester, String label) =>
-        tester
-            .getSemantics(find.bySemanticsLabel(label))
-            .flagsCollection
-            .isChecked ==
-        CheckedState.isTrue;
+    /// Whether a screen reader hears [label] as passed. It fails unless
+    /// the row is announced as exactly one of passed or unconfirmed.
+    bool isChecked(WidgetTester tester, String label) {
+      final passed = find.bySemanticsLabel(
+        l10n.metadataVerificationCheckPassedSemanticsLabel(label),
+      );
+      final unconfirmed = find.bySemanticsLabel(
+        l10n.metadataVerificationCheckUnconfirmedSemanticsLabel(label),
+      );
+      final heardPassed = passed.evaluate().length;
+      final heardUnconfirmed = unconfirmed.evaluate().length;
+      expect(heardPassed + heardUnconfirmed, 1, reason: label);
+      return heardPassed == 1;
+    }
 
     testWidgets('says a video the backend verified on its phone was recorded '
         'in Divine', (tester) async {
@@ -78,6 +84,34 @@ void main() {
       expect(find.text(l10n.desktopProvenanceHowWeVerify), findsOneWidget);
     });
 
+    testWidgets('checks only components the backend confirmed', (tester) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {
+            'c2pa_manifest_id': 'urn:c2pa:1',
+            'pgp_fingerprint': 'claimed',
+            'proofmode': '{"pgpSignature":"claimed"}',
+          },
+          const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+            checks: {
+              'device_attestation_valid': true,
+              'pgp_signature_present': true,
+              'c2pa_manifest_present': true,
+              'proofmode_present': true,
+            },
+          ),
+        ),
+      );
+
+      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(isChecked(tester, l10n.metadataPgpSignature), isFalse);
+      expect(isChecked(tester, l10n.metadataC2paCredentials), isFalse);
+      expect(isChecked(tester, l10n.metadataProofManifest), isFalse);
+    });
+
     testWidgets("does not call a video verified on its publisher's word", (
       tester,
     ) async {
@@ -89,9 +123,8 @@ void main() {
         }),
       );
 
-      // What the video carries is still listed.
-      expect(find.text(l10n.metadataBadgeHumanMade), findsOneWidget);
-      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(find.text(l10n.metadataBadgeHumanMade), findsNothing);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -106,7 +139,7 @@ void main() {
         ),
       );
 
-      expect(isChecked(tester, l10n.metadataDeviceAttestation), isTrue);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -134,7 +167,7 @@ void main() {
         }),
       );
 
-      expect(isChecked(tester, l10n.metadataC2paCredentials), isTrue);
+      expect(find.text(l10n.metadataC2paCredentials), findsNothing);
       expect(find.text(l10n.desktopProvenanceVerified), findsNothing);
       expect(find.text(l10n.desktopProvenanceRecordedInDivine), findsNothing);
     });
@@ -168,7 +201,13 @@ void main() {
     });
 
     testWidgets('is only as tall as what it says', (tester) async {
-      await pumpCard(tester, _video({'verification': 'verified_mobile'}));
+      await pumpCard(
+        tester,
+        _video(
+          const {},
+          _summary(status: 'verified', level: 'verified_mobile'),
+        ),
+      );
 
       final card = tester.getRect(find.byType(MetadataProvenanceCard));
       final link = tester.getRect(find.text(l10n.desktopProvenanceHowWeVerify));

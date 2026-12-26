@@ -14,7 +14,7 @@ void main() {
       final service = VideoProvenanceFilterService(prefs);
 
       // Opt-in: enabling it by default would silently hide every upload
-      // without a capture chain from users who never chose it.
+      // the backend has not verified from users who never chose it.
       expect(service.showVerifiedOnly, isFalse);
     });
 

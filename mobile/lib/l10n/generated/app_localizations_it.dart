@@ -2829,7 +2829,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'I segni di spunta indicano quali prove sono disponibili. Il segno di spunta da solo non significa che una prova sia stata verificata.';
+      'La spunta indica che quella parte della prova ha superato il controllo.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2849,11 +2849,21 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Un controllo mancante non rende falso un video. Significa che manca quella prova.';
+      'Se manca una spunta, non abbiamo potuto confermare quella parte. Non significa che il video sia falso.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Scopri di più su $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: controllo superato';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: controllo non confermato';
   }
 
   @override
@@ -17926,7 +17936,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17940,7 +17950,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

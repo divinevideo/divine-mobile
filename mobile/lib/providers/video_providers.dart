@@ -33,6 +33,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/providers/proof_verdict_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/provider_identity_stream.dart';
 import 'package:openvine/providers/relay_providers.dart';
@@ -226,6 +227,7 @@ VideoEventService videoEventService(Ref ref) {
     // no bridge can reach, so its offline gate stayed dead even after #8331
     // wired the shared one.
     connectionService: ref.watch(connectionStatusServiceProvider),
+    proofVerdicts: ref.watch(proofVerdictGateProvider),
   );
   ref.onDispose(service.dispose);
   var persistedDeletions = const <ContentDeletion>[];
@@ -1021,6 +1023,7 @@ final videoVisibilityPolicyProvider = Provider<VideoVisibilityPolicy>((ref) {
     ),
     brokenVideoTracker: () => brokenVideoTracker,
     viewerPubkey: () => _signedInViewer(ref, authService),
+    proofVerdicts: ref.watch(proofVerdictGateProvider),
   );
 });
 

@@ -255,30 +255,21 @@ void main() {
       );
     });
 
-    test('falls back to hasProofMode while a proof is only present', () {
-      expectAccepted(
-        summary: answer('present'),
-        withTags: true,
-        withoutTags: false,
-      );
-      // The row says itself which parts the post carries.
-      expectAccepted(
-        summary: answer('present', const {'c2pa_manifest_present': true}),
-        withTags: true,
-        withoutTags: true,
-      );
-    });
+    for (final status in ['present', 'unknown']) {
+      test('requires verification even with proof signals ($status)', () {
+        final summary = answer(status, const {
+          'c2pa_manifest_present': true,
+          'proofmode_present': true,
+          'proofmode_parse_ok': true,
+        });
+        expectAccepted(summary: summary, withTags: false, withoutTags: false);
+      });
+    }
 
-    test('falls back to hasProofMode for an unknown proof', () {
-      expectAccepted(
-        summary: answer('unknown'),
-        withTags: true,
-        withoutTags: false,
-      );
-    });
-
-    test('falls back to hasProofMode when there is no answer', () {
-      expectAccepted(summary: null, withTags: true, withoutTags: false);
+    test('keeps proof metadata separate from trust without a verdict', () {
+      final video = build(rawTags: proofTags);
+      expect(video.hasProofMode, isTrue);
+      expectAccepted(summary: null, withTags: false, withoutTags: false);
     });
   });
 }

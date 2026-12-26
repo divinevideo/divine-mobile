@@ -100,10 +100,12 @@ void main() {
       now: () => _now,
     );
 
-    VideoEvent? readFromRelay(
+    Future<VideoEvent?> readFromRelay(
       VideosRepository repository,
       Map<String, dynamic> event,
-    ) => repository.visibleVideoFromEvent(Event.fromJson(event));
+    ) async => (await repository.visibleVideosFromEvents([
+      Event.fromJson(event),
+    ])).firstOrNull;
 
     Future<VideoEvent?> readFromApi(
       VideosRepository repository,
@@ -156,7 +158,7 @@ void main() {
         test('both hide a video $name', () async {
           final repository = build();
 
-          expect(readFromRelay(repository, event), isNull);
+          expect(await readFromRelay(repository, event), isNull);
           expect(await readFromApi(repository, event), isNull);
         });
       }
@@ -196,7 +198,7 @@ void main() {
         test('both show a video $name', () async {
           final repository = build();
 
-          final fromRelay = readFromRelay(repository, event);
+          final fromRelay = await readFromRelay(repository, event);
           final fromApi = await readFromApi(repository, event);
 
           expect(fromRelay?.id, equals(_videoId));
@@ -210,11 +212,11 @@ void main() {
         final repository = build(unavailable: {_videoId});
         final event = _json(tags: [_urlTag]);
 
-        expect(readFromRelay(repository, event)?.id, equals(_videoId));
+        expect((await readFromRelay(repository, event))?.id, equals(_videoId));
         expect((await readFromApi(repository, event))?.id, equals(_videoId));
       });
 
-      test('a relay read drops a blocked author before parsing', () {
+      test('a relay read drops a blocked author before parsing', () async {
         final parsed = <String>[];
         final repository = build(
           deletedFilter: (video) {
@@ -224,13 +226,16 @@ void main() {
         );
 
         expect(
-          readFromRelay(
+          await readFromRelay(
             repository,
             _json(tags: [_urlTag], pubkey: _blockedAuthor),
           ),
           isNull,
         );
-        expect(readFromRelay(repository, _json(tags: [_urlTag])), isNotNull);
+        expect(
+          await readFromRelay(repository, _json(tags: [_urlTag])),
+          isNotNull,
+        );
         expect(parsed, equals([_author]));
       });
     });

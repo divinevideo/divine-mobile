@@ -2836,7 +2836,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Les coches indiquent quelles preuves sont disponibles. Une coche seule ne signifie pas qu’une preuve a été vérifiée.';
+      'Une coche indique que cette partie de la preuve a passé le contrôle.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2856,11 +2856,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'L’absence d’une vérification ne rend pas une vidéo fausse. Ça signifie que cette preuve manque.';
+      'S’il manque une coche, c’est qu’on n’a pas pu confirmer cette partie. Ça ne veut pas dire que la vidéo est truquée.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'En savoir plus sur $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check : contrôle réussi';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check : contrôle non confirmé';
   }
 
   @override
@@ -17971,7 +17981,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17985,7 +17995,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

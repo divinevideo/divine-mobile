@@ -9,6 +9,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/services/proof_verdict_gate.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart'
     show VideoVisibilityPolicy;
@@ -101,6 +102,7 @@ void main() {
       queryResults = [];
       when(() => client.isInitialized).thenReturn(true);
       when(() => client.connectedRelayCount).thenReturn(1);
+      when(() => client.publicKey).thenReturn('');
       when(
         () => client.subscribe(
           any(),
@@ -229,6 +231,47 @@ void main() {
       _expectRepost(service.discoveryVideos.single);
       expect(service.discoveryVideos.single.hashtags, contains('nostr'));
     });
+
+    test(
+      'holds a repost under "verified only" until its original is verified',
+      () async {
+        queryResults = [_originalEvent()];
+        final gate = ProofVerdictGate(
+          verifiedOnly: () => true,
+          lookUpVerdicts: (ids) async => {
+            for (final id in ids)
+              id: const ProofVerificationSummary(
+                status: 'verified',
+                version: 1,
+              ),
+          },
+          batchWindow: Duration.zero,
+        );
+        addTearDown(gate.dispose);
+        service.dispose();
+        service = VideoEventService(
+          client,
+          crashReporter: const SilentCrashReporter(),
+          visibilityPolicy: VideoVisibilityPolicy(
+            isSourceHidden: (video) =>
+                !gate.withKnownVerdict(video).hasAcceptedProof,
+          ),
+          proofVerdicts: gate,
+        );
+        await service.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+          includeReposts: true,
+        );
+
+        streams[SubscriptionType.discovery]!.add(_repostEvent());
+        await pumpEventQueue(times: 2);
+        expect(queryFilters, hasLength(1));
+
+        final shown = service.discoveryVideos.single;
+        _expectRepost(shown);
+        expect(shown.hasAcceptedProof, isTrue);
+      },
+    );
 
     test('rejects a queried repost with an unrelated hashtag', () async {
       queryResults = [_originalEvent()];

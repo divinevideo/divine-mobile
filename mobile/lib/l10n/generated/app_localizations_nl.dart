@@ -2797,7 +2797,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'De vinkjes geven aan welke bewijzen beschikbaar zijn. Een vinkje op zich betekent niet dat het bewijs is geverifieerd.';
+      'Een vinkje betekent dat dit deel van het bewijs de controle heeft doorstaan.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2817,11 +2817,21 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Een ontbrekende controle maakt een video niet nep. Het betekent dat dat bewijs ontbreekt.';
+      'Ontbreekt er een vinkje? Dan konden we dat deel niet bevestigen. Dat betekent niet dat de video nep is.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Meer weten op $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: controle geslaagd';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: niet bevestigd';
   }
 
   @override
@@ -17787,7 +17797,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17801,7 +17811,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
