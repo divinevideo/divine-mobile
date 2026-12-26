@@ -589,8 +589,18 @@ void main() {
         expect(find.bySemanticsLabel(stylesLabel), findsNothing);
       });
 
-      testWidgets('puts a picked style on the video as one history entry and '
-          'closes the editor', (tester) async {
+      testWidgets('puts a picked style on the video in place of every effect, '
+          'as one history entry, and closes the editor', (tester) async {
+        final stateManager = editor.stateManager;
+        // One this build cannot read, which only a style takes off the video.
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.effectsStateHistoryKey: [
+            {
+              'id': 'effect-new',
+              'custom': {'id': 'divine.fromTheFuture'},
+            },
+          ],
+        });
         final repository = _MockSavedEffectStyleRepository();
         when(repository.getStyles).thenAnswer(
           (_) async => [

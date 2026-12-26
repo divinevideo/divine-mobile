@@ -366,20 +366,58 @@ List<CustomVideoEffect> customVideoEffectsFromMeta(Object? raw) => [
 /// stored without one is named after its position.
 List<EditorVideoEffect> videoEffectEntriesFromMeta(Object? raw) {
   if (raw is! List) return const [];
-  final effects = <EditorVideoEffect>[];
-  for (final (index, entry) in raw.indexed) {
-    if (entry is! Map) continue;
-    try {
-      effects.add(
-        EditorVideoEffect.fromMap(
+  return [
+    for (final (index, entry) in raw.indexed)
+      ?_videoEffectEntryFrom(entry, index),
+  ];
+}
+
+/// The value to store [effects] as, in place of [previous], the one stored
+/// under [VideoEditorConstants.effectsStateHistoryKey] until now.
+///
+/// Keeps the entries of [previous] this build cannot read, unchanged, so a
+/// newer build that added such an effect still finds it. Each stays behind
+/// the last effect before it that is still there, or in front of all.
+List<Map<String, dynamic>> videoEffectEntriesToMeta(
+  List<EditorVideoEffect> effects, {
+  required Object? previous,
+}) {
+  final ids = {for (final effect in effects) effect.id};
+  final unreadableAfter = <String?, List<Map<String, dynamic>>>{};
+  if (previous is List) {
+    String? lastKeptId;
+    for (final (index, entry) in previous.indexed) {
+      if (entry is! Map) continue;
+      final effect = _videoEffectEntryFrom(entry, index);
+      if (effect == null) {
+        (unreadableAfter[lastKeptId] ??= []).add(
           Map<String, dynamic>.from(entry),
-          fallbackId: 'effect_$index',
-        ),
-      );
-    } on Object {
-      // Unknown or malformed entry; skip it.
-      continue;
+        );
+      } else if (ids.contains(effect.id)) {
+        lastKeptId = effect.id;
+      }
     }
   }
-  return effects;
+  return [
+    ...?unreadableAfter[null],
+    for (final effect in effects) ...[
+      effect.toMap(),
+      ...?unreadableAfter[effect.id],
+    ],
+  ];
+}
+
+/// Reads the stored effect [entry] at [index], or `null` when it is malformed
+/// or an effect this build does not know.
+EditorVideoEffect? _videoEffectEntryFrom(Object? entry, int index) {
+  if (entry is! Map) return null;
+  try {
+    return EditorVideoEffect.fromMap(
+      Map<String, dynamic>.from(entry),
+      fallbackId: 'effect_$index',
+    );
+  } on Object {
+    // One unreadable entry must not cost the others.
+    return null;
+  }
 }
