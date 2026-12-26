@@ -1957,10 +1957,12 @@ class ConversationDismissals extends Table {
 
   /// Latest message time when dismissed, not wall-clock time. Older relay
   /// history cannot undo dismissal, even when the conversation is rebuilt.
+  /// In a moderation chat, the latest message from someone else.
   IntColumn get boundaryTimestamp => integer()();
 
   /// IDs already stored at or after the boundary, including soft-deleted rows.
-  /// This distinguishes replay from a distinct message in the same second.
+  /// This distinguishes replay from a distinct message in the same second, and
+  /// covers the user's own later messages in a moderation chat.
   TextColumn get knownMessageIds => text().withDefault(const Constant('[]'))();
 
   @override

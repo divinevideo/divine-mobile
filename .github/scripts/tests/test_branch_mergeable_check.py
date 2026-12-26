@@ -82,6 +82,7 @@ class CheckBranchMergeableTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("merge conflicts", result.stdout)
         self.assertIn("git rebase", result.stdout)
+        self.assertIn("git merge base", result.stdout)
 
     def make_conflict(self, name="shared.txt"):
         if name != "shared.txt":

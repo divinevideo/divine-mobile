@@ -13263,10 +13263,12 @@ class ConversationDismissal extends DataClass
 
   /// Latest message time when dismissed, not wall-clock time. Older relay
   /// history cannot undo dismissal, even when the conversation is rebuilt.
+  /// In a moderation chat, the latest message from someone else.
   final int boundaryTimestamp;
 
   /// IDs already stored at or after the boundary, including soft-deleted rows.
-  /// This distinguishes replay from a distinct message in the same second.
+  /// This distinguishes replay from a distinct message in the same second, and
+  /// covers the user's own later messages in a moderation chat.
   final String knownMessageIds;
   const ConversationDismissal({
     required this.conversationId,

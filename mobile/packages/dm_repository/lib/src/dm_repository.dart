@@ -1097,6 +1097,7 @@ class DmRepository {
                 value['through'] as int,
               ),
               knownMessageIds: known.cast<String>().toSet(),
+              ignoreOwnMessages: isRemovalProtectedParticipants(participants),
             ),
           );
         }
@@ -5647,6 +5648,7 @@ class DmRepository {
             dmProtocol: isSentByMe
                 ? (existing?.dmProtocol ?? 'nip17')
                 : 'nip17',
+            ignoreOwnMessages: isRemovalProtectedParticipants(participants),
           );
           await _applyQueuedReadCursor(
             conversationId,
@@ -6575,6 +6577,7 @@ class DmRepository {
               isSentByMe || (existing?.currentUserHasSent ?? false),
           ownerPubkey: ownerPubkey,
           dmProtocol: existing?.dmProtocol ?? 'nip04',
+          ignoreOwnMessages: isRemovalProtectedParticipants(participants),
         );
         await _applyQueuedReadCursor(conversationId, ownerPubkey: ownerPubkey);
         await _settleNoticeThread(
@@ -7606,6 +7609,7 @@ class DmRepository {
       ownerPubkey: ownerPubkey,
       dmProtocol: dmProtocol,
       subject: subject,
+      ignoreOwnMessages: isNoticeThread,
     );
     if (isNoticeThread) return;
     await _conversationsDao.markAsRead(id, ownerPubkey: ownerPubkey);
@@ -15076,9 +15080,12 @@ class DmRepository {
       return false;
     }
     final lease = _readLease(owner);
-    final boundaries = await _readStateWriter.remember(lease, {
-      conversationId,
-    }, _participantTupleKey);
+    final boundaries = await _readStateWriter.remember(
+      lease,
+      {conversationId},
+      _participantTupleKey,
+      ignoreOwnMessages: _isNoticeThread,
+    );
     if (!lease.isCurrent) return false;
     final boundary = boundaries[conversationId];
     final written = await lease.write(
@@ -15128,6 +15135,7 @@ class DmRepository {
       lease,
       ids.toSet(),
       _participantTupleKey,
+      ignoreOwnMessages: _isNoticeThread,
     );
     if (!lease.isCurrent) return false;
     var written = 0;
@@ -15172,7 +15180,11 @@ class DmRepository {
   /// An unread conversation the removal policy protects is left as it is, so a
   /// moderation notice that arrives while the menu is open is never put aside
   /// unseen (#12038).
-  Future<void> setConversationDismissed(
+  ///
+  /// Returns false for such an unread conversation, when a message that arrived
+  /// meanwhile keeps the conversation in view, and when the session ended
+  /// first.
+  Future<bool> setConversationDismissed(
     String conversationId, {
     required bool dismissed,
     List<String> participantPubkeys = const [],
@@ -15182,28 +15194,37 @@ class DmRepository {
       throw StateError('Cannot dismiss a conversation without a known owner.');
     }
     final lease = _readLease(owner);
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
     final state = _accountStateRepository;
     if (state != null && state.pubkey != owner) {
       throw StateError('Dismissal state belongs to another account');
     }
-    final captured = await _conversationsDao.captureDismissalBoundary(
+    final stored = await _conversationsDao.getConversation(
       conversationId,
       ownerPubkey: owner,
     );
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
+    final isNoticeThread = stored == null
+        ? isRemovalProtectedParticipants(participantPubkeys)
+        : _isNoticeThread(stored);
+    final captured = await _conversationsDao.captureDismissalBoundary(
+      conversationId,
+      ownerPubkey: owner,
+      ignoreOwnMessages: isNoticeThread,
+    );
+    if (!lease.isCurrent) return false;
     // Read after the boundary, so a message stored in between shows up here as
     // unread. One stored later lies beyond the boundary and stays visible.
     final row = await _conversationsDao.getConversation(
       conversationId,
       ownerPubkey: owner,
     );
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
     if (row == null &&
         computeConversationId(participantPubkeys) != conversationId) {
       throw StateError('Conversation is no longer available.');
     }
-    if (dismissed && _holdsUnreadNotice(row)) return;
+    if (dismissed && _holdsUnreadNotice(row)) return false;
     if (state != null || _syncState != null) {
       final key = _participantTupleKey(
         row?.participantPubkeys ?? jsonEncode(participantPubkeys),
@@ -15221,7 +15242,7 @@ class DmRepository {
             boundaryMessageIds: {key: boundary.knownMessageIds},
           ),
         );
-        if (!lease.isCurrent) return;
+        if (!lease.isCurrent) return false;
       }
       await lease.write(
         () async => state?.setValue(
@@ -15234,16 +15255,19 @@ class DmRepository {
               : null,
         ),
       );
-      if (!lease.isCurrent) return;
-      await lease.write(
+      if (!lease.isCurrent) return false;
+      final changed = await lease.write(
         () => _conversationsDao.applySyncedDismissal(
           conversationId,
           ownerPubkey: owner,
           dismissed: dismissed,
           boundaryTimestamp: boundary.timestamp,
           knownMessageIds: boundary.knownMessageIds,
+          ignoreOwnMessages: isNoticeThread,
         ),
       );
+      if (dismissed) _scheduleReadMarkerPublish();
+      return changed;
     } else {
       final changed = await lease.write(
         () => _conversationsDao.setDismissed(
@@ -15255,6 +15279,7 @@ class DmRepository {
       if (!changed) throw StateError('Conversation is no longer available.');
     }
     if (dismissed) _scheduleReadMarkerPublish();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -15400,7 +15425,12 @@ class DmRepository {
         final existing = readMap[tupleKey];
         if (existing == null || cursor > existing) readMap[tupleKey] = cursor;
       }
-      if (readMap.isEmpty) return;
+      if (readMap.isEmpty) {
+        await lease.write(
+          () async => _syncState?.acknowledgeReadRevision(owner, revision),
+        );
+        return;
+      }
       final content = jsonEncode(<String, dynamic>{
         'v': _readMarkerPayloadVersion,
         'read': readMap,
@@ -15525,8 +15555,7 @@ class DmRepository {
   }) async {
     final owner = ownerPubkey;
     if (owner == null ||
-        ((_syncState?.readCursors(owner).isEmpty ?? true) &&
-            _accountStateRepository == null)) {
+        (_syncState == null && _accountStateRepository == null)) {
       return _conversationsDao.applyReadCursor(
         id,
         cursor,
@@ -15542,20 +15571,23 @@ class DmRepository {
         : _participantTupleKey(row.participantPubkeys);
     final isNoticeThread = _isNoticeThread(row);
     if (tuple != null) {
-      final retained = _syncState?.readCursors(owner)[tuple];
+      final retainedCursor = _syncState?.readCursors(owner)[tuple];
+      // A chat with only the user's own messages retains IDs but no cursor.
+      final retained = retainedCursor ?? 0;
       Set<String>? known;
-      if (retained == cursor) {
-        known = _syncState?.readBoundaryMessageIds(owner, tuple);
+      if (_syncState != null && retained == cursor) {
+        known = _syncState.readBoundaryMessageIds(owner, tuple);
       }
       final state = _accountStateRepository;
-      if (known == null && state != null && state.pubkey == owner) {
+      if (state != null && state.pubkey == owner) {
         final value = state.value(tuple);
         if (value is Map &&
             value['through'] == cursor &&
             value['known'] is List) {
           final ids = value['known'] as List;
           if (ids.every((id) => id is String)) {
-            known = ids.cast<String>().toSet();
+            // The two phones may have read different messages up to here.
+            known = {...?known, ...ids.cast<String>()};
           }
         }
       }
@@ -15570,7 +15602,7 @@ class DmRepository {
       }
       // Older journals cannot reconstruct IDs. Preserve an existing unread
       // exception at their equal cursor rather than undoing a restoration.
-      if (retained == cursor &&
+      if (retainedCursor == cursor &&
           row != null &&
           !row.isRead &&
           row.lastReadTimestamp == cursor &&

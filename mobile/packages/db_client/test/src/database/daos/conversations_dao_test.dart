@@ -1313,6 +1313,26 @@ void main() {
           return row!.isRead;
         }
 
+        Future<bool> isReadOnceOpened({
+          Future<void> Function()? meanwhile,
+        }) async {
+          final seen = (await dao.captureDismissalBoundary(
+            'conv_1',
+            ownerPubkey: 'me',
+            ignoreOwnMessages: true,
+          ))!;
+          await meanwhile?.call();
+          await dao.applyReadBoundary(
+            'conv_1',
+            seen.timestamp,
+            ownerPubkey: 'me',
+            knownMessageIds: seen.knownMessageIds,
+            ignoreOwnMessages: true,
+          );
+          final row = await dao.getConversation('conv_1', ownerPubkey: 'me');
+          return row!.isRead;
+        }
+
         test('the newest message from someone else decides', () async {
           await storeUnreadRow(lastSender: 'me');
           await store('them', 100);
@@ -1336,6 +1356,58 @@ void main() {
 
           expect(await isReadUpTo(99), isFalse);
           expect(await isReadUpTo(100), isTrue);
+        });
+
+        for (final (name, isStored) in [
+          ('is stored', false),
+          ('is left', true),
+        ]) {
+          test('opening the chat marks it read when no message from someone '
+              'else $name', () async {
+            await storeUnreadRow(lastSender: 'me');
+            await store('me', 300);
+            if (isStored) {
+              await store('them', 200);
+              await dao.attachedDatabase.directMessagesDao.markMessageDeleted(
+                'them-200',
+                ownerPubkey: 'me',
+              );
+            }
+
+            expect(await isReadOnceOpened(), isTrue);
+          });
+        }
+
+        test('opening the chat leaves a message that arrives meanwhile '
+            'unread', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+          await store('me', 300);
+
+          expect(
+            await isReadOnceOpened(meanwhile: () => store('them', 200)),
+            isFalse,
+          );
+        });
+
+        test('opening the chat marks it read when someone else took back '
+            'what arrives meanwhile', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+
+          expect(
+            await isReadOnceOpened(
+              meanwhile: () async {
+                await store('them', 200);
+                await dao.attachedDatabase.directMessagesDao.markMessageDeleted(
+                  'them-200',
+                  ownerPubkey: 'me',
+                );
+                await store('me', 300);
+              },
+            ),
+            isTrue,
+          );
         });
 
         // An ownerless copy, stored by an old app version, survives when the

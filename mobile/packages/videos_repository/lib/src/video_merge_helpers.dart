@@ -119,6 +119,29 @@ bool hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null
     ? video.sha256 == other.sha256
     : video.videoUrl != null && video.videoUrl == other.videoUrl;
 
+/// Whether an [edit] still counts as the Vine that [older] counts as while its
+/// archive check could not be made: the file is the same and [older] already
+/// carried the `platform` tag itself.
+///
+/// For deciding whether [edit] takes [older] off the screen. The edit shown or
+/// stored must not gain the mark: see [mergeRepublishedVideo].
+bool keepsUncheckedArchive(VideoEvent older, VideoEvent edit) =>
+    older.isArchiveVerificationUnknown &&
+    older.isOriginalVine &&
+    hasSameMedia(edit, older);
+
+/// [video] with the viewer's warnings for [revision], another revision of it,
+/// added to its own.
+///
+/// An older revision can stay on screen after an edit in which the creator
+/// warns of what the same video shows.
+VideoEvent withWarningsOf(VideoEvent video, VideoEvent revision) {
+  final warnings = {...video.warnLabels, ...revision.warnLabels};
+  return warnings.length == video.warnLabels.length
+      ? video
+      : video.copyWith(warnLabels: warnings.toList());
+}
+
 /// Whether [candidate] wins over [previous] at their shared address per NIP-01.
 bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     candidate.nostrCreatedAt > previous.nostrCreatedAt ||
@@ -147,6 +170,18 @@ VideoEvent withMissingVideoTags(
   );
 }
 
+/// The newest of [revisions] that is newer than [video], or null.
+VideoEvent? newestRevisionAfter(
+  VideoEvent video,
+  Iterable<VideoEvent> revisions,
+) {
+  VideoEvent? newest;
+  for (final revision in revisions) {
+    if (isNewerVideoRevision(revision, newest ?? video)) newest = revision;
+  }
+  return newest;
+}
+
 /// [republished] as it should replace [existing] in a feed or cache after
 /// its owner republished the video (an edit, new subtitles, a sound).
 ///
@@ -157,7 +192,8 @@ VideoEvent withMissingVideoTags(
 ///
 /// Keep server-derived feed metadata when swapping in the signed revision.
 /// Proof and archive status describe the media, so carry them only when its
-/// digest (or its URL on legacy events without a digest) is unchanged.
+/// digest (or its URL on legacy events without a digest) is unchanged. The
+/// archive's "could not check" is carried within one event only.
 VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   final preserveTimestamp =
       existing.publishedAt == null && republished.publishedAt == null;
@@ -204,7 +240,9 @@ VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
     isVerifiedArchive: sameMedia
         ? republished.isVerifiedArchive || existing.isVerifiedArchive
         : null,
-    isArchiveVerificationUnknown: sameMedia
+    // "Could not check" counts with the event's own `platform` tag, which an
+    // edit can change, so it stays with the event it was said of.
+    isArchiveVerificationUnknown: republished.id == existing.id
         ? republished.isArchiveVerificationUnknown ||
               existing.isArchiveVerificationUnknown
         : null,

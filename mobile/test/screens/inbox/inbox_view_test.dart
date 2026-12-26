@@ -3514,37 +3514,44 @@ void main() {
         );
       });
 
-      testWidgets('dismisses the support row before there is a chat (#12038)', (
-        tester,
-      ) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
-        final actionsCubit = _MockConversationActionsCubit();
-        final pin = supportPin();
-        Future<bool> dismiss() => actionsCubit.setDismissed(
-          pin.conversation.id,
-          dismissed: true,
-          participantPubkeys: const [currentPubkey, moderationPubkey],
-        );
-        when(dismiss).thenAnswer((_) async => true);
-        await tester.pumpWidget(
-          buildSubject(
-            wrapInScaffold: true,
-            actionsCubit: actionsCubit,
-            state: ConversationListState(
-              status: ConversationListStatus.loaded,
-              pinnedSupport: pin,
+      for (final (name, success) in [
+        ('dismisses the support row', true),
+        ('says so when the support row could not be dismissed', false),
+      ]) {
+        testWidgets('$name before there is a chat (#12038)', (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final actionsCubit = _MockConversationActionsCubit();
+          final pin = supportPin();
+          Future<bool> dismiss() => actionsCubit.setDismissed(
+            pin.conversation.id,
+            dismissed: true,
+            participantPubkeys: const [currentPubkey, moderationPubkey],
+          );
+          when(dismiss).thenAnswer((_) async => success);
+          await tester.pumpWidget(
+            buildSubject(
+              wrapInScaffold: true,
+              actionsCubit: actionsCubit,
+              state: ConversationListState(
+                status: ConversationListStatus.loaded,
+                pinnedSupport: pin,
+              ),
             ),
-          ),
-        );
-        await openMessages(tester);
+          );
+          await openMessages(tester);
 
-        await tester.longPress(find.text(l10n.inboxSupportRowTitle));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.inboxRequestDismiss));
-        await tester.pumpAndSettle();
+          await tester.longPress(find.text(l10n.inboxSupportRowTitle));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.inboxRequestDismiss));
+          await tester.pumpAndSettle();
 
-        verify(dismiss).called(1);
-      });
+          verify(dismiss).called(1);
+          expect(
+            find.text(l10n.commonSomethingWentWrong),
+            success ? findsNothing : findsOneWidget,
+          );
+        });
+      }
 
       testWidgets('restores the support row from the Dismissed list (#12038)', (
         tester,

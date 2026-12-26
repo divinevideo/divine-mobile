@@ -329,6 +329,34 @@ void main() {
           expect(shown(old, video().copyWith(id: 'newer')), equals([old]));
         });
 
+        test("gives it the newer one's warning", () {
+          final newer = video([
+            _urlTag,
+            ['content-warning', 'violence'],
+          ]).copyWith(id: 'newer');
+
+          final kept = shown(video(), newer).single;
+
+          expect(kept.id, isNot(newer.id));
+          expect(kept.warnLabels, equals(['violence']));
+        });
+
+        test("leaves the newer one's warning out when the caller adds it, but "
+            'still drops it once the newer one is hidden', () {
+          List<VideoEvent> shownWith(String warning) =>
+              build(
+                newerRevisionOf: (_) => video([
+                  _urlTag,
+                  ['content-warning', warning],
+                ]).copyWith(id: 'newer'),
+              ).applyContentPreferences([
+                video(),
+              ], includeReplacementWarnings: false);
+
+          expect(shownWith('violence').single.warnLabels, isEmpty);
+          expect(shownWith('nudity'), isEmpty);
+        });
+
         test('drops it once the newer one is hidden', () {
           final newer = video([
             _urlTag,
@@ -372,6 +400,78 @@ void main() {
 
           expect(repository.applyContentPreferences([old]), equals([old]));
         });
+
+        for (final (name, isShown, change)
+            in <
+              (
+                String,
+                bool,
+                ({VideoEvent old, VideoEvent newer}) Function(VideoEvent),
+              )
+            >[
+              (
+                'keeps the file and the Vine tag',
+                true,
+                (vine) => (old: vine, newer: vine),
+              ),
+              (
+                'keeps the file address and leaves out its digest',
+                true,
+                (vine) => (old: vine.copyWith(sha256: 'a' * 64), newer: vine),
+              ),
+              (
+                'has a digest the older one cannot confirm',
+                false,
+                (vine) => (old: vine, newer: vine.copyWith(sha256: 'a' * 64)),
+              ),
+              (
+                'has another file',
+                false,
+                (vine) => (
+                  old: vine,
+                  newer: vine.copyWith(
+                    videoUrl: 'https://media.divine.video/other.mp4',
+                  ),
+                ),
+              ),
+              (
+                'drops the Vine tag',
+                false,
+                (vine) => (old: vine, newer: vine.copyWith(rawTags: const {})),
+              ),
+              (
+                'adds the Vine tag',
+                false,
+                (vine) => (old: vine.copyWith(rawTags: const {}), newer: vine),
+              ),
+            ]) {
+          test('${isShown ? 'keeps' : 'drops'} a video whose archive check '
+              'could not be made when the newer one $name', () {
+            final (:old, :newer) = change(
+              video().copyWith(
+                rawTags: {'platform': 'vine'},
+                isArchiveVerificationUnknown: false,
+              ),
+            );
+            final unchecked = old.copyWith(
+              id: 'old',
+              isArchiveVerificationUnknown: true,
+            );
+            final repository = VideosRepository(
+              nostrClient: nostr,
+              visibilityPolicy: VideoVisibilityPolicy(
+                isSourceHidden: (video) =>
+                    video.id != 'old' && !video.countsAsArchiveVine,
+              ),
+              newerRevisionOf: (_) => newer.copyWith(id: 'newer'),
+            );
+
+            expect(
+              repository.applyContentPreferences([unchecked]),
+              equals([if (isShown) unchecked]),
+            );
+          });
+        }
       });
     });
 
