@@ -339,7 +339,8 @@ Requirements:
 - Rebase on `origin/main` before publishing or final handoff, and whenever
   GitHub reports merge conflicts; skip the rebase for review-only pushes
   when GitHub reports no conflicts. If the branch carries someone else's
-  commits, merge `origin/main` in instead of rebasing.
+  commits, never rebase it: merge `origin/main` in when there are conflicts or
+  a stale base, and otherwise leave `main` out.
 - Each PR should address a single GitHub issue whenever possible. Assign that
   issue to yourself before starting work when you have permission to do so. If
   you do not, ask a maintainer to assign or confirm ownership before you begin

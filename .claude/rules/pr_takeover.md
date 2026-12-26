@@ -491,9 +491,12 @@ must state the blocking cause and what unblocks it.
 - Never rebase, force-push or otherwise rewrite commits you did not write,
   unless a maintainer explicitly authorizes it. Put your fixes on top of the
   live head as new commits, and fetch right before pushing.
-- Resolve merge conflicts and a stale base by merging `origin/main` in and
-  pushing normally. Without either, do not bring `main` in at all. See
+- On a branch that carries commits you did not write, resolve merge conflicts
+  and a stale base by merging `origin/main` in and pushing normally. Without
+  either, do not bring `main` in at all. See
   [`agent_workflow.md` §2](agent_workflow.md#branches-with-someone-elses-commits).
+  A branch whose commits are all yours is rebased instead, as the same section
+  says.
 - Never modify workflows, security-sensitive code, permission
   boundaries, infrastructure, deploy config, or release automation
   through takeover without separate explicit authorization.

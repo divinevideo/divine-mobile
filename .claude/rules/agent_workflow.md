@@ -232,7 +232,8 @@ reaches `main`. Shorebird patch lines take neither a rebase nor a merge from
 - Publishing a new branch, making a final handoff push, or pushing a
   branch with GitHub-reported merge conflicts (except the authorized reviewer
   exception below) without first bringing it up to date as described above:
-  rebased if every commit is yours, merged otherwise.
+  rebased if every commit is yours, otherwise with `main` merged in when
+  there are conflicts or a stale base.
 - `git push --force` without `--lease`. `--force-with-lease` is
   mandatory on rebased feature branches so a concurrent push from a
   different machine isn't silently overwritten.
