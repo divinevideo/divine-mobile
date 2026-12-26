@@ -5462,7 +5462,8 @@ class VideosRepository {
   /// The relay copies are judged first, with their proof verdicts attached,
   /// so one the viewer's settings hide does not keep Funnelcake from
   /// answering. Its row can carry what a relay copy cannot, such as an
-  /// archived Vine's mark. [onUnanswered] receives a relay copy whose verdict
+  /// archived Vine's mark; it is taken only for the same revision or a newer
+  /// one. [onUnanswered] receives a relay copy whose verdict
   /// could not be fetched only when Funnelcake did not answer for it either.
   Future<List<VideoEvent>> _videosAtAddressableIds(
     List<String> addressableIds,
@@ -5505,6 +5506,13 @@ class VideosRepository {
         fromApi,
         includeFeedShape: includeFeedShape,
       );
+      // A relay revision hidden here outranks an older one Funnelcake holds.
+      fromApi.removeWhere((address, video) {
+        final relayCopy = fromRelays[address];
+        return relayCopy != null &&
+            relayCopy.id != video.id &&
+            !isNewerVideoRevision(video, relayCopy);
+      });
       foundVideos.addAll(
         _keptByAddress(
           fromApi,

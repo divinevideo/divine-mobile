@@ -305,6 +305,32 @@ void main() {
         expect(videos.single.isVerifiedArchive, isTrue);
       });
 
+      test('does not fill an address with an older revision than the relay '
+          'copy it hid', () async {
+        when(() => api.isDisposed).thenReturn(false);
+        when(() => nostr.queryEvents(any())).thenAnswer(
+          (_) async => [
+            _relayEdit(
+              _rejectedId,
+              dTag: _acceptedId,
+              file: 'edited',
+              createdAt: 1704067300,
+            ),
+          ],
+        );
+        when(() => api.getVideosByAuthor(pubkey: _pubkey)).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [_restRow(_acceptedId, verified: true)],
+          ),
+        );
+
+        final videos = await repository.getVideosByAddressableIds([
+          _address(_acceptedId),
+        ]);
+
+        expect(videos, isEmpty);
+      });
+
       test('does not report a video Funnelcake answers for after its verdict '
           'could not be fetched', () async {
         when(() => api.isDisposed).thenReturn(false);
