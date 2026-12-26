@@ -627,7 +627,16 @@ void main() {
       when(() => videoEvents.discoveryVideos).thenReturn(const []);
       when(() => videoEvents.homeFeedVideos).thenReturn(const []);
       when(() => videoEvents.profileVideos).thenReturn(const []);
+      when(
+        () => videoEvents.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEvents.shouldHideVideo(any())).thenReturn(false);
+      when(
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+        ),
+      ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       when(() => service.isOwnedList(_seriesId)).thenReturn(true);
       when(
         () => videosRepository.watchVideosForList(
@@ -696,6 +705,13 @@ void main() {
           onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
+      // What the read finds passes the same checks as the pool.
+      verify(
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeFeedShape: false,
+        ),
+      );
       verifyNoMoreInteractions(videosRepository);
     });
 
@@ -716,6 +732,12 @@ void main() {
           onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
+      verify(
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeFeedShape: false,
+        ),
+      );
       verifyNoMoreInteractions(videosRepository);
     });
   });

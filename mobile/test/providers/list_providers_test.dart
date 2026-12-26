@@ -616,6 +616,9 @@ void main() {
       videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
@@ -1271,6 +1274,9 @@ void main() {
         final videoEventService = _MockVideoEventService();
         when(() => videoEventService.discoveryVideos).thenReturn(const []);
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+        when(
+          () => videoEventService.getVideos(SubscriptionType.hashtag),
+        ).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn([blockedVideo]);
         when(
           () => videoEventService.shouldHideVideo(blockedVideo),
@@ -1309,6 +1315,9 @@ void main() {
         final videoEventService = _MockVideoEventService();
         when(() => videoEventService.discoveryVideos).thenReturn(const []);
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+        when(
+          () => videoEventService.getVideos(SubscriptionType.hashtag),
+        ).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn(const []);
         when(
           () => videoEventService.getVideoEventById(_blockedVideoId),
@@ -1351,6 +1360,9 @@ void main() {
       final videoEventService = _MockVideoEventService();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
@@ -1394,6 +1406,9 @@ void main() {
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       when(
@@ -1460,6 +1475,9 @@ void main() {
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
@@ -1526,6 +1544,9 @@ void main() {
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       // The pool already holds the entry that is not an episode.
       when(
@@ -1598,6 +1619,9 @@ void main() {
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
@@ -1661,6 +1685,9 @@ void main() {
         final videosRepository = _repositoryHidingNothing();
         when(() => videoEventService.discoveryVideos).thenReturn(const []);
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+        when(
+          () => videoEventService.getVideos(SubscriptionType.hashtag),
+        ).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn(const []);
         when(
           () => videoEventService.getVideoEventById(_allowedVideoId),
@@ -1712,6 +1739,9 @@ void main() {
       final videosRepository = _repositoryHidingNothing();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
       final container = ProviderContainer(
@@ -1770,6 +1800,9 @@ void main() {
         final videoEventService = _MockVideoEventService();
         when(() => videoEventService.discoveryVideos).thenReturn(const []);
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+        when(
+          () => videoEventService.getVideos(SubscriptionType.hashtag),
+        ).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn(const []);
         when(
           () => videoEventService.getVideoEventById(_blockedVideoId),
@@ -1816,6 +1849,9 @@ void main() {
       final videoEventService = _MockVideoEventService();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
@@ -1865,6 +1901,9 @@ void main() {
       final videoEventService = _MockVideoEventService();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(
+        () => videoEventService.getVideos(SubscriptionType.hashtag),
+      ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),

@@ -26,6 +26,8 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/utils/list_video_order.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_pubkeys.dart';
@@ -232,6 +234,1046 @@ void main() {
         expect(subscription.read().value?.map((video) => video.id), [event.id]);
       },
     );
+
+    test('a revision named by its id stays when only the reposter of a newer '
+        'one is blocked', () async {
+      final reposter = testPubkeyFromSeed(3);
+      final older = _video(
+        _plainId,
+      ).copyWith(eventKind: 34236, addressableDTag: 'edited');
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(older, SubscriptionType.homeFeed)
+        ..addVideoEventForTesting(
+          older.copyWith(
+            id: _affectedId,
+            eventCreatedAt: older.nostrCreatedAt + 1,
+            reposterPubkey: reposter,
+            reposterPubkeys: [reposter],
+          ),
+          SubscriptionType.discovery,
+        );
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+      final subscription = container.listen(
+        videoEventsByIdsProvider([older.id]),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value?.map((video) => video.id), [older.id]);
+    });
+
+    test('an entry that names no revision shows the older one while the '
+        'reposter of the newer one is blocked', () async {
+      final reposter = testPubkeyFromSeed(3);
+      final older = _video(
+        _plainId,
+      ).copyWith(eventKind: 34236, addressableDTag: 'edited');
+      when(() => nostr.readEvents(any())).thenAnswer(
+        (_) async => const QueryResult(events: [], endedBy: QueryEnd.complete),
+      );
+      container.read(videoEventServiceProvider)
+        ..addVideoEventForTesting(older, SubscriptionType.discovery)
+        ..addVideoEventForTesting(
+          older.copyWith(
+            id: _affectedId,
+            eventCreatedAt: older.nostrCreatedAt + 1,
+            reposterPubkey: reposter,
+            reposterPubkeys: [reposter],
+          ),
+          SubscriptionType.homeFeed,
+        );
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+      final subscription = container.listen(
+        videoEventsByIdsProvider(['34236:$_author:edited']),
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      await pumpEventQueue();
+
+      expect(subscription.read().value?.map((video) => video.id), [older.id]);
+    });
+
+    group('while the reposter of a newer revision is blocked', () {
+      Event revision(int createdAt) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'clip'],
+          ['url', 'https://media.divine.video/clip.mp4'],
+          ['m', 'video/mp4'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = VideoEvent.fromNostrEvent(revision(1787236269));
+      final edit = revision(1787236270);
+
+      Future<List<String>?> open(String entry) async {
+        final reposter = testPubkeyFromSeed(3);
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(older, SubscriptionType.profile)
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(edit).copyWith(
+              reposterPubkey: reposter,
+              reposterPubkeys: [reposter],
+            ),
+            SubscriptionType.homeFeed,
+          );
+        await container
+            .read(contentBlocklistRepositoryProvider)
+            .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+        final list = storedListVideoEventsByIdsProvider(_listId, [entry]);
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        return subscription.read().value?.map((video) => video.id).toList();
+      }
+
+      test('an entry that names no revision goes on to the newer one a relay '
+          'has', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(events: [edit], endedBy: QueryEnd.complete),
+        );
+
+        expect(await open('34236:$_author:clip'), [edit.id]);
+      });
+
+      test('an entry that names it by id does not show another one', () async {
+        expect(await open(edit.id), isEmpty);
+        verify(() => nostr.queryEvents(any()));
+      });
+    });
+
+    group('a video hidden by a moderation label only we know', () {
+      Event clip({String dTag = 'clip', int createdAt = 1787236269}) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', dTag],
+          ['url', 'https://media.divine.video/clip.mp4'],
+          ['m', 'video/mp4'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final list = storedListVideoEventsByIdsProvider(_listId, [
+        '34236:$_author:clip',
+      ]);
+
+      QueryResult answer(Event event) =>
+          QueryResult(events: [event], endedBy: QueryEnd.complete);
+
+      Future<void> setFlashingLights(ContentFilterPreference preference) =>
+          container
+              .read(contentFilterServiceProvider)
+              .setPreference(ContentLabel.flashingLights, preference);
+
+      /// Opens the list with the labelled video from the pool.
+      Future<ProviderSubscription<AsyncValue<List<VideoEvent>>>> open(
+        Event event,
+      ) async {
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(
+                event,
+              ).copyWith(moderationLabels: [ContentLabel.flashingLights.value]),
+            );
+        await setFlashingLights(ContentFilterPreference.show);
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value?.single.id, event.id);
+        return subscription;
+      }
+
+      void verifyAskedRelays() {
+        final filters = verify(
+          () => nostr.readEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((read) => read);
+        expect(
+          filters.where((filter) => filter.d?.contains('clip') ?? false),
+          isNotEmpty,
+        );
+      }
+
+      test('stays hidden when a relay has it without the label', () async {
+        final event = clip();
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer((_) async => answer(event));
+        final subscription = await open(event);
+
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+
+        verifyAskedRelays();
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test(
+        'is not shown for a moment when a relay has it without the label',
+        () async {
+          final event = clip();
+          when(
+            () => nostr.readEvents(any()),
+          ).thenAnswer((_) async => answer(event));
+          await open(event);
+          final shown = <List<String>>[];
+          final recording = container.listen(list, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+
+          await setFlashingLights(ContentFilterPreference.hide);
+          await pumpEventQueue();
+
+          verifyAskedRelays();
+          expect(shown, isNotEmpty);
+          expect(shown, everyElement(isEmpty));
+        },
+      );
+
+      test('stays hidden once the pool has lost it', () async {
+        final event = clip();
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer((_) async => answer(event));
+        final subscription = await open(event);
+
+        container.invalidate(videoEventServiceProvider);
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+        verifyAskedRelays();
+        expect(subscription.read().value, isEmpty);
+
+        container.invalidate(videoEventServiceProvider);
+        container.invalidate(list);
+        await pumpEventQueue();
+        verifyAskedRelays();
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('stays hidden when a relay has a newer edit', () async {
+        final edit = clip(createdAt: 1787236270);
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer((_) async => answer(edit));
+        final subscription = await open(clip());
+
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+
+        verifyAskedRelays();
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('stays hidden when an edit arrives while it is read', () async {
+        final event = clip();
+        final read = Completer<QueryResult>();
+        when(() => nostr.readEvents(any())).thenAnswer((_) => read.future);
+        final subscription = await open(event);
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+        verifyAskedRelays();
+
+        final service = container.read(videoEventServiceProvider)
+          ..updateVideoEvent(
+            VideoEvent.fromNostrEvent(clip(createdAt: 1787236270)),
+          );
+        expect(service.getVideoEventById(event.id), isNull);
+        read.complete(answer(event));
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('stays hidden when an edit has another label', () async {
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+          ),
+        );
+        final subscription = await open(clip());
+
+        container.invalidate(videoEventServiceProvider);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(
+                clip(createdAt: 1787236270),
+              ).copyWith(moderationLabels: ['another-label']),
+            );
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('is hidden from the start when the pool also has an edit without '
+          'the label', () async {
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+          ),
+        );
+        await setFlashingLights(ContentFilterPreference.hide);
+        final service = container.read(videoEventServiceProvider);
+        final labelled = VideoEvent.fromNostrEvent(
+          clip(),
+        ).copyWith(moderationLabels: [ContentLabel.flashingLights.value]);
+        final edit = VideoEvent.fromNostrEvent(clip(createdAt: 1787236270));
+        service
+          ..addVideoEvent(labelled)
+          ..addVideoEvent(edit);
+        expect(
+          service.discoveryVideos.map((video) => video.id),
+          unorderedEquals([labelled.id, edit.id]),
+        );
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('stays hidden when the open list goes on from the relays', () async {
+        final event = clip();
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer((_) async => answer(event));
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(
+                event,
+              ).copyWith(moderationLabels: [ContentLabel.flashingLights.value]),
+            );
+        await setFlashingLights(ContentFilterPreference.show);
+        final discovered = container.listen(
+          videoEventsByIdsProvider(['34236:$_author:clip']),
+          (_, _) {},
+        );
+        addTearDown(discovered.close);
+        await pumpEventQueue();
+        expect(discovered.read().value?.single.id, event.id);
+
+        container.invalidate(videoEventServiceProvider);
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+        // Following the list does this.
+        final followed = container.listen(list, (_, _) {});
+        addTearDown(followed.close);
+        discovered.close();
+        await pumpEventQueue();
+
+        verifyAskedRelays();
+        expect(followed.read().value, isEmpty);
+      });
+
+      test('stays hidden when only the relay copy has a d-tag', () async {
+        final event = clip();
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => [event]);
+        final pooled = _video(event.id).copyWith(
+          eventKind: event.kind,
+          moderationLabels: [ContentLabel.flashingLights.value],
+        );
+        expect(
+          ListVideoOrder.addressOf(pooled),
+          isNot(ListVideoOrder.addressOf(VideoEvent.fromNostrEvent(event))),
+        );
+        container.read(videoEventServiceProvider).addVideoEvent(pooled);
+        await setFlashingLights(ContentFilterPreference.show);
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [event.id]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value?.single.id, event.id);
+
+        container.invalidate(videoEventServiceProvider);
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+
+        verify(() => nostr.queryEvents(any()));
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('hides an older revision by its edit when a later copy of it has no '
+          'd-tag', () async {
+        final older = clip();
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(older),
+            SubscriptionType.discovery,
+          )
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(
+              clip(createdAt: 1787236270),
+            ).copyWith(moderationLabels: [ContentLabel.flashingLights.value]),
+            SubscriptionType.homeFeed,
+          );
+        await setFlashingLights(ContentFilterPreference.show);
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [older.id]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value?.single.id, older.id);
+
+        container.invalidate(videoEventServiceProvider);
+        final replaced = container.read(videoEventServiceProvider)
+          ..addVideoEvent(_video(older.id).copyWith(eventKind: older.kind));
+        expect(replaced, isNot(same(service)));
+        expect(replaced.discoveryVideos, hasLength(1));
+        await setFlashingLights(ContentFilterPreference.hide);
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('does not hide a video whose d-tag differs only in case', () async {
+        when(
+          () => nostr.readEvents(any()),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+          ),
+        );
+        await setFlashingLights(ContentFilterPreference.hide);
+        final other = clip(dTag: 'Clip');
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(
+            VideoEvent.fromNostrEvent(
+              clip(),
+            ).copyWith(moderationLabels: [ContentLabel.flashingLights.value]),
+          )
+          ..addVideoEvent(VideoEvent.fromNostrEvent(other));
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [
+            '34236:$_author:clip',
+            '34236:$_author:Clip',
+          ]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(subscription.read().value?.map((video) => video.id), [other.id]);
+      });
+    });
+
+    group('a video whose proof the server rejected', () {
+      // The tag alone passes the camera-verified setting.
+      Event revision({
+        required int createdAt,
+        String file = 'clip',
+        bool tagged = true,
+      }) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'clip'],
+          ['url', 'https://media.divine.video/$file.mp4'],
+          ['m', 'video/mp4'],
+          if (tagged) ['verification', 'verified_web'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final older = revision(createdAt: 1787236269);
+
+      VideoEvent judged(Event event, String status, {DateTime? checkedAt}) =>
+          VideoEvent.fromNostrEvent(event).copyWith(
+            proofSummary: ProofVerificationSummary(
+              status: status,
+              version: 1,
+              checkedAt: checkedAt,
+            ),
+          );
+
+      Future<ProviderSubscription<AsyncValue<List<VideoEvent>>>> open(
+        String entry,
+      ) async {
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [entry]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        return subscription;
+      }
+
+      Future<void> showVerifiedOnly() => container
+          .read(videoProvenanceFilterServiceProvider)
+          .setShowVerifiedOnly(true);
+
+      test('stays hidden behind a newer revision that passed', () async {
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => [older]);
+        final newer = revision(createdAt: 1787236270, file: 'other');
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(judged(older, 'failed'))
+          ..addVideoEvent(judged(newer, 'verified'));
+        final subscription = await open(older.id);
+        expect(subscription.read().value?.single.id, older.id);
+
+        container.invalidate(videoEventServiceProvider);
+        await showVerifiedOnly();
+        await pumpEventQueue();
+
+        verify(() => nostr.queryEvents(any()));
+        expect(subscription.read().value, isEmpty);
+      });
+
+      for (final latestLast in [true, false]) {
+        test('hides an edit nobody has judged by the latest verdict on its '
+            'file, met ${latestLast ? 'last' : 'first'}', () async {
+          when(() => nostr.readEvents(any())).thenAnswer(
+            (_) async =>
+                const QueryResult(events: [], endedBy: QueryEnd.complete),
+          );
+          final verdicts = [
+            judged(older, 'verified'),
+            judged(revision(createdAt: 1787236270), 'failed'),
+          ];
+          final edit = revision(createdAt: 1787236271);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              VideoEvent.fromNostrEvent(edit),
+              SubscriptionType.discovery,
+            )
+            ..addVideoEventForTesting(
+              verdicts[latestLast ? 0 : 1],
+              SubscriptionType.homeFeed,
+            )
+            ..addVideoEventForTesting(
+              verdicts[latestLast ? 1 : 0],
+              SubscriptionType.profile,
+            );
+          final subscription = await open('34236:$_author:clip');
+          expect(subscription.read().value?.single.id, edit.id);
+
+          await showVerifiedOnly();
+          await pumpEventQueue();
+
+          expect(subscription.read().value, isEmpty);
+        });
+      }
+
+      for (final status in ['present', 'unknown']) {
+        test('hides an edit by the latest verdict on its file while the server '
+            'answers "$status"', () async {
+          when(() => nostr.readEvents(any())).thenAnswer(
+            (_) async =>
+                const QueryResult(events: [], endedBy: QueryEnd.complete),
+          );
+          final edit = revision(createdAt: 1787236271);
+          container.read(videoEventServiceProvider)
+            ..addVideoEventForTesting(
+              judged(older, 'failed'),
+              SubscriptionType.discovery,
+            )
+            ..addVideoEventForTesting(
+              judged(revision(createdAt: 1787236270), status),
+              SubscriptionType.homeFeed,
+            )
+            ..addVideoEventForTesting(
+              judged(edit, status),
+              SubscriptionType.profile,
+            );
+          final subscription = await open('34236:$_author:clip');
+          expect(subscription.read().value?.single.id, edit.id);
+
+          await showVerifiedOnly();
+          await pumpEventQueue();
+
+          expect(subscription.read().value, isEmpty);
+        });
+      }
+
+      for (final rejectedIn in [
+        SubscriptionType.discovery,
+        SubscriptionType.profile,
+      ]) {
+        for (final (dates, rejectedAt, otherAt) in [
+          ('neither is dated', null, null),
+          (
+            'both are as old',
+            DateTime.utc(2026, 12),
+            DateTime.utc(2026, 12),
+          ),
+          (
+            'the other has a later answer without a verdict',
+            DateTime.utc(2026, 12),
+            DateTime.utc(2026, 12, 2),
+          ),
+        ]) {
+          test(
+            'stays hidden when only its ${rejectedIn.name} copy says so and '
+            '$dates',
+            () async {
+              when(() => nostr.readEvents(any())).thenAnswer(
+                (_) async =>
+                    const QueryResult(events: [], endedBy: QueryEnd.complete),
+              );
+              final service = container.read(videoEventServiceProvider);
+              for (final type in [
+                SubscriptionType.discovery,
+                SubscriptionType.profile,
+              ]) {
+                service.addVideoEventForTesting(
+                  judged(
+                    older,
+                    type == rejectedIn ? 'failed' : 'present',
+                    checkedAt: type == rejectedIn ? rejectedAt : otherAt,
+                  ),
+                  type,
+                );
+              }
+              final subscription = await open('34236:$_author:clip');
+              expect(subscription.read().value?.single.id, older.id);
+
+              await showVerifiedOnly();
+              await pumpEventQueue();
+
+              expect(subscription.read().value, isEmpty);
+            },
+          );
+        }
+      }
+
+      for (final rejectedIn in [
+        SubscriptionType.discovery,
+        SubscriptionType.profile,
+      ]) {
+        for (final (dates, rejectedAt, acceptedAt, isShown) in [
+          ('neither is dated', null, null, false),
+          (
+            'both are as old',
+            DateTime.utc(2026, 12),
+            DateTime.utc(2026, 12),
+            false,
+          ),
+          (
+            'the rejection is later',
+            DateTime.utc(2026, 12, 2),
+            DateTime.utc(2026, 12),
+            false,
+          ),
+          (
+            'the acceptance is later',
+            DateTime.utc(2026, 12),
+            DateTime.utc(2026, 12, 2),
+            true,
+          ),
+        ]) {
+          test(
+            '${isShown ? 'is shown' : 'stays hidden'} when its '
+            '${rejectedIn.name} copy says so, the other says it passed and '
+            '$dates',
+            () async {
+              when(() => nostr.readEvents(any())).thenAnswer(
+                (_) async =>
+                    const QueryResult(events: [], endedBy: QueryEnd.complete),
+              );
+              final service = container.read(videoEventServiceProvider);
+              for (final type in [
+                SubscriptionType.discovery,
+                SubscriptionType.profile,
+              ]) {
+                service.addVideoEventForTesting(
+                  judged(
+                    older,
+                    type == rejectedIn ? 'failed' : 'verified',
+                    checkedAt: type == rejectedIn ? rejectedAt : acceptedAt,
+                  ),
+                  type,
+                );
+              }
+              final subscription = await open('34236:$_author:clip');
+              expect(subscription.read().value?.single.id, older.id);
+
+              await showVerifiedOnly();
+              await pumpEventQueue();
+
+              expect(subscription.read().value?.map((video) => video.id), [
+                if (isShown) older.id,
+              ]);
+            },
+          );
+        }
+      }
+
+      test('does not hide an edit with another file', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        final edit = revision(createdAt: 1787236270, file: 'other');
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(
+            judged(older, 'failed'),
+            SubscriptionType.discovery,
+          )
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(edit),
+            SubscriptionType.profile,
+          );
+        await showVerifiedOnly();
+        final subscription = await open('34236:$_author:clip');
+
+        expect(subscription.read().value?.map((video) => video.id), [edit.id]);
+      });
+
+      test('stays hidden when another pooled copy lacks the verdict', () async {
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
+        final newer = revision(createdAt: 1787236270, file: 'other');
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(older),
+            SubscriptionType.homeFeed,
+          )
+          ..addVideoEventForTesting(
+            judged(older, 'failed'),
+            SubscriptionType.profile,
+          )
+          ..addVideoEventForTesting(
+            judged(newer, 'verified'),
+            SubscriptionType.profile,
+          );
+        final subscription = await open(older.id);
+        expect(subscription.read().value?.single.id, older.id);
+
+        await showVerifiedOnly();
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('comes back once the server has accepted an edit of it', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        final edit = revision(createdAt: 1787236270);
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(
+            judged(
+              older,
+              'failed',
+              checkedAt: DateTime.utc(2026, 12, 2),
+            ),
+          )
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(edit),
+            SubscriptionType.profile,
+          );
+        await showVerifiedOnly();
+        final subscription = await open('34236:$_author:clip');
+        expect(subscription.read().value, isEmpty);
+
+        service.addVideoEventForTesting(
+          judged(edit, 'verified', checkedAt: DateTime.utc(2026, 12)),
+          SubscriptionType.homeFeed,
+        );
+        container.invalidate(storedListVideoEventsByIdsProvider);
+        await pumpEventQueue();
+
+        expect(subscription.read().value?.map((video) => video.id), [edit.id]);
+      });
+
+      test('stays hidden when a relay has an edit of the same file', () async {
+        final edit = revision(createdAt: 1787236270);
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(events: [edit], endedBy: QueryEnd.complete),
+        );
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(judged(older, 'failed'));
+        final subscription = await open('34236:$_author:clip');
+        expect(subscription.read().value?.single.id, older.id);
+
+        container.invalidate(videoEventServiceProvider);
+        await showVerifiedOnly();
+        await pumpEventQueue();
+
+        verify(() => nostr.readEvents(any()));
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('an accepted one does not pass an edit nobody has judged', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        final edit = revision(createdAt: 1787236270, tagged: false);
+        container.read(videoEventServiceProvider)
+          ..addVideoEventForTesting(
+            judged(older, 'verified'),
+            SubscriptionType.discovery,
+          )
+          ..addVideoEventForTesting(
+            VideoEvent.fromNostrEvent(edit),
+            SubscriptionType.profile,
+          );
+        final subscription = await open('34236:$_author:clip');
+        expect(subscription.read().value?.single.id, edit.id);
+
+        await showVerifiedOnly();
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+    });
+
+    for (final archivedIn in [
+      SubscriptionType.discovery,
+      SubscriptionType.profile,
+    ]) {
+      test('an archived Vine passes the camera-verified setting when only the '
+          '${archivedIn.name} copy says it is one', () async {
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        final service = container.read(videoEventServiceProvider);
+        final vine = _video(_affectedId, verified: false);
+        for (final type in [
+          SubscriptionType.discovery,
+          SubscriptionType.profile,
+        ]) {
+          service.addVideoEventForTesting(
+            vine.copyWith(isVerifiedArchive: type == archivedIn),
+            type,
+          );
+        }
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [
+            ListVideoOrder.addressOf(vine)!.toAString(),
+          ]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(subscription.read().value?.map((video) => video.id), [vine.id]);
+      });
+    }
+
+    group('a hidden edit that arrives while a list is read', () {
+      Event clip(String dTag, {int createdAt = 1787236269}) => Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', dTag],
+          ['url', 'https://media.divine.video/$dTag.mp4'],
+          ['m', 'video/mp4'],
+        ],
+        '',
+        createdAt: createdAt,
+      );
+      final list = storedListVideoEventsByIdsProvider(_listId, [
+        '34236:$_author:shown',
+        '34236:$_author:missing',
+      ]);
+      late Completer<QueryResult> read;
+
+      setUp(() async {
+        read = Completer();
+        when(() => nostr.readEvents(any())).thenAnswer((_) => read.future);
+        await container
+            .read(contentFilterServiceProvider)
+            .setPreference(
+              ContentLabel.flashingLights,
+              ContentFilterPreference.hide,
+            );
+      });
+
+      Future<ProviderSubscription<AsyncValue<List<VideoEvent>>>> open() async {
+        final subscription = container.listen(list, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        return subscription;
+      }
+
+      void addHiddenEdit(String dTag) => container
+          .read(videoEventServiceProvider)
+          .addVideoEvent(
+            VideoEvent.fromNostrEvent(
+              clip(dTag, createdAt: 1787236270),
+            ).copyWith(
+              contentWarningLabels: [ContentLabel.flashingLights.value],
+            ),
+          );
+
+      for (final (found, events) in [
+        ('nothing', <Event>[]),
+        ('the other video', [clip('missing')]),
+      ]) {
+        test('takes its video off when the read finds $found', () async {
+          final shown = clip('shown');
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEvent(VideoEvent.fromNostrEvent(shown));
+          final subscription = await open();
+          expect(subscription.read().value?.single.id, shown.id);
+
+          addHiddenEdit('shown');
+          read.complete(
+            QueryResult(events: events, endedBy: QueryEnd.complete),
+          );
+          await pumpEventQueue();
+
+          expect(subscription.read().value?.map((video) => video.id), [
+            for (final event in events) event.id,
+          ]);
+        });
+      }
+
+      test('takes its video off before showing what the read finds', () async {
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')));
+        final subscription = await open();
+        expect(subscription.read().value, hasLength(1));
+        final shown = <List<String>>[];
+        final recording = container.listen(
+          list,
+          (_, next) =>
+              shown.add([for (final video in next.requireValue) video.id]),
+        );
+        addTearDown(recording.close);
+
+        final found = clip('missing');
+        addHiddenEdit('shown');
+        read.complete(QueryResult(events: [found], endedBy: QueryEnd.complete));
+        await pumpEventQueue();
+
+        expect(shown, isNotEmpty);
+        expect(shown, everyElement([found.id]));
+      });
+
+      test('takes its video off when the read fails', () async {
+        final readById = Completer<List<Event>>();
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) => readById.future);
+        final other = clip('other');
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')))
+          ..addVideoEvent(VideoEvent.fromNostrEvent(other));
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [
+            '34236:$_author:shown',
+            '34236:$_author:other',
+            _plainId,
+          ]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value, hasLength(2));
+
+        addHiddenEdit('shown');
+        readById.completeError(Exception('offline'));
+        await pumpEventQueue();
+
+        expect(subscription.read().hasError, isFalse);
+        expect(subscription.read().value?.map((video) => video.id), [other.id]);
+      });
+
+      test('takes its video off from the pool that signing in made', () async {
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')));
+        final subscription = await open();
+        expect(subscription.read().value, hasLength(1));
+
+        container.invalidate(videoEventServiceProvider);
+        addHiddenEdit('shown');
+        read.complete(
+          const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('takes its video off when only a hashtag feed has it', () async {
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(VideoEvent.fromNostrEvent(clip('shown')));
+        final subscription = await open();
+        expect(subscription.read().value, hasLength(1));
+
+        service.addVideoEventForTesting(
+          VideoEvent.fromNostrEvent(
+            clip('shown', createdAt: 1787236270),
+          ).copyWith(
+            contentWarningLabels: [ContentLabel.flashingLights.value],
+          ),
+          SubscriptionType.hashtag,
+        );
+        expect(service.getVideos(SubscriptionType.hashtag), hasLength(1));
+        read.complete(
+          const QueryResult(events: [], endedBy: QueryEnd.complete),
+        );
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('keeps an older revision named by its id out after signing in '
+          'has emptied the pool', () async {
+        final older = clip('missing');
+        final readById = Completer<List<Event>>();
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) => readById.future);
+        addHiddenEdit('missing');
+        final subscription = container.listen(
+          storedListVideoEventsByIdsProvider(_listId, [older.id]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        container.invalidate(videoEventServiceProvider);
+        readById.complete([older]);
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('keeps the older revision out that the read finds', () async {
+        final subscription = await open();
+
+        addHiddenEdit('missing');
+        read.complete(
+          QueryResult(events: [clip('missing')], endedBy: QueryEnd.complete),
+        );
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+      });
+    });
 
     test('videoEventsByIds is unsettled again while a changed setting makes it '
         'read once more', () async {
@@ -553,6 +1595,38 @@ void main() {
             expect(shown?.single.isClassicVine, isTrue);
           });
         }
+
+        test('is not shown for a moment when the list is read again and the '
+            'viewer hides those', () async {
+          storeList(ownList);
+          when(() => funnelcake.getVideosByIds(any())).thenAnswer(
+            (_) async => [
+              answer(vine, labels: [ContentLabel.flashingLights.value]),
+            ],
+          );
+          await container
+              .read(contentFilterServiceProvider)
+              .setPreference(
+                ContentLabel.flashingLights,
+                ContentFilterPreference.hide,
+              );
+          container
+              .read(videoEventServiceProvider)
+              .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+          expect(await open(), isEmpty);
+          final shown = <List<String>>[];
+          final recording = container.listen(curated, (_, next) {
+            if (next.isLoading) return;
+            shown.add([for (final video in next.requireValue) video.id]);
+          });
+          addTearDown(recording.close);
+
+          container.invalidate(curated);
+          await pumpEventQueue();
+
+          expect(shown, isNotEmpty);
+          expect(shown, everyElement(isEmpty));
+        });
       });
 
       test('loaded with its label is not read again on the page of a public '
@@ -736,10 +1810,21 @@ void main() {
       });
 
       test('an older revision does not replace a hidden newer one', () async {
-        final older = _video('3' * 64).copyWith(
-          eventKind: 34236,
-          addressableDTag: 'edited',
-        );
+        Event revision({required int createdAt, bool verified = false}) =>
+            Event(
+              _author,
+              NIP71VideoKinds.addressableShortVideo,
+              [
+                ['d', 'edited'],
+                ['url', 'https://media.divine.video/edited.mp4'],
+                ['m', 'video/mp4'],
+                if (verified) ['verification', 'verified_web'],
+              ],
+              '',
+              createdAt: createdAt,
+            );
+        final olderEvent = revision(createdAt: 1787236269, verified: true);
+        final older = VideoEvent.fromNostrEvent(olderEvent);
         final service = container.read(videoEventServiceProvider)
           ..addVideoEvent(older);
         final list = videoEventsByIdsProvider(['34236:$_author:edited']);
@@ -748,17 +1833,48 @@ void main() {
         await pumpEventQueue();
         expect(subscription.read().value?.single.id, older.id);
 
-        final newer =
-            _video(
-              '4' * 64,
-              verified: false,
-            ).copyWith(
-              eventKind: 34236,
-              addressableDTag: 'edited',
-              createdAt: older.createdAt + 1,
-            );
+        final newer = VideoEvent.fromNostrEvent(
+          revision(createdAt: 1787236270),
+        );
         service.updateVideoEvent(newer);
         expect(service.getVideoEventById(newer.id), isNotNull);
+        await hideUnverified();
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+
+        // A relay that never got the edit still answers with the older one.
+        expect(older.hasAcceptedProof, isTrue);
+        reads.single.complete([olderEvent]);
+        reads.clear();
+        await pumpEventQueue();
+        expect(subscription.read().value, isEmpty);
+      });
+
+      test('an older revision named by its id does not replace a hidden newer '
+          'one', () async {
+        VideoEvent revision(String id, {required bool verified}) => _video(
+          id * 64,
+          verified: verified,
+        ).copyWith(eventKind: 34236, addressableDTag: 'edited');
+        final older = revision('5', verified: true);
+        final newer = revision(
+          '6',
+          verified: false,
+        ).copyWith(eventCreatedAt: older.nostrCreatedAt + 1);
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(older)
+          ..addVideoEvent(newer);
+        expect(service.getVideoEventById(older.id), isNotNull);
+        expect(service.getVideoEventById(newer.id), isNotNull);
+        final subscription = container.listen(
+          videoEventsByIdsProvider([older.id, '34236:$_author:edited']),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value?.single.id, newer.id);
+
         await hideUnverified();
         await pumpEventQueue();
 
