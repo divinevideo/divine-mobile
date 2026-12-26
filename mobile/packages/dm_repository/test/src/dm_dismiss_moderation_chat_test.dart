@@ -93,6 +93,9 @@ void main() {
           ownerPubkey: _owner,
         ))!;
 
+    Future<Set<String>> dismissedIds() =>
+        repository.watchDismissedConversationIds().first;
+
     Future<void> storeMessage(
       String peer, {
       required String id,
@@ -167,8 +170,6 @@ void main() {
             );
             await repository.markConversationAsRead(idFor(_moderation));
           }
-          Future<Set<String>> dismissedIds() =>
-              repository.watchDismissedConversationIds().first;
           expect(await dismissedIds(), isEmpty);
 
           await repository.setConversationDismissed(
@@ -210,22 +211,37 @@ void main() {
         sender: _moderation,
         at: 100,
       );
-      Future<void> dismiss() => repository.setConversationDismissed(
+      Future<bool> dismiss() => repository.setConversationDismissed(
         idFor(_moderation),
         dismissed: true,
       );
       final key = tuple(_moderation).join(',');
 
-      await dismiss();
+      expect(await dismiss(), isFalse);
 
       expect(accountState.value(key), isNull);
       expect(syncState.readCursors(_owner), isEmpty);
 
       await repository.markConversationAsRead(idFor(_moderation));
-      await dismiss();
+      expect(await dismiss(), isTrue);
 
       expect(accountState.value(key), isNotNull);
       expect(syncState.readCursors(_owner), equals({key: 100}));
+    });
+
+    test('a dismissal after the session ended is refused and records '
+        'nothing', () async {
+      await repository.closeLocalReadState();
+
+      final changed = await repository.setConversationDismissed(
+        idFor(_moderation),
+        dismissed: true,
+        participantPubkeys: tuple(_moderation),
+      );
+
+      expect(changed, isFalse);
+      expect(accountState.value(tuple(_moderation).join(',')), isNull);
+      expect(await dismissedIds(), isEmpty);
     });
 
     test('a chat without messages is not dismissed under another chat', () {
@@ -252,11 +268,12 @@ void main() {
           addTearDown(repository.stopListening);
           await storeMessage(peer, id: 'first', sender: peer, at: 100);
 
-          await repository.setConversationDismissed(
+          final changed = await repository.setConversationDismissed(
             idFor(peer),
             dismissed: true,
           );
 
+          expect(changed, equals(isDismissed));
           final row = await rowOf(peer);
           expect(row.isDismissed, equals(isDismissed));
           expect(row.isRead, equals(isDismissed));

@@ -76,6 +76,36 @@ void main() {
       await cubit.close();
     });
 
+    group('setRequestDismissed', () {
+      for (final dismissed in [true, false]) {
+        blocTest<MessageRequestActionsCubit, MessageRequestActionsState>(
+          'emits ${dismissed ? 'success' : 'error'} when the repository '
+          '${dismissed ? 'dismisses' : 'keeps'} the request (#12038)',
+          setUp: () {
+            when(
+              () => mockDmRepository.setConversationDismissed(
+                _testConversationId1,
+                dismissed: true,
+              ),
+            ).thenAnswer((_) async => dismissed);
+          },
+          build: createCubit,
+          act: (cubit) =>
+              cubit.setRequestDismissed(_testConversationId1, dismissed: true),
+          expect: () => [
+            const MessageRequestActionsState(
+              status: MessageRequestActionsStatus.processing,
+            ),
+            MessageRequestActionsState(
+              status: dismissed
+                  ? MessageRequestActionsStatus.success
+                  : MessageRequestActionsStatus.error,
+            ),
+          ],
+        );
+      }
+    });
+
     group('declineRequest', () {
       test('reports removed when removeConversation succeeds', () async {
         when(

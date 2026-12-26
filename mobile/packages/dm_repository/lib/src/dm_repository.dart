@@ -15172,7 +15172,10 @@ class DmRepository {
   /// An unread conversation the removal policy protects is left as it is, so a
   /// moderation notice that arrives while the menu is open is never put aside
   /// unseen (#12038).
-  Future<void> setConversationDismissed(
+  ///
+  /// Returns false for such an unread conversation, and when the session ended
+  /// first.
+  Future<bool> setConversationDismissed(
     String conversationId, {
     required bool dismissed,
     List<String> participantPubkeys = const [],
@@ -15182,7 +15185,7 @@ class DmRepository {
       throw StateError('Cannot dismiss a conversation without a known owner.');
     }
     final lease = _readLease(owner);
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
     final state = _accountStateRepository;
     if (state != null && state.pubkey != owner) {
       throw StateError('Dismissal state belongs to another account');
@@ -15191,19 +15194,19 @@ class DmRepository {
       conversationId,
       ownerPubkey: owner,
     );
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
     // Read after the boundary, so a message stored in between shows up here as
     // unread. One stored later lies beyond the boundary and stays visible.
     final row = await _conversationsDao.getConversation(
       conversationId,
       ownerPubkey: owner,
     );
-    if (!lease.isCurrent) return;
+    if (!lease.isCurrent) return false;
     if (row == null &&
         computeConversationId(participantPubkeys) != conversationId) {
       throw StateError('Conversation is no longer available.');
     }
-    if (dismissed && _holdsUnreadNotice(row)) return;
+    if (dismissed && _holdsUnreadNotice(row)) return false;
     if (state != null || _syncState != null) {
       final key = _participantTupleKey(
         row?.participantPubkeys ?? jsonEncode(participantPubkeys),
@@ -15221,7 +15224,7 @@ class DmRepository {
             boundaryMessageIds: {key: boundary.knownMessageIds},
           ),
         );
-        if (!lease.isCurrent) return;
+        if (!lease.isCurrent) return false;
       }
       await lease.write(
         () async => state?.setValue(
@@ -15234,7 +15237,7 @@ class DmRepository {
               : null,
         ),
       );
-      if (!lease.isCurrent) return;
+      if (!lease.isCurrent) return false;
       await lease.write(
         () => _conversationsDao.applySyncedDismissal(
           conversationId,
@@ -15255,6 +15258,7 @@ class DmRepository {
       if (!changed) throw StateError('Conversation is no longer available.');
     }
     if (dismissed) _scheduleReadMarkerPublish();
+    return true;
   }
 
   // ---------------------------------------------------------------------------
