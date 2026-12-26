@@ -710,7 +710,8 @@ Stream<List<VideoEvent>> _listVideos({
     if (merged == null) {
       tiles.remove(key);
     } else {
-      tiles[key] = merged;
+      // [visible] knows the warnings of this revision alone.
+      tiles[key] = withWarningsOf(merged, video);
     }
     return true;
   }
@@ -770,6 +771,12 @@ Stream<List<VideoEvent>> _listVideos({
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null) return null;
     live.remember(copy);
+    // The service keeps an edit from the pool when a setting hides it, and
+    // forgets it when signing in replaces the service.
+    final edit = videoEventService.newerRevisionOf(copy);
+    if (edit != null && !repository.isVideoKnownDeleted(edit)) {
+      live.remember(edit);
+    }
     final revisions = live.revisionsOf(copy);
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
@@ -823,8 +830,7 @@ Stream<List<VideoEvent>> _listVideos({
   }
 
   // Judges the tile at [key] by all that is known of its video by now: takes it
-  // away, or gives it the warnings a later edit brought. Returns whether it
-  // changed.
+  // away, or gives it the warnings that hold now. Returns whether it changed.
   bool judgeAgain(String key) {
     final tile = tiles[key]!;
     final judged = stillVisible(tile);
@@ -832,9 +838,8 @@ Stream<List<VideoEvent>> _listVideos({
       tiles.remove(key);
       return true;
     }
-    final warned = withWarningsOf(tile, judged);
-    if (identical(warned, tile)) return false;
-    tiles[key] = warned;
+    if (listEquals(tile.warnLabels, judged.warnLabels)) return false;
+    tiles[key] = tile.copyWith(warnLabels: judged.warnLabels);
     return true;
   }
 
