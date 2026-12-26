@@ -58,7 +58,7 @@ Then:
       content is refused (401 → age-gate UX), confirming the gate is real.
 - [ ] **Android cache:** the gated bytes are **not** persisted to the disk cache
       (`CacheBypassDataSource` bypasses `SimpleCache` for every request that
-      carries headers other than the `X-Playback-Load-Id` correlation id).
+      the app gave headers other than the `X-Playback-Load-Id` correlation id).
 
 ## If iOS/macOS segments 401 in QA
 

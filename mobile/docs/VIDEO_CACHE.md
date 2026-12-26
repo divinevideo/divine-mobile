@@ -54,9 +54,9 @@ cached nowhere: the feed skips the media-cache lookup and the prefetch for it,
 and the player cache bypasses its host.
 
 Bunny delivery works the same way. A video that is routed to
-`media-bunny.divine.video` skips the media-cache lookup and the player cache,
-and its fallback URLs carry a `Cache-Control: no-store` header, so the player
-cache skips those too. The two flags differ in what they keep out of the
+`media-bunny.divine.video` plays from neither the media cache nor the player
+cache, and its fallback URLs carry a `Cache-Control: no-store` header, so the
+player cache skips those too. The two flags differ in what they keep out of the
 prefetch: with `FeatureFlag.bunnyPlayback` (Android and iOS) the server picks
 the videos as they open, so the feed prefetches none that could be picked; with
 `FeatureFlag.bunnyPlaybackCanary` only the paths in the build's
@@ -72,10 +72,11 @@ holds:
   Before #8029 every media-cache hit went through the write-through cache and
   ExoPlayer stored a second copy of the file, invisible to Settings → Storage
   and outside its "Clear cache".
-- it carries request headers other than `X-Playback-Load-Id`, the id the feed
-  adds to correlate a load's requests. In practice those are the viewer-auth
-  headers of age-gated content and the `Cache-Control: no-store` of a Bunny
-  fallback; the player decides on the presence of headers rather than on how
+- the app gave it request headers other than `X-Playback-Load-Id`, the id the
+  feed adds to correlate a load's requests. The `Icy-MetaData` and `If-Range`
+  headers that Media3 adds itself do not count. In practice they are the
+  viewer-auth headers of age-gated content and the `Cache-Control: no-store` of
+  a Bunny fallback; the player decides on the presence of headers rather than on how
   the origin marks the response, so those bytes are never persisted.
 - it goes to a B2 or Bunny playback host (`media-b2.divine.video`,
   `media-b2-cdn.divine.video` or `media-bunny.divine.video`), so every open

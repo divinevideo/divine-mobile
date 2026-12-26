@@ -268,11 +268,16 @@ size on every platform. Some fields need the platform's help:
 | `isPictureAdvancing`: whether frames move, which starts up to ~100 ms after `isPlaying` when a video has sound | Android; iOS and macOS for a texture player | Follows `isPlaying` |
 | `didCompleteLoop`: set on the one stream update that ends a lap | Android, and only for a looping HLS source from outside `divine.video`, which it loops by seeking back | `false` |
 
-`status` is `buffering` whenever playback waits for data. On iOS and macOS that
-includes a streamed clip whose clock runs on while its picture holds, because
-AVPlayer does not wait for that clip's data.
+`status` is `buffering` whenever the platform player reports that it waits for
+data. For a streamed clip AVPlayer can miss that: its clock runs on while the
+picture holds. A texture player on iOS and macOS then reports `buffering` too,
+once the picture has been at least 0.5 s behind for 0.25 s. A player without a
+texture keeps reporting `playing`.
 
-`firstFrameRendered` starts over with each `setClips` or `setSource`. On
+`firstFrameRendered` starts over with a `setClips` or `setSource` that follows
+a completed wait. A wait that is still pending carries over to the new media
+and completes with its first frame, so check that the load you waited for is
+still the current one; on Linux it completes with `false` instead. On
 Windows and Linux it completes with `false` when the media fails or is stopped
 before it shows a frame; on Android, iOS, macOS and web it then stays pending
 until the next load.
@@ -327,8 +332,9 @@ It only touches players of the Flutter engine that calls it.
   `mobile/docs/MEMORY_PLAYBACK_DIAGNOSTICS.md`.
 - `playbackNetworkEvents` reports the requests of a clip whose `httpHeaders`
   carry an `X-Playback-Load-Id`, on players where `supportsPlaybackTelemetry`
-  is true (Android, iOS, macOS and Windows). On iOS and macOS only a clip that
-  loads through `CachingAssetLoader` reports them.
+  is true (Android, iOS, macOS and Windows). The id has to be a lowercase UUID
+  v4; with any other value nothing is reported. On iOS and macOS only a clip
+  that loads through `CachingAssetLoader` reports them.
   `clearPlaybackTelemetryContext()` removes the id from later requests of
   every live player.
 
