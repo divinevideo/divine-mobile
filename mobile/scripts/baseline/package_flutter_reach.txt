@@ -36,6 +36,7 @@ curated_list_repository:via # cache_sync, funnelcake_api_client, models, nostr_c
 curation_repository:via # likes_repository, models, nostr_client, nostr_sdk, unified_logger, video_event_cache
 db_client:plugin # path_provider
 divine_camera:sdk # native+ui: own flutter: plugin: block, exports camera widgets
+divine_desktop_video_editor:sdk # native: ships its own Linux/Windows flutter: plugin: block (MethodChannel)
 divine_device_attestation:sdk # native: ships its own iOS flutter: plugin: block (MethodChannel)
 divine_quick_actions:sdk # native: ships its own flutter: plugin: block (MethodChannel)
 divine_text_looks:plugin # pro_image_editor; ui: video editor text looks (#12140)

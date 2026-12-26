@@ -9,9 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/services/video_recorder/camera/camera_mobile_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
-class _FakeCameraPlatform extends DivineCameraPlatform {
+class _FakeCameraPlatform extends DivineCameraPlatform
+    implements CameraErrorEvents {
   bool shouldFail = true;
+  bool errorDuringInitialize = false;
+
+  @override
+  void Function(Object error)? onCameraError;
 
   /// What [initializeCamera] throws while [shouldFail] is set.
   Object failure = StateError('camera unavailable');
@@ -75,6 +81,9 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
     lastMirrorFrontCameraOutput = mirrorFrontCameraOutput;
     // ignore: only_throw_errors, a test sets the error a platform raises
     if (shouldFail) throw failure;
+    if (errorDuringInitialize) {
+      onCameraError?.call(StateError('Synthetic device loss during open'));
+    }
     return CameraState(
       isInitialized: true,
       textureId: 1,
@@ -188,6 +197,56 @@ void main() {
         CameraInitializationError.failed,
       );
       expect(rebuildRequests, [isTrue]);
+    });
+
+    test('offers retry after an initialized camera is lost', () async {
+      platform.shouldFail = false;
+      await service.initialize();
+      expect(service.isInitialized, isTrue);
+      expect(service.canRecord, isTrue);
+      rebuildRequests.clear();
+      final beforeLogs = LogCaptureService()
+          .getRecentLogs()
+          .where((entry) => entry.message.contains('Synthetic device loss'))
+          .length;
+
+      platform.onCameraError?.call(StateError('Synthetic device loss'));
+
+      expect(service.isInitialized, isFalse);
+      expect(service.canRecord, isFalse);
+      expect(service.initializationError, CameraInitializationError.failed);
+      expect(rebuildRequests, [isTrue]);
+      expect(
+        LogCaptureService()
+            .getRecentLogs()
+            .where((entry) => entry.message.contains('Synthetic device loss'))
+            .length,
+        greaterThan(beforeLogs),
+      );
+      await service.initialize();
+      expect(service.isInitialized, isTrue);
+      expect(service.initializationError, isNull);
+    });
+
+    test('does not overwrite device loss with a late ready result', () async {
+      platform
+        ..shouldFail = false
+        ..errorDuringInitialize = true;
+
+      await expectLater(
+        service.initialize(),
+        throwsA(
+          isA<CameraException>().having(
+            (error) => error.code,
+            'code',
+            'camera_unavailable',
+          ),
+        ),
+      );
+
+      expect(DivineCamera.instance.state.isInitialized, isFalse);
+      expect(service.isInitialized, isFalse);
+      expect(service.initializationError, CameraInitializationError.failed);
     });
 
     test('tells a Mac without an allowed camera from a failed one', () async {
