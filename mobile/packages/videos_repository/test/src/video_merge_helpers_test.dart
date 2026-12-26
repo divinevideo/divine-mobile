@@ -397,6 +397,28 @@ void main() {
       expect(merged.countsAsArchiveVine, isTrue);
     });
 
+    test('keeps "could not check" with the event it was said of', () {
+      final existing = video(
+        id: 'old',
+        createdAt: 1000,
+      ).copyWith(sha256: 'a' * 64, isArchiveVerificationUnknown: true);
+
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          video(id: 'new', createdAt: 2000).copyWith(sha256: existing.sha256),
+        ).isArchiveVerificationUnknown,
+        isFalse,
+      );
+      expect(
+        mergeRepublishedVideo(
+          existing,
+          existing.copyWith(isArchiveVerificationUnknown: false),
+        ).isArchiveVerificationUnknown,
+        isTrue,
+      );
+    });
+
     test('does not carry archive verification to a different digest', () {
       final existing = video(id: 'old', createdAt: 1000).copyWith(
         sha256: 'a' * 64,
@@ -481,6 +503,17 @@ void main() {
           isNull,
         );
       });
+    });
+
+    test('newestRevisionAfter finds the newest that is newer, or none', () {
+      final shown = video(id: 'shown', createdAt: 2000);
+      final older = video(id: 'older', createdAt: 1000);
+      final edit = video(id: 'edit', createdAt: 3000);
+      final latest = video(id: 'latest', createdAt: 4000);
+
+      expect(newestRevisionAfter(shown, [older, shown]), isNull);
+      expect(newestRevisionAfter(shown, [edit, latest, older]), latest);
+      expect(newestRevisionAfter(shown, [older, latest, edit]), latest);
     });
 
     test('keeps a like count the republished copy already has', () {

@@ -104,6 +104,19 @@ class _LiveDeps {
   /// See [_KnownRevisions.revisionsOf].
   List<VideoEvent> revisionsOf(VideoEvent video) => _known.revisionsOf(video);
 
+  /// See [_KnownRevisions.rememberHiddenEdit].
+  void rememberHiddenEdit(VideoEvent edit) => _known.rememberHiddenEdit(edit);
+
+  /// See [_KnownRevisions.isDeleted].
+  bool isDeleted(VideoEvent video, {required bool isKnownDeleted}) =>
+      _known.isDeleted(video, isKnownDeleted: isKnownDeleted);
+
+  /// See [_KnownRevisions.newestEditOf].
+  VideoEvent? newestEditOf(
+    VideoEvent video, {
+    required bool Function(VideoEvent) isDeleted,
+  }) => _known.newestEditOf(video, isDeleted: isDeleted);
+
   VideoEventService? get videoEventService =>
       _torndown ? null : _ref.read(videoEventServiceProvider);
 
@@ -117,9 +130,12 @@ class _LiveDeps {
           .read(contentBlocklistRepositoryProvider)
           .shouldFilterFromFeeds(pubkey);
 
-  void settleVideoEventsByIds(List<String> videoIds) {
+  /// See [VideoEventsByIdsSettled].
+  void markVideoEventsByIds(List<String> videoIds, {required bool settled}) {
     if (_torndown) return;
-    _ref.read(videoEventsByIdsSettledProvider(videoIds).notifier).settle();
+    _ref
+        .read(videoEventsByIdsSettledProvider(videoIds).notifier)
+        .mark(settled: settled);
   }
 }
 
@@ -142,11 +158,55 @@ class _KnownRevisions {
   final _addresses = <String, AId>{};
   final _revisions = <AId, Set<String>>{};
 
+  /// Edits by address that only the video service told of, by id. It keeps an
+  /// edit from the pool when a setting hides it, and forgets it when signing in
+  /// replaces the service. They count for their warnings alone: the repository
+  /// already decides whether they take an older revision away.
+  final _hiddenEdits = <AId, Map<String, VideoEvent>>{};
+
+  /// The events found deleted, by id. Signing in replaces the service, which
+  /// can forget a deletion that a relay sent, but an event never comes back.
+  final _deleted = <String>{};
+
+  /// Whether [video] is deleted, or was when an open list last asked.
+  bool isDeleted(VideoEvent video, {required bool isKnownDeleted}) {
+    final id = video.id.toLowerCase();
+    if (isKnownDeleted) _deleted.add(id);
+    return _deleted.contains(id);
+  }
+
+  /// Remembers [edit] for [newestEditOf].
+  void rememberHiddenEdit(VideoEvent edit) {
+    final address = ListVideoOrder.addressOf(edit);
+    if (address == null) return;
+    final id = edit.id.toLowerCase();
+    _hiddenEdits.putIfAbsent(address, () => {})[id] = edit;
+    if (_events[id] case final known?) {
+      _events[id] = _withAnswersOf(known, edit);
+    }
+  }
+
+  /// The newest known revision of [video] that is newer than it and not
+  /// deleted. [video] has to be remembered.
+  VideoEvent? newestEditOf(
+    VideoEvent video, {
+    required bool Function(VideoEvent) isDeleted,
+  }) {
+    final edits = [
+      ...revisionsOf(video),
+      ...?_hiddenEdits[_addresses[video.id.toLowerCase()]]?.values,
+    ];
+    return newestRevisionAfter(video, edits.where((edit) => !isDeleted(edit)));
+  }
+
   /// Remembers [video], with what is known of the event already.
   void remember(VideoEvent video) {
     final id = video.id.toLowerCase();
-    _events[id] = _withAnswersOf(video, _events[id]);
     final address = ListVideoOrder.addressOf(video);
+    _events[id] = _withAnswersOf(
+      _withAnswersOf(video, _events[id]),
+      _hiddenEdits[address]?[id],
+    );
     // A copy that lacks the d-tag has the event's id in its address instead.
     if (address == null ||
         _addresses.containsKey(id) && address.dTag.toLowerCase() == id) {
@@ -167,11 +227,26 @@ class _KnownRevisions {
 }
 
 /// [video] with what the server told [other], another copy of the same event:
-/// its moderation labels, its proof and its place in the Vine archive.
-VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
-  if (other == null) return video;
+/// its moderation labels, its proof and its place in the Vine archive. Also
+/// with the event's NIP-40 expiry, file hash and creator's warnings, which a
+/// Funnelcake copy can leave out.
+VideoEvent _withAnswersOf(VideoEvent copy, VideoEvent? other) {
+  if (other == null) return copy;
+  final video = _withCreatorWarningsOf(copy, other);
   final proof = _laterProof(video.proofSummary, other.proofSummary);
-  final answered = mergeArchiveAnswer(video, other);
+  final expiry = video.expirationTimestamp ?? other.expirationTimestamp;
+  final digest = video.sha256 ?? other.sha256;
+  final complete = expiry == video.expirationTimestamp && digest == video.sha256
+      ? video
+      : video.copyWith(
+          expirationTimestamp: expiry,
+          sha256: digest,
+          rawTags: {
+            ...video.rawTags,
+            if (expiry != null) 'expiration': '$expiry',
+          },
+        );
+  final answered = mergeArchiveAnswer(complete, other);
   return _withLabels(
     proof == answered.proofSummary
         ? answered
@@ -180,10 +255,31 @@ VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
   );
 }
 
+/// [video] with the warnings and hashtags its creator gave it according to
+/// [other], another copy of the same event.
+VideoEvent _withCreatorWarningsOf(VideoEvent video, VideoEvent other) {
+  final warnings = {
+    ...video.contentWarningLabels,
+    ...other.contentWarningLabels,
+  };
+  final hashtags = {...video.hashtags, ...other.hashtags};
+  return warnings.length == video.contentWarningLabels.toSet().length &&
+          hashtags.length == video.hashtags.toSet().length
+      ? video
+      : video.copyWith(
+          contentWarningLabels: warnings.toList(),
+          hashtags: hashtags.toList(),
+        );
+}
+
 /// The later of two answers about the proof of one event.
 ///
 /// A verdict wins over none, however old it is. Where the times do not tell, a
 /// rejection wins over an acceptance, whichever copy was met first.
+///
+/// So an undated rejection wins over every acceptance and an undated
+/// acceptance over no rejection. Of two equal verdicts the harder one to
+/// overturn is kept, so the order the copies were met in does not matter.
 ProofVerificationSummary? _laterProof(
   ProofVerificationSummary? own,
   ProofVerificationSummary? other,
@@ -198,7 +294,14 @@ ProofVerificationSummary? _laterProof(
       !ownCheck.isAtSameMomentAs(otherCheck)) {
     return otherCheck.isAfter(ownCheck) ? other : own;
   }
-  return other.verdict == ProofVerdict.rejected ? other : own;
+  if (own.verdict != other.verdict) {
+    return other.verdict == ProofVerdict.rejected ? other : own;
+  }
+  return switch (own.verdict) {
+    ProofVerdict.rejected when otherCheck == null => other,
+    ProofVerdict.verified when ownCheck == null => other,
+    _ => own,
+  };
 }
 
 /// Whether [answer] accepts or rejects the proof.
@@ -393,6 +496,40 @@ bool _relaysOnly(
   required String? viewer,
 }) => list == null || !list.publiclyNames(videoRefs, viewer: viewer);
 
+/// Watches whether [refsOf] the stored list [listId] are read from the relays
+/// alone ([_relaysOnly]), so that saving the list public or private reads it
+/// again that way. A private list's tiles can pass by a Vine's tag and date,
+/// which a public list leaves to Funnelcake's mark.
+void _watchRelaysOnly(
+  Ref ref,
+  String listId,
+  List<String> Function(CuratedList list) refsOf,
+) {
+  final notifier = ref.watch(curatedListsStateProvider.notifier);
+  final viewer = _viewer(ref);
+  ref.watch(
+    curatedListsStateProvider.select((_) {
+      final list = notifier.service?.getListById(listId);
+      return _relaysOnly(
+        list,
+        list == null ? const [] : refsOf(list),
+        viewer: viewer,
+      );
+    }),
+  );
+}
+
+/// [videoRefs] of the stored [list] as they are read: for a series only the
+/// episodes ([CuratedList.seriesEpisodes]), in their order.
+List<String> _readOrder(CuratedList? list, List<String> videoRefs) {
+  if (list == null || !list.isSeries) return videoRefs;
+  final present = videoRefs.toSet();
+  return [
+    for (final episode in list.seriesEpisodes)
+      if (present.contains(episode)) episode,
+  ];
+}
+
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
 /// when that is from the relays alone.
@@ -409,6 +546,8 @@ bool _relaysOnly(
 @riverpod
 Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
   _watchVideoVisibility(ref);
+  // In any play order: what counts is which of them the list names.
+  _watchRelaysOnly(ref, listId, (list) => _readOrder(list, list.videoEventIds));
 
   return _curatedListVideoEvents(
     listId: listId,
@@ -433,16 +572,7 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     name: 'CuratedListVideoEvents',
     category: LogCategory.video,
   );
-  final videoRefs = await videoIdsFuture;
-  final orderedRefs = list == null || !list.isSeries
-      ? videoRefs
-      : () {
-          final present = videoRefs.toSet();
-          return [
-            for (final episode in list.seriesEpisodes)
-              if (present.contains(episode)) episode,
-          ];
-        }();
+  final orderedRefs = _readOrder(list, await videoIdsFuture);
   yield* _listVideos(
     videoRefs: orderedRefs,
     live: live,
@@ -475,13 +605,16 @@ Stream<List<VideoEvent>> _videoEventsByIds(
   required String logName,
   bool relayOnly = false,
 }) async* {
+  // Saving a stored list public or private starts its read over too, which
+  // the flag does not see by itself.
+  live.markVideoEventsByIds(videoIds, settled: false);
   yield* _listVideos(
     videoRefs: videoIds,
     live: live,
     logName: logName,
     relayOnly: relayOnly,
   );
-  live.settleVideoEventsByIds(videoIds);
+  live.markVideoEventsByIds(videoIds, settled: true);
 }
 
 /// The videos of some items of the stored list [listId], as [_listVideos]
@@ -496,6 +629,7 @@ Stream<List<VideoEvent>> storedListVideoEventsByIds(
   List<String> videoIds,
 ) {
   _watchVideoVisibility(ref);
+  _watchRelaysOnly(ref, listId, (_) => videoIds);
   ref.listen(videoEventsByIdsSettledProvider(videoIds), (_, _) {});
 
   return _videoEventsByIds(
@@ -522,7 +656,7 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
     return false;
   }
 
-  void settle() => state = true;
+  void mark({required bool settled}) => state = settled;
 }
 
 /// The videos [videoRefs] names (64-hex event ids and `kind:pubkey:d-tag`
@@ -558,14 +692,16 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// What the read finds passes the same checks as the pool, with the moderation
 /// labels of every copy of the video met while a list was open. While the
 /// newest revision met is hidden, an older one is not shown in its place,
-/// unless only a blocked reposter hides the newest. An edit that arrives
-/// during the read and is hidden takes its video off, even where the feeds
-/// refuse it and it does not reach the pool.
+/// unless only a blocked reposter hides the newest, or only the archive mark
+/// it lacks while it keeps the older one's file. An edit that arrives during
+/// the read and is hidden takes its video off, even where the feeds refuse it
+/// and it does not reach the pool.
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
-/// for this list alone: the pool gets the copy without the claim, so a public
-/// list still asks the server.
+/// for this list's checks and the tiles it shows alone. The pool, the
+/// revisions other lists judge by and what the next read starts from keep only
+/// what the server said, so a public list still asks it.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -611,20 +747,27 @@ Stream<List<VideoEvent>> _listVideos({
 
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
+  // So does a revision met earlier, which can have expired since (NIP-40).
   // The author chose these videos, so a reply kept in its comment thread stays,
   // and one that no longer plays is left to the player to explain.
-  VideoEvent? visible(VideoEvent? pooled) {
-    final video = relayOnly ? pooled?.withArchiveClaim : pooled;
-    return video == null
-        ? null
-        : repository
-              .applyContentPreferences(
-                [video],
-                includeFeedShape: false,
-                includeReplyOnly: true,
-                includeUnavailable: true,
-              )
-              .firstOrNull;
+  // With [relayOnly] the claim decides, and the copy returned keeps only what
+  // the server said.
+  VideoEvent? visible(VideoEvent? video) {
+    if (video == null) return null;
+    final allowed = repository
+        .applyContentPreferences(
+          [if (relayOnly) video.withArchiveClaim else video],
+          includeReplacementWarnings: false,
+          includeFeedShape: false,
+          includeReplyOnly: true,
+          includeUnavailable: true,
+        )
+        .firstOrNull;
+    return relayOnly
+        ? allowed?.copyWith(
+            isArchiveVerificationUnknown: video.isArchiveVerificationUnknown,
+          )
+        : allowed;
   }
 
   // Returns whether the tiles changed.
@@ -649,22 +792,9 @@ Stream<List<VideoEvent>> _listVideos({
     if (merged == null) {
       tiles.remove(key);
     } else {
-      tiles[key] = merged;
+      // [visible] knows the warnings of this revision alone.
+      tiles[key] = withWarningsOf(merged, video);
     }
-    return true;
-  }
-
-  // Applies what Funnelcake knows of a video that it returned and the viewer's
-  // settings withheld. Returns whether the tiles changed.
-  bool applyWithheld(VideoEvent video) {
-    live.remember(video);
-    final shown = tiles[video.feedDedupKey];
-    if (shown == null) return false;
-    if (shown.id == video.id) return keepNewest(video);
-    if (!isNewerVideoRevision(video, shown) || visible(video) != null) {
-      return false;
-    }
-    tiles.remove(video.feedDedupKey);
     return true;
   }
 
@@ -686,6 +816,14 @@ Stream<List<VideoEvent>> _listVideos({
           return pa.compareTo(pb);
         });
     return [for (final entry in placed) entry.video];
+  }
+
+  // Shows the tiles, with the claim on screen too where [relayOnly] is set.
+  List<VideoEvent> showTiles() {
+    final videos = live.show(videoRefs, inListOrder());
+    return relayOnly
+        ? [for (final video in videos) video.withArchiveClaim]
+        : videos;
   }
 
   // The newest revision of each video that any subscription's pool has held
@@ -710,12 +848,50 @@ Stream<List<VideoEvent>> _listVideos({
 
   lookAtPool();
 
+  bool isDeleted(VideoEvent video) => live.isDeleted(
+    video,
+    isKnownDeleted: repository.isVideoKnownDeleted(video),
+  );
+
+  // [shown] with the viewer's warnings for what the creator says of the video
+  // in its newest edit, or null when the viewer hides that. The edit is judged
+  // on its own, with its own id, file and time: a trusted labeler can name the
+  // id or the file, and a warning that names no category counts as nudity only
+  // beside none that does.
+  VideoEvent? withEditWarnings(VideoEvent shown) {
+    final edit = live.newestEditOf(shown, isDeleted: isDeleted);
+    if (edit == null) return shown;
+    final edited = visible(
+      shown.copyWith(
+        id: edit.id,
+        // Null would keep the file of [shown].
+        sha256: edit.sha256 ?? '',
+        eventCreatedAt: edit.nostrCreatedAt,
+        contentWarningLabels: edit.contentWarningLabels,
+        hashtags: edit.hashtags,
+      ),
+    );
+    return edited == null ? null : withWarningsOf(shown, edited);
+  }
+
   // A copy can lack the labels that hide the video, or be older than a hidden
   // revision, so it is judged by all that is known of the video.
   VideoEvent? stillVisible(VideoEvent? copy) {
-    if (copy == null) return null;
+    if (copy == null || isDeleted(copy)) return null;
+    // The pool lacks a copy that a setting hid, which can say what
+    // Funnelcake's leaves out.
+    if (videoEventService.relayCopyOf(copy) case final sent?) {
+      live.remember(sent);
+    }
     live.remember(copy);
-    final revisions = live.revisionsOf(copy);
+    if (videoEventService.newerRevisionOf(copy) case final edit?) {
+      live.rememberHiddenEdit(edit);
+    }
+    // An edit its creator deleted replaces nothing.
+    final revisions = [
+      for (final video in live.revisionsOf(copy))
+        if (!isDeleted(video)) video,
+    ];
     final labels = {for (final video in revisions) ...video.moderationLabels};
     VideoEvent? allowed(int index) {
       final video = _withLabels(revisions[index], labels);
@@ -740,28 +916,78 @@ Stream<List<VideoEvent>> _listVideos({
       (video) => video.id.toLowerCase() == copy.id.toLowerCase(),
     );
     if (own > 0) {
+      final (newest, older) = (revisions.first, revisions[own]);
+      // Funnelcake marks only the exact event it archived, so an edit that
+      // keeps the file is still the archived Vine ([mergeRepublishedVideo]).
+      // "Could not check" carries over only where the older revision has the
+      // `platform` tag itself, because the edit can have added it.
+      final archived = older.isVerifiedArchive && hasSameMedia(newest, older);
       // Blocking whoever reposted the newer revision hides that repost alone.
-      revisions[0] = revisions.first.copyWith(
+      revisions[0] = newest.copyWith(
         reposterPubkey: '',
         reposterPubkeys: const [],
+        isVerifiedArchive: archived ? true : null,
+        isArchiveVerificationUnknown:
+            keepsUncheckedArchive(
+              relayOnly ? older.withArchiveClaim : older,
+              newest,
+            )
+            ? true
+            : null,
       );
       if (allowed(0) == null) return null;
     }
-    return allowed(own);
+    final shown = allowed(own);
+    return shown == null ? null : withEditWarnings(shown);
   }
 
-  // Takes away the tiles that an edit has hidden since the last look at the
-  // pool, and returns whether there were any.
-  bool dropHidden() {
+  // Judges the tile at [key] by all that is known of its video by now: takes it
+  // away, or gives it the warnings that hold now. Returns whether it changed.
+  bool judgeAgain(String key) {
+    final tile = tiles[key]!;
+    final judged = stillVisible(tile);
+    if (judged == null) {
+      tiles.remove(key);
+      return true;
+    }
+    if (listEquals(tile.warnLabels, judged.warnLabels)) return false;
+    tiles[key] = tile.copyWith(warnLabels: judged.warnLabels);
+    return true;
+  }
+
+  // Applies what Funnelcake knows of a video that it returned and the viewer's
+  // settings withheld. Returns whether the tiles changed.
+  bool applyWithheld(VideoEvent video) {
+    live.remember(video);
+    final shown = tiles[video.feedDedupKey];
+    if (shown == null) return false;
+    if (shown.id == video.id) return keepNewest(video);
+    // The tile is judged again with the newer revision known, as any older
+    // revision is, so an edit that keeps the file and lacks only the archive
+    // mark does not take it off.
+    if (!isNewerVideoRevision(video, shown)) return false;
+    // [feedDedupKey] ignores case, which an address does not.
+    if (ListVideoOrder.addressOf(video) != ListVideoOrder.addressOf(shown)) {
+      return false;
+    }
+    final key = shown.feedDedupKey;
+    final changed = judgeAgain(key);
+    // Funnelcake just answered for this video, so the read has found it.
+    if (tiles.containsKey(key)) unconfirmed.remove(key);
+    return changed;
+  }
+
+  // Judges every tile again after another look at the pool, and returns whether
+  // any changed.
+  bool judgeTilesAgain() {
     videoEventService = live.videoEventService ?? videoEventService;
     repository = live.videosRepository ?? repository;
     lookAtPool();
-    final hidden = [
-      for (final MapEntry(:key, :value) in tiles.entries)
-        if (stillVisible(value) == null) key,
-    ];
-    hidden.forEach(tiles.remove);
-    return hidden.isNotEmpty;
+    var changed = false;
+    for (final key in tiles.keys.toList()) {
+      if (judgeAgain(key)) changed = true;
+    }
+    return changed;
   }
 
   // Only a stand-in has no position of its own.
@@ -792,8 +1018,8 @@ Stream<List<VideoEvent>> _listVideos({
     if (pooled != null && live.isAuthorBlocked(pooled.pubkey)) continue;
     refsToRead.add(ref);
     if (pooled != null && address != null) {
-      // Where only a blocked reposter hides it, an older revision shows until
-      // the read finds the newer one without them.
+      // Where only a blocked reposter hides it, or only the archive mark it
+      // lacks while it keeps the file, an older revision shows meanwhile.
       final older = live
           .revisionsOf(pooled)
           .where((older) => isNewerVideoRevision(pooled!, older))
@@ -845,7 +1071,7 @@ Stream<List<VideoEvent>> _listVideos({
   // While a list opens, an empty yield would show "No videos" instead of the
   // loading state. An open one whose videos are all hidden now empties at once.
   if (tiles.isNotEmpty || shownBefore.isNotEmpty) {
-    yield live.show(videoRefs, inListOrder());
+    yield showTiles();
   }
 
   if (refsToRead.isNotEmpty) {
@@ -865,8 +1091,13 @@ Stream<List<VideoEvent>> _listVideos({
       )) {
         var changed = withheldChanged;
         withheldChanged = false;
-        if (dropHidden()) changed = true;
-        for (final read in videos) {
+        if (judgeTilesAgain()) changed = true;
+        for (final found in videos) {
+          // A read from the relays alone asks no server, so it carries only
+          // the claim, which [visible] makes again.
+          final read = relayOnly
+              ? found.copyWith(isArchiveVerificationUnknown: false)
+              : found;
           final address = ListVideoOrder.addressOf(read);
           final legacy = legacyHits[address];
           if (legacy != null) {
@@ -882,15 +1113,11 @@ Stream<List<VideoEvent>> _listVideos({
           final confirmed = unconfirmed.remove(video.feedDedupKey);
           final tileChanged = keepNewest(video);
           if (tileChanged || confirmed) {
-            videoEventService.addVideoEvent(
-              relayOnly
-                  ? video.copyWith(isArchiveVerificationUnknown: false)
-                  : video,
-            );
+            videoEventService.addVideoEvent(video);
           }
           if (tileChanged) changed = true;
         }
-        if (changed) yield live.show(videoRefs, inListOrder());
+        if (changed) yield showTiles();
       }
     } on Exception catch (error, stackTrace) {
       if (tiles.isEmpty && shownBefore.isEmpty) rethrow;
@@ -906,8 +1133,8 @@ Stream<List<VideoEvent>> _listVideos({
   }
 
   unconfirmed.forEach(tiles.remove);
-  if (refsToRead.isNotEmpty) dropHidden();
-  yield live.show(videoRefs, inListOrder());
+  if (refsToRead.isNotEmpty) judgeTilesAgain();
+  yield showTiles();
 }
 
 final _hexEventId = RegExp(r'^[a-fA-F0-9]{64}$');

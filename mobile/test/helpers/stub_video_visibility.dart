@@ -28,6 +28,7 @@ void stubVideoVisibility(
   when(
     () => repository.applyContentPreferences(
       any(),
+      includeReplacementWarnings: any(named: 'includeReplacementWarnings'),
       includeFeedShape: any(named: 'includeFeedShape'),
       includeReplyOnly: any(named: 'includeReplyOnly'),
       includeUnavailable: any(named: 'includeUnavailable'),
@@ -35,6 +36,8 @@ void stubVideoVisibility(
   ).thenAnswer(
     (call) => judge.applyContentPreferences(
       call.positionalArguments.single as List<VideoEvent>,
+      includeReplacementWarnings:
+          call.namedArguments[#includeReplacementWarnings] as bool,
       includeFeedShape: call.namedArguments[#includeFeedShape] as bool,
       includeReplyOnly: call.namedArguments[#includeReplyOnly] as bool,
       includeUnavailable: call.namedArguments[#includeUnavailable] as bool,

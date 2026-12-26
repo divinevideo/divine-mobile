@@ -51,7 +51,7 @@ import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
 import 'package:videos_repository/videos_repository.dart'
-    show VideoVisibilityPolicy, isNewerVideoRevision, mergeRepublishedVideo;
+    show VideoVisibilityPolicy, mergeRepublishedVideo, newestRevisionAfter;
 
 /// Subscription types for different video feed categories
 enum SubscriptionType {
@@ -3440,25 +3440,24 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       !_hasHiddenNewerRevision(videoEvent) &&
       _authorBuckets.addOrUpdateByVine(videoEvent, authorPubkey: authorHex);
 
-  /// The newest revision of [video] that a relay sent to any feed, hidden or
-  /// not, or null when none is newer than [video].
-  VideoEvent? newerRevisionOf(VideoEvent video) {
-    final address = '${video.referenceKind}:${video.pubkey}:${video.stableId}';
-    VideoEvent? newest;
-    for (final type in SubscriptionType.values) {
-      final known = _replaceableVideoEvents['$type:$address']?.$1;
-      if (known != null && isNewerVideoRevision(known, newest ?? video)) {
-        newest = known;
-      }
-    }
-    return newest;
-  }
+  /// The revision of [video] that a relay sent last to each feed, even hidden.
+  Iterable<VideoEvent> _revisionsSent(VideoEvent video) => [
+    for (final type in SubscriptionType.values)
+      ?_replaceableVideoEvents['$type:${video.referenceKind}:${video.pubkey}:${video.stableId}']
+          ?.$1,
+  ];
+
+  /// The newest of those that is newer than [video], or null.
+  VideoEvent? newerRevisionOf(VideoEvent video) =>
+      newestRevisionAfter(video, _revisionsSent(video));
+
+  /// The one of those that is the same event as [video], or null.
+  VideoEvent? relayCopyOf(VideoEvent video) =>
+      _revisionsSent(video).where((sent) => sent.id == video.id).firstOrNull;
 
   /// Whether the newest revision of [video] is hidden.
-  bool _hasHiddenNewerRevision(VideoEvent video) {
-    final newest = newerRevisionOf(video);
-    return newest != null && _visible(newest, .profile) == null;
-  }
+  bool _hasHiddenNewerRevision(VideoEvent video) =>
+      [?newerRevisionOf(video)].any((edit) => _visible(edit, .profile) == null);
 
   /// Check if the given subscription parameters match the current active subscription for this type
   bool _isDuplicateSubscription(
@@ -3890,11 +3889,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     VideoEvent mergeIfNewer(VideoEvent existing, VideoEvent incoming) {
       // A late publish acknowledgement can arrive after the relay has
       // delivered a newer revision. Same-ID updates may enrich the cache.
-      if (incoming.id != existing.id &&
-          !isNewerVideoRevision(incoming, existing)) {
-        return existing;
-      }
-      return mergeRepublishedVideo(existing, incoming);
+      return incoming.id == existing.id ||
+              newestRevisionAfter(existing, [incoming]) != null
+          ? mergeRepublishedVideo(existing, incoming)
+          : existing;
     }
 
     // Find and replace in all subscription types
