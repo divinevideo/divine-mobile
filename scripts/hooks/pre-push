@@ -180,10 +180,12 @@ if [ -n "$CHANGED_SERVICE_FILES" ] || [ -n "$CHANGED_TEST_FILES" ]; then
         echo "(or delete the dead service), then ratchet the baseline:"
         echo "  UPDATE_BASELINE=1 mise exec -- bash mobile/scripts/check_untested_services_floor.sh"
         echo "If it reported 'baseline GREW vs origin/main': your branch is behind an"
-        echo "origin/main that shrank the baseline — rebase instead of running"
-        echo "UPDATE_BASELINE (which would re-add the offending entries from your"
-        echo "stale checkout):"
+        echo "origin/main that shrank the baseline — bring it up to date instead of"
+        echo "running UPDATE_BASELINE (which would re-add the offending entries from"
+        echo "your stale checkout):"
         echo "  git fetch origin main && git rebase origin/main"
+        echo "If the branch carries commits you did not write, merge instead:"
+        echo "  git fetch origin main && git merge origin/main"
         exit 1
     fi
     echo "Untested-services floor OK"
@@ -247,8 +249,11 @@ if [ -n "$CHANGED_COV_FLOOR_FILES" ]; then
         echo "coverage, then re-lock the baseline:"
         echo "  UPDATE_BASELINE=1 bash mobile/scripts/check_package_coverage_floor.sh"
         echo "If it reported 'LOWERED vs origin/main': your branch is behind an"
-        echo "origin/main that raised a floor — rebase instead of re-baselining:"
+        echo "origin/main that raised a floor — bring it up to date instead of"
+        echo "re-baselining:"
         echo "  git fetch origin main && git rebase origin/main"
+        echo "If the branch carries commits you did not write, merge instead:"
+        echo "  git fetch origin main && git merge origin/main"
         exit 1
     fi
     echo "Package coverage floor OK"

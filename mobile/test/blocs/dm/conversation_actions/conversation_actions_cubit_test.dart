@@ -91,28 +91,43 @@ void main() {
     });
 
     group('setDismissed', () {
-      test('names the chat by its participants, in case it is not stored yet '
-          '(#12038)', () async {
+      for (final dismissed in [true, false]) {
+        // The participants name a chat that is not stored yet.
         const participants = [currentUserPubkey, pubkey];
-        when(
-          () => mockDmRepo.setConversationDismissed(
-            conversationId,
-            dismissed: true,
-            participantPubkeys: participants,
-          ),
-        ).thenAnswer((_) async {});
-        final cubit = createCubit();
-        addTearDown(cubit.close);
-
-        expect(
-          await cubit.setDismissed(
-            conversationId,
-            dismissed: true,
-            participantPubkeys: participants,
-          ),
-          isTrue,
+        blocTest<ConversationActionsCubit, ConversationActionsState>(
+          'reports the repository result when dismissed is $dismissed (#12038)',
+          setUp: () {
+            when(
+              () => mockDmRepo.setConversationDismissed(
+                conversationId,
+                dismissed: true,
+                participantPubkeys: participants,
+              ),
+            ).thenAnswer((_) async => dismissed);
+          },
+          build: createCubit,
+          act: (cubit) async {
+            expect(
+              await cubit.setDismissed(
+                conversationId,
+                dismissed: true,
+                participantPubkeys: participants,
+              ),
+              dismissed,
+            );
+          },
+          expect: () => [
+            const ConversationActionsState(
+              status: ConversationActionsStatus.processing,
+            ),
+            ConversationActionsState(
+              status: dismissed
+                  ? ConversationActionsStatus.success
+                  : ConversationActionsStatus.failure,
+            ),
+          ],
         );
-      });
+      }
     });
 
     group('isBlocked', () {

@@ -190,6 +190,22 @@ void main() {
       );
     });
 
+    testWidgets('stays open and says so when an unread notice arrived before '
+        'the tap on Dismiss (#12038)', (tester) async {
+      protectPeer = true;
+      await tester.pumpWidget(subject(isRead: true));
+
+      await tester.tap(find.text(l10n.inboxRequestDismiss));
+      await tester.runAsync(
+        () => database.conversationsDao.getConversation(id, ownerPubkey: owner),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ConversationTriageBar), findsOneWidget);
+      expect(find.text(l10n.commonSomethingWentWrong), findsOneWidget);
+    });
+
     testWidgets('does not report success when the conversation disappeared', (
       tester,
     ) async {

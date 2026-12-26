@@ -66,12 +66,18 @@ class MessageRequestActionsCubit extends Cubit<MessageRequestActionsState> {
     if (state.status == MessageRequestActionsStatus.processing) return;
     emit(state.copyWith(status: MessageRequestActionsStatus.processing));
     try {
-      await _dmRepository.setConversationDismissed(
+      final success = await _dmRepository.setConversationDismissed(
         conversationId,
         dismissed: dismissed,
       );
       if (!isClosed) {
-        emit(state.copyWith(status: MessageRequestActionsStatus.success));
+        emit(
+          state.copyWith(
+            status: success
+                ? MessageRequestActionsStatus.success
+                : MessageRequestActionsStatus.error,
+          ),
+        );
       }
     } catch (e, stackTrace) {
       addError(e, stackTrace);

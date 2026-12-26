@@ -106,11 +106,11 @@ long viewers waited before leaving; the share of `played` samples with a
 episodes in which the player reported buffering after playback had started,
 including the wait after a seek and the restart of each lap of a looping video
 from another host's HLS, which Android loops by seeking; the start-up wait
-before playback first moves is not a stall. On iOS, AVPlayer keeps its playback rate while it waits for
-data, and `divine_video_player` reports any rate above zero as playing, so a
-stall in the middle of playback never reaches Dart as buffering. iOS samples
-leave both metrics out rather than report zero, and their `watched_ms` includes
-those waits.
+before playback first moves is not a stall. The feed does not count stalls on
+iOS (`_reportsStalls` in `infinite_video_feed.dart`), so iOS samples leave both
+metrics out rather than report zero. Since #11439 `divine_video_player` does
+report a wait for data on iOS as buffering, so `watched_ms` leaves those waits
+out there too; in samples from older builds it includes them.
 
 **The trace was extended rather than replaced.** A second trace for the end of
 an activation would have sent two events for every played video, from the
