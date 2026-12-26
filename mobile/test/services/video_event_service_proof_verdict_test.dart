@@ -35,19 +35,22 @@ const _verified = ProofVerificationSummary(
 
 final String _author = testPubkeyFromSeed(1);
 
-Event _revision(int createdAt, {List<String> hashtags = const ['cats']}) =>
-    Event(
-      _author,
-      NIP71VideoKinds.addressableShortVideo,
-      [
-        ['d', 'held-video'],
-        ['url', 'https://media.divine.video/held-video.mp4'],
-        ['m', 'video/mp4'],
-        for (final hashtag in hashtags) ['t', hashtag],
-      ],
-      'revision $createdAt',
-      createdAt: createdAt,
-    );
+Event _revision(
+  int createdAt, {
+  List<String> hashtags = const ['cats'],
+  String file = 'held-video',
+}) => Event(
+  _author,
+  NIP71VideoKinds.addressableShortVideo,
+  [
+    ['d', 'held-video'],
+    ['url', 'https://media.divine.video/$file.mp4'],
+    ['m', 'video/mp4'],
+    for (final hashtag in hashtags) ['t', hashtag],
+  ],
+  'revision $createdAt',
+  createdAt: createdAt,
+);
 
 void main() {
   setUpAll(() {
@@ -192,7 +195,8 @@ void main() {
     group('an edit', () {
       test('leaves the copy it replaces shown while it waits', () async {
         final older = _revision(1000);
-        final newer = _revision(2000);
+        // A caption-only edit takes over the verdict and does not wait.
+        final newer = _revision(2000, file: 'other');
         build({older.id: _verified, newer.id: _verified});
         service.handleEventForTesting(older, feed);
         await pumpEventQueue();
@@ -206,11 +210,58 @@ void main() {
       });
 
       test(
-        'the backend has no verdict for removes the copy it replaces',
+        'of another file the backend has no verdict for removes the copy it '
+        'replaces',
+        () async {
+          final older = _revision(1000);
+          final newer = _revision(2000, file: 'other');
+          build({older.id: _verified});
+          service.handleEventForTesting(older, feed);
+          await pumpEventQueue();
+          expect(shown(), equals([older.id]));
+
+          service.handleEventForTesting(newer, feed);
+          await pumpEventQueue();
+
+          expect(shown(), isEmpty);
+        },
+      );
+
+      test(
+        'of the caption only keeps the verdict of the copy it replaces',
         () async {
           final older = _revision(1000);
           final newer = _revision(2000);
           build({older.id: _verified});
+          service.handleEventForTesting(older, feed);
+          await pumpEventQueue();
+
+          service.handleEventForTesting(newer, feed);
+          await pumpEventQueue();
+
+          expect(shown(), equals([newer.id]));
+          expect(
+            service.getVideos(feed).single.proofSummary,
+            equals(_verified),
+          );
+        },
+      );
+
+      test(
+        'of the caption only stays out once the backend rejected it',
+        () async {
+          final older = _revision(1000);
+          final newer = _revision(2000);
+          build({
+            older.id: _verified,
+            newer.id: const ProofVerificationSummary(
+              status: 'invalid',
+              version: 1,
+            ),
+          });
+          // Another feed learns the edit's own verdict first.
+          service.handleEventForTesting(newer, SubscriptionType.hashtag);
+          await pumpEventQueue();
           service.handleEventForTesting(older, feed);
           await pumpEventQueue();
           expect(shown(), equals([older.id]));

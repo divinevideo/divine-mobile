@@ -126,6 +126,92 @@ void main() {
       });
     });
 
+    group('withCarriedVerdict', () {
+      VideoEvent revision(int n, {required int createdAt, String? file}) =>
+          _video(n).copyWith(
+            createdAt: createdAt,
+            videoUrl: 'https://media.divine.video/${file ?? 'clip'}.mp4',
+          );
+      const rejected = ProofVerificationSummary(status: 'invalid', version: 1);
+
+      test('carries the verdict of an older revision of the same file', () {
+        final older = revision(1, createdAt: 100).copyWith(
+          proofSummary: _verified,
+        );
+
+        expect(
+          gate.withCarriedVerdict(revision(2, createdAt: 200), [
+            older,
+          ]).proofSummary,
+          equals(_verified),
+        );
+      });
+
+      test('does not carry the verdict of an older revision of another '
+          'file', () {
+        final older = revision(1, createdAt: 100).copyWith(
+          proofSummary: _verified,
+        );
+
+        expect(
+          gate.withCarriedVerdict(revision(2, createdAt: 200, file: 'other'), [
+            older,
+          ]).proofSummary,
+          isNull,
+        );
+      });
+
+      test('does not carry the verdict of a newer revision back', () {
+        final newer = revision(2, createdAt: 200).copyWith(
+          proofSummary: rejected,
+        );
+
+        expect(
+          gate.withCarriedVerdict(revision(1, createdAt: 100), [
+            newer,
+          ]).proofSummary,
+          isNull,
+        );
+      });
+
+      test("keeps the backend's decided verdict on the revision itself", () {
+        fakeAsync((async) {
+          final edit = revision(2, createdAt: 200);
+          answers[edit.id] = rejected;
+          gate.hold(edit, (_) {});
+          async.elapse(gate.batchWindow);
+          final older = revision(1, createdAt: 100).copyWith(
+            proofSummary: _verified,
+          );
+
+          expect(
+            gate.withCarriedVerdict(edit, [older]).proofSummary,
+            equals(rejected),
+          );
+        });
+      });
+
+      test('prefers a carried verdict to an undecided one of its own', () {
+        fakeAsync((async) {
+          final edit = revision(2, createdAt: 200);
+          answers[edit.id] = const ProofVerificationSummary(
+            status: 'present',
+            version: 1,
+          );
+          gate.hold(edit, (_) {});
+          async.elapse(gate.batchWindow);
+          final older = revision(1, createdAt: 100).copyWith(
+            proofSummary: _verified,
+          );
+
+          expect(
+            gate.withCarriedVerdict(edit, [older]).proofSummary,
+            equals(_verified),
+          );
+        });
+      });
+    });
+
     group('heldRevisionsOf', () {
       VideoEvent revision(int n, {String dTag = 'clip', int author = 1}) =>
           _video(n).copyWith(
@@ -302,9 +388,15 @@ void main() {
       });
 
       test('does not hold a video that does not await a verdict', () {
-        verifiedOnly = false;
+        fakeAsync((async) {
+          verifiedOnly = false;
+          final released = <VideoEvent>[];
 
-        expect(gate.hold(_video(1), (_) => fail('released')), isFalse);
+          expect(gate.hold(_video(1), released.add), isFalse);
+          async.elapse(gate.batchWindow);
+
+          expect(released, isEmpty);
+        });
       });
 
       test('asks about videos arriving together in one request', () {
@@ -503,12 +595,16 @@ void main() {
 
       test('drops held videos when disposed', () {
         fakeAsync((async) {
+          final released = <VideoEvent>[];
           gate
-            ..hold(_video(1), (_) => fail('released after dispose'))
+            ..hold(_video(1), released.add)
             ..dispose();
           async.elapse(gate.batchWindow);
 
           expect(requests, isEmpty);
+          // The gate catches what a holder throws, so a fail() here could
+          // not fail the test.
+          expect(released, isEmpty);
         });
       });
 
@@ -522,9 +618,11 @@ void main() {
             },
           );
 
-          gate.hold(_video(1), (_) => fail('released after dispose'));
+          final released = <VideoEvent>[];
+          gate.hold(_video(1), released.add);
           async.elapse(gate.batchWindow);
 
+          expect(released, isEmpty);
           expect(gate.awaitsVerdict(_video(2)), isFalse);
         });
       });
