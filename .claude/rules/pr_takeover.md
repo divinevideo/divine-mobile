@@ -488,12 +488,15 @@ must state the blocking cause and what unblocks it.
   leave the decision to the author or the named owner.
 - Push each distinct finding as its own commit where practical, so the
   author can revert one without losing the others.
-- Do not force-push someone else's branch unless a rebase is required
-  by merge conflicts or stale-base policy, or the author authorized
-  the rewrite. When you must, use `--force-with-lease`.
-- If GitHub reports no merge conflicts and your push only addresses
-  review feedback, do not rebase to refresh history — see
-  `agent_workflow.md` §2.
+- Never rebase, force-push or otherwise rewrite commits you did not write,
+  unless a maintainer explicitly authorizes it. Put your fixes on top of the
+  live head as new commits, and fetch right before pushing.
+- On a branch that carries commits you did not write, resolve merge conflicts
+  and a stale base by merging `origin/main` in and pushing normally. Without
+  either, do not bring `main` in at all. See
+  [`agent_workflow.md` §2](agent_workflow.md#branches-with-someone-elses-commits).
+  A branch whose commits are all yours is rebased instead, as the same section
+  says.
 - Never modify workflows, security-sensitive code, permission
   boundaries, infrastructure, deploy config, or release automation
   through takeover without separate explicit authorization.

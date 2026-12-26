@@ -111,8 +111,8 @@ Follow the repo's AGENTS.md / .claude rules exactly. Summary:
    under `.github/workflows/`, do not assume a repo-wide number (see
    `.claude/rules/testing.md`). Regenerate build_runner outputs if you touched
    generated-code inputs.
-4. Rebase onto fresh `origin/main`, push with `--force-with-lease` only, open a PR
-   targeting `main` (never stacked) with a Conventional Commit title, e.g.
+4. Rebase onto fresh `origin/main` and push as `.claude/rules/agent_workflow.md` §2
+   describes, open a PR targeting `main` (never stacked) with a Conventional Commit title, e.g.
    `fix(feed): guard null controller in video overlay dispose`.
    PR body: root cause, Crashlytics issue link + ID, affected versions/users, how the
    regression test pins it.
