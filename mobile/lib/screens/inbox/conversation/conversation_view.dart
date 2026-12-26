@@ -21,7 +21,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:follow_repository/follow_repository.dart'
     show FollowRelationship;
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
@@ -368,7 +367,7 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           );
         case MoreSheetResult.blockConfirmed:
           await _setBlocked(otherPubkey, blocked: true);
-          if (mounted) context.pop();
+          if (mounted) context.safePop(fallback: InboxPage.path);
         case MoreSheetResult.unblockConfirmed:
           await _setBlocked(otherPubkey, blocked: false);
         case MoreSheetResult.addToList:
@@ -820,7 +819,8 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                             isResolving: isIdentityResolving,
                             loadingDisplayName: visualDisplayName,
                             handle: handle,
-                            onBack: () => context.pop(),
+                            onBack: () =>
+                                context.safePop(fallback: InboxPage.path),
                             onTitleTap: isGroup
                                 ? _openGroupMembers
                                 : otherPubkey.isNotEmpty

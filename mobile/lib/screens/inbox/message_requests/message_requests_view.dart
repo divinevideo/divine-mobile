@@ -4,15 +4,16 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/conversation_list/conversation_list_bloc.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/message_requests/message_request_actions_cubit.dart';
+import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
+import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/request_bulk_actions_sheet.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/request_tile.dart';
 import 'package:openvine/screens/inbox/widgets/restore_paused_banner.dart';
@@ -47,7 +48,7 @@ class MessageRequestsView extends ConsumerWidget {
         appBar: DiVineAppBar(
           title: context.l10n.inboxMessageRequestsTitle,
           showBackButton: true,
-          onBackPressed: context.pop,
+          onBackPressed: () => context.safePop(fallback: InboxPage.path),
           actions: [
             DiVineAppBarAction(
               icon: SvgIconSource(DivineIconName.dotsThree.assetPath),
@@ -104,7 +105,7 @@ class MessageRequestsView extends ConsumerWidget {
         // gesture aimed at spam (#6971). Keeping the policy there means every
         // removal caller inherits it.
         final outcome = await actionsCubit.removeAllRequests(requests);
-        if (context.mounted) context.pop();
+        if (context.mounted) context.safePop(fallback: InboxPage.path);
         // Silence reads as a broken button: a list holding nothing but a
         // notice removes nothing and emits nothing, so without this the tap
         // looks like it missed (#8347). The strings and messenger are captured
