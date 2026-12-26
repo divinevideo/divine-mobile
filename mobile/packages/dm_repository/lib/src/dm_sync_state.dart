@@ -845,7 +845,7 @@ class DmSyncState {
   ///
   /// Moves each recorded conversation to the end, so a marker that cannot
   /// carry every conversation keeps the ones read last, and of those read
-  /// together the ones with the newest messages.
+  /// together the ones with the latest cursors.
   Future<void> rememberReadCursors(
     String pubkey,
     Map<String, int> cursors, {

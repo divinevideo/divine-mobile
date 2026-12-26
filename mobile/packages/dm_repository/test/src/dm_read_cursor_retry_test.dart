@@ -1274,7 +1274,7 @@ void main() {
           expect(updates, 3);
         });
 
-        test('is read again after a stop left some of it unapplied', () async {
+        test('applies to all though listening stops part way', () async {
           final firstBatch = db
               .tableUpdates(TableUpdateQuery.onTable(db.conversations))
               .first;
@@ -1282,12 +1282,7 @@ void main() {
 
           await deliver();
           await stop;
-          expect(await unread(), inExclusiveRange(0, peers.length));
-
-          await repository.startListening();
-          final read = allRead();
-          await deliver();
-          await read;
+          await pumpEventQueue();
 
           expect(await unread(), 0);
         });
