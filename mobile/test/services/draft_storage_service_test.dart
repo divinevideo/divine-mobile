@@ -17,6 +17,7 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/loop_repair_input.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -1931,6 +1932,82 @@ void main() {
           expect(library.seriesPublishedUntil, Duration.zero);
         },
       );
+
+      group('a parked series whose sources and render are gone', () {
+        const old = DivineVideoDraft.currentFinalRenderVersion - 1;
+
+        /// Everything but its last episode is out, rendered by [version].
+        Future<DivineVideoDraft> park({
+          required int version,
+          bool pendingAppend = false,
+        }) async {
+          final base = seriesMissingFirstClip();
+          final series = base.copyWith(
+            id: 'publish_1',
+            publishStatus: PublishStatus.draft,
+            clips: [
+              for (final clip in base.clips)
+                clip.copyWith(video: EditorVideo.file('/gone/${clip.id}.mp4')),
+            ],
+            finalRenderVersion: version,
+            seriesPublishedUntil: pendingAppend ? six * 2 : six,
+            seriesEpisodeNotAdded: pendingAppend ? 'episode' : null,
+          );
+          File(p.join(documentsPath, 'rendered.mp4')).deleteSync();
+          await service.saveDraft(series);
+          return series;
+        }
+
+        Future<List<String>> listed() async => [
+          for (final summary in await service.getDraftSummaries()) summary.id,
+        ];
+
+        for (final version in [
+          DivineVideoDraft.currentFinalRenderVersion,
+          old,
+        ]) {
+          test(
+            'stays listed and posts from its last cut (v$version)',
+            () async {
+              final series = await park(version: version);
+              createDocumentFile('cut.mp4');
+              await service.saveDraft(
+                series.copyWith(
+                  id: seriesPartDraftId(series.id, 1),
+                  sourceDraftId: series.id,
+                  clearMaxOutputDuration: true,
+                  finalRenderedClip: series.finalRenderedClip!.copyWith(
+                    id: 'cut',
+                    video: EditorVideo.file(p.join(documentsPath, 'cut.mp4')),
+                    duration: six,
+                  ),
+                  finalRenderVersion: version,
+                ),
+              );
+
+              expect(await listed(), contains(series.id));
+              final post = await service.getDraftForPost(series.id);
+              expect(post?.clips, hasLength(2));
+              expect(post?.finalRenderVersion, version);
+            },
+          );
+
+          test('stays listed while its last episode still has to join the '
+              'series (v$version)', () async {
+            final series = await park(version: version, pendingAppend: true);
+
+            expect(await listed(), contains(series.id));
+            expect(await service.getDraftForPost(series.id), isNotNull);
+          });
+        }
+
+        test('is not listed without a cut to post', () async {
+          final series = await park(version: old);
+
+          expect(await listed(), isNot(contains(series.id)));
+          expect(await service.getDraftForPost(series.id), isNull);
+        });
+      });
 
       test('should return drafts for a single status', () async {
         await service.saveDraft(

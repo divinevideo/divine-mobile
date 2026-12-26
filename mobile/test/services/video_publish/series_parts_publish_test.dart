@@ -16,6 +16,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
@@ -1178,6 +1179,126 @@ void main() {
         });
       }
 
+      group('a saved cut whose window an update no longer plans', () {
+        const cut = Duration(milliseconds: 6300);
+        late Directory dir;
+        late DivineVideoDraft series;
+        late DivineVideoDraft stored;
+
+        /// Saves the second episode as the cut from [startMs] to [endMs], with
+        /// a file that lasts [lengthMs].
+        void saveSecondEpisode(int startMs, int endMs, {int? lengthMs}) {
+          final partId = seriesPartDraftId(series.id, 1);
+          final file = File('${dir.path}/${partId}_render_$startMs-$endMs.mp4')
+            ..writeAsStringSync('original episode');
+          final part = seriesPartDraft(
+            series,
+            index: 1,
+            window: VideoSeriesPartWindow(
+              start: Duration(milliseconds: startMs),
+              end: Duration(milliseconds: endMs),
+            ),
+            video: (
+              clip: _clip(
+                partId,
+                Duration(milliseconds: lengthMs ?? endMs - startMs),
+              ).copyWith(video: EditorVideo.file(file.path)),
+              proofManifestJson: 'original proof',
+            ),
+          );
+          when(() => drafts.getDraftById(partId)).thenAnswer((_) async => part);
+        }
+
+        setUp(() async {
+          dir = await Directory.systemTemp.createTemp('series_upgrade');
+          addTearDown(() => dir.delete(recursive: true));
+          final clips = [_clip('clip_1', cut * 2)];
+          // Its render ends one padded frame after the timeline.
+          series = _seriesDraft(seriesCuts: const [cut]).copyWith(
+            clips: clips,
+            finalRenderedClip: _clip(
+              'render',
+              const Duration(milliseconds: 12633),
+            ),
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: cut,
+          );
+          stored = series;
+          when(() => drafts.getDraftById(series.id))
+              .thenAnswer((_) async => stored);
+          when(() => drafts.saveDraft(any())).thenAnswer((call) async {
+            stored = call.positionalArguments.single as DivineVideoDraft;
+          });
+          when(() => drafts.draftExists(any())).thenAnswer((_) async => true);
+        });
+
+        test('goes out as it was cut, and the rest follows it', () async {
+          // Earlier versions cut three episodes from this render.
+          saveSecondEpisode(6300, 9466);
+          final posted = <(String, String?)>[];
+          final checkpoints = <Duration?>[];
+
+          final result = await publisher().publish(series, (part) async {
+            posted.add((part.id, part.proofManifestJson));
+            checkpoints.add(stored.seriesPublishedUntil);
+            return const PublishSuccess();
+          });
+
+          expect(result, isA<PublishSuccess>());
+          expect(posted, [
+            ('publish_1_part2', 'original proof'),
+            ('publish_1_part3', null),
+          ]);
+          expect(checkpoints, [cut, const Duration(milliseconds: 9466)]);
+          expect(cuts.map((cut) => cut.$1), [
+            const VideoSeriesPartWindow(
+              start: Duration(milliseconds: 9466),
+              end: Duration(milliseconds: 12633),
+            ),
+          ]);
+          expect(stored.seriesPartsPublished, 3);
+        });
+
+        test('goes out before a lost render is replaced', () async {
+          saveSecondEpisode(6300, 9466);
+          final posted = <String>[];
+
+          final resumed = await publisher().resumeBeforeRender(
+            series,
+            (part) async {
+              posted.add(part.id);
+              return const PublishSuccess();
+            },
+            sameOwner: () => true,
+          );
+
+          expect(posted, ['publish_1_part2']);
+          expect(resumed.result, isNull);
+          expect(
+            resumed.advanced?.seriesPublishedUntil,
+            const Duration(milliseconds: 9466),
+          );
+        });
+
+        for (final (name, start, end, length) in [
+          ('starts somewhere else', 6000, 9166, 3166),
+          ('lasts longer than its window', 6300, 9466, 4000),
+          ('leaves too little for the next episode', 6300, 12300, 6000),
+        ]) {
+          test('is not posted when it $name', () async {
+            saveSecondEpisode(start, end, lengthMs: length);
+
+            final result = await publisher().publish(
+              series,
+              (part) async => fail('posted ${part.id}'),
+            );
+
+            expect(result, isA<PublishError>());
+            expect(cuts, isEmpty);
+          });
+        }
+      });
+
       for (final slow in [false, true]) {
         test(
           'reuses the last cut after a fractional checkpoint (slow: $slow)',
@@ -1942,6 +2063,47 @@ void main() {
               result,
               completes ? isA<PublishSuccess>() : isA<PublishError>(),
             );
+            expect(cuts, isEmpty);
+          },
+        );
+      }
+
+      for (final checkpointed in [false, true]) {
+        test(
+          'a pending last episode completes past a padded last frame '
+          '(checkpointed: $checkpointed)',
+          () async {
+            const six = Duration(milliseconds: 6300);
+            final clips = [_clip('clip_1', six * 2)];
+            final retry =
+                _seriesDraft(
+                  seriesCuts: const [six],
+                  seriesPartsPublished: 1,
+                  seriesEpisodeNotAdded: 'episode',
+                  seriesPublishedUntil: six * 2,
+                ).copyWith(
+                  clips: clips,
+                  finalRenderedClip: _clip(
+                    'render',
+                    const Duration(milliseconds: 12633),
+                  ),
+                  seriesPublishedUntil: six * 2,
+                  // The checkpoint a draft holds after its first episode.
+                  seriesCheckpoint: checkpointed
+                      ? const SeriesCheckpoint().withPrefix(clips, six)
+                      : const SeriesCheckpoint(),
+                );
+            final added = <String>[];
+
+            final result = await publisher(
+              addEpisode: (_, episode) async {
+                added.add(episode);
+                return true;
+              },
+            ).publish(retry, (_) async => fail('published another episode'));
+
+            expect(result, isA<PublishSuccess>());
+            expect(added, ['episode']);
             expect(cuts, isEmpty);
           },
         );

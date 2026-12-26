@@ -745,10 +745,13 @@ class DraftStorageService {
 
   Future<DivineVideoDraft?> _seriesForPost(DivineVideoDraft draft) async {
     final render = draft.finalRenderedClip;
-    if (render != null && !draft.hasStaleFinalRender) {
-      if (render.hasResolvableVideoFile) return draft;
+    if (render != null) {
+      if (!draft.hasStaleFinalRender && render.hasResolvableVideoFile) {
+        return draft;
+      }
       // Reconcile saved cuts, pending membership or final cleanup first.
       // Keep the original timeline for the publisher's exact window check.
+      // None of them needs the render, so one an update replaced still counts.
       final plan = draft.remainingSeriesPlan;
       if (plan.firstIndex > 0 && plan.windows.isEmpty) {
         return draft;
@@ -759,7 +762,6 @@ class DraftStorageService {
         );
         if (part != null &&
             part.sourceDraftId == draft.id &&
-            !part.hasStaleFinalRender &&
             (part.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
           return draft;
         }

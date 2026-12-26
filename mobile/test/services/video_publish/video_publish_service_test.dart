@@ -4643,7 +4643,13 @@ void main() {
 
       /// Stubs the Nostr publish to report [published], handing back an
       /// event for `episode-d-tag` when it succeeds.
-      void stubPublish({bool published = true}) {
+      ///
+      /// [fails] and [degradesAudio] decide by how many publishes ran.
+      void stubPublish({
+        bool published = true,
+        bool Function(int publishes)? fails,
+        bool Function(int publishes)? degradesAudio,
+      }) {
         signedSeries = null;
         when(
           () => mockVideoEventPublisher.publishVideoEvent(
@@ -4683,7 +4689,13 @@ void main() {
           steps.add('publish');
           titles.add(invocation.namedArguments[#title]);
           signedSeries = invocation.namedArguments[#seriesCoordinate];
-          if (!published) return false;
+          final publishes = steps.where((step) => step == 'publish').length;
+          if (!published || (fails?.call(publishes) ?? false)) return false;
+          if (degradesAudio?.call(publishes) ?? false) {
+            (invocation.namedArguments[#onAudioReuseDegraded]
+                    as void Function()?)
+                ?.call();
+          }
           final onPublished =
               invocation.namedArguments[#onPublishedEvent]
                   as void Function(Event)?;
@@ -5306,6 +5318,189 @@ void main() {
                   as DivineVideoDraft;
           expect(advanced.seriesEpisodeNotAdded, isNull);
           expect(advanced.seriesPartsPublished, 2);
+        });
+
+        test(
+          'completes a final append past a padded last frame without media',
+          () async {
+            const six = Duration(milliseconds: 6300);
+            final minute = minuteDraft();
+            final saved = minute.copyWith(
+              clips: [minute.clips.single.copyWith(duration: six * 2)],
+              finalRenderedClip: minute.finalRenderedClip!.copyWith(
+                duration: const Duration(milliseconds: 12633),
+              ),
+              seriesCuts: const [six],
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: six * 2,
+              seriesEpisodeNotAdded: '34236:$creator:last',
+            );
+            parentRender.deleteSync();
+            source.deleteSync();
+            when(() => mockDraftService.getDraftById(saved.id))
+                .thenAnswer((_) async => saved);
+
+            expect(
+              await minuteService.publishVideo(draft: saved),
+              isA<PublishSuccess>(),
+            );
+            expect(cuts, isEmpty);
+            expect(steps, ['append']);
+          },
+        );
+
+        for (final pendingAppend in [true, false]) {
+          test(
+            'finishes a series rendered by an older version without media '
+            '(pending append: $pendingAppend)',
+            () async {
+              final minute = minuteDraft();
+              final saved = minute.copyWith(
+                clips: [
+                  minute.clips.single.copyWith(
+                    duration: const Duration(seconds: 12),
+                  ),
+                ],
+                finalRenderVersion:
+                    DivineVideoDraft.currentFinalRenderVersion - 1,
+                seriesPartsPublished: pendingAppend ? 1 : 2,
+                seriesPublishedUntil: const Duration(seconds: 12),
+                seriesEpisodeNotAdded: pendingAppend
+                    ? '34236:$creator:last'
+                    : null,
+              );
+              expect(saved.hasStaleFinalRender, isTrue);
+              parentRender.deleteSync();
+              source.deleteSync();
+              when(() => mockDraftService.getDraftById(saved.id))
+                  .thenAnswer((_) async => saved);
+
+              expect(
+                await minuteService.publishVideo(draft: saved),
+                isA<PublishSuccess>(),
+              );
+              expect(cuts, isEmpty);
+              expect(steps, [if (pendingAppend) 'append']);
+            },
+          );
+        }
+
+        group('warnings of an episode resumed before the render', () {
+          late DivineVideoDraft stored;
+
+          /// The first episode is cut and may be out; the render is gone.
+          setUp(() {
+            final minute = minuteDraft();
+            stored = minute;
+            final partId = seriesPartDraftId(stored.id, 0);
+            final cut = File(
+              '${source.parent.path}/${partId}_render_0-6000.mp4',
+            )..writeAsBytesSync([2, 3]);
+            final child = stored.copyWith(
+              id: partId,
+              sourceDraftId: stored.id,
+              clearMaxOutputDuration: true,
+              proofManifestJson: 'proof',
+              finalRenderedClip: _createTestClip().copyWith(
+                video: EditorVideo.file(cut.path),
+                duration: const Duration(seconds: 6),
+              ),
+            );
+            parentRender.deleteSync();
+            when(() => mockDraftService.getDraftById(stored.id))
+                .thenAnswer((_) async => stored);
+            when(() => mockDraftService.getDraftById(partId))
+                .thenAnswer((_) async => child);
+            when(() => mockDraftService.draftExists(any()))
+                .thenAnswer((_) async => true);
+            when(() => mockDraftService.saveDraft(any())).thenAnswer((
+              call,
+            ) async {
+              final row = call.positionalArguments.single as DivineVideoDraft;
+              if (row.id == stored.id) stored = row;
+            });
+          });
+
+          Future<DivineVideoDraft> renderAgain(DivineVideoDraft draft) async {
+            final file = File('${source.parent.path}/new.mp4')
+              ..writeAsBytesSync([4]);
+            return draft.copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                video: EditorVideo.file(file.path),
+                duration: const Duration(seconds: 12),
+              ),
+            );
+          }
+
+          test('reach the result when every episode goes out', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            retryRender = renderAgain;
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append', 'publish', 'append']);
+            expect(
+              result,
+              isA<PublishSuccess>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the next episode fails', () async {
+            stubPublish(
+              degradesAudio: (publishes) => publishes == 1,
+              fails: (publishes) => publishes == 2,
+            );
+            retryRender = renderAgain;
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append', 'publish']);
+            expect(
+              result,
+              isA<PublishError>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the new render fails', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            retryRender = (_) async => throw StateError('encoder failed');
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append']);
+            expect(
+              result,
+              isA<PublishError>().having(
+                (r) => r.audioReuseDegraded,
+                'audioReuseDegraded',
+                isTrue,
+              ),
+            );
+          });
+
+          test('reach the result when the footage is gone', () async {
+            stubPublish(degradesAudio: (publishes) => publishes == 1);
+            source.deleteSync();
+
+            final result = await minuteService.publishVideo(draft: stored);
+
+            expect(steps, ['publish', 'append']);
+            expect(
+              result,
+              const PublishError(
+                PublishErrorKind.interrupted,
+                audioReuseDegraded: true,
+              ),
+            );
+          });
         });
 
         test(

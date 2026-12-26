@@ -8,6 +8,35 @@ import 'package:openvine/services/video_publish/publish_error_kind.dart';
 sealed class PublishResult extends Equatable {
   const PublishResult();
 
+  /// This result of a series whose episodes in [earlier] went out before it.
+  ///
+  /// It carries the warnings of both: a retry posts only the rest, so they
+  /// show now or never. A success leads to the first episode.
+  PublishResult afterEpisodes(PublishSuccess? earlier) {
+    if (earlier == null) return this;
+    return switch (this) {
+      final PublishSuccess later => PublishSuccess(
+        stableId: earlier.stableId,
+        eventId: earlier.eventId,
+        signedEventBody: earlier.signedEventBody,
+        inviteWarnings: [...earlier.inviteWarnings, ...later.inviteWarnings],
+        audioReuseDegraded:
+            earlier.audioReuseDegraded || later.audioReuseDegraded,
+        collabRoomNotificationPending: earlier.collabRoomNotificationPending,
+        seriesEpisodeNotAdded: earlier.seriesEpisodeNotAdded,
+      ),
+      final PublishError failed => PublishError(
+        failed.kind,
+        serverName: failed.serverName,
+        rawFallback: failed.rawFallback,
+        inviteWarnings: [...earlier.inviteWarnings, ...failed.inviteWarnings],
+        audioReuseDegraded:
+            earlier.audioReuseDegraded || failed.audioReuseDegraded,
+      ),
+      PublishScheduled() => this,
+    };
+  }
+
   @override
   List<Object?> get props => [];
 }
@@ -148,18 +177,6 @@ class PublishError extends PublishResult {
 
   /// As [PublishSuccess.audioReuseDegraded], of those episodes.
   final bool audioReuseDegraded;
-
-  /// This error with the warnings of [published], the episodes that went out
-  /// before it. A retry posts only the rest, so they show now or never.
-  PublishError withWarningsOf(PublishSuccess? published) => published == null
-      ? this
-      : PublishError(
-          kind,
-          serverName: serverName,
-          rawFallback: rawFallback,
-          inviteWarnings: published.inviteWarnings,
-          audioReuseDegraded: published.audioReuseDegraded,
-        );
 
   /// Encodes this error for persistence in the draft's `publishError` column.
   ///

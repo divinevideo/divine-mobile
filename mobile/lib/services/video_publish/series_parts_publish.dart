@@ -393,54 +393,71 @@ class SeriesPartsPublish {
 
   /// A replacement render gets a new filename. First reconcile any
   /// unconfirmed cut against the original name and window. A result ends
-  /// the attempt, otherwise render from the latest durable checkpoint.
-  Future<({PublishResult? result, DivineVideoDraft? advanced})>
+  /// the attempt, otherwise render from the latest durable checkpoint, and
+  /// add the episode that went out to the result with
+  /// [PublishResult.afterEpisodes].
+  Future<
+    ({
+      PublishResult? result,
+      DivineVideoDraft? advanced,
+      PublishSuccess? episode,
+    })
+  >
   resumeBeforeRender(
     DivineVideoDraft saved,
     Future<PublishResult> Function(DivineVideoDraft part) publishPart, {
     required bool Function() sameOwner,
     SeriesPublishControl? control,
   }) async {
-    const nothing = (result: null, advanced: null);
-    const interrupted = (result: PublishError(.interrupted), advanced: null);
-    if (saved.finalRenderedClip == null) return nothing;
+    const nothing = (result: null, advanced: null, episode: null);
+    ({
+      PublishResult? result,
+      DivineVideoDraft? advanced,
+      PublishSuccess? episode,
+    })
+    ended(PublishResult result) =>
+        (result: result, advanced: null, episode: null);
+    final rendered = saved.finalRenderedClip;
+    if (rendered == null) return nothing;
     // Once all episodes are public, only a final append or cleanup can
-    // remain. Use the normal checkpoint and timeline checks for both.
+    // remain. Use the normal checkpoint and timeline checks for both. That
+    // needs no render, so an older one still counts unless it left footage
+    // out, which a new render can post.
     final plan = saved.remainingSeriesPlan;
-    if (!saved.hasStaleFinalRender &&
-        plan.firstIndex > 0 &&
-        plan.windows.isEmpty) {
-      if (!sameOwner()) {
-        return const (result: PublishError(.accountChanged), advanced: null);
-      }
-      final result = await _publish(saved, publishPart, control: control);
-      return (result: result, advanced: null);
+    if (plan.firstIndex > 0 &&
+        plan.windows.isEmpty &&
+        !(saved.hasStaleFinalRender &&
+            plan.missesFootage(_timelinePlan(saved), rendered.duration))) {
+      if (!sameOwner()) return ended(const PublishError(.accountChanged));
+      return ended(await _publish(saved, publishPart, control: control));
     }
     if (saved.seriesEpisodeNotAdded != null) return nothing;
     final pending = await _drafts.getDraftById(
       seriesPartDraftId(saved.id, saved.seriesPartsPublished),
     );
     if (pending == null) return nothing;
-    if (!sameOwner()) {
-      return const (result: PublishError(.accountChanged), advanced: null);
-    }
+    if (!sameOwner()) return ended(const PublishError(.accountChanged));
     final resumed = await _publish(
       saved,
       publishPart,
       control: control,
       retryCut: pending,
     );
-    if (resumed is! PublishSuccess) return (result: resumed, advanced: null);
+    if (resumed is! PublishSuccess) return ended(resumed);
     final advanced = await _drafts.getDraftById(saved.id);
     if (advanced == null ||
         advanced.seriesPartsPublished <= saved.seriesPartsPublished) {
-      return interrupted;
+      return ended(const PublishError(.interrupted).afterEpisodes(resumed));
     }
-    if (advanced.remainingSeriesPlan.windows.isEmpty) {
-      return (result: resumed, advanced: null);
-    }
-    return (result: null, advanced: advanced);
+    if (advanced.remainingSeriesPlan.windows.isEmpty) return ended(resumed);
+    return (result: null, advanced: advanced, episode: resumed);
   }
+
+  /// What the edited timeline of [series] still has to post, whatever its
+  /// render holds.
+  static VideoSeriesPartPlan _timelinePlan(DivineVideoDraft series) => series
+      .copyWith(clearFinalRenderedClip: true, skipUpdateLastModified: true)
+      .remainingSeriesPlan;
 
   /// Publishes, through [publishPart], every part of [series] that is not
   /// out yet.
@@ -468,16 +485,8 @@ class SeriesPartsPublish {
     final rendered = series.finalRenderedClip;
     // An older render still names the cut a retry has to post again: that
     // episode may be public already, and a new cut would post it twice.
-    if (cut == null ||
-        rendered == null ||
-        (retryCut == null && series.hasStaleFinalRender)) {
-      // The publish flow renders a series before it hands it over; there is
-      // nothing to cut the parts from without that render.
-      Log.error(
-        'Series draft ${series.id} has no render to cut its parts from',
-        category: LogCategory.video,
-      );
-      return const PublishError(PublishErrorKind.generic);
+    if (cut == null || rendered == null) {
+      return _needsRender(series);
     }
     if (await _drafts.isDraftOwnedByAnotherAccount(series.id)) {
       return const PublishError(PublishErrorKind.accountChanged);
@@ -498,7 +507,12 @@ class SeriesPartsPublish {
     );
     // Validate after loading the durable checkpoint, but before appending,
     // cutting or uploading anything. A later failure cannot undo a post.
-    final plan = progressed.remainingSeriesPlan;
+    var plan = progressed.remainingSeriesPlan;
+    if (retryCut == null &&
+        series.hasStaleFinalRender &&
+        plan.windows.isNotEmpty) {
+      return _needsRender(series);
+    }
     // The parent file is gone. Only the exact saved attempt can run until
     // the owner has rebuilt the full render for subsequent episodes.
     if (retryCut != null &&
@@ -508,6 +522,14 @@ class SeriesPartsPublish {
             retryCut.id != seriesPartDraftId(series.id, plan.firstIndex))) {
       return const PublishError(.interrupted);
     }
+    final attempted = plan.windows.isEmpty
+        ? null
+        : retryCut ??
+              await _drafts.getDraftById(
+                seriesPartDraftId(series.id, plan.firstIndex),
+              );
+    if (parked()) return stopped;
+    if (attempted != null) plan = _planFrom(progressed, plan, attempted);
     if (plan.windows.isNotEmpty &&
         resolveDraftPublishMetadata(progressed).exceedsLimit) {
       return const PublishError(PublishErrorKind.metadataLimitReached);
@@ -529,12 +551,7 @@ class SeriesPartsPublish {
     }
     // Adding an already public episode settles membership only. Compare
     // the render with the edited timeline before declaring the draft done.
-    final timeline = progressed
-        .copyWith(
-          clearFinalRenderedClip: true,
-          skipUpdateLastModified: true,
-        )
-        .remainingSeriesPlan;
+    final timeline = _timelinePlan(progressed);
     if (plan.missesFootage(timeline, rendered.duration)) {
       return const PublishError(PublishErrorKind.generic);
     }
@@ -549,14 +566,14 @@ class SeriesPartsPublish {
     if (plan.hasSliver(timeline)) {
       return const PublishError(PublishErrorKind.generic);
     }
-    PublishSuccess? first;
+    PublishSuccess? posted;
     for (final (index, window) in plan.indexed) {
       final result = await _publishPart(
         progressed,
         index: index,
         window: window,
         count: plan.count,
-        retryCut: retryCut,
+        attempted: index == plan.firstIndex ? attempted : null,
         cut: cut,
         publishPart: (part) async => parked() ? stopped : publishPart(part),
         checkpoint: (result) async {
@@ -572,34 +589,62 @@ class SeriesPartsPublish {
           return !parked();
         },
       );
-      if (result is! PublishSuccess) {
-        return result is PublishError ? result.withWarningsOf(first) : result;
-      }
-      final previous = first;
-      first = previous == null
-          ? result
-          : PublishSuccess(
-              stableId: previous.stableId,
-              eventId: previous.eventId,
-              signedEventBody: previous.signedEventBody,
-              inviteWarnings: [
-                ...previous.inviteWarnings,
-                ...result.inviteWarnings,
-              ],
-              audioReuseDegraded:
-                  previous.audioReuseDegraded || result.audioReuseDegraded,
-              collabRoomNotificationPending:
-                  previous.collabRoomNotificationPending,
-              seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
-            );
+      if (result is! PublishSuccess) return result.afterEpisodes(posted);
+      posted = result.afterEpisodes(posted) as PublishSuccess;
       if (result.seriesEpisodeNotAdded != null) {
         return const PublishError(PublishErrorKind.seriesEpisodeNotAdded)
-            .withWarningsOf(first);
+            .afterEpisodes(posted);
       }
-      if (parked()) return stopped.withWarningsOf(first);
+      if (parked()) return stopped.afterEpisodes(posted);
       if (retryCut != null) break;
     }
-    return first ?? const PublishSuccess();
+    return posted ?? const PublishSuccess();
+  }
+
+  PublishError _needsRender(DivineVideoDraft series) {
+    // The publish flow renders a series before it hands it over; there is
+    // nothing to cut the parts from without that render.
+    Log.error(
+      'Series draft ${series.id} has no render to cut its parts from',
+      category: LogCategory.video,
+    );
+    return const PublishError(PublishErrorKind.generic);
+  }
+
+  /// [plan] with the episode saved in [attempted] where it was cut.
+  ///
+  /// That episode can be public already. An update can plan other windows for
+  /// the same render, and a moved cut does too, but only this one posts it
+  /// again at its address. What follows is planned from where it ends.
+  VideoSeriesPartPlan _planFrom(
+    DivineVideoDraft series,
+    VideoSeriesPartPlan plan,
+    DivineVideoDraft attempted,
+  ) {
+    final length = attempted.finalRenderedClip?.duration;
+    final rendered = series.finalRenderedClip?.duration;
+    if (length == null || rendered == null) return plan;
+    final start = plan.windows.first.start;
+    final window = VideoSeriesPartWindow(start: start, end: start + length);
+    if (window == plan.windows.first ||
+        length <= Duration.zero ||
+        length > VideoEditorConstants.maxDuration ||
+        window.end > rendered ||
+        _savedCut(series, window, attempted) == null) {
+      return plan;
+    }
+    final rest = series
+        .copyWith(
+          seriesPartsPublished: plan.firstIndex + 1,
+          clearSeriesEpisodeNotAdded: true,
+          seriesPublishedUntil: window.end,
+          skipUpdateLastModified: true,
+        )
+        .remainingSeriesPlan;
+    return VideoSeriesPartPlan(
+      firstIndex: plan.firstIndex,
+      windows: [window, ...rest.windows],
+    );
   }
 
   Future<bool> _addAgain(DivineVideoDraft series, String episode) async {
@@ -619,7 +664,7 @@ class SeriesPartsPublish {
     required int index,
     required VideoSeriesPartWindow window,
     required int count,
-    required DivineVideoDraft? retryCut,
+    required DivineVideoDraft? attempted,
     required CutSeriesPart cut,
     required Future<PublishResult> Function(DivineVideoDraft part) publishPart,
     required Future<bool> Function(PublishSuccess result) checkpoint,
@@ -629,7 +674,7 @@ class SeriesPartsPublish {
     var published = false;
     var mayReclaim = false;
     try {
-      final saved = retryCut ?? await _drafts.getDraftById(partId);
+      final saved = attempted ?? await _drafts.getDraftById(partId);
       final video = saved == null
           ? await cut(series, window, partId)
           : _savedCut(series, window, saved);
