@@ -21,12 +21,15 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
+import '../../helpers/test_video_visibility_policy.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -174,8 +177,9 @@ void main() {
 
     /// A repository whose server knows no video, so all of them come from the
     /// relay.
-    VideosRepository createVideosRepository() {
+    VideosRepository createVideosRepository(VideoVisibilityPolicy policy) {
       final repository = _MockVideosRepository();
+      stubVideoVisibility(repository, visibilityPolicy: policy);
       when(
         () => repository.getAuthorFeed(
           authorPubkey: any(named: 'authorPubkey'),
@@ -206,9 +210,17 @@ void main() {
       )
       body,
     ) async {
+      SharedPreferences.setMockInitialValues({});
+      addTearDown(() => SharedPreferences.setMockInitialValues({}));
+      final preferences = await SharedPreferences.getInstance();
+      final hostFilter = DivineHostFilterService(preferences);
+      final policy = testVideoVisibilityPolicy(
+        divineHostFilterService: hostFilter,
+      );
       final service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: policy,
         connectionService: _OnlineConnectionStatusService(),
       );
       final blocklist = _MockContentBlocklistRepository();
@@ -220,17 +232,16 @@ void main() {
         return null;
       });
       when(() => pins.fetch(any())).thenAnswer((_) async => const []);
-      SharedPreferences.setMockInitialValues({});
-      addTearDown(() => SharedPreferences.setMockInitialValues({}));
       await tester.pumpWidget(
         testMaterialApp(
-          mockSharedPreferences: await SharedPreferences.getInstance(),
+          mockSharedPreferences: preferences,
           additionalOverrides: [
             videoEventServiceProvider.overrideWithValue(service),
+            divineHostFilterServiceProvider.overrideWithValue(hostFilter),
             // Replaced on every settings change, like the real one.
             videosRepositoryProvider.overrideWith((ref) {
               ref.watch(divineHostFilterVersionProvider);
-              return createVideosRepository();
+              return createVideosRepository(policy);
             }),
             contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
             profilePinsRepositoryProvider.overrideWithValue(pins),
@@ -240,9 +251,6 @@ void main() {
       );
       final container = ProviderScope.containerOf(
         tester.element(find.byType(SizedBox).first),
-      );
-      service.setDivineHostFilterService(
-        container.read(divineHostFilterServiceProvider),
       );
       await body(service, container);
       await tester.pumpWidget(const SizedBox());

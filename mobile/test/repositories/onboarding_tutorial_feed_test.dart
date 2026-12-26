@@ -6,6 +6,8 @@ import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
+
 class _VideosRepository extends Mock implements VideosRepository {}
 
 String _id(int value) => value.toRadixString(16).padLeft(64, '0');
@@ -144,6 +146,12 @@ void main() {
 
         await history.recordView(watchedStarter.feedDedupKey);
 
+        stubVideoVisibility(
+          repository,
+          visibilityPolicy: VideoVisibilityPolicy(
+            isUnavailable: (id) => id == brokenStarter.id,
+          ),
+        );
         when(
           () => repository.getCuratedListVideos(
             pubkey: starterClassicsListPubkey,
@@ -173,7 +181,6 @@ void main() {
           videosRepository: () => repository,
           preferences: preferences,
           viewerPubkey: viewer,
-          isUnavailable: (id) => id == brokenStarter.id,
         );
 
         final page = await starterFeed.decorate(

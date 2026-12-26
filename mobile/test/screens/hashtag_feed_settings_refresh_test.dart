@@ -1,11 +1,12 @@
-// ABOUTME: Pins that an open hashtag page follows the viewer's video settings.
-// ABOUTME: Real screen, video service and settings; relays and REST are faked.
+// ABOUTME: Pins which videos a hashtag page shows, from relays and the API, and
+// ABOUTME: that an open page follows the viewer's video settings.
 
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -15,20 +16,20 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/screens/hashtag_feed_screen.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
-class _MockVideosRepository extends Mock implements VideosRepository {}
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _FakeFilter extends Fake implements Filter {}
 
@@ -70,9 +71,10 @@ final _settings = <String, (Event Function(String dTag), _Setting)>{
 };
 
 void main() {
-  group('$HashtagFeedScreen settings', () {
+  // Everything between the network and the grid is real.
+  group('$HashtagFeedScreen videos', () {
     late _MockNostrClient nostrClient;
-    late _MockVideosRepository videosRepository;
+    late _MockFunnelcakeApiClient api;
     late VideoEventService service;
 
     setUpAll(() {
@@ -82,7 +84,8 @@ void main() {
 
     setUp(() {
       nostrClient = _MockNostrClient();
-      videosRepository = _MockVideosRepository();
+      api = _MockFunnelcakeApiClient();
+      when(() => api.isAvailable).thenReturn(true);
       when(() => nostrClient.isInitialized).thenReturn(true);
       when(() => nostrClient.publicKey).thenReturn('');
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
@@ -91,13 +94,13 @@ void main() {
       ).thenAnswer((_) => const Stream.empty());
     });
 
-    /// Opens the hashtag page while the setting hides the [affected] videos:
-    /// one on the server and one only a relay has.
+    /// Opens the hashtag page over a plain video and the [affected] ones: one
+    /// on the server and one only a relay has. [change] hides them first.
     Future<ProviderContainer> openPage(
       WidgetTester tester,
-      Event Function(String dTag) affected,
-      _Setting change,
-    ) async {
+      Event Function(String dTag) affected, [
+      _Setting? change,
+    ]) async {
       final onRelays = affected('relay');
       when(
         () => nostrClient.subscribe(any(), onEose: any(named: 'onEose')),
@@ -111,21 +114,11 @@ void main() {
         );
         return controller.stream;
       });
-      service = VideoEventService(
-        nostrClient,
-        crashReporter: const SilentCrashReporter(),
-        connectionService: _OnlineConnectionStatusService(),
-      );
       final onServer = [
-        for (final event in [_video('plain'), affected('server')])
-          VideoEvent.fromNostrEvent(event),
+        for (final event in [_video('plain'), affected('server')]) _row(event),
       ];
-      // The repository drops what the settings hide before the page sees it.
-      when(
-        () => videosRepository.getHashtagFeedVideos(hashtag: _hashtag),
-      ).thenAnswer(
-        (_) async =>
-            HashtagFeedVideosResult.success(service.filterVideoList(onServer)),
+      when(() => api.getVideosByHashtagPage(hashtag: _hashtag)).thenAnswer(
+        (_) async => (videos: onServer, nextCursor: null),
       );
 
       SharedPreferences.setMockInitialValues({});
@@ -134,8 +127,15 @@ void main() {
         testMaterialApp(
           mockSharedPreferences: await SharedPreferences.getInstance(),
           additionalOverrides: [
-            videoEventServiceProvider.overrideWithValue(service),
-            videosRepositoryProvider.overrideWithValue(videosRepository),
+            videoEventServiceProvider.overrideWith(
+              (ref) => service = VideoEventService(
+                nostrClient,
+                crashReporter: const SilentCrashReporter(),
+                visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
+                connectionService: _OnlineConnectionStatusService(),
+              ),
+            ),
+            funnelcakeApiClientProvider.overrideWithValue(api),
             subscribedListVideoCacheProvider.overrideWithValue(null),
           ],
           home: const SizedBox(),
@@ -144,18 +144,10 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(SizedBox).first),
       );
-      service
-        ..setDivineHostFilterService(
-          container.read(divineHostFilterServiceProvider),
-        )
-        ..setProvenanceFilterService(
-          container.read(videoProvenanceFilterServiceProvider),
-        )
-        ..setContentFilterService(container.read(contentFilterServiceProvider));
       await container
           .read(divineHostFilterServiceProvider)
           .setShowDivineHostedOnly(false);
-      await change(container, hide: true);
+      await change?.call(container, hide: true);
       _navigator(tester).push(
         MaterialPageRoute<void>(
           builder: (_) => const HashtagFeedScreen(hashtag: _hashtag),
@@ -191,14 +183,25 @@ void main() {
       });
     }
 
+    testWidgets('leaves out a reply its creator kept in its thread', (
+      tester,
+    ) async {
+      await openPage(tester, (dTag) => _video(dTag, repliesTo: 'e' * 64));
+
+      expect(_shown(tester), {'plain'});
+
+      await closeApp(tester);
+    });
+
     testWidgets('hides a video at once while the server still answers', (
       tester,
     ) async {
       final (affected, change) = _settings['camera-verified']!;
       final container = await openPage(tester, affected, change);
-      final answer = Completer<HashtagFeedVideosResult>();
+      final answer =
+          Completer<({List<VideoStats> videos, String? nextCursor})>();
       when(
-        () => videosRepository.getHashtagFeedVideos(hashtag: _hashtag),
+        () => api.getVideosByHashtagPage(hashtag: _hashtag),
       ).thenAnswer((_) => answer.future);
       await change(container, hide: false);
       await tester.pump();
@@ -209,7 +212,7 @@ void main() {
       await tester.pump();
       expect(_shown(tester), {'plain'});
 
-      answer.complete(const HashtagFeedVideosResult.failure());
+      answer.completeError(const FunnelcakeException('unreachable'));
       await tester.pumpAndSettle();
       await closeApp(tester);
     });
@@ -258,6 +261,7 @@ Event _video(
   String host = 'media.divine.video',
   bool verified = true,
   String? warning,
+  String? repliesTo,
 }) => Event(
   syntheticTestPubkey,
   NIP71VideoKinds.addressableShortVideo,
@@ -268,7 +272,22 @@ Event _video(
     ['t', _hashtag],
     if (verified) ['verification', 'verified_mobile'],
     if (warning != null) ['content-warning', warning],
+    if (repliesTo != null) ...[
+      ['E', repliesTo],
+      ['e', repliesTo],
+    ],
   ],
   '',
   createdAt: 1787236269,
 );
+
+/// How the API returns [event].
+VideoStats _row(Event event) => VideoStats.fromJson({
+  'event': event.toJson(),
+  'stats': const {
+    'reactions': 0,
+    'comments': 0,
+    'reposts': 0,
+    'engagement_score': 0,
+  },
+});

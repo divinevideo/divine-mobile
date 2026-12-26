@@ -1,10 +1,17 @@
 name: Mobile CI
 
 on:
-  push:
-    branches: [main]
+  # No `push` trigger. Every commit reaches main through the merge queue, which
+  # fast-forwards the group head it already tested, so the merge_group run is
+  # that commit's verdict and the release train reads it as one. A push run
+  # re-ran the same tree and was usually cancelled by the next merge. The main
+  # branch caches it used to save are kept warm by
+  # mobile_ci_cache_warm.yaml.
   pull_request:
     branches: [main]
+    # ready_for_review starts the first full run of a PR opened as a draft;
+    # see the draft skips below.
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_dispatch:
     inputs:
@@ -142,8 +149,8 @@ jobs:
       - name: Restore dart hook downloads
         # `dart run build_runner` runs the native-asset hooks first, and the
         # sqlite3mc hook does one unretried GitHub Releases GET on a fresh VM
-        # (#7197). The Tests job saves this tree on push-to-main; restoring it
-        # here turns that download into a cache hit.
+        # (#7197). mobile_ci_cache_warm.yaml saves this tree on main; restoring
+        # it here turns that download into a cache hit.
         uses: actions/cache/restore@v6
         with:
           path: mobile/.dart_tool/hooks_runner/shared
@@ -202,8 +209,8 @@ jobs:
         run: flutter pub get
       - name: Restore dart hook downloads
         # Native-asset hooks store downloaded libs under this tree; every
-        # `dart run` below triggers them. The Tests job saves the cache on
-        # push-to-main (merge_group can restore but not save, #7197).
+        # `dart run` below triggers them. mobile_ci_cache_warm.yaml saves the
+        # cache on main (merge_group can restore but not save, #7197).
         uses: actions/cache/restore@v6
         with:
           path: mobile/.dart_tool/hooks_runner/shared
@@ -272,10 +279,39 @@ jobs:
         run: flutter pub get
       - name: 🕵️ Analyze code
         run: flutter analyze lib test integration_test tools
+  static-checks:
+    name: Static Checks
+    # One verdict over the cheap static jobs, so the native jobs below, which
+    # cost the most, start only once the change formats and analyzes. A macOS
+    # minute costs ten Linux minutes, and a PR that fails analyze used to pay
+    # for a 35-minute iOS build anyway. The Dart test shards and goldens are
+    # deliberately not gated: they are the critical path of most runs, and
+    # waiting about three minutes for Analyze would add that to every merge.
+    needs: [changes, format, analyze, vgv-tag-gate]
+    if: ${{ !cancelled() && needs.changes.outputs.app == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify static checks
+        env:
+          FORMAT_RESULT: ${{ needs.format.result }}
+          ANALYZE_RESULT: ${{ needs.analyze.result }}
+          VGV_TAG_GATE_RESULT: ${{ needs.vgv-tag-gate.result }}
+        run: |
+          echo "format: ${FORMAT_RESULT}"
+          echo "analyze: ${ANALYZE_RESULT}"
+          echo "vgv-tag-gate: ${VGV_TAG_GATE_RESULT}"
+          for result in "${FORMAT_RESULT}" "${ANALYZE_RESULT}" "${VGV_TAG_GATE_RESULT}"; do
+            if [ "${result}" != "success" ]; then
+              echo "A static check did not pass; the native jobs will not start."
+              exit 1
+            fi
+          done
   tests:
     name: Tests (shard ${{ strategy.job-index }}/${{ strategy.job-total }})
     needs: changes
-    if: ${{ needs.changes.outputs.app == 'true' }}
+    # Draft pull requests run the static jobs only. Mark the PR ready for
+    # review to run the rest; ready_for_review is in the trigger types.
+    if: ${{ needs.changes.outputs.app == 'true' && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     env:
       # Single copy of the pin: the install step activates this version and the
@@ -283,9 +319,12 @@ jobs:
       # CI actually ran, which is the failure the recipe exists to prevent.
       VERY_GOOD_CLI_VERSION: "1.5.0"
     strategy:
-      # Every shard must report. Stopping the others on one failure hides
-      # additional failures and forces a second full round-trip to find them.
-      fail-fast: false
+      # On a pull request every shard must report: stopping the others on one
+      # failure hides additional failures and forces a second full round-trip
+      # to find them. In the merge queue one red shard already ejects the
+      # group, and the PR's own run has the full list, so stop the rest and
+      # free the runners for the next group.
+      fail-fast: ${{ github.event_name == 'merge_group' }}
       matrix:
         shard: [0, 1, 2, 3, 4, 5, 6, 7]
     defaults:
@@ -304,7 +343,8 @@ jobs:
       - name: Restore dart hook downloads
         # Native-asset hooks store downloaded libs under this tree.
         # flutter-action cache: true does not keep it. merge_group can restore
-        # but not save (#7197), so only push-to-main warms the cache.
+        # but not save (#7197), so mobile_ci_cache_warm.yaml saves it on main
+        # whenever pubspec.lock changes.
         uses: actions/cache/restore@v6
         with:
           path: mobile/.dart_tool/hooks_runner/shared
@@ -315,12 +355,6 @@ jobs:
         # Retries the one hook that does an unretried GitHub Releases GET.
         # A cache hit skips that download; a miss still gets five attempts.
         run: bash scripts/ci/warmup_sqlite3mc.sh
-      - name: Save dart hook downloads
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && strategy.job-index == 0
-        uses: actions/cache/save@v6
-        with:
-          path: mobile/.dart_tool/hooks_runner/shared
-          key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
       - name: 🛠️ Install Very Good CLI
         # Pinned so the optimizer's bundle mechanics don't float under CI. The
         # version lives in VERY_GOOD_CLI_VERSION above so the replay recipe
@@ -495,7 +529,9 @@ jobs:
     needs: changes
     # Golden tests render through enough of the app dependency graph that a
     # hand-maintained path allowlist cannot safely describe their inputs.
-    if: ${{ needs.changes.outputs.app == 'true' || inputs.update_goldens }}
+    if: >-
+      ${{ (needs.changes.outputs.app == 'true' && !github.event.pull_request.draft)
+      || inputs.update_goldens }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -552,10 +588,16 @@ jobs:
 
   web-bundle-size:
     name: Web Bundle Size
+    # Not behind Static Checks: in the queue this five-minute build would then
+    # finish after the slowest test shard and lengthen every merge.
     needs: changes
-    # This must run on merge_group as well as pull_request. Two individually
-    # safe bundles can cross the provider limit when the queue combines them.
-    if: ${{ needs.changes.outputs.app == 'true' }}
+    # The merge queue's run is the required verdict, and two individually safe
+    # bundles can cross the provider limit when the queue combines them, so
+    # the check runs there. On a pull request Mobile PR Preview Build already
+    # builds a production web bundle and runs the same size check on it, with
+    # FF_CONCORD_CHAT on, so its bundle is never smaller than this one.
+    # Building it twice per push cost five runner minutes for one answer.
+    if: ${{ needs.changes.outputs.app == 'true' && github.event_name == 'merge_group' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -600,11 +642,16 @@ jobs:
     # which catches a pod or Swift-package resolution break on the PR instead
     # of on Codemagic after merge. Gated on the ios_native scope because a
     # macOS runner costs ten Linux minutes per minute.
-    needs: changes
+    # Starts only once Static Checks pass, so a change that fails Analyze
+    # does not also pay for a macOS build.
+    needs: [changes, static-checks]
     # A regeneration dispatch falls open to every scope and then has its
     # verdict discarded by the gate below, so it must not pay for a macOS
-    # runner.
-    if: ${{ needs.changes.outputs.ios_native == 'true' && !inputs.update_goldens }}
+    # runner. Nor does a draft pull request.
+    if: >-
+      ${{ needs.static-checks.result == 'success'
+      && needs.changes.outputs.ios_native == 'true' && !inputs.update_goldens
+      && !github.event.pull_request.draft }}
     runs-on: xcode-27
     timeout-minutes: 60
     defaults:
@@ -791,51 +838,18 @@ jobs:
           done
           exit "$status"
       - name: Save dart hook downloads
-        # A pull request's save serves that PR's later runs; a push to main
-        # serves every PR. The merge queue can restore but not save (#7197).
+        # A pull request's save serves that PR's later runs;
+        # mobile_ci_cache_warm.yaml saves the main copy every PR restores. The
+        # merge queue can restore but not save (#7197). The Swift packages and
+        # the CocoaPods spec index are saved from main by that workflow alone:
+        # the repository's cache storage is close to its limit, and a pull
+        # request's two-gigabyte copy would serve that pull request alone
+        # while pushing out caches that every job restores.
         if: ${{ github.event_name != 'merge_group' }}
         uses: actions/cache/save@v6
         with:
           path: mobile/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
-      - name: Save Swift package downloads
-        # Only a push to main saves, and only on a miss. The repository's
-        # cache storage is close to its limit, and a pull request's copy
-        # would serve that pull request alone while pushing out caches that
-        # every job restores. The packages are resolved once the project is
-        # generated, so a failing test does not make them unusable.
-        if: >-
-          ${{ !cancelled() && steps.generate.outcome == 'success'
-          && github.event_name == 'push' && github.ref == 'refs/heads/main'
-          && steps.swift-packages.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
-        with:
-          path: mobile/build/ios/SourcePackages
-          key: ${{ steps.swift-packages.outputs.cache-primary-key }}
-      - name: Keep the CocoaPods spec index for later runs
-        # The index that just resolved every pod, kept for a later run whose
-        # own CDN lookup fails. It holds only the entries for this app's
-        # pods. Saved from main alone, for the same reason as the Swift
-        # packages; every main run saves a fresh copy, and later runs
-        # restore the newest.
-        if: >-
-          ${{ !cancelled() && steps.generate.outcome == 'success'
-          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        run: |
-          if [ ! -d "${HOME}/.cocoapods/repos/trunk" ]; then
-            echo "::warning::No CocoaPods spec index to keep; later runs keep the previous one"
-            exit 0
-          fi
-          rm -rf "${HOME}/cocoapods-trunk-fallback"
-          cp -R "${HOME}/.cocoapods/repos/trunk" "${HOME}/cocoapods-trunk-fallback"
-      - name: Save the CocoaPods spec index
-        if: >-
-          ${{ !cancelled() && steps.generate.outcome == 'success'
-          && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        uses: actions/cache/save@v6
-        with:
-          path: ~/cocoapods-trunk-fallback
-          key: ${{ runner.os }}-cocoapods-trunk-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload test results
         # The downstream wall-clock budget can fail after these tests pass.
         # Keep the full Xcode log and result bundle for those runs too.
@@ -853,9 +867,14 @@ jobs:
     # The Kotlin tests in mobile/android/app/src/test (#12359). The task also
     # compiles the app and every plugin's Android sources, so a Kotlin error
     # fails the pull request instead of the Codemagic build after merge.
-    needs: changes
-    # Not on a regeneration dispatch, whose verdict the gate below discards.
-    if: ${{ needs.changes.outputs.android_native == 'true' && !inputs.update_goldens }}
+    # Behind Static Checks for the same reason as the iOS job.
+    needs: [changes, static-checks]
+    # Not on a regeneration dispatch, whose verdict the gate below discards,
+    # nor on a draft pull request.
+    if: >-
+      ${{ needs.static-checks.result == 'success'
+      && needs.changes.outputs.android_native == 'true' && !inputs.update_goldens
+      && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -913,6 +932,7 @@ jobs:
       - guards
       - format
       - analyze
+      - static-checks
       - tests
       - vgv-tag-gate
       - goldens
@@ -929,6 +949,7 @@ jobs:
           CI_CONFIG_TESTS_RESULT: ${{ needs.ci-config-tests.result }}
           FORMAT_RESULT: ${{ needs.format.result }}
           ANALYZE_RESULT: ${{ needs.analyze.result }}
+          STATIC_CHECKS_RESULT: ${{ needs.static-checks.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
           VGV_TAG_GATE_RESULT: ${{ needs.vgv-tag-gate.result }}
           GOLDENS_RESULT: ${{ needs.goldens.result }}
@@ -939,6 +960,8 @@ jobs:
           IOS_NATIVE_REQUIRED: ${{ needs.changes.outputs.ios_native }}
           ANDROID_NATIVE_REQUIRED: ${{ needs.changes.outputs.android_native }}
           UPDATE_GOLDENS: ${{ inputs.update_goldens }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_IS_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           echo "app-ci-required: ${APP_CI_REQUIRED}"
           echo "codemagic-groups: ${CODEMAGIC_GROUPS_RESULT}"
@@ -947,6 +970,7 @@ jobs:
           echo "ci-config-tests: ${CI_CONFIG_TESTS_RESULT}"
           echo "format: ${FORMAT_RESULT}"
           echo "analyze: ${ANALYZE_RESULT}"
+          echo "static-checks: ${STATIC_CHECKS_RESULT}"
           echo "tests: ${TESTS_RESULT}"
           echo "vgv-tag-gate: ${VGV_TAG_GATE_RESULT}"
           echo "goldens: ${GOLDENS_RESULT}"
@@ -970,6 +994,17 @@ jobs:
             exit 1
           fi
 
+          # A draft runs the static jobs only, so its verdict covers none of the
+          # tests. Fail closed for the same reason as a regeneration dispatch:
+          # this check run is the one branch protection reads. Marking the PR
+          # ready for review starts the full run.
+          if [ "${PR_IS_DRAFT}" = "true" ]; then
+            echo "Draft pull request: the tests, goldens and native jobs did not run."
+            echo "This run is not a merge verdict. Mark the PR ready for review"
+            echo "to run them."
+            exit 1
+          fi
+
           # Always required. This job is ungated so yaml-only PRs still run it;
           # skipped here would let those PRs merge without the guard.
           if [ "${CODEMAGIC_GROUPS_RESULT}" != "success" ]; then
@@ -990,20 +1025,34 @@ jobs:
           # Goldens follow the app scope. Their transitive dependency graph is
           # too broad for an independently maintained path allowlist.
           if [ "${APP_CI_REQUIRED}" = "true" ]; then
+            required_results+=("${STATIC_CHECKS_RESULT}")
             required_results+=("${GOLDENS_RESULT}")
-            required_results+=("${WEB_BUNDLE_SIZE_RESULT}")
+          elif [[ "${STATIC_CHECKS_RESULT}" != "success" && "${STATIC_CHECKS_RESULT}" != "skipped" ]]; then
+            echo "Static checks failed or were cancelled despite app CI not being required."
+            exit 1
           elif [[ "${GOLDENS_RESULT}" != "success" && "${GOLDENS_RESULT}" != "skipped" ]]; then
             echo "Goldens failed or were cancelled despite app CI not being required."
             exit 1
+          fi
+
+          # The web bundle is checked in the merge queue only; on a pull
+          # request Mobile PR Preview Build checks the same limit.
+          if [[ "${APP_CI_REQUIRED}" = "true" && "${EVENT_NAME}" = "merge_group" ]]; then
+            required_results+=("${WEB_BUNDLE_SIZE_RESULT}")
           elif [[ "${WEB_BUNDLE_SIZE_RESULT}" != "success" && "${WEB_BUNDLE_SIZE_RESULT}" != "skipped" ]]; then
-            echo "Web bundle size failed or was cancelled despite app CI not being required."
+            echo "Web bundle size failed or was cancelled despite not being required."
             exit 1
           fi
 
           # The native XCTests follow their own scope, narrower than app: a
           # Dart-only change never needs a macOS runner, an iOS one always does.
+          # A required native job must succeed whatever the app scope says:
+          # it starts only behind Static Checks, so a skip is never a pass.
           if [ "${IOS_NATIVE_REQUIRED}" = "true" ]; then
-            required_results+=("${IOS_NATIVE_TESTS_RESULT}")
+            if [ "${IOS_NATIVE_TESTS_RESULT}" != "success" ]; then
+              echo "iOS native tests were required and did not pass (${IOS_NATIVE_TESTS_RESULT})."
+              exit 1
+            fi
           elif [[ "${IOS_NATIVE_TESTS_RESULT}" != "success" && "${IOS_NATIVE_TESTS_RESULT}" != "skipped" ]]; then
             echo "iOS native tests failed or were cancelled despite not being required."
             exit 1
@@ -1013,7 +1062,10 @@ jobs:
           # Only an explicit "false" excuses a skip: a scope output that got
           # lost would otherwise switch the tests off with every check green.
           if [ "${ANDROID_NATIVE_REQUIRED}" != "false" ]; then
-            required_results+=("${ANDROID_APP_UNIT_TESTS_RESULT}")
+            if [ "${ANDROID_APP_UNIT_TESTS_RESULT}" != "success" ]; then
+              echo "Android app unit tests were required and did not pass (${ANDROID_APP_UNIT_TESTS_RESULT})."
+              exit 1
+            fi
           elif [[ "${ANDROID_APP_UNIT_TESTS_RESULT}" != "success" && "${ANDROID_APP_UNIT_TESTS_RESULT}" != "skipped" ]]; then
             echo "Android app unit tests failed or were cancelled despite not being required."
             exit 1
@@ -1055,7 +1107,12 @@ jobs:
         # .github/ci-timing-budgets.json; over-warn annotates the PR, over-fail
         # fails this gate. Guards the wins recorded in PERF_BASELINE.md from
         # eroding silently.
+        #
+        # Advisory in the merge queue. A slow runner there would eject a group
+        # whose every job passed, and the PR's own run has already reported
+        # the same budgets. The step still annotates the run when over.
         if: ${{ needs.changes.outputs.app == 'true' }}
+        continue-on-error: ${{ github.event_name == 'merge_group' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

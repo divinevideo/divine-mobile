@@ -235,7 +235,8 @@ anyway, `attached` follows it.
 ## Creator Funnel
 
 Every creator-funnel event includes `mode`, using the stable
-`VideoRecorderMode.name` values `capture`, `stopMotion`, `classic`, or `upload`.
+`VideoRecorderMode.name` values `capture`, `stopMotion`, `together`,
+`sixtySeconds`, `classic`, or `upload`.
 Events logged before lip sync and the color mask moved into Capture can also
 carry `lipSync` or `chromaKey`; `recording_completed` now records both as
 `has_sound` and `has_color_mask` instead.

@@ -56,6 +56,7 @@ void main() {
         () => repository.applyContentPreferences(
           any(),
           includeFeedShape: false,
+          includeReplyOnly: true,
         ),
       ).thenAnswer(
         (invocation) =>
@@ -267,6 +268,7 @@ void main() {
           () => repository.applyContentPreferences(
             any(),
             includeFeedShape: false,
+            includeReplyOnly: true,
           ),
         ).thenReturn([_pranks]);
         closed.complete();

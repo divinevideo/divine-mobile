@@ -18,14 +18,12 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/account_status_viewer.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../test_data/video_test_data.dart';
-
-class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -50,24 +48,21 @@ void main() {
       required FutureOr<http.Response> Function() onRetry,
       Map<String, Object> synced = AccountStatusViewer.verifiedSettings,
     }) async {
-      final videoEvents = _MockVideoEventService();
-      when(() => videoEvents.shouldHideVideo(any())).thenReturn(false);
-      when(() => videoEvents.isVideoEventKnownDeleted(any())).thenReturn(false);
-      when(
-        () => videoEvents.isHiddenByHostingPreference(any()),
-      ).thenReturn(false);
       final blocklist = _MockContentBlocklistRepository();
       when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(false);
       when(() => blocklist.hasMutedUs(any())).thenReturn(false);
       when(() => blocklist.hasBlockedUs(any())).thenReturn(false);
       final videos = _MockVideosRepository();
+      stubVideoVisibility(videos);
 
       final viewer = await openAccountStatusViewer(
         platform: TargetPlatform.android,
         synced: synced,
         keycast: (_) async => checks++ == 0 ? _unavailable : onRetry(),
         overrides: [
-          videoEventServiceProvider.overrideWithValue(videoEvents),
+          videoEventServiceProvider.overrideWithValue(
+            createMockVideoEventService(),
+          ),
           contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
           videosRepositoryProvider.overrideWithValue(videos),
           moderationLabelServiceProvider.overrideWithValue(

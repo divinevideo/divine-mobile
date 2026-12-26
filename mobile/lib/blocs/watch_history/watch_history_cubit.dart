@@ -73,18 +73,16 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
 
   /// Applies a changed blocklist to the videos loaded so far.
   ///
-  /// Videos [isBlocked] now refuses disappear at once. The rest are read
-  /// again in the same order and to the same depth, because the player can be
-  /// open on top and goes on through them.
-  Future<void> applyBlocklist({
-    required bool Function(VideoEvent video) isBlocked,
-  }) async {
+  /// Videos the viewer now blocks disappear at once. The rest are read again
+  /// in the same order and to the same depth, because the player can be open
+  /// on top and goes on through them.
+  Future<void> applyBlocklist() async {
     if (isClosed) return;
     final ids = state.videoIds;
     if (ids.isEmpty) return load();
     final generation = _startLoad([
       for (final video in state.videos)
-        if (!isBlocked(video)) video,
+        if (!_videosRepository.isBlocked(video)) video,
     ]);
     await _loadFrom(ids, generation, minOffset: state.nextOffset);
   }

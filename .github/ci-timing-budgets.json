@@ -29,6 +29,7 @@
     "Generated Files": { "warn": 240, "fail": 360 },
     "Guards": { "warn": 350, "fail": 480 },
     "Analyze": { "warn": 150, "fail": 300 },
+    "Static Checks": { "warn": 30, "fail": 90 },
     "Format": { "warn": 90, "fail": 180 },
     "VGV Tag Gate": { "warn": 30, "fail": 90 },
     "Goldens": { "warn": 150, "fail": 300 },

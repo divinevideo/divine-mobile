@@ -7,6 +7,8 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityPolicy;
 
 import '../builders/test_video_event_builder.dart';
 
@@ -30,6 +32,7 @@ void main() {
     service = VideoEventService(
       mockNostrService,
       crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: const VideoVisibilityPolicy(),
     );
   });
 

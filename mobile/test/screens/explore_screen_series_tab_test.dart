@@ -48,9 +48,6 @@ void main() {
     when(
       () => videoEventService.addVideoUpdateListener(any()),
     ).thenReturn(() {});
-    when(() => videoEventService.filterVideoList(any())).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate rendering.

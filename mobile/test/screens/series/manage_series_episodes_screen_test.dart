@@ -24,6 +24,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/large_screen_layout.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -624,19 +625,13 @@ void main() {
     setUp(() {
       videoEvents = _MockVideoEventService();
       videosRepository = _MockVideosRepository();
+      stubVideoVisibility(videosRepository);
       when(() => videoEvents.discoveryVideos).thenReturn(const []);
       when(() => videoEvents.homeFeedVideos).thenReturn(const []);
       when(() => videoEvents.profileVideos).thenReturn(const []);
       when(
         () => videoEvents.getVideos(SubscriptionType.hashtag),
       ).thenReturn(const []);
-      when(() => videoEvents.shouldHideVideo(any())).thenReturn(false);
-      when(
-        () => videosRepository.applyContentPreferences(
-          any(),
-          includeFeedShape: any(named: 'includeFeedShape'),
-        ),
-      ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       when(() => service.isOwnedList(_seriesId)).thenReturn(true);
       when(
         () => videosRepository.watchVideosForList(
@@ -682,6 +677,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Filtering what was read is the only other thing asked of the repository.
+    void verifyNoOtherReads() {
+      verify(
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+          includeReplyOnly: any(named: 'includeReplyOnly'),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      );
+      verifyNoMoreInteractions(videosRepository);
+    }
+
     testWidgets('shows no editor to its owner while the flag is off', (
       tester,
     ) async {
@@ -705,14 +713,7 @@ void main() {
           onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
-      // What the read finds passes the same checks as the pool.
-      verify(
-        () => videosRepository.applyContentPreferences(
-          any(),
-          includeFeedShape: false,
-        ),
-      );
-      verifyNoMoreInteractions(videosRepository);
+      verifyNoOtherReads();
     });
 
     testWidgets('reads the episodes of a private series from the relays '
@@ -732,13 +733,7 @@ void main() {
           onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
-      verify(
-        () => videosRepository.applyContentPreferences(
-          any(),
-          includeFeedShape: false,
-        ),
-      );
-      verifyNoMoreInteractions(videosRepository);
+      verifyNoOtherReads();
     });
   });
 }

@@ -8,6 +8,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review runs a PR that was opened as a draft; drafts skip the
+    # service-tests job below.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # The 15 Linux-runnable suites have two dependency shapes. Twelve have a
 # focused closure across eleven packages and six app files. Three widget-level
@@ -91,7 +94,9 @@ jobs:
   service-tests:
     name: Integration Tests (services)
     needs: changes
-    if: ${{ needs.changes.outputs.focused == 'true' || needs.changes.outputs.app == 'true' }}
+    if: >-
+      ${{ (needs.changes.outputs.focused == 'true' || needs.changes.outputs.app == 'true')
+      && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     # A cold combined run spent ~15 minutes in Linux setup before per-suite
     # builds and hit the 30-minute cap; allow the full suite to finish.

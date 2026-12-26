@@ -24,13 +24,13 @@ import 'package:videos_repository/src/recommendation_session_seed.dart';
 import 'package:videos_repository/src/relay_read_unavailable_exception.dart';
 import 'package:videos_repository/src/seen_video_lookup.dart';
 import 'package:videos_repository/src/video_api_read_unavailable_exception.dart';
-import 'package:videos_repository/src/video_content_filter.dart';
 import 'package:videos_repository/src/video_event_filter.dart';
 import 'package:videos_repository/src/video_local_storage.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
 import 'package:videos_repository/src/video_route_lookup_result.dart';
 import 'package:videos_repository/src/video_route_ref.dart';
 import 'package:videos_repository/src/video_search_sort.dart';
+import 'package:videos_repository/src/video_visibility_policy.dart';
 
 export 'package:models/src/nip71_video_kinds.dart' show NIP71VideoKinds;
 
@@ -377,19 +377,22 @@ typedef _RecommendationPageKey = ({
 /// for videos not found on Nostr relays (e.g., videos from Explore that
 /// may not be on the app's configured relays).
 ///
+/// Optionally accepts `onVisibleVideos`, called with the videos each
+/// [applyContentPreferences] call lets through. It must not throw, or that
+/// call throws too.
+///
 /// {@endtemplate}
 class VideosRepository {
   /// {@macro videos_repository}
   VideosRepository({
     required NostrClient nostrClient,
     VideoLocalStorage? localStorage,
-    BlockedVideoFilter? blockFilter,
+    VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
     DeletedVideoFilter? deletedFilter,
+    NewerVideoRevisionLookup? newerRevisionOf,
+    void Function(List<VideoEvent> videos)? onVisibleVideos,
     this.removedVideoIds = const Stream<String>.empty(),
     this.replacedVideos = const Stream<VideoEvent>.empty(),
-    VideoContentFilter? contentFilter,
-    VideoContentFilter? feedShapeFilter,
-    VideoWarningLabelsResolver? warningLabelsResolver,
     FunnelcakeApiClient? funnelcakeApiClient,
     InMemoryFeedCache? inMemoryFeedCache,
     SeenVideoLookup? seenVideoLookup,
@@ -403,11 +406,10 @@ class VideosRepository {
     DateTime Function()? now,
   }) : _nostrClient = nostrClient,
        _localStorage = localStorage,
-       _blockFilter = blockFilter,
+       _visibilityPolicy = visibilityPolicy,
        _deletedFilter = deletedFilter,
-       _contentFilter = contentFilter,
-       _feedShapeFilter = feedShapeFilter,
-       _warningLabelsResolver = warningLabelsResolver,
+       _newerRevisionOf = newerRevisionOf,
+       _onVisibleVideos = onVisibleVideos,
        _funnelcakeApiClient = funnelcakeApiClient,
        _inMemoryFeedCache = inMemoryFeedCache,
        _seenVideoLookup = seenVideoLookup,
@@ -422,8 +424,10 @@ class VideosRepository {
 
   final NostrClient _nostrClient;
   final VideoLocalStorage? _localStorage;
-  final BlockedVideoFilter? _blockFilter;
+  final VideoVisibilityPolicy _visibilityPolicy;
   final DeletedVideoFilter? _deletedFilter;
+  final NewerVideoRevisionLookup? _newerRevisionOf;
+  final void Function(List<VideoEvent> videos)? _onVisibleVideos;
 
   /// Emits IDs for videos removed by deletion handling.
   final Stream<String> removedVideoIds;
@@ -432,9 +436,6 @@ class VideosRepository {
   /// holding an older revision can show the new one (#11250).
   final Stream<VideoEvent> replacedVideos;
 
-  final VideoContentFilter? _contentFilter;
-  final VideoContentFilter? _feedShapeFilter;
-  final VideoWarningLabelsResolver? _warningLabelsResolver;
   final FunnelcakeApiClient? _funnelcakeApiClient;
   final InMemoryFeedCache? _inMemoryFeedCache;
   final Duration _recentRelayRefreshTimeout;
@@ -502,6 +503,15 @@ class VideosRepository {
   /// contract supplied to this repository.
   bool isVideoKnownDeleted(VideoEvent video) =>
       _deletedFilter?.call(video) ?? false;
+
+  /// Whether a block or mute hides [video], as
+  /// [VideoVisibilityPolicy.isBlocked] answers.
+  bool isBlocked(VideoEvent video) => _visibilityPolicy.isBlocked(video);
+
+  /// Whether a block, a mute or the viewer's source settings hide [video], as
+  /// [VideoVisibilityPolicy.isBlockedOrSourceHidden] answers.
+  bool isBlockedOrSourceHidden(VideoEvent video) =>
+      _visibilityPolicy.isBlockedOrSourceHidden(video);
 
   /// Refreshes the authoritative takedown decision for [video].
   Future<AudioReusePolicy> refreshAudioReusePolicy(VideoEvent video) {
@@ -956,10 +966,10 @@ class VideosRepository {
         max(0, live);
   }
 
-  /// [videos] with their bulk statistics, minus the ones the content filter
-  /// hides now that the backend's answer about their proof is attached.
+  /// [videos] with their bulk statistics, minus the ones the viewer's settings
+  /// hide now that the backend's answer about their proof is attached.
   ///
-  /// A video from a relay passes the filter without that answer first.
+  /// A video from a relay is judged without that answer first.
   /// [onContentFiltered] receives each video hidden here.
   Future<List<VideoEvent>> _hydrateVideosWithBulkStats(
     List<VideoEvent> videos, {
@@ -976,7 +986,10 @@ class VideosRepository {
 
     final visible = <VideoEvent>[];
     for (final video in hydrated) {
-      if (_contentFilter?.call(video) ?? false) {
+      final hiddenBy = _visibilityPolicy
+          .decideBySettings(video, includeFeedShape: false)
+          .hiddenBy;
+      if (hiddenBy != null) {
         onContentFiltered?.call(video);
       } else {
         visible.add(video);
@@ -1564,17 +1577,17 @@ class VideosRepository {
       includeFeedShape: includeFeedShape,
       onContentFiltered: reportContentFiltered,
       onUnplayable: (stats, video) {
-        // Blocked, deleted and reply-only rows have already been refused by
-        // the shared pipeline. Complete its remaining policy checks before
-        // allowing missing-media fallback, without repeating earlier filters.
-        if (video.isExpired) return;
-        if ((_contentFilter?.call(video) ?? false) ||
-            (includeFeedShape && (_feedShapeFilter?.call(video) ?? false))) {
+        // The policy stops at the missing media. Ask about the rules after it
+        // before allowing missing-media fallback.
+        if (_isExpiredAt(video, _now())) return;
+        final shown = _visibilityPolicy
+            .decideBySettings(video, includeFeedShape: includeFeedShape)
+            .visible;
+        if (shown == null) {
           reportContentFiltered(video);
           return;
         }
-        final warnings =
-            _warningLabelsResolver?.call(video) ?? video.warnLabels;
+        final warnings = shown.warnLabels;
         // Missing media holds this one back, not the viewer's settings.
         if (warnings.isNotEmpty) reportRequestedId(video);
         // A different relay revision cannot inherit these labels safely.
@@ -3092,7 +3105,7 @@ class VideosRepository {
       final apiModeration = knownApiModeration[lowerId]?.video;
       if (apiModeration != null) {
         final enriched = _applyModerationMetadataFrom(video, apiModeration);
-        final processed = _applyContentPreferences(enriched);
+        final processed = _visibilityPolicy.decideBySettings(enriched).visible;
         if (processed == null) {
           final hidden = (
             createdAt: _sourceRevisionTime(video) ?? _unknownSourceOrderTime,
@@ -3745,7 +3758,7 @@ class VideosRepository {
       eligible.add(video);
     }
     return includeContentPreferences
-        ? applyContentPreferences(eligible)
+        ? applyContentPreferences(eligible, includeUnavailable: true)
         : eligible;
   }
 
@@ -3843,7 +3856,7 @@ class VideosRepository {
       }
       if (video.hasVideo && !_isExpiredAt(video, now)) retained.add(video);
     }
-    return applyContentPreferences(retained);
+    return applyContentPreferences(retained, includeUnavailable: true);
   }
 
   Future<
@@ -5511,18 +5524,12 @@ class VideosRepository {
           final videoAddressableId = video.addressableId;
           if (videoAddressableId != null &&
               dTags.contains(video.addressableDTag)) {
-            if (_blockFilter?.call(video.pubkey) ?? false) continue;
-            if (_deletedFilter?.call(video) ?? false) continue;
-            if (!video.hasVideo) continue;
-            // Reject non-loopback http:// URLs that the OS layer blocks
-            // under release transport security (#3836).
-            if (!_hasAllowedTransportScheme(video)) continue;
-            if (video.isExpired) continue;
-
-            final processed = _applyContentPreferences(
+            // The caller named this video, so a thread-only reply answers.
+            final processed = _decideForRead(
               video,
+              includeReplyOnly: true,
               includeFeedShape: includeFeedShape,
-            );
+            ).visible;
             if (processed == null) continue;
 
             foundVideos[videoAddressableId] = processed;
@@ -5546,11 +5553,7 @@ class VideosRepository {
   /// Transforms [VideoStats] from Funnelcake API into filtered [VideoEvent]s.
   ///
   /// Converts each [VideoStats] to a [VideoEvent] via [VideoStats.toVideoEvent]
-  /// then applies the same filtering pipeline as [_transformAndFilter]:
-  /// - Block filter (pubkey blocklist)
-  /// - Video URL validation
-  /// - Expiration check (NIP-40)
-  /// - Content filter (NSFW, etc.)
+  /// and asks [_decideForRead], like [_transformAndFilter].
   ///
   /// By default, sorts by creation time (newest first). Set [sortByCreatedAt]
   /// to false to preserve the API's original order (e.g., trending sort).
@@ -5561,6 +5564,7 @@ class VideosRepository {
     List<VideoStats> videoStatsList, {
     bool sortByCreatedAt = true,
     bool includeFeedShape = true,
+    bool includeReplyOnly = false,
     void Function(VideoStats stats, VideoEvent video)? onParsed,
     void Function(VideoStats stats, VideoEvent video)? onUnplayable,
     void Function(VideoEvent video)? onContentFiltered,
@@ -5572,29 +5576,23 @@ class VideosRepository {
       final video = stats.toVideoEvent();
       onParsed?.call(stats, video);
 
-      VideoEvent? processed;
-      if (!_isReplyOnlyVideoStats(stats) && !_isBlockedOrDeleted(video)) {
-        // Skip videos without a playable URL. List reads can still repair
-        // missing media without treating a policy refusal as a missing answer.
-        if (!video.hasVideo) {
-          onUnplayable?.call(stats, video);
-        } else if (_hasAllowedTransportScheme(video) && !video.isExpired) {
-          // Reject non-loopback http:// URLs (#3836) and expired videos
-          // (NIP-40), then apply local content preferences.
-          processed = _applyContentPreferences(
-            video,
-            includeFeedShape: includeFeedShape,
-          );
-          if (processed == null) {
-            onContentFiltered?.call(video);
-          }
-        }
+      final (:visible, :hiddenBy) = _decideForRead(
+        video,
+        includeFeedShape: includeFeedShape,
+        includeReplyOnly: includeReplyOnly,
+      );
+      if (visible != null) {
+        videos.add(visible);
+        continue;
       }
-      if (processed != null) {
-        videos.add(processed);
-      } else {
-        onRejected?.call(stats, video);
+      if (hiddenBy == VideoVisibilityRule.missingMedia) {
+        // List reads can still repair missing media without treating a policy
+        // refusal as a missing answer.
+        onUnplayable?.call(stats, video);
+      } else if (hiddenBy?.isViewerSetting ?? false) {
+        onContentFiltered?.call(video);
       }
+      onRejected?.call(stats, video);
     }
 
     if (sortByCreatedAt) {
@@ -5604,22 +5602,38 @@ class VideosRepository {
     return videos;
   }
 
-  /// Attempts to parse an event into a VideoEvent and apply filters.
+  /// The policy's answer for a [video] just read from a relay or the API.
   ///
-  /// Returns the [VideoEvent] if it passes all filters, or null if:
-  /// - The event kind is not a video kind
-  /// - The pubkey is blocked
-  /// - The video has no playable URL
-  /// - The video is expired (NIP-40)
-  /// - The video fails content filtering
-  /// - The video is a reply kept out of feeds, unless [includeReplyOnly]
+  /// A video this device found unavailable stays in what a read returns: the
+  /// list showing it asks [applyContentPreferences] again, and the media can
+  /// come back. A deleted video is hidden by no rule.
+  VideoVisibilityDecision _decideForRead(
+    VideoEvent video, {
+    bool ignoreBlocks = false,
+    bool includeReplyOnly = false,
+    bool includeFeedShape = true,
+  }) => isVideoKnownDeleted(video)
+      ? (visible: null, hiddenBy: null)
+      : _visibilityPolicy.decide(
+          video,
+          ignoreBlocks: ignoreBlocks,
+          includeReplyOnly: includeReplyOnly,
+          includeUnavailable: true,
+          includeFeedShape: includeFeedShape,
+          now: _now(),
+        );
+
+  /// Attempts to parse an event into a VideoEvent this viewer may see.
+  ///
+  /// Returns null when the event kind is not a video kind, or when
+  /// [_decideForRead] hides the video.
   ///
   /// [acceptArchiveClaims] is for a read that must not ask Funnelcake, which
   /// alone knows the archived Vines: see [VideoEvent.withArchiveClaim].
   VideoEvent? _tryParseAndFilter(
     Event event, {
     bool permissive = false,
-    bool ignoreBlockFilter = false,
+    bool ignoreBlocks = false,
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
     bool acceptArchiveClaims = false,
@@ -5630,73 +5644,22 @@ class VideosRepository {
         ? NIP71VideoKinds.isAcceptableVideoKind(event.kind)
         : NIP71VideoKinds.isVideoKind(event.kind);
     if (!isSupported) return null;
-    if (!includeReplyOnly && _isReplyOnlyVideoEvent(event)) return null;
-
-    // Block filter - check pubkey before parsing for efficiency
-    if (!ignoreBlockFilter && (_blockFilter?.call(event.pubkey) ?? false)) {
+    // A blocked author's event is dropped before the cost of parsing it.
+    if (!ignoreBlocks && _visibilityPolicy.isAuthorBlocked(event.pubkey)) {
       return null;
     }
 
     final parsed = VideoEvent.fromNostrEvent(event, permissive: permissive);
     final video = acceptArchiveClaims ? parsed.withArchiveClaim : parsed;
-
-    if (_deletedFilter?.call(video) ?? false) return null;
-
-    // Skip videos without a playable URL
-    if (!video.hasVideo) return null;
-
-    // Reject non-loopback http:// URLs that the OS layer blocks under
-    // release transport security (#3836).
-    if (!_hasAllowedTransportScheme(video)) return null;
-
-    // Skip expired videos (NIP-40)
-    if (_isExpiredAt(video, _now())) return null;
-
-    final permitted = _applyContentPreferences(
+    final (:visible, :hiddenBy) = _decideForRead(
       video,
+      // The author passed above, and a parsed event names no reposter.
+      ignoreBlocks: true,
+      includeReplyOnly: includeReplyOnly,
       includeFeedShape: includeFeedShape,
     );
-    if (permitted == null) onContentFiltered?.call(video);
-    return permitted;
-  }
-
-  bool _isReplyOnlyVideoEvent(Event event) {
-    if (event.kind != _videoKind) return false;
-    var hasRootTag = false;
-    var hasParentTag = false;
-    var isFeedVisibleReply = false;
-
-    for (final rawTag in event.tags) {
-      final tag = rawTag as List<dynamic>;
-      if (tag.length < 2) continue;
-      final tagName = tag[0] as String;
-      if (tagName == 'E' || tagName == 'A') {
-        hasRootTag = true;
-      } else if (tagName == 'e' || tagName == 'a') {
-        hasParentTag = true;
-      } else if (tagName == videoReplyVisibilityTagName &&
-          tag[1] == videoReplyVisibilityFeedValue) {
-        isFeedVisibleReply = true;
-      }
-    }
-
-    return hasRootTag && hasParentTag && !isFeedVisibleReply;
-  }
-
-  bool _isReplyOnlyVideoStats(VideoStats stats) =>
-      _hasReplyOnlyVideoTags(stats.kind, stats.rawTags);
-
-  bool _hasReplyOnlyVideoTags(int? kind, Map<String, String> tags) {
-    if (kind != _videoKind) return false;
-    // The first occurrence in rawTags is enough to check the reply references
-    // and the explicit opt-in to feed visibility.
-    final hasRootTag =
-        (tags['E']?.isNotEmpty ?? false) || (tags['A']?.isNotEmpty ?? false);
-    final hasParentTag =
-        (tags['e']?.isNotEmpty ?? false) || (tags['a']?.isNotEmpty ?? false);
-    final isFeedVisibleReply =
-        tags[videoReplyVisibilityTagName] == videoReplyVisibilityFeedValue;
-    return hasRootTag && hasParentTag && !isFeedVisibleReply;
+    if (hiddenBy?.isViewerSetting ?? false) onContentFiltered?.call(video);
+    return visible;
   }
 
   void _appendUniqueVideos(
@@ -5784,122 +5747,70 @@ class VideosRepository {
     };
   }
 
-  VideoEvent? _applyContentPreferences(
-    VideoEvent video, {
-    bool includeFeedShape = true,
-  }) {
-    if (_contentFilter?.call(video) ?? false) return null;
-    if (includeFeedShape && (_feedShapeFilter?.call(video) ?? false)) {
-      return null;
-    }
-
-    final warnLabels = _warningLabelsResolver?.call(video) ?? const <String>[];
-    if (warnLabels.isEmpty) {
-      return video.warnLabels.isEmpty
-          ? video
-          : video.copyWith(warnLabels: const <String>[]);
-    }
-
-    return video.copyWith(warnLabels: warnLabels);
-  }
-
-  /// Whether [video]'s primary playable URL uses a transport scheme that
-  /// the OS will actually load on the platforms we ship.
-  ///
-  /// Release-build native transport-security on Android, iOS, and macOS
-  /// rejects every cleartext request to a non-loopback host at the OS
-  /// layer (see #3358 / PR #3788). A `kind:22` event whose `videoUrl` is
-  /// non-loopback `http://` would be rejected by the OS at playback time;
-  /// the in-feed retry logic in `FullscreenFeedBloc` would then treat
-  /// the rejection as transient and keep the un-loadable entry visible
-  /// forever. Reject at repository ingest so it never reaches the player.
-  ///
-  /// Loopback `http://` (`10.0.2.2`, `localhost`, `127.0.0.1`) is allowed
-  /// so the local-stack development workflow keeps working. The host list
-  /// is pinned to match the loopback allowlist in the native configs:
-  ///   - mobile/android/app/src/main/res/xml/network_security_config.xml
-  ///   - mobile/ios/Runner/Info.plist (NSAllowsLocalNetworking)
-  ///   - mobile/macos/Runner/Info.plist (NSAllowsLocalNetworking)
-  bool _hasAllowedTransportScheme(VideoEvent video) {
-    final url = video.videoUrl;
-    if (url == null || url.isEmpty) return false;
-    final uri = Uri.tryParse(url);
-    if (uri == null || !uri.hasScheme) return false;
-    final scheme = uri.scheme.toLowerCase();
-    if (scheme == 'https') return true;
-    if (scheme != 'http') return false;
-    final host = uri.host.toLowerCase();
-    return host == '10.0.2.2' || host == 'localhost' || host == '127.0.0.1';
-  }
-
-  /// Applies the injected block filter, content filter, and warning-labels
-  /// resolver to an already-parsed list of [VideoEvent]s.
+  /// Applies the visibility policy to an already-parsed list of
+  /// [VideoEvent]s.
   ///
   /// Use this when you have videos that were not produced by this
   /// repository's own parsing paths (e.g. entries restored from a local
-  /// cache). Videos that fail the block filter, transport-scheme check
-  /// (#3836), or content filter are removed; surviving videos have their
-  /// `warnLabels` rewritten to reflect the current resolver output.
+  /// cache). Known deleted videos and those the policy hides are removed;
+  /// surviving videos have their `warnLabels` rewritten to reflect the
+  /// viewer's current settings. A video whose newest known revision the policy
+  /// hides is removed too: its creator replaced what it shows.
   ///
-  /// [includeFeedShape] defaults to true for feeds. List cards may opt out of
-  /// that feed-only viewing preference to match the list detail; all block,
-  /// deletion, transport, content and warning policies still apply.
+  /// The defaults suit a feed. The flags leave out one rule each, as for
+  /// [VideoVisibilityPolicy.decide]; every other rule still applies.
   ///
-  /// This is a pure, synchronous operation. It does not touch the network
-  /// or local storage.
+  /// This is a synchronous operation. It does not read the network or local
+  /// storage.
   List<VideoEvent> applyContentPreferences(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
+    bool includeReplyOnly = false,
+    bool includeUnavailable = false,
   }) {
-    final out = <VideoEvent>[];
-    for (final video in videos) {
-      if (_isBlockedOrDeleted(video)) continue;
-      if (!_hasAllowedTransportScheme(video)) continue;
-      final processed = _applyContentPreferences(
-        video,
-        includeFeedShape: includeFeedShape,
-      );
-      if (processed != null) out.add(processed);
+    final now = _now();
+    VideoEvent? visibleCopy(VideoEvent video) => _visibilityPolicy
+        .decide(
+          video,
+          includeReplyOnly: includeReplyOnly,
+          includeUnavailable: includeUnavailable,
+          includeFeedShape: includeFeedShape,
+          now: now,
+        )
+        .visible;
+    bool isReplacementHidden(VideoEvent video) {
+      final newer = _newerRevisionOf?.call(video);
+      return newer != null &&
+          !isVideoKnownDeleted(newer) &&
+          visibleCopy(mergeRepublishedVideo(video, newer)) == null;
     }
-    return out;
+
+    final visible = [
+      for (final video in videos)
+        if (!isVideoKnownDeleted(video) && !isReplacementHidden(video))
+          ?visibleCopy(video),
+    ];
+    _onVisibleVideos?.call(visible);
+    return visible;
   }
 
-  /// Applies Home feed eligibility, content and seen-video preferences to
-  /// videos that did not pass through the regular Home readers.
+  /// Applies [applyContentPreferences] and the viewer's seen-video preference
+  /// to videos that did not pass through the regular Home readers.
   ///
-  /// Checks page history and excludes expired and thread-only videos.
   /// New and profile feeds retain watched videos and should use
   /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async {
     await _prepareSeenVideos(videos);
-    final eligible = videos
-        .where(
-          (video) =>
-              !video.isExpired &&
-              !_hasReplyOnlyVideoTags(video.eventKind, video.rawTags),
-        )
-        .toList();
-    return _withoutSeenVideos(applyContentPreferences(eligible));
+    return _withoutSeenVideos(applyContentPreferences(videos));
   }
 
-  /// Transforms raw Nostr events to VideoEvents and filters invalid ones.
+  /// Transforms raw Nostr events to the VideoEvents this viewer may see.
   ///
-  /// Applies two-stage filtering:
-  /// 1. [_blockFilter] - pubkey-based filtering (blocklist/mutes) BEFORE
-  ///    parsing for efficiency
-  /// 2. [_contentFilter] - content-based filtering (NSFW, etc.) AFTER
-  ///    parsing when video metadata is available
-  ///
-  /// Also:
-  /// - Applies content filter (blocklist/mutes) if configured
-  /// - Parses events using [VideoEvent.fromNostrEvent]
-  /// - Filters out videos without a valid video URL
-  /// - Filters out expired videos (NIP-40)
-  /// - Sorts by creation time (newest first) by default, unless
-  ///   [sortByCreatedAt] is false (e.g., for NIP-50 results where
-  ///   relay order should be preserved)
+  /// Sorts by creation time (newest first) by default, unless
+  /// [sortByCreatedAt] is false (e.g., for NIP-50 results where relay order
+  /// should be preserved).
   List<VideoEvent> _transformAndFilter(
     List<Event> events, {
     bool sortByCreatedAt = true,
@@ -6109,9 +6020,7 @@ class VideosRepository {
     final cached = cursor == null ? _inMemoryFeedCache?.get(cacheKey) : null;
     if (cached != null) {
       return HashtagFeedVideosResult.success(
-        applyContentPreferences(
-          cached.videos.where((video) => !video.isExpired).toList(),
-        ),
+        applyContentPreferences(cached.videos, includeUnavailable: true),
         nextCursor: cached.paginationCursor,
       );
     }
@@ -6820,8 +6729,9 @@ class VideosRepository {
   /// stops the read after the requests already sent.
   ///
   /// Videos pass the block, deletion, transport, expiry and content filters.
-  /// The feed-shape preference is left out, as on the profile itself.
-  /// Engagement counts are not hydrated.
+  /// As on the profile itself, the feed-shape preference is left out and
+  /// replies that stay in their thread are kept. Engagement counts are not
+  /// hydrated.
   ///
   /// The stream closes after the last page. It ends in an error instead, after
   /// the videos read until then were emitted:
@@ -6844,7 +6754,11 @@ class VideosRepository {
     );
     var catalog = [
       for (final event in stored ?? const <Event>[])
-        ?_tryParseAndFilter(event, includeFeedShape: false),
+        ?_tryParseAndFilter(
+          event,
+          includeFeedShape: false,
+          includeReplyOnly: true,
+        ),
     ].where(belongs).toList()..sort(compareProfileFeedVideos);
     if (catalog.isNotEmpty) yield catalog;
 
@@ -6875,6 +6789,7 @@ class VideosRepository {
         [for (final page in pages) ...page.videos],
         sortByCreatedAt: false,
         includeFeedShape: false,
+        includeReplyOnly: true,
         onContentFiltered: (video) => hiddenKeys.add(video.feedDedupKey),
       );
       catalog = mergeProfileFeedVideoLists(
@@ -8218,8 +8133,7 @@ class VideosRepository {
   ];
 
   bool _isBlockedOrDeleted(VideoEvent video) =>
-      (_blockFilter?.call(video.pubkey) ?? false) ||
-      (_deletedFilter?.call(video) ?? false);
+      isBlocked(video) || isVideoKnownDeleted(video);
 
   /// Fetches personalized video recommendations.
   ///
@@ -8430,7 +8344,7 @@ class VideosRepository {
     final video = _tryParseAndFilter(
       event,
       permissive: permissive,
-      ignoreBlockFilter: true,
+      ignoreBlocks: true,
       includeFeedShape: false,
       includeReplyOnly: true,
       onContentFiltered: onContentFiltered,
@@ -8454,7 +8368,7 @@ class VideosRepository {
       final video = _tryParseAndFilter(
         event,
         permissive: true,
-        ignoreBlockFilter: true,
+        ignoreBlocks: true,
         includeFeedShape: false,
         includeReplyOnly: true,
         onContentFiltered: onContentFiltered,

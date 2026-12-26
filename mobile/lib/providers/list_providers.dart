@@ -558,9 +558,9 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// What the read finds passes the same checks as the pool, with the moderation
 /// labels of every copy of the video met while a list was open. While the
 /// newest revision met is hidden, an older one is not shown in its place,
-/// unless only a blocked reposter hides the newest. An edit that reaches the
-/// pool during the read and is hidden takes its video off; one that the feeds
-/// refuse as hidden does not reach the pool.
+/// unless only a blocked reposter hides the newest. An edit that arrives
+/// during the read and is hidden takes its video off, even where the feeds
+/// refuse it and it does not reach the pool.
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
@@ -611,13 +611,20 @@ Stream<List<VideoEvent>> _listVideos({
 
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
+  // The author chose these videos, so a reply kept in its comment thread stays,
+  // and one that no longer plays is left to the player to explain.
   VideoEvent? visible(VideoEvent? pooled) {
     final video = relayOnly ? pooled?.withArchiveClaim : pooled;
-    return video == null || videoEventService.shouldHideVideo(video)
+    return video == null
         ? null
-        : repository.applyContentPreferences([
-            video,
-          ], includeFeedShape: false).firstOrNull;
+        : repository
+              .applyContentPreferences(
+                [video],
+                includeFeedShape: false,
+                includeReplyOnly: true,
+                includeUnavailable: true,
+              )
+              .firstOrNull;
   }
 
   // Returns whether the tiles changed.
