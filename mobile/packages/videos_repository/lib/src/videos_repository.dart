@@ -7530,8 +7530,9 @@ class VideosRepository {
   /// with the proof verdict it carries.
   ///
   /// Returns `null` when the event is not found or fails content filtering.
-  /// On a stats timeout the video is filtered and returned without hydrated
-  /// stats rather than blocking the caller indefinitely.
+  /// On a stats timeout the video is judged without hydrated stats rather
+  /// than blocking the caller indefinitely, so a video that only the
+  /// backend's proof verdict could let past "verified only" is dropped.
   ///
   /// Intended for code paths that fetch a single video by ID outside of a
   /// feed context: notification taps and `divine.video/video/:id` deep-links.
