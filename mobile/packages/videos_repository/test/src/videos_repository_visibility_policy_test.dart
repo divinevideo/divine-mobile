@@ -372,6 +372,42 @@ void main() {
 
           expect(repository.applyContentPreferences([old]), equals([old]));
         });
+
+        for (final (name, oldTag, newerTag, newerFile, isShown) in [
+          ('keeps the file and the Vine tag', true, true, 'clip', true),
+          ('has another file', true, true, 'other', false),
+          ('drops the Vine tag', true, false, 'clip', false),
+          ('adds the Vine tag', false, true, 'clip', false),
+        ]) {
+          test('${isShown ? 'keeps' : 'drops'} a video whose archive check '
+              'could not be made when the newer one $name', () {
+            VideoEvent revision(
+              String id,
+              String file, {
+              required bool isVine,
+            }) => video().copyWith(
+              id: id,
+              videoUrl: 'https://media.divine.video/$file.mp4',
+              rawTags: {if (isVine) 'platform': 'vine'},
+              isArchiveVerificationUnknown: id == 'old',
+            );
+            final old = revision('old', 'clip', isVine: oldTag);
+            final repository = VideosRepository(
+              nostrClient: nostr,
+              visibilityPolicy: VideoVisibilityPolicy(
+                isSourceHidden: (video) =>
+                    video.id != 'old' && !video.countsAsArchiveVine,
+              ),
+              newerRevisionOf: (_) =>
+                  revision('newer', newerFile, isVine: newerTag),
+            );
+
+            expect(
+              repository.applyContentPreferences([old]),
+              equals([if (isShown) old]),
+            );
+          });
+        }
       });
     });
 
