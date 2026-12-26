@@ -201,11 +201,17 @@ remote-tracking ref, which a fetch in any other worktree moves, so it can
 overwrite a commit that a reviewer pushed while you were rebasing. Read
 the SHA with `git ls-remote`, because `origin/<branch>` can be stale.
 
-If the ancestry check or the lease fails, fetch the branch and look at what the
-remote has. If someone else pushed to it, the next section applies. If it holds
-only your own commits from before an earlier rebase or amend, keep the noted SHA
-for the lease and go on. A branch that was never published needs only a normal
-push.
+- **The ancestry check fails:** the remote has commits your branch lacks, so do
+  not rebase or push over them, even if you wrote them. Fetch the branch and
+  bring them in first. If someone else wrote any of them, the next section
+  applies.
+- **You already rebased, but the push did not go out:** use the SHA you checked
+  before that rebase for the lease. Without that check, start again from the
+  remote tip.
+- **The lease is rejected:** the remote moved after your check. Do not retry
+  with the newer SHA. Fetch, go back to the remote tip, put your unpushed
+  commits on top, and decide again between a rebase and a merge.
+- **The branch was never published:** there is no SHA to note. Push normally.
 
 Rebasing before those boundary moments surfaces conflicts and broken
 assumptions while you still have full context — instead of after CI fails

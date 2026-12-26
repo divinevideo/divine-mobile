@@ -335,10 +335,11 @@ Then:
   `--force-with-lease=<branch>:<noted-sha>` — only if every commit on the
   branch is yours, on the remote too: `<noted-sha>` is what `git ls-remote`
   shows for it before the rebase, and
-  `git merge-base --is-ancestor <noted-sha> HEAD` must succeed.
+  `git merge-base --is-ancestor <noted-sha> HEAD` must succeed. A branch that
+  was never published gets a normal push.
   With commits you did not write on it, merge `origin/main` in to resolve
-  conflicts or a stale base, and push without force. During PR review, if GitHub reports
-  no merge conflicts and the push only addresses review feedback, push normally
+  conflicts or a stale base, and push without force. During PR review, if
+  GitHub reports no merge conflicts and the push only addresses review feedback, push normally
   without a history-refresh rebase. See
   [`agent_workflow.md`](agent_workflow.md#2-rebase-when-publishing-finalizing-or-resolving-conflicts).
 - [ ] PR targets `main`. **Never `--base <other-branch>`** — if this
