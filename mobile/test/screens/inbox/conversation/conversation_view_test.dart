@@ -22,6 +22,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image_picker/image_picker.dart';
@@ -64,6 +65,7 @@ import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_leaving_messages.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/widgets/dm_group_rename_notice.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
@@ -1528,6 +1530,48 @@ void main() {
       });
     });
 
+    group('back button', () {
+      late MockGoRouter goRouter;
+
+      setUp(() {
+        goRouter = MockGoRouter();
+        when(goRouter.pop).thenReturn(null);
+      });
+
+      Future<void> tapBack(WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            goRouter: goRouter,
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(
+          find.bySemanticsIdentifier(DiVineAppBarLeading.backButtonSemanticId),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('returns to the page beneath the thread', (tester) async {
+        when(goRouter.canPop).thenReturn(true);
+
+        await tapBack(tester);
+
+        verify(goRouter.pop).called(1);
+      });
+
+      testWidgets('opens the inbox when nothing is beneath the thread', (
+        tester,
+      ) async {
+        when(goRouter.canPop).thenReturn(false);
+        when(goRouter.pop).thenThrow(GoError('There is nothing to pop'));
+
+        await tapBack(tester);
+
+        verify(() => goRouter.go(InboxPage.path)).called(1);
+      });
+    });
+
     // The sheet and a group message's long-press share one block path, so the
     // one-to-one behavior is pinned here: a block closes the thread, an
     // unblock leaves it.
@@ -1537,6 +1581,7 @@ void main() {
 
       setUp(() {
         goRouter = MockGoRouter();
+        when(goRouter.canPop).thenReturn(true);
         when(goRouter.pop).thenReturn(null);
         when(
           () => mockBlocklist.blockUser(
@@ -1587,6 +1632,27 @@ void main() {
           () => mockBlocklist.blockUser(otherPubkey, ourPubkey: currentPubkey),
         ).called(1);
         verify(goRouter.pop).called(1);
+      });
+
+      testWidgets('opens the inbox after a block when nothing is beneath the '
+          'thread', (tester) async {
+        when(goRouter.canPop).thenReturn(false);
+        when(goRouter.pop).thenThrow(GoError('There is nothing to pop'));
+
+        await openOptions(tester);
+        await tester.tap(
+          find.text(l10n.profileBlockDisplayName(counterpartyName)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(l10n.profileBlockConfirmButton(counterpartyName)),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBlocklist.blockUser(otherPubkey, ourPubkey: currentPubkey),
+        ).called(1);
+        verify(() => goRouter.go(InboxPage.path)).called(1);
       });
 
       testWidgets('unblocks the counterparty and leaves the thread open', (

@@ -3,6 +3,7 @@
 // ABOUTME: to request preview, and app bar title.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
+import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_view.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/request_tile.dart';
 import 'package:openvine/screens/inbox/widgets/restore_paused_banner.dart';
@@ -296,6 +298,8 @@ void main() {
       // tap to explain why. A real router pops the modal route with its result,
       // which is what the app does. `/requests` is nested under `/` so the pop
       // after the sweep has somewhere to land.
+      const inboxMarker = 'inbox';
+
       final dismissedRequest = DmConversation(
         id: 'e' * 64,
         participantPubkeys: const [currentPubkey, otherPubkey],
@@ -304,7 +308,10 @@ void main() {
         isDismissed: true,
       );
 
-      Widget buildRoutedSubject({bool showDismissed = false}) {
+      Widget buildRoutedSubject({
+        bool showDismissed = false,
+        bool hasPageBeneath = true,
+      }) {
         when(() => mockActionsCubit.state).thenReturn(
           MessageRequestActionsState(showDismissed: showDismissed),
         );
@@ -319,26 +326,30 @@ void main() {
           initialState: loaded,
         );
 
+        final requests = GoRoute(
+          path: hasPageBeneath ? 'requests' : '/requests',
+          builder: (_, _) => MultiBlocProvider(
+            providers: [
+              BlocProvider<ConversationListBloc>.value(value: mockBloc),
+              BlocProvider<MessageRequestActionsCubit>.value(
+                value: mockActionsCubit,
+              ),
+            ],
+            child: const MessageRequestsView(),
+          ),
+        );
         final router = GoRouter(
           initialLocation: '/requests',
           routes: [
             GoRoute(
               path: '/',
               builder: (_, _) => const Scaffold(),
-              routes: [
-                GoRoute(
-                  path: 'requests',
-                  builder: (_, _) => MultiBlocProvider(
-                    providers: [
-                      BlocProvider<ConversationListBloc>.value(value: mockBloc),
-                      BlocProvider<MessageRequestActionsCubit>.value(
-                        value: mockActionsCubit,
-                      ),
-                    ],
-                    child: const MessageRequestsView(),
-                  ),
-                ),
-              ],
+              routes: [if (hasPageBeneath) requests],
+            ),
+            if (!hasPageBeneath) requests,
+            GoRoute(
+              path: InboxPage.path,
+              builder: (_, _) => const Scaffold(body: Text(inboxMarker)),
             ),
           ],
         );
@@ -359,9 +370,13 @@ void main() {
       Future<void> sweep(
         WidgetTester tester, {
         bool showDismissed = false,
+        bool hasPageBeneath = true,
       }) async {
         await tester.pumpWidget(
-          buildRoutedSubject(showDismissed: showDismissed),
+          buildRoutedSubject(
+            showDismissed: showDismissed,
+            hasPageBeneath: hasPageBeneath,
+          ),
         );
         await tester.pumpAndSettle();
 
@@ -388,6 +403,33 @@ void main() {
           expect(removed.map((c) => c.id), [dismissedRequest.id]);
         },
       );
+
+      testWidgets('opens the inbox after a sweep when nothing is beneath the '
+          'page', (tester) async {
+        when(
+          () => mockActionsCubit.removeAllRequests(any()),
+        ).thenAnswer((_) async => (withheld: false, failed: false));
+
+        await sweep(tester, hasPageBeneath: false);
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(inboxMarker), findsOneWidget);
+      });
+
+      testWidgets('Back opens the inbox when nothing is beneath the page', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildRoutedSubject(hasPageBeneath: false));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsIdentifier(DiVineAppBarLeading.backButtonSemanticId),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(inboxMarker), findsOneWidget);
+      });
 
       testWidgets('explains the notice the sweep kept', (tester) async {
         when(
