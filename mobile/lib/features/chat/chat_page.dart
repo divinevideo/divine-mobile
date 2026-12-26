@@ -129,7 +129,6 @@ class ChatPage extends ConsumerWidget {
             catalog.communities.any((c) => c.channels.contains(channel)),
         initialState: ChatState(
           account: pubkey,
-          isTestCommunity: !catalog.isReal,
           communities: communities,
           selectedCommunityId: selectedCommunity,
           selectedChannelId: channel,
