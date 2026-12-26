@@ -14896,6 +14896,10 @@
   "@verifyConfirmationIncludedNotActive": {
     "description": "Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it."
   },
+  "verifyConfirmationUnfinishedPurchase": "Already paid for Divine Confirmation? Tap Restore purchases to finish setting it up.",
+  "@verifyConfirmationUnfinishedPurchase": {
+    "description": "Shown above the Restore purchases button on the Divine Confirmation screen when this account started a purchase that Divine never received, for example one the store approved after the app was closed. The person may or may not have been charged."
+  },
   "verifyConfirmationStoreOnly": "Divine Confirmation is available in the App Store and Google Play versions of Divine.",
   "@verifyConfirmationStoreOnly": {
     "description": "Shown in place of a button that would buy Divine Confirmation when this build cannot be billed by a store: on the Divine Confirmation screen, on the link-an-account screen, in the sheet shown when a sign-in link is refused for Divine Confirmation, and under a linked account on the verify dashboard in place of the Renew Confirmation button. Placeholder until #8278."

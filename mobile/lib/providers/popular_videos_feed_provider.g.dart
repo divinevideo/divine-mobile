@@ -60,7 +60,7 @@ final class PopularVideosFeedProvider
   PopularVideosFeed create() => PopularVideosFeed();
 }
 
-String _$popularVideosFeedHash() => r'a1ddb894591093b296fe120ab32183dbbff2d27d';
+String _$popularVideosFeedHash() => r'2c9a855fdb218157d2e4f0d09ce3e70604a14640';
 
 /// Popular Videos feed provider - shows trending videos by recent engagement.
 ///

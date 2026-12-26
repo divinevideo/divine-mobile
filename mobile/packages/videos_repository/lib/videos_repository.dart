@@ -30,4 +30,5 @@ export 'src/video_merge_helpers.dart';
 export 'src/video_route_lookup_result.dart';
 export 'src/video_route_ref.dart';
 export 'src/video_search_sort.dart';
+export 'src/video_visibility_policy.dart';
 export 'src/videos_repository.dart';

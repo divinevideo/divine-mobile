@@ -753,23 +753,24 @@ void main() {
     });
 
     group('revokeOAuth', () {
-      test('posts the claim and the NIP-98 event', () async {
-        var called = false;
+      // The list the owner just published without the claim, as the verifier
+      // reads it: a whole signed kind 10011 event in the JSON body.
+      const list = <String, dynamic>{
+        'id': _hex,
+        'pubkey': _hex,
+        'created_at': 1700000000,
+        'kind': 10011,
+        'tags': [
+          ['i', 'github:octocat', 'abc'],
+        ],
+        'content': '',
+        'sig': '$_hex$_hex',
+      };
+
+      test('posts the claim with the signed list as its proof', () async {
+        late http.Request sent;
         final mock = MockClient((req) async {
-          called = true;
-          expect(req.method, equals('POST'));
-          expect(
-            req.url.toString(),
-            equals('https://verifier.example/auth/oauth/revoke'),
-          );
-          final body = jsonDecode(req.body) as Map<String, dynamic>;
-          expect(body['platform'], equals('twitter'));
-          expect(body['identity'], equals('jack'));
-          expect(body['pubkey'], equals(_hex));
-          expect(
-            (body['event']! as Map<String, dynamic>)['kind'],
-            equals(27235),
-          );
+          sent = req;
           return http.Response(jsonEncode({'revoked': true}), 200);
         });
         final client = VerifierClient(
@@ -781,15 +782,54 @@ void main() {
           platform: 'twitter',
           identity: 'jack',
           pubkey: _hex,
-          nip98Event: const {'kind': 27235},
+          list: list,
         );
 
-        expect(called, isTrue);
+        expect(sent.method, equals('POST'));
+        expect(
+          sent.url.toString(),
+          equals('https://verifier.example/auth/oauth/revoke'),
+        );
+        expect(
+          jsonDecode(sent.body),
+          equals({
+            'platform': 'twitter',
+            'identity': 'jack',
+            'pubkey': _hex,
+            'list': list,
+          }),
+        );
+      });
+
+      // The verifier tries a NIP-98 header before the list and never falls
+      // back, so any Nostr authorization would stop the list being read.
+      test('sends no Authorization header', () async {
+        late http.Request sent;
+        final mock = MockClient((req) async {
+          sent = req;
+          return http.Response(jsonEncode({'revoked': true}), 200);
+        });
+        final client = VerifierClient(
+          baseUrl: 'https://verifier.example',
+          httpClient: mock,
+        );
+
+        await client.revokeOAuth(
+          platform: 'twitter',
+          identity: 'jack',
+          pubkey: _hex,
+          list: list,
+        );
+
+        expect(
+          sent.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('authorization')),
+        );
       });
 
       test('surfaces a rejected revoke as VerifierApiException', () async {
         final mock = MockClient(
-          (_) async => http.Response('{"error":"nope"}', 401),
+          (_) async => http.Response('{"error":"nope"}', 409),
         );
         final client = VerifierClient(
           baseUrl: 'https://verifier.example',
@@ -801,65 +841,11 @@ void main() {
             platform: 'twitter',
             identity: 'jack',
             pubkey: _hex,
-            nip98Event: const {'kind': 27235},
+            list: list,
           ),
           throwsA(isA<VerifierApiException>()),
         );
       });
-    });
-
-    group('oauthRevokeUrl', () {
-      const revokePath = '/auth/oauth/revoke';
-      const canonical = 'https://verifier.example$revokePath';
-
-      // NIP-98 binds the signed `u` tag to the absolute request URL, and the
-      // verifier compares the two with a strict `!==` against
-      // `new URL(req.url).toString()`. The request URI goes through
-      // `Uri.parse`, which lowercases the scheme and host, drops a default
-      // port, resolves dot segments and decodes unreserved escapes. So the
-      // signed string has to come from that same builder: composing it from
-      // the raw base instead makes the two disagree for every base below, and
-      // the revoke 401s while all the unauthenticated calls keep working.
-      const bases = <(String, String)>[
-        ('https://verifier.example', canonical),
-        ('https://verifier.example/', canonical),
-        ('https://VERIFIER.example', canonical),
-        ('HTTPS://verifier.example', canonical),
-        ('https://verifier.example:443', canonical),
-        ('https://verifier.example/.', canonical),
-        (
-          'https://verifier.example/%7Ea',
-          'https://verifier.example/~a$revokePath',
-        ),
-        (
-          'https://verifier.example:8443',
-          'https://verifier.example:8443$revokePath',
-        ),
-      ];
-
-      for (final (base, expected) in bases) {
-        test('signs the URL it posts to, for a base of $base', () async {
-          late Uri posted;
-          final mock = MockClient((req) async {
-            posted = req.url;
-            return http.Response(jsonEncode({'revoked': true}), 200);
-          });
-          final client = VerifierClient(baseUrl: base, httpClient: mock);
-
-          await client.revokeOAuth(
-            platform: 'twitter',
-            identity: 'jack',
-            pubkey: _hex,
-            nip98Event: const {'kind': 27235},
-          );
-
-          expect(client.oauthRevokeUrl, equals(posted.toString()));
-          // Pins the value as well as the coupling: both operands above come
-          // from the object under test, so on their own they would still
-          // match if the getter and the request both went wrong together.
-          expect(client.oauthRevokeUrl, equals(expected));
-        });
-      }
     });
 
     group('fetchConfirmationAccess', () {
@@ -1001,6 +987,55 @@ void main() {
           throwsA(isA<VerifierNetworkException>()),
         );
       });
+    });
+
+    group('confirmationAccessUrl', () {
+      const accessPath = '/auth/confirmation-access';
+      const canonical = 'https://verifier.example$accessPath';
+
+      // NIP-98 binds the signed `u` tag to the absolute request URL, and the
+      // verifier compares the two with a strict `!==` against
+      // `new URL(req.url).toString()`. The request URI goes through
+      // `Uri.parse`, which lowercases the scheme and host, drops a default
+      // port, resolves dot segments and decodes unreserved escapes. So the
+      // signed string has to come from that same builder: composing it from
+      // the raw base instead makes the two disagree for every base below, and
+      // the check is refused while all the unauthenticated calls keep working.
+      const bases = <(String, String)>[
+        ('https://verifier.example', canonical),
+        ('https://verifier.example/', canonical),
+        ('https://VERIFIER.example', canonical),
+        ('HTTPS://verifier.example', canonical),
+        ('https://verifier.example:443', canonical),
+        ('https://verifier.example/.', canonical),
+        (
+          'https://verifier.example/%7Ea',
+          'https://verifier.example/~a$accessPath',
+        ),
+        (
+          'https://verifier.example:8443',
+          'https://verifier.example:8443$accessPath',
+        ),
+      ];
+
+      for (final (base, expected) in bases) {
+        test('signs the URL it sends to, for a base of $base', () async {
+          late Uri sent;
+          final mock = MockClient((req) async {
+            sent = req.url;
+            return http.Response(jsonEncode({'access': 'yes'}), 200);
+          });
+          final client = VerifierClient(baseUrl: base, httpClient: mock);
+
+          await client.fetchConfirmationAccess(nip98Event: const {});
+
+          expect(client.confirmationAccessUrl, equals(sent.toString()));
+          // Pins the value as well as the coupling: both operands above come
+          // from the object under test, so on their own they would still
+          // match if the getter and the request both went wrong together.
+          expect(client.confirmationAccessUrl, equals(expected));
+        });
+      }
     });
   });
 }

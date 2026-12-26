@@ -22,6 +22,8 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_video_visibility.dart';
+
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockContentBlocklistRepository extends Mock
@@ -84,13 +86,7 @@ void main() {
           .thenAnswer((_) => const Stream<AuthState>.empty());
       mockNostrClient = _MockNostrClient();
 
-      when(() => mockVideoEventService.filterVideoList(any())).thenAnswer((
-        invocation,
-      ) {
-        return List<VideoEvent>.from(
-          invocation.positionalArguments.first as List,
-        );
-      });
+      stubVideoVisibility(mockVideosRepository);
       when(
         () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);

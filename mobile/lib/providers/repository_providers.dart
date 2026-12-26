@@ -702,17 +702,18 @@ CuratedListVideoFilter curatedListThumbnailFilter(Ref ref) {
   ref.watch(videoProvenanceFilterVersionProvider);
   ref.watch(adultContentVerificationVersionProvider);
   ref.watch(videoDeletionVersionProvider);
-  final videoService = ref.watch(videoEventServiceProvider);
   final videos = ref.watch(videosRepositoryProvider);
   var disposed = false;
   ref.onDispose(() => disposed = true);
   return (video) {
-    if (disposed || videoService.shouldHideVideo(video)) return true;
-    // Feed shape controls feed discovery, not the videos inside an opened list.
-    // Reuse every safety gate while matching that list's permitted previews.
+    if (disposed) return true;
+    // Feed shape and thread-only replies are left out of feed discovery, not
+    // out of an opened list. Reuse every safety gate while matching that
+    // list's permitted previews.
     final permitted = videos.applyContentPreferences(
       [video],
       includeFeedShape: false,
+      includeReplyOnly: true,
     );
     // Cards carry plain URLs and cannot show the playback warning overlay.
     return permitted.isEmpty || permitted.single.warnLabels.isNotEmpty;

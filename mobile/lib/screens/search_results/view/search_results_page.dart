@@ -408,8 +408,8 @@ class _ListSearchPolicyScopeState extends State<_ListSearchPolicyScope> {
 /// and uses a restartable transformer, and results are re-fetched through
 /// repository paths that apply the block filter.
 ///
-/// Video results also teach the local OG Viner cache, since search bypasses
-/// VideoEventService's feed observer. The cache only learns verified archives.
+/// Video results also teach the local OG Viner cache, since search shows them
+/// straight from a read. The cache only learns verified archives.
 class _SearchResultsListeners extends ConsumerWidget {
   const _SearchResultsListeners({required this.child});
 

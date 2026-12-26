@@ -182,7 +182,26 @@ void main() {
       verify(() => repository.confirmationAccess(allowPrompt: true)).called(1);
     });
 
-    test('an override applies in developer mode', () async {
+    for (final forced in [ConfirmationAccess.has, ConfirmationAccess.unknown]) {
+      test('a forced $forced applies in developer mode', () async {
+        final container = await containerWith(
+          storedOverride: forced.name,
+          developerMode: true,
+        );
+
+        expect(
+          await container.read(confirmationAccessCheckProvider)(),
+          equals(forced),
+        );
+        verifyNever(() => repository.confirmationAccess(allowPrompt: true));
+      });
+    }
+
+    test('a forced hasNot does not stand in for the verifier, whose answer '
+        'opens the store', () async {
+      when(
+        () => repository.confirmationAccess(allowPrompt: true),
+      ).thenAnswer((_) async => ConfirmationAccess.has);
       final container = await containerWith(
         storedOverride: 'hasNot',
         developerMode: true,
@@ -190,9 +209,8 @@ void main() {
 
       expect(
         await container.read(confirmationAccessCheckProvider)(),
-        equals(ConfirmationAccess.hasNot),
+        equals(ConfirmationAccess.has),
       );
-      verifyNever(() => repository.confirmationAccess(allowPrompt: true));
     });
 
     test('a stored override is ignored outside developer mode', () async {

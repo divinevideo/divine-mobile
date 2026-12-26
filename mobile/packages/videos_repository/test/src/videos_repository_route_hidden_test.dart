@@ -8,6 +8,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
@@ -62,7 +64,9 @@ void main() {
         VideosRepository(
           nostrClient: nostr,
           funnelcakeApiClient: funnelcake,
-          contentFilter: contentFilter,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: contentFilter,
+          ),
         );
 
     test('reports a content-filtered video as hidden, not missing', () async {
@@ -137,7 +141,9 @@ void main() {
         nostrClient: nostr,
         funnelcakeApiClient: funnelcake,
         localStorage: storage,
-        contentFilter: (_) => true,
+        visibilityPolicy: testVisibilityPolicy(
+          hides: (_) => true,
+        ),
       );
 
       final result = await repo.lookupVideoForRouteId(

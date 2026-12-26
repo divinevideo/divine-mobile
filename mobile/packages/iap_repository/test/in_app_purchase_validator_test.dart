@@ -667,6 +667,43 @@ void main() {
         verifyNever(store.isAvailable);
       });
 
+      test('asks whether the store may open after its last wait, and '
+          'opens nothing on a no', () async {
+        var queried = false;
+        when(() => store.queryProductDetails(any())).thenAnswer((_) async {
+          queried = true;
+          return ProductDetailsResponse(
+            productDetails: [_product('divine.supporter.monthly')],
+            notFoundIDs: [],
+          );
+        });
+        bool? askedAfterQuery;
+
+        await expectLater(
+          validator.purchase(
+            'divine.supporter.monthly',
+            canOpenStore: () {
+              askedAfterQuery = queried;
+              return false;
+            },
+          ),
+          throwsA(
+            isA<PurchaseFailedException>().having(
+              (error) => error.responseCode,
+              'responseCode',
+              'cancelled',
+            ),
+          ),
+        );
+
+        expect(askedAfterQuery, isTrue);
+        verifyNever(
+          () => store.buyNonConsumable(
+            purchaseParam: any(named: 'purchaseParam'),
+          ),
+        );
+      });
+
       test('does not open checkout if the quoted pricing changed', () async {
         var offers = playOffers([('monthly', 'old', 4990000)]);
         when(() => store.queryProductDetails(any())).thenAnswer(
@@ -1089,7 +1126,7 @@ void main() {
               code: 'storekit_duplicate_product_object',
             ),
           );
-          final lifecycle = <EntitlementLifecycle>[];
+          final lifecycle = <EntitlementLifecycleChange>[];
           validator.lifecycleChanges.listen(lifecycle.add);
           await expectLater(
             validator.purchase(
@@ -1244,7 +1281,7 @@ void main() {
       test(
         'passive renewal delivers proof without interactive progress',
         () async {
-          final lifecycle = <EntitlementLifecycle>[];
+          final lifecycle = <EntitlementLifecycleChange>[];
           validator.lifecycleChanges.listen(lifecycle.add);
           validator.startListening();
           final proofFuture = validator.purchaseProofChanges.first;
@@ -1258,8 +1295,45 @@ void main() {
         },
       );
 
+      test('an attempt that ended early does not lose a newer one', () async {
+        final firstQuery = Completer<ProductDetailsResponse>();
+        final response = ProductDetailsResponse(
+          productDetails: [_product('divine.supporter.monthly')],
+          notFoundIDs: [],
+        );
+        var queries = 0;
+        when(
+          () => store.queryProductDetails(any()),
+        ).thenAnswer(
+          (_) => queries++ == 0 ? firstQuery.future : Future.value(response),
+        );
+        final proofs = <SupporterPurchaseProof>[];
+        validator.purchaseProofChanges.listen(proofs.add);
+
+        final ended = expectLater(
+          validator.purchase(
+            'divine.supporter.monthly',
+            canOpenStore: () => false,
+          ),
+          throwsA(isA<PurchaseFailedException>()),
+        );
+        await pumpMicrotasks();
+        final newer = validator.purchase(
+          'divine.supporter.monthly',
+          capturedPubkey: 'buyer',
+        );
+        await pumpMicrotasks();
+        firstQuery.complete(response);
+        await ended;
+
+        streamController.add([_purchase('divine.supporter.monthly')]);
+        await newer.timeout(const Duration(seconds: 1));
+
+        expect(proofs.single.capturedPubkey, 'buyer');
+      });
+
       test('emits pending and confirming lifecycle states', () async {
-        final emitted = <EntitlementLifecycle>[];
+        final emitted = <EntitlementLifecycleChange>[];
         validator.lifecycleChanges.listen(emitted.add);
 
         final future = validator.purchase('divine.supporter.monthly');
@@ -1279,8 +1353,14 @@ void main() {
         expect(
           emitted,
           equals([
-            EntitlementLifecycle.pending,
-            EntitlementLifecycle.confirming,
+            (
+              lifecycle: EntitlementLifecycle.pending,
+              productId: 'divine.supporter.monthly',
+            ),
+            (
+              lifecycle: EntitlementLifecycle.confirming,
+              productId: 'divine.supporter.monthly',
+            ),
           ]),
         );
       });
@@ -1439,7 +1519,7 @@ void main() {
               ),
             ]);
           });
-          final lifecycle = <EntitlementLifecycle>[];
+          final lifecycle = <EntitlementLifecycleChange>[];
           validator.lifecycleChanges.listen(lifecycle.add);
 
           final proofFuture = validator.purchaseProofChanges.first;

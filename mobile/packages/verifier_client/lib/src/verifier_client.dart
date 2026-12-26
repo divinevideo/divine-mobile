@@ -39,14 +39,9 @@ class VerifierClient {
   /// Keep this in sync if the service raises it.
   static const int maxBatchSize = 10;
 
-  /// Path of the OAuth revoke endpoint, shared by [revokeOAuth] and
-  /// [oauthRevokeUrl] so the request and the string it is signed against
-  /// cannot drift apart.
-  static const String _oauthRevokePath = '/auth/oauth/revoke';
-
   /// Path of the Confirmation access endpoint, shared by
-  /// [fetchConfirmationAccess] and [confirmationAccessUrl] for the same
-  /// reason.
+  /// [fetchConfirmationAccess] and [confirmationAccessUrl] so the request and
+  /// the string it is signed against cannot drift apart.
   static const String _confirmationAccessPath = '/auth/confirmation-access';
 
   final String _baseUrl;
@@ -233,42 +228,34 @@ class VerifierClient {
     );
   }
 
-  /// Drops the verifier's cached OAuth verification for a claim.
+  /// Drops the verifier's sign-in record for a claim the owner has unlinked.
   ///
-  /// [nip98Event] must be a signed NIP-98 (kind 27235) event whose `u` tag is
-  /// this endpoint's URL — available as [oauthRevokeUrl] — and whose `method`
-  /// tag is `POST`. The verifier validates it through `login.divine.video`
-  /// before honouring the revoke.
+  /// [list] is the owner's signed kind 10011 linked-accounts list, already
+  /// published without the claim, as the JSON of the event. It is the proof:
+  /// the verifier checks its signature against [pubkey], that it is no more
+  /// than a minute old and newer than the sign-in link, and that it no longer
+  /// names the claim under any form the link was saved by. No other signature
+  /// is needed, and none is sent: the verifier reads a NIP-98 header first and
+  /// never falls back to the list.
   ///
-  /// Removing the claim's `i` tag is a separate step: the tag lives in the
-  /// user's own identity event, which only they can rewrite.
+  /// Removing the claim's `i` tag is the caller's step, and comes first: the
+  /// tag lives in the owner's own list, which only they can rewrite.
   ///
   /// Throws the same exceptions as [verifyBatch].
   Future<void> revokeOAuth({
     required String platform,
     required String identity,
     required String pubkey,
-    required Map<String, dynamic> nip98Event,
+    required Map<String, dynamic> list,
   }) async {
     final body = jsonEncode(<String, dynamic>{
       'platform': platform,
       'identity': identity,
       'pubkey': pubkey,
-      'event': nip98Event,
+      'list': list,
     });
-    await _post(_oauthRevokePath, body);
+    await _post('/auth/oauth/revoke', body);
   }
-
-  /// Absolute URL of the OAuth revoke endpoint.
-  ///
-  /// The NIP-98 event passed to [revokeOAuth] must carry this exact string in
-  /// its `u` tag, so it is exposed rather than rebuilt at the call site.
-  ///
-  /// Built through [_uriFor], the same builder the request goes through, so
-  /// what is signed is what reaches the wire. Composing it from [_baseUrl]
-  /// directly would skip the normalization `Uri.parse` applies, and the
-  /// verifier compares the `u` tag to the request URL exactly.
-  String get oauthRevokeUrl => _uriFor(_oauthRevokePath).toString();
 
   /// Asks the verifier whether the signer of [nip98Event] holds Divine
   /// Confirmation.
@@ -322,14 +309,17 @@ class VerifierClient {
   /// Absolute URL of the Confirmation access endpoint, for the `u` tag of the
   /// NIP-98 event passed to [fetchConfirmationAccess].
   ///
-  /// Built through [_uriFor] for the same reason as [oauthRevokeUrl].
+  /// Built through [_uriFor], the same builder the request goes through, so
+  /// what is signed is what reaches the wire. Composing it from [_baseUrl]
+  /// directly would skip the normalization `Uri.parse` applies, and the
+  /// verifier compares the `u` tag to the request URL exactly.
   String get confirmationAccessUrl =>
       _uriFor(_confirmationAccessPath).toString();
 
   /// The one place a request URL is built.
   ///
-  /// Every caller — including [oauthRevokeUrl] — goes through here, which is
-  /// what keeps a signed URL and the URL it is sent to identical by
+  /// Every caller, [confirmationAccessUrl] included, goes through here, which
+  /// is what keeps a signed URL and the URL it is sent to identical by
   /// construction rather than by convention.
   Uri _uriFor(String path) => Uri.parse('$_baseUrl$path');
 

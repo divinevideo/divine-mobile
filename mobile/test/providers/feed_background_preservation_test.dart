@@ -38,9 +38,27 @@ class _TestFunnelcakeUnavailable extends FunnelcakeAvailable {
 }
 
 void main() {
+  // Test videos with originalLoops for ClassicVines Nostr fallback
+  final testVideos = List.generate(
+    5,
+    (i) => VideoEvent(
+      id: 'video_$i' * 8, // 64 char hex-like ID
+      pubkey: 'pubkey_$i' * 7,
+      createdAt:
+          DateTime.now().subtract(Duration(hours: i)).millisecondsSinceEpoch ~/
+          1000,
+      content: 'Test video $i',
+      timestamp: DateTime.now().subtract(Duration(hours: i)),
+      videoUrl: 'https://media.divine.video/video_$i.mp4',
+      thumbnailUrl: 'https://media.divine.video/thumb_$i.jpg',
+      originalLoops: 1000 - i * 100,
+      rawTags: const {'platform': 'vine'},
+    ),
+  );
+
   setUpAll(() {
     registerFallbackValue(SubscriptionType.discovery);
-    registerFallbackValue(<VideoEvent>[]);
+    registerFallbackValue(testVideos.first);
   });
 
   group('Feed background state preservation', () {
@@ -49,26 +67,6 @@ void main() {
     late _MockContentBlocklistRepository mockBlocklistRepository;
     late SharedPreferences sharedPreferences;
     late TestAnalyticsService analytics;
-
-    // Test videos with originalLoops for ClassicVines Nostr fallback
-    final testVideos = List.generate(
-      5,
-      (i) => VideoEvent(
-        id: 'video_$i' * 8, // 64 char hex-like ID
-        pubkey: 'pubkey_$i' * 7,
-        createdAt:
-            DateTime.now()
-                .subtract(Duration(hours: i))
-                .millisecondsSinceEpoch ~/
-            1000,
-        content: 'Test video $i',
-        timestamp: DateTime.now().subtract(Duration(hours: i)),
-        videoUrl: 'https://example.com/video_$i.mp4',
-        thumbnailUrl: 'https://example.com/thumb_$i.jpg',
-        originalLoops: 1000 - i * 100,
-        rawTags: const {'platform': 'vine'},
-      ),
-    );
 
     setUp(() async {
       analytics = TestAnalyticsService();
@@ -92,8 +90,11 @@ void main() {
         () => mockVideoEventService.addVideoUpdateListener(any()),
       ).thenReturn(() {});
       when(
-        () => mockVideoEventService.filterVideoList(any()),
-      ).thenAnswer((inv) => inv.positionalArguments.first as List<VideoEvent>);
+        () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+      ).thenReturn(false);
+      when(
+        () => mockVideoEventService.removedVideoIds,
+      ).thenAnswer((_) => const Stream.empty());
       when(
         () => mockVideoEventService.subscribeToVideoFeed(
           subscriptionType: any(named: 'subscriptionType'),
@@ -194,14 +195,11 @@ void main() {
         );
         expect(initialState.videos, hasLength(5));
 
-        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer((
-          inv,
-        ) {
-          final videos = List<VideoEvent>.from(
-            inv.positionalArguments.first as List,
-          );
-          return videos.where((video) => video.id != testVideos[1].id).toList();
-        });
+        when(
+          () => mockBlocklistRepository.shouldFilterFromFeeds(
+            testVideos[1].pubkey,
+          ),
+        ).thenReturn(true);
 
         container.updateOverrides([
           appReadyProvider.overrideWithValue(false),

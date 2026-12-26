@@ -672,9 +672,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
             // The check the shared video's card makes, read when a save
             // starts so a block made since then counts.
             isHidden: (video) {
-              final videoService = ref.read(videoEventServiceProvider);
-              return videoService.shouldHideVideo(video) ||
-                  videoService.isVideoEventKnownDeleted(video);
+              final videosRepository = ref.read(videosRepositoryProvider);
+              return videosRepository.isBlockedOrSourceHidden(video) ||
+                  videosRepository.isVideoKnownDeleted(video);
             },
           ),
         ),

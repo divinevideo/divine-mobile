@@ -29,13 +29,14 @@ final stickerResponsesFilterProvider = Provider<StickerResponsesFilter>((ref) {
     ..watch(videoProvenanceFilterVersionProvider)
     ..watch(adultContentVerificationVersionProvider)
     ..watch(videoDeletionVersionProvider);
-  final videoService = ref.watch(videoEventServiceProvider);
   final videos = ref.watch(videosRepositoryProvider);
-  // Feed shape decides what a feed discovers, not what a sticker shows.
-  return (responses) => videos.applyContentPreferences([
-    for (final response in responses)
-      if (!videoService.shouldHideVideo(response)) response,
-  ], includeFeedShape: false);
+  // Feed shape decides what a feed discovers, not what a sticker shows, and
+  // most responses are replies their creators kept out of feeds.
+  return (responses) => videos.applyContentPreferences(
+    responses,
+    includeFeedShape: false,
+    includeReplyOnly: true,
+  );
 });
 
 /// Puts on each of a creator's video replies the warnings their content

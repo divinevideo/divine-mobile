@@ -287,12 +287,11 @@ class ForYouFeed extends _$ForYouFeed {
     );
   }
 
-  List<VideoEvent> _filterVideos(List<VideoEvent> videos) {
-    final videoEventService = ref.read(videoEventServiceProvider);
-    return videoEventService.filterVideoList(
-      videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-    );
-  }
+  List<VideoEvent> _filterVideos(List<VideoEvent> videos) => ref
+      .read(videosRepositoryProvider)
+      .applyContentPreferences(
+        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+      );
 }
 
 /// Provider to check if For You tab should be visible

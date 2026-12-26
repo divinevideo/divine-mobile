@@ -14,6 +14,8 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class MockNostrClient extends Mock implements NostrClient {}
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {
@@ -335,7 +337,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: client,
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
             deletedFilter: (video) => deleted.contains(video.id),
           );
           final pager = repo.createBadgeVideoPager(videos.map((v) => v.pubkey));
@@ -913,6 +917,64 @@ void main() {
           },
         );
 
+        test('refresh keeps a video this device found unavailable', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getRecentVideosPage(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer(
+            (_) async => _recentPage([
+              _createVideoStats(
+                id: 'api-video',
+                pubkey: 'api-pubkey',
+                dTag: 'api-dtag',
+                videoUrl: 'https://example.com/api.mp4',
+                createdAt: 2000,
+                publishedAt: 2000,
+              ),
+            ]),
+          );
+          // Only the first refresh finds the newer video on a relay; the
+          // second one keeps it from the page before.
+          final relayReads = [
+            _completedRelayRead([
+              _createVideoEvent(
+                id: 'relay-new',
+                pubkey: 'relay-pubkey',
+                videoUrl: 'https://example.com/relay-new.mp4',
+                createdAt: 2500,
+              ),
+            ]),
+            _completedRelayRead([]),
+          ];
+          when(
+            () => mockNostrClient.readEvents(
+              any(),
+              useCache: false,
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer((_) async => relayReads.removeAt(0));
+          final repositoryWithApi = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            visibilityPolicy: VideoVisibilityPolicy(
+              isUnavailable: (id) => id == 'relay-new',
+            ),
+          );
+
+          for (final refresh in ['first', 'second']) {
+            final page = await repositoryWithApi.getNewVideos(skipCache: true);
+            expect(
+              page.videos.map((video) => video.id),
+              equals(['relay-new', 'api-video']),
+              reason: '$refresh refresh',
+            );
+          }
+        });
+
         test(
           'refresh retains newer cached videos when relay returns empty, '
           'but drops them if newly blocked or superseded by relay/API',
@@ -1007,7 +1069,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedPubkeys.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedPubkeys.contains,
+              ),
             );
 
             final first = await repositoryWithApi.getNewVideos(
@@ -1148,8 +1212,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.moderationLabels.contains('nudity'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.moderationLabels.contains('nudity'),
+              ),
             );
 
             // Initial refresh caches `relay-moderated` (no label yet).
@@ -1317,8 +1382,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.moderationLabels.contains('nudity'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.moderationLabels.contains('nudity'),
+              ),
             );
 
             final first = await repositoryWithApi.getNewVideos(
@@ -1726,7 +1792,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 5, skipCache: true);
@@ -1872,7 +1940,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             final refreshed = await repo.getNewVideos(
@@ -2132,7 +2202,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             // Isolated hidden edit suppresses older API revision and does not
@@ -2293,7 +2365,9 @@ void main() {
                 nostrClient: realClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (video) => video.contentWarningLabels.isNotEmpty,
+                ),
               );
 
               final refreshed = await repo.getNewVideos(
@@ -2366,7 +2440,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.moderationLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.moderationLabels.isNotEmpty,
+              ),
             );
 
             final result = await repo.getNewVideos(limit: 2, skipCache: true);
@@ -2458,7 +2534,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedAuthors.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedAuthors.contains,
+              ),
               now: () => clock,
             );
 
@@ -2771,7 +2849,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedAuthors.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedAuthors.contains,
+              ),
               now: () => clock,
             );
 
@@ -2924,7 +3004,9 @@ void main() {
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
             recentRelayRefreshTimeout: const Duration(milliseconds: 50),
-            blockFilter: (author) => author == 'blocked-author',
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: (author) => author == 'blocked-author',
+            ),
           );
 
           final first = await repo.getNewVideos(limit: 2, skipCache: true);
@@ -3038,7 +3120,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: realApiClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (video) => video.contentWarningLabels.isNotEmpty,
+                ),
               );
 
               final refreshed = await repo.getNewVideos(
@@ -3114,7 +3198,9 @@ void main() {
                 nostrClient: realClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (video) => video.contentWarningLabels.isNotEmpty,
+                ),
               );
 
               final fallback = await repo.getNewVideos(limit: 2);
@@ -3205,7 +3291,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedAuthors.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedAuthors.contains,
+              ),
               now: () => clock,
             );
 
@@ -3345,7 +3433,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.contentWarningLabels.isNotEmpty,
+              ),
               now: () => clock,
             );
 
@@ -3556,7 +3646,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.moderationLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.moderationLabels.isNotEmpty,
+              ),
             );
 
             final recovered = await repo.getNewVideos(limit: 2);
@@ -3754,9 +3846,11 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.contentWarningLabels.isNotEmpty ||
-                  (hideGraphic && video.moderationLabels.contains('graphic')),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) =>
+                    video.contentWarningLabels.isNotEmpty ||
+                    (hideGraphic && video.moderationLabels.contains('graphic')),
+              ),
             );
 
             final refreshed = await repo.getNewVideos(
@@ -3869,7 +3963,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) => video.moderationLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.moderationLabels.isNotEmpty,
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 2, skipCache: true);
@@ -4152,7 +4248,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedAuthors.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedAuthors.contains,
+              ),
               now: () => clock,
             );
 
@@ -4631,8 +4729,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.rawTags['content-warning'] == 'hidden',
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.rawTags['content-warning'] == 'hidden',
+              ),
               now: () => fakeNow,
             );
 
@@ -4773,8 +4872,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.rawTags['content-warning'] == 'nsfw',
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.rawTags['content-warning'] == 'nsfw',
+              ),
             );
 
             final result = await repo.getNewVideos(limit: 2, skipCache: true);
@@ -4936,8 +5036,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (video) =>
-                  video.rawTags['content-warning'] == 'nsfw',
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.rawTags['content-warning'] == 'nsfw',
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 2);
@@ -5195,7 +5296,9 @@ void main() {
             final repoWithBlock = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              blockFilter: (pubkey) => pubkey == 'blocked-author',
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (pubkey) => pubkey == 'blocked-author',
+              ),
             );
             final stalled = await repoWithBlock.getNewVideos(limit: 2);
             expect(stalled.videos, isEmpty);
@@ -5277,10 +5380,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              blockFilter: blockedPubkeys.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockedPubkeys.contains,
+                hides: (video) =>
+                    hideTagged && video.hashtags.contains('flagged'),
+              ),
               deletedFilter: (video) => deletedIds.contains(video.id),
-              contentFilter: (video) =>
-                  hideTagged && video.hashtags.contains('flagged'),
             );
 
             // Request limit=4 with 4 events -> batch 1 has 4 events; to force
@@ -5766,7 +5871,9 @@ void main() {
             final repoWithBlock = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              blockFilter: (pubkey) => pubkey == 'author-blocked',
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (pubkey) => pubkey == 'author-blocked',
+              ),
             );
             final partial = await repoWithBlock.getNewVideos(limit: 2);
             expect(partial.videos.map((v) => v.id), equals(['vis-300']));
@@ -5860,8 +5967,9 @@ void main() {
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              contentFilter: (video) =>
-                  video.rawTags['content-warning'] == 'nsfw',
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (video) => video.rawTags['content-warning'] == 'nsfw',
+              ),
             );
             final r1 = await repo.getNewVideos(limit: 2);
             expect(r1.videos.map((v) => v.id), equals(['p1-other']));
@@ -5998,7 +6106,9 @@ void main() {
             final blockedRepo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              blockFilter: (pubkey) => pubkey == 'blocked-author',
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (pubkey) => pubkey == 'blocked-author',
+              ),
             );
             final stopped = await blockedRepo.getNewVideos(limit: 2);
             expect(stopped.videos, isEmpty);
@@ -6348,8 +6458,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) =>
-                  v.rawTags['content-warning'] == 'adult content',
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags['content-warning'] == 'adult content',
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 2);
@@ -6864,9 +6975,11 @@ void main() {
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
               now: () => fakeNow,
-              contentFilter: (v) =>
-                  v.moderationLabels.isNotEmpty ||
-                  v.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) =>
+                    v.moderationLabels.isNotEmpty ||
+                    v.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
@@ -6960,7 +7073,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
@@ -7048,7 +7163,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.contentWarningLabels.isNotEmpty,
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 5);
@@ -7381,7 +7498,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.contentWarningLabels.isNotEmpty,
+              ),
             );
             final first = await repo.getNewVideos(limit: 5);
             final slowPage = repo.getNewVideos(
@@ -7484,7 +7603,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.contentWarningLabels.isNotEmpty,
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.contentWarningLabels.isNotEmpty,
+              ),
             );
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
             var cursor = first.paginationCursor;
@@ -7649,8 +7770,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) =>
-                  hide && v.moderationLabels.contains('graphic'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => hide && v.moderationLabels.contains('graphic'),
+              ),
             );
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
             expect(first.videos.map((v) => v.id), contains('shared-300'));
@@ -7729,7 +7851,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              warningLabelsResolver: (v) => v.moderationLabels,
+              visibilityPolicy: testVisibilityPolicy(
+                warns: (v) => v.moderationLabels,
+              ),
             );
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
             expect(first.paginationCursor, endsWith(':c1'));
@@ -7907,7 +8031,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 1);
@@ -8014,7 +8140,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('graphic'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('graphic'),
+              ),
             );
 
             final first = await repo.getNewVideos(limit: 1, skipCache: true);
@@ -8100,7 +8228,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             final refresh1 = await repo.getNewVideos(limit: 1, skipCache: true);
@@ -8198,7 +8328,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 2);
@@ -8488,7 +8620,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             final rootPage = await repo.getNewVideos(limit: 1);
@@ -8909,7 +9043,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 1, skipCache: true);
@@ -8994,7 +9130,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('graphic'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('graphic'),
+              ),
             );
             final foreignFirst = await repo1.getNewVideos(limit: 1);
 
@@ -9002,7 +9140,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('graphic'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('graphic'),
+              ),
             );
             await repo2.getNewVideos(limit: 1);
 
@@ -9127,7 +9267,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.rawTags.containsKey('content-warning'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.rawTags.containsKey('content-warning'),
+              ),
             );
 
             // Root window is pinned in cache.
@@ -9682,10 +9824,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             final page1 = await repo.getNewVideos(limit: 2);
@@ -10092,7 +10236,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+              ),
             );
 
             // Hidden edit in top-up batch must remove page-1 A from result,
@@ -10162,10 +10308,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
             when(
               () => mockFunnelcakeClient.getRecentVideosPage(
@@ -10271,9 +10419,11 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             // Home loads and caches the warned API row.
@@ -10413,8 +10563,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final res = await repo.getNewVideos(limit: 2);
               expect(res.videos.map((v) => v.id), ['dup-survivor']);
@@ -10529,7 +10680,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 2);
@@ -10644,10 +10797,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -10775,7 +10930,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              warningLabelsResolver: (v) => v.moderationLabels,
+              visibilityPolicy: testVisibilityPolicy(
+                warns: (v) => v.moderationLabels,
+              ),
             );
 
             final w1 = await repo.getNewVideos(limit: 1);
@@ -10869,12 +11026,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) =>
-                  hideNsfw && v.moderationLabels.contains('nsfw'),
-              warningLabelsResolver: (v) =>
-                  !hideNsfw && v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => hideNsfw && v.moderationLabels.contains('nsfw'),
+                warns: (v) => !hideNsfw && v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             // Initial load learns `nsfw` under warn policy.
@@ -10963,8 +11120,10 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) =>
-                  hideLabel && v.moderationLabels.contains('toggle-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) =>
+                    hideLabel && v.moderationLabels.contains('toggle-label'),
+              ),
             );
 
             final p1Future = repo.getNewVideos(limit: 1);
@@ -11051,10 +11210,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -11141,12 +11302,12 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
-                warningLabelsResolver: (v) =>
-                    v.moderationLabels.contains('nsfw')
-                    ? const ['nsfw']
-                    : const [],
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                  warns: (v) => v.moderationLabels.contains('nsfw')
+                      ? const ['nsfw']
+                      : const [],
+                ),
               );
 
               final p1 = await repo.getNewVideos(limit: 1);
@@ -11229,7 +11390,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -11341,7 +11504,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+              ),
             );
             final p1A = await repoA.getNewVideos(limit: 2);
             expect(
@@ -11388,8 +11553,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1B = await repoB.getNewVideos(limit: 2);
               expect(p1B.videos.map((v) => v.id), ['sup-200', 'sup-filler']);
@@ -11478,10 +11644,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -11571,8 +11739,10 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) =>
-                  hideLabel && v.moderationLabels.contains('toggle-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) =>
+                    hideLabel && v.moderationLabels.contains('toggle-label'),
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -11679,12 +11849,12 @@ void main() {
                   nostrClient: mockNostrClient,
                   funnelcakeApiClient: mockFunnelcakeClient,
                   inMemoryFeedCache: InMemoryFeedCache(),
-                  contentFilter: (v) =>
-                      v.moderationLabels.contains('banned-label'),
-                  warningLabelsResolver: (v) =>
-                      v.moderationLabels.contains('nsfw')
-                      ? const ['nsfw']
-                      : const [],
+                  visibilityPolicy: testVisibilityPolicy(
+                    hides: (v) => v.moderationLabels.contains('banned-label'),
+                    warns: (v) => v.moderationLabels.contains('nsfw')
+                        ? const ['nsfw']
+                        : const [],
+                  ),
                 );
 
                 final p1 = await repo.getNewVideos(
@@ -11806,8 +11976,9 @@ void main() {
                   nostrClient: mockNostrClient,
                   funnelcakeApiClient: mockFunnelcakeClient,
                   inMemoryFeedCache: InMemoryFeedCache(),
-                  contentFilter: (v) =>
-                      v.moderationLabels.contains('banned-label'),
+                  visibilityPolicy: testVisibilityPolicy(
+                    hides: (v) => v.moderationLabels.contains('banned-label'),
+                  ),
                 );
                 final p1 = await repo.getNewVideos(limit: cIsHidden ? 1 : 2);
                 expect(
@@ -11899,8 +12070,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: 1);
               expect(p1.videos.map((v) => v.id), ['abc-a']);
@@ -11995,10 +12167,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
 
             final p1 = await repo.getNewVideos(limit: 1);
@@ -12096,8 +12270,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.contentWarningLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.contentWarningLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: 2, skipCache: true);
               expect(
@@ -12149,8 +12324,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: 1);
               final slowFuture = repo.getNewVideos(
@@ -12231,7 +12407,9 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+              ),
             );
             final p1 = await repo.getNewVideos(limit: 1);
             expect(p1.videos.map((v) => v.id), ['hid-b']);
@@ -12333,8 +12511,10 @@ void main() {
                   nostrClient: mockNostrClient,
                   funnelcakeApiClient: mockFunnelcakeClient,
                   inMemoryFeedCache: InMemoryFeedCache(),
-                  contentFilter: (v) =>
-                      v.contentWarningLabels.contains('banned-label'),
+                  visibilityPolicy: testVisibilityPolicy(
+                    hides: (v) =>
+                        v.contentWarningLabels.contains('banned-label'),
+                  ),
                 );
                 final p1 = await repo.getNewVideos(limit: 2, skipCache: true);
                 expect(
@@ -12423,10 +12603,12 @@ void main() {
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
               inMemoryFeedCache: InMemoryFeedCache(),
-              contentFilter: (v) => v.moderationLabels.contains('banned-label'),
-              warningLabelsResolver: (v) => v.moderationLabels.contains('nsfw')
-                  ? const ['nsfw']
-                  : const [],
+              visibilityPolicy: testVisibilityPolicy(
+                hides: (v) => v.moderationLabels.contains('banned-label'),
+                warns: (v) => v.moderationLabels.contains('nsfw')
+                    ? const ['nsfw']
+                    : const [],
+              ),
             );
             final p1 = await repo.getNewVideos(limit: 1);
             expect(p1.videos.map((v) => v.id), ['cw-a']);
@@ -12660,8 +12842,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: hiddenFirst ? 1 : 2);
               expect(
@@ -12762,8 +12945,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: cIsHidden ? 2 : 3);
               expect(
@@ -12881,12 +13065,12 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
-                warningLabelsResolver: (v) =>
-                    v.moderationLabels.contains('nsfw')
-                    ? const ['nsfw']
-                    : const [],
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                  warns: (v) => v.moderationLabels.contains('nsfw')
+                      ? const ['nsfw']
+                      : const [],
+                ),
               );
               final p1 = await repo.getNewVideos(limit: 1);
               expect(p1.videos.map((v) => v.id), ['rw-a']);
@@ -13076,8 +13260,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final p1 = await repo.getNewVideos(limit: 2);
               expect(p1.videos.map((v) => v.id), ['tr-a', 'tr-p1-keep']);
@@ -13241,8 +13426,9 @@ void main() {
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: mockFunnelcakeClient,
                 inMemoryFeedCache: InMemoryFeedCache(),
-                contentFilter: (v) =>
-                    v.moderationLabels.contains('banned-label'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (v) => v.moderationLabels.contains('banned-label'),
+                ),
               );
               final refreshed = await repo.getNewVideos(
                 limit: 3,
@@ -14021,7 +14207,9 @@ void main() {
             final repositoryWithApi = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              blockFilter: blockFilter.call,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: blockFilter.call,
+              ),
             );
 
             final result = (await repositoryWithApi.getNewVideos()).videos;
@@ -14105,7 +14293,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: blockFilter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blockFilter.call,
+            ),
           );
 
           final result = (await repositoryWithApi.getNewVideos()).videos;
@@ -16609,9 +16799,11 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             // ML moderation labels should NOT trigger warn
-            warningLabelsResolver: (video) => video.contentWarningLabels
-                .where((label) => label == 'violence')
-                .toList(),
+            visibilityPolicy: testVisibilityPolicy(
+              warns: (video) => video.contentWarningLabels
+                  .where((label) => label == 'violence')
+                  .toList(),
+            ),
           );
 
           final result = await repositoryWithApi.getHomeFeedVideos(
@@ -16656,7 +16848,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            warningLabelsResolver: (_) => const <String>[],
+            visibilityPolicy: testVisibilityPolicy(
+              warns: (_) => const <String>[],
+            ),
           );
 
           final result = await repositoryWithApi.getHomeFeedVideos(
@@ -16696,7 +16890,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            warningLabelsResolver: (_) => const ['nudity'],
+            visibilityPolicy: testVisibilityPolicy(
+              warns: (_) => const ['nudity'],
+            ),
           );
 
           final result = await repositoryWithApi.getHomeFeedVideos(
@@ -16735,7 +16931,9 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             // Moderation labels now go to video.moderationLabels
-            contentFilter: (video) => video.moderationLabels.contains('nudity'),
+            visibilityPolicy: testVisibilityPolicy(
+              hides: (video) => video.moderationLabels.contains('nudity'),
+            ),
           );
           final result = await repositoryWithApi.getHomeFeedVideos(
             authors: ['followed-user'],
@@ -17114,7 +17312,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: blockFilter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blockFilter.call,
+            ),
           );
 
           final result = await repositoryWithApi.getHomeFeedVideos(
@@ -18633,7 +18833,9 @@ void main() {
           ).thenAnswer((_) async => [hidden]);
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
-            contentFilter: (video) => video.id == hidden.id,
+            visibilityPolicy: testVisibilityPolicy(
+              hides: (video) => video.id == hidden.id,
+            ),
           );
           final filteredIds = <String>[];
 
@@ -18698,11 +18900,14 @@ void main() {
         }) => VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
-          blockFilter: blockFilter,
-          feedShapeFilter: feedShapeFilter,
-          contentFilter: contentFilter,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: blockFilter,
+            hidesShape: feedShapeFilter,
+            hides: contentFilter,
+            warns: warningLabelsResolver,
+          ),
+
           deletedFilter: deletedFilter,
-          warningLabelsResolver: warningLabelsResolver,
         );
 
         test(
@@ -19076,6 +19281,38 @@ void main() {
               verifyNever(() => mockNostrClient.queryEvents(any()));
             });
           }
+
+          test('asks relays for the media of a shape the list keeps', () async {
+            final api = availableApi();
+            final row = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: authorFor(1),
+              dTag: 'd-1',
+              videoUrl: '',
+            );
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => [row]);
+            _answerQueriesFrom(mockNostrClient, [
+              _createVideoEventWithDTag(
+                id: row.id,
+                pubkey: row.pubkey,
+                dTag: row.dTag,
+                videoUrl: 'https://example.com/relay.mp4',
+                createdAt: 1704067200,
+              ),
+            ]);
+
+            final result =
+                await repositoryWith(
+                  api,
+                  feedShapeFilter: (_) => true,
+                ).getVideosForList([
+                  '34236:${row.pubkey}:d-1',
+                ], includeFeedShape: false);
+
+            expect(result.single.videoUrl, 'https://example.com/relay.mp4');
+          });
 
           test(
             'chunks 101 coordinates without exceeding the server limit',
@@ -19887,8 +20124,10 @@ void main() {
                     nostrClient: mockNostrClient,
                     funnelcakeApiClient: api,
                     localStorage: cache,
-                    contentFilter: (video) =>
-                        video.moderationLabels.contains('adult'),
+                    visibilityPolicy: testVisibilityPolicy(
+                      hides: (video) =>
+                          video.moderationLabels.contains('adult'),
+                    ),
                   );
                   expect(
                     await repo.getVideosForList(
@@ -20039,8 +20278,9 @@ void main() {
               final repo = VideosRepository(
                 nostrClient: mockNostrClient,
                 funnelcakeApiClient: api,
-                contentFilter: (video) =>
-                    video.moderationLabels.contains('adult'),
+                visibilityPolicy: testVisibilityPolicy(
+                  hides: (video) => video.moderationLabels.contains('adult'),
+                ),
               );
 
               final videos = await repo.getVideosForList([
@@ -21886,7 +22126,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: blockFilter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blockFilter.call,
+            ),
           );
 
           final result = await repositoryWithApi.getPopularVideos();
@@ -22734,7 +22976,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -22839,7 +23083,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -22875,7 +23121,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -22929,7 +23177,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {'user-1', 'user-2'});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final events = [
@@ -22964,7 +23214,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -23124,7 +23376,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -23157,7 +23411,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final nsfwEvent = _createVideoEvent(
@@ -23515,7 +23771,9 @@ void main() {
         final filter = TestContentFilter(blockedPubkeys: {blockedPubkey});
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: filter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -23548,7 +23806,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final nsfwEvent = _createVideoEvent(
@@ -23950,7 +24210,9 @@ void main() {
           final repositoryWithFilter = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: filter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: filter.call,
+            ),
           );
 
           // Nostr returns nothing
@@ -24501,7 +24763,9 @@ void main() {
       test('leaves out a video whose author the viewer blocked', () {
         final blocking = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: (pubkey) => pubkey == 'pubkey1',
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (pubkey) => pubkey == 'pubkey1',
+          ),
         );
 
         expect(blocking.visibleVideoFromEvent(event), isNull);
@@ -24527,7 +24791,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final nsfwEvent = _createVideoEvent(
@@ -24560,7 +24826,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final adultEvent = _createVideoEvent(
@@ -24584,7 +24852,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final cwEvent = _createVideoEvent(
@@ -24628,7 +24898,9 @@ void main() {
         final nsfwFilter = TestNsfwFilter(filterNsfw: false);
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: nsfwFilter.call,
+          ),
         );
 
         final nsfwEvent = _createVideoEvent(
@@ -24658,8 +24930,10 @@ void main() {
 
         final repositoryWithBothFilters = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: contentFilter.call,
-          contentFilter: nsfwFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: contentFilter.call,
+            hides: nsfwFilter.call,
+          ),
         );
 
         final blockedEvent = _createVideoEvent(
@@ -24706,7 +24980,9 @@ void main() {
         final filter = TestVideoEventFilter();
         final repositoryWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: filter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            hides: filter.call,
+          ),
         );
 
         final event = _createVideoEvent(
@@ -24743,7 +25019,9 @@ void main() {
 
         final repositoryWithResolver = VideosRepository(
           nostrClient: mockNostrClient,
-          warningLabelsResolver: (video) => video.contentWarningLabels,
+          visibilityPolicy: testVisibilityPolicy(
+            warns: (video) => video.contentWarningLabels,
+          ),
         );
 
         final result = (await repositoryWithResolver.getNewVideos()).videos;
@@ -25377,9 +25655,11 @@ void main() {
           final page = await VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: TestContentFilter(
-              blockedPubkeys: {'blocked-author'},
-            ).call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: TestContentFilter(
+                blockedPubkeys: {'blocked-author'},
+              ).call,
+            ),
           ).getCollabVideos(taggedPubkey: 'collab-pubkey', limit: 1);
 
           expect(page.videos, isEmpty);
@@ -25421,7 +25701,9 @@ void main() {
           final repositoryWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: blockFilter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blockFilter.call,
+            ),
           );
 
           final result = await repositoryWithApi.getCollabVideos(
@@ -25525,7 +25807,9 @@ void main() {
         final repoWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
           localStorage: mockLocalStorage,
-          blockFilter: blockFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: blockFilter.call,
+          ),
         );
 
         final result = await repoWithFilter.searchVideosLocally(query: 'video');
@@ -25716,7 +26000,9 @@ void main() {
 
         final repoWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: blockFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: blockFilter.call,
+          ),
         );
 
         final result = await repoWithFilter
@@ -25896,7 +26182,9 @@ void main() {
         final repoWithFilter = VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: mockFunnelcake,
-          blockFilter: blockFilter.call,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: blockFilter.call,
+          ),
         );
 
         final result = await repoWithFilter.searchVideosViaApi(query: 'video');
@@ -26168,7 +26456,9 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: api,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: (_) => blocked,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: (_) => blocked,
+            ),
           );
         });
 
@@ -26199,6 +26489,19 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).called(1);
+        });
+
+        test('keeps a cached video this device found unavailable', () async {
+          final repository = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            visibilityPolicy: VideoVisibilityPolicy(isUnavailable: (_) => true),
+          );
+          await repository.getHashtagFeedVideos(hashtag: 'fast');
+          final cached = await repository.getHashtagFeedVideos(hashtag: 'fast');
+
+          expect(cached.videos.map((video) => video.id), ['fast-video']);
         });
 
         test('fetches a later page from the API', () async {
@@ -26430,7 +26733,9 @@ void main() {
           final repoWithApi = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcake,
-            blockFilter: blockFilter.call,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blockFilter.call,
+            ),
           );
 
           final result = await repoWithApi.getHashtagFeedVideos(hashtag: 'bts');
@@ -26912,7 +27217,9 @@ void main() {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: mockFunnelcakeClient,
-          blockFilter: (pubkey) => pubkey == 'blocked-pubkey',
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (pubkey) => pubkey == 'blocked-pubkey',
+          ),
         );
 
         final result = await repo.getVideosByLoops();
@@ -27567,7 +27874,9 @@ void main() {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
-          blockFilter: (author) => author == memberKey(2),
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (author) => author == memberKey(2),
+          ),
         );
         await expectLater(
           repo.watchVideosByAuthors(
@@ -27617,7 +27926,9 @@ void main() {
         expect(page, hasLength(3));
         final filtered = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: (author) => author == memberKey(2),
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (author) => author == memberKey(2),
+          ),
         );
         final initial = await filtered
             .watchVideosByAuthors(
@@ -27658,7 +27969,9 @@ void main() {
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: api,
-              blockFilter: (author) => author == memberKey(2),
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (author) => author == memberKey(2),
+              ),
             );
             await expectLater(
               repo.watchVideosByAuthors(
@@ -27852,7 +28165,9 @@ void main() {
         });
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: (author) => author == memberKey(2),
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (author) => author == memberKey(2),
+          ),
         );
         final result = await repo.getVideosByAuthors(
           authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
@@ -28292,7 +28607,9 @@ void main() {
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: api,
-              blockFilter: (pubkey) => pubkey == memberKey(2),
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (pubkey) => pubkey == memberKey(2),
+              ),
             );
             final result = await repo.getVideosByAuthors(
               authorPubkeys: [memberKey(1), memberKey(2), memberKey(3)],
@@ -28458,7 +28775,9 @@ void main() {
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: api,
-              blockFilter: (pubkey) => pubkey == memberKey(1),
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: (pubkey) => pubkey == memberKey(1),
+              ),
             );
 
             final result = await repo.getVideosByAuthors(
@@ -30120,7 +30439,9 @@ void main() {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: mockFunnelcakeClient,
-          blockFilter: (pubkey) => pubkey == blockedPubkey,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (pubkey) => pubkey == blockedPubkey,
+          ),
         );
 
         final result = await repo.fetchVideoWithStatsForRouteId(stableId);
@@ -31806,7 +32127,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: {'blocked-pubkey'}.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: {'blocked-pubkey'}.contains,
+            ),
             seenVideoLookup: noneSeen,
           );
 
@@ -31826,7 +32149,9 @@ void main() {
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
               funnelcakeApiClient: mockFunnelcakeClient,
-              blockFilter: {'blocked-pubkey'}.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: {'blocked-pubkey'}.contains,
+              ),
             );
 
             final page = await repo.getRecommendedVideos(
@@ -31845,7 +32170,9 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: {'blocked-pubkey'}.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: {'blocked-pubkey'}.contains,
+            ),
             seenVideoLookup: noneSeen,
           );
 
@@ -31882,7 +32209,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: {'blocked-pubkey'}.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: {'blocked-pubkey'}.contains,
+            ),
             seenVideoLookup: noneSeen,
           );
 
@@ -31938,7 +32267,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: {'blocked-pubkey'}.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: {'blocked-pubkey'}.contains,
+            ),
             seenVideoLookup: noneSeen,
           );
 
@@ -31990,7 +32321,9 @@ void main() {
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
-            blockFilter: {'blocked-pubkey'}.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: {'blocked-pubkey'}.contains,
+            ),
             seenVideoLookup: noneSeen,
           );
 
@@ -32039,7 +32372,9 @@ void main() {
             });
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
-              blockFilter: {'blocked-pubkey'}.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: {'blocked-pubkey'}.contains,
+              ),
               seenVideoLookup: noneSeen,
             );
 
@@ -32082,7 +32417,9 @@ void main() {
             });
             final repo = VideosRepository(
               nostrClient: mockNostrClient,
-              blockFilter: {'blocked-pubkey'}.contains,
+              visibilityPolicy: testVisibilityPolicy(
+                blocks: {'blocked-pubkey'}.contains,
+              ),
               seenVideoLookup: noneSeen,
             );
 
@@ -34173,7 +34510,9 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
           );
 
           final first = await repo.getRecommendedVideos(
@@ -34230,7 +34569,9 @@ void main() {
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: blocked.contains,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: blocked.contains,
+            ),
           );
 
           final first = await repo.getRecommendedVideos(
@@ -34606,14 +34947,15 @@ void main() {
           final warnedId = '2' * 64;
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
-            blockFilter: (pubkey) => pubkey == blockedPubkey,
+            visibilityPolicy: testVisibilityPolicy(
+              blocks: (pubkey) => pubkey == blockedPubkey,
+              hides: (video) => video.moderationLabels.contains('nudity'),
+              hidesShape: (video) => video.width != video.height,
+              warns: (video) => video.contentWarningLabels.contains('violence')
+                  ? const ['violence']
+                  : const [],
+            ),
             deletedFilter: (video) => video.id == deletedId,
-            contentFilter: (video) => video.moderationLabels.contains('nudity'),
-            feedShapeFilter: (video) => video.width != video.height,
-            warningLabelsResolver: (video) =>
-                video.contentWarningLabels.contains('violence')
-                ? const ['violence']
-                : const [],
           );
           final permitted = buildVideo(
             id: cleanId,
@@ -34676,7 +35018,9 @@ void main() {
       test('removes videos whose pubkey is blocked', () {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
-          blockFilter: (pubkey) => pubkey == blockedPubkey,
+          visibilityPolicy: testVisibilityPolicy(
+            blocks: (pubkey) => pubkey == blockedPubkey,
+          ),
         );
         final good = buildVideo(id: cleanId, pubkey: goodPubkey);
         final bad = buildVideo(id: nsfwId, pubkey: blockedPubkey);
@@ -34689,7 +35033,9 @@ void main() {
       test('removes videos whose content filter returns true', () {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
-          contentFilter: (video) => video.moderationLabels.contains('nudity'),
+          visibilityPolicy: testVisibilityPolicy(
+            hides: (video) => video.moderationLabels.contains('nudity'),
+          ),
         );
         final clean = buildVideo(id: cleanId, pubkey: goodPubkey);
         final nsfw = buildVideo(
@@ -34706,10 +35052,11 @@ void main() {
       test('applies warn labels from the resolver', () {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
-          warningLabelsResolver: (video) =>
-              video.contentWarningLabels.contains('violence')
-              ? const ['violence']
-              : const [],
+          visibilityPolicy: testVisibilityPolicy(
+            warns: (video) => video.contentWarningLabels.contains('violence')
+                ? const ['violence']
+                : const [],
+          ),
         );
         final video = buildVideo(
           id: violenceId,
@@ -34726,7 +35073,9 @@ void main() {
       test('clears stale warnLabels when resolver returns empty', () {
         final repo = VideosRepository(
           nostrClient: mockNostrClient,
-          warningLabelsResolver: (_) => const [],
+          visibilityPolicy: testVisibilityPolicy(
+            warns: (_) => const [],
+          ),
         );
         final video = buildVideo(
           id: violenceId,
