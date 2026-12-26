@@ -2087,7 +2087,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           final stored = _eventLists[subscriptionType]!
               .where((e) => e.id.toLowerCase() == eventIdLower)
               .firstOrNull;
-          if (stored != null) _heldForVerdict(stored, (_) => notifyListeners());
+          if (stored != null) {
+            _heldForVerdict(stored, (_) => _scheduleFrameUpdate());
+          }
         }
         return;
       }
