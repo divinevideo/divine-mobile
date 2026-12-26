@@ -799,7 +799,8 @@ class _SoundCoverCache {
   /// A video this viewer may not see is gone for them, as when the relays
   /// return it, and one Funnelcake shows the public none of is gone for
   /// everyone: neither is looked up on the relays, where it would only come
-  /// back.
+  /// back. One whose proof verdict the backend could not be asked for is
+  /// neither, and stays unanswered.
   Future<Set<String>> _takeServedSources(
     Set<String> references,
     Map<String, SoundCover?> covers,
@@ -807,15 +808,18 @@ class _SoundCoverCache {
   ) async {
     final served = _sounds.sourceVideosFromIndex(references);
     final events = served.values.nonNulls.toList();
+    final unanswered = <String>{};
     final visibleById = {
       if (events.isNotEmpty)
         for (final video in await _videos.visibleVideosFromEvents(
           events,
           includeFeedShape: false,
+          onUnanswered: (video) => unanswered.add(video.id),
         ))
           video.id: video,
     };
     for (final MapEntry(key: reference, value: event) in served.entries) {
+      if (unanswered.contains(event?.id)) continue;
       final video = event == null ? null : visibleById[event.id];
       covers[reference] = video == null
           ? null
@@ -862,10 +866,16 @@ _sourceVideoCovers(VideosRepository repository, Set<String> references) async {
   // rule — blocks, deletions, content filters — still applies.
   // Keep the common path relay-only; missing sources need the same fallback
   // as the tap check before their sounds can be hidden.
+  // A source whose proof verdict the backend could not be asked for is not
+  // known to be hidden, so it is never confirmed missing.
+  final unanswered = <String>{};
+  void onUnanswered(VideoEvent video) =>
+      unanswered.add('${video.pubkey}:${video.addressableDTag}');
   final (:videos, :complete) = await repository
       .getVideosFromRelaysByAddressableIds(
         references.toList(),
         includeFeedShape: false,
+        onUnanswered: onUnanswered,
       );
   // Matched on author and d-tag, which name the video whichever kind the
   // reference spells; the parsed video reports only the vertical one.
@@ -891,6 +901,7 @@ _sourceVideoCovers(VideosRepository repository, Set<String> references) async {
       final fallback = await repository.getVideosByAddressableIds(
         missing,
         includeFeedShape: false,
+        onUnanswered: onUnanswered,
       );
       for (final video in fallback) {
         if (video.addressableDTag case final dTag?) {
@@ -898,7 +909,11 @@ _sourceVideoCovers(VideosRepository repository, Set<String> references) async {
         }
       }
       confirmedMissing.addAll(
-        missing.where((reference) => sourceOf(reference) == null),
+        missing.where((reference) {
+          final address = AId.fromString(reference);
+          return sourceOf(reference) == null &&
+              !unanswered.contains('${address?.pubkey}:${address?.dTag}');
+        }),
       );
     } on Object catch (e) {
       Log.warning(

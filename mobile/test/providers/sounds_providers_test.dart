@@ -1698,6 +1698,7 @@ void main() {
           () => videosRepository.getVideosByAddressableIds(
             any(),
             includeFeedShape: false,
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).thenAnswer((_) async => <VideoEvent>[]);
         when(
@@ -1720,6 +1721,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             any(),
             includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).thenAnswer(
           (_) async => (
@@ -1804,6 +1806,7 @@ void main() {
             () => videosRepository.visibleVideosFromEvents(
               [sentVideo],
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer(
             (_) async => [sentSourceVideo],
@@ -1843,6 +1846,7 @@ void main() {
             () => videosRepository.visibleVideosFromEvents(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer(
             (_) async => [sentSourceVideo],
@@ -1866,17 +1870,55 @@ void main() {
             () => videosRepository.visibleVideosFromEvents(
               [sentVideo],
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).called(1);
           final asked = verify(
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               captureAny(),
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).captured;
           expect(asked, [
             [normalReference],
           ]);
+        });
+
+        test('leaves one whose proof verdict could not be asked for '
+            'unanswered', () async {
+          final container = buildContainer(
+            soundsFrom(const [verticalReference]),
+          );
+          when(
+            () => mockRepository.sourceVideosFromIndex(any()),
+          ).thenReturn({verticalReference: sentVideo});
+          when(
+            () => videosRepository.visibleVideosFromEvents(
+              any(),
+              includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
+            ),
+          ).thenAnswer((invocation) async {
+            final onUnanswered =
+                invocation.namedArguments[#onUnanswered]
+                    as void Function(VideoEvent);
+            onUnanswered(sentSourceVideo);
+            return const [];
+          });
+
+          final covers = await container.read(
+            trendingSoundCoversProvider.future,
+          );
+
+          expect(covers.containsKey(verticalReference), isFalse);
+          verifyNever(
+            () => videosRepository.getVideosFromRelaysByAddressableIds(
+              any(),
+              includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
+            ),
+          );
         });
 
         test('marks one this viewer may not see as gone, without asking '
@@ -1891,6 +1933,7 @@ void main() {
             () => videosRepository.visibleVideosFromEvents(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer((_) async => const []);
 
@@ -1903,6 +1946,7 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           );
         });
@@ -1915,6 +1959,7 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -1954,6 +1999,7 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               captureAny(),
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).captured;
           expect(captured, hasLength(1));
@@ -1988,6 +2034,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             any(),
             includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).thenAnswer(
           (invocation) async => (
@@ -2019,6 +2066,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             captureAny(),
             includeFeedShape: false,
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).captured;
         expect(lookups, [
@@ -2034,12 +2082,14 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer((_) async => (videos: <VideoEvent>[], complete: true));
           when(
             () => videosRepository.getVideosByAddressableIds(
               any(),
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer((_) async => [sourceVideo(authorA, 'clip-a')]);
           final container = buildContainer(soundsFrom([verticalReference]));
@@ -2055,6 +2105,35 @@ void main() {
         },
       );
 
+      test('does not mark a source gone when its proof verdict could not be '
+          'asked for', () async {
+        when(
+          () => videosRepository.getVideosFromRelaysByAddressableIds(
+            any(),
+            includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
+          ),
+        ).thenAnswer((_) async => (videos: <VideoEvent>[], complete: true));
+        when(
+          () => videosRepository.getVideosByAddressableIds(
+            any(),
+            includeFeedShape: false,
+            onUnanswered: any(named: 'onUnanswered'),
+          ),
+        ).thenAnswer((invocation) async {
+          final onUnanswered =
+              invocation.namedArguments[#onUnanswered]
+                  as void Function(VideoEvent);
+          onUnanswered(sourceVideo(authorA, 'clip-a'));
+          return const [];
+        });
+        final container = buildContainer(soundsFrom([verticalReference]));
+
+        final covers = await container.read(trendingSoundCoversProvider.future);
+
+        expect(covers.containsKey(verticalReference), isFalse);
+      });
+
       test(
         'does not mark a relay-missing source gone when fallback fails',
         () async {
@@ -2062,12 +2141,14 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer((_) async => (videos: <VideoEvent>[], complete: true));
           when(
             () => videosRepository.getVideosByAddressableIds(
               any(),
               includeFeedShape: false,
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenThrow(Exception('fallback unavailable'));
           final container = buildContainer(soundsFrom([verticalReference]));
@@ -2086,6 +2167,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             any(),
             includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).thenAnswer((_) async {
           if (lookups++ == 0) throw Exception('relay down');
@@ -2117,6 +2199,7 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           ).thenAnswer(
             (_) async => lookups++ == 0
@@ -2160,6 +2243,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             any(),
             includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         );
       });
@@ -2171,6 +2255,7 @@ void main() {
           () => videosRepository.getVideosFromRelaysByAddressableIds(
             any(),
             includeFeedShape: any(named: 'includeFeedShape'),
+            onUnanswered: any(named: 'onUnanswered'),
           ),
         ).thenAnswer((_) async => (videos: [source], complete: true));
         when(
@@ -2188,7 +2273,12 @@ void main() {
           await container.read(audioReuseTermsProvider(sound).future),
           isTrue,
         );
-        verifyNever(() => videosRepository.getVideosByAddressableIds(any()));
+        verifyNever(
+          () => videosRepository.getVideosByAddressableIds(
+            any(),
+            onUnanswered: any(named: 'onUnanswered'),
+          ),
+        );
       });
 
       test('covers the sounds of every page a search loaded', () async {
@@ -2334,6 +2424,7 @@ void main() {
             () => videosRepository.getVideosFromRelaysByAddressableIds(
               any(),
               includeFeedShape: any(named: 'includeFeedShape'),
+              onUnanswered: any(named: 'onUnanswered'),
             ),
           );
         });
