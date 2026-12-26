@@ -13,6 +13,7 @@ import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/widgets/avatar_failure_cache.dart';
 
 import 'helpers/cache_sync_isolation.dart';
+import 'helpers/image_cache_isolation.dart';
 import 'helpers/shared_channel_override.dart';
 import 'helpers/shared_hive_box_guard.dart';
 import 'test_setup.dart';
@@ -82,6 +83,12 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // test with no store, as a fresh isolate does; a suite that needs one
   // installs it in its own setUp, which runs after this one.
   setUp(resetCacheSyncStore);
+
+  // VineCachedImage reads the process-global openVineImageCache, and a lookup
+  // that finishes there leaves a 10-second cleanup timer pending in whichever
+  // test was running. Start every test on a stand-in that never answers; a
+  // suite that needs an image to load or fail overrides it in its own setUp.
+  setUp(installStandInImageCache);
 
   // Hive registers boxes process-globally by name, so a box one suite leaves
   // open is the same box the next suite gets back from openBox — rows and
