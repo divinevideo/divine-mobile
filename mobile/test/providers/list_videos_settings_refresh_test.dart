@@ -1018,49 +1018,80 @@ void main() {
       }
 
       // An undated rejection stands against any acceptance, so it outlasts a
-      // dated one: whichever feed has which copy, the video stays hidden.
-      final copies = [
-        ('a rejection on December 1', 'failed', DateTime.utc(2026, 12)),
-        ('an undated rejection', 'failed', null),
-        ('an acceptance on December 2', 'verified', DateTime.utc(2026, 12, 2)),
-      ];
-      final feeds = [
-        SubscriptionType.discovery,
-        SubscriptionType.homeFeed,
-        SubscriptionType.profile,
-      ];
-      for (final order in [
-        [0, 1, 2],
-        [0, 2, 1],
-        [1, 0, 2],
-        [1, 2, 0],
-        [2, 0, 1],
-        [2, 1, 0],
+      // dated one, and a dated acceptance outlasts an undated one: whichever
+      // feed has which copy, the answer is the same.
+      for (final (copies, isShown) in [
+        (
+          [
+            ('a rejection on December 1', 'failed', DateTime.utc(2026, 12)),
+            ('an undated rejection', 'failed', null),
+            (
+              'an acceptance on December 2',
+              'verified',
+              DateTime.utc(2026, 12, 2),
+            ),
+          ],
+          false,
+        ),
+        (
+          [
+            ('an undated acceptance', 'verified', null),
+            (
+              'an acceptance on December 2',
+              'verified',
+              DateTime.utc(2026, 12, 2),
+            ),
+            ('a rejection on December 1', 'failed', DateTime.utc(2026, 12)),
+          ],
+          true,
+        ),
       ]) {
-        final met = [for (final index in order) copies[index].$1].join(', ');
-        test('stays hidden when its copies say, feed by feed, $met', () async {
-          when(() => nostr.readEvents(any())).thenAnswer(
-            (_) async =>
-                const QueryResult(events: [], endedBy: QueryEnd.complete),
-          );
-          final service = container.read(videoEventServiceProvider);
-          for (final (feed, copy) in order.indexed) {
-            final (_, status, checkedAt) = copies[copy];
-            service.addVideoEventForTesting(
-              judged(older, status, checkedAt: checkedAt),
-              feeds[feed],
+        final feeds = [
+          SubscriptionType.discovery,
+          SubscriptionType.homeFeed,
+          SubscriptionType.profile,
+        ];
+        for (final order in [
+          [0, 1, 2],
+          [0, 2, 1],
+          [1, 0, 2],
+          [1, 2, 0],
+          [2, 0, 1],
+          [2, 1, 0],
+        ]) {
+          final met = [for (final index in order) copies[index].$1].join(', ');
+          test('${isShown ? 'is shown' : 'stays hidden'} when its copies say, '
+              'feed by feed, $met', () async {
+            when(() => nostr.readEvents(any())).thenAnswer(
+              (_) async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.complete),
             );
-          }
-          await showVerifiedOnly();
-          final subscription = await open('34236:$_author:clip');
-          expect(subscription.read().value, isEmpty);
+            final service = container.read(videoEventServiceProvider);
+            for (final (feed, copy) in order.indexed) {
+              final (_, status, checkedAt) = copies[copy];
+              service.addVideoEventForTesting(
+                judged(older, status, checkedAt: checkedAt),
+                feeds[feed],
+              );
+            }
+            final expected = [if (isShown) older.id];
+            await showVerifiedOnly();
+            final subscription = await open('34236:$_author:clip');
+            expect(
+              subscription.read().value?.map((video) => video.id),
+              expected,
+            );
 
-          // Each read looks at the pool again.
-          container.invalidate(storedListVideoEventsByIdsProvider);
-          await pumpEventQueue();
+            // Each read looks at the pool again.
+            container.invalidate(storedListVideoEventsByIdsProvider);
+            await pumpEventQueue();
 
-          expect(subscription.read().value, isEmpty);
-        });
+            expect(
+              subscription.read().value?.map((video) => video.id),
+              expected,
+            );
+          });
+        }
       }
 
       test('does not hide an edit with another file', () async {
