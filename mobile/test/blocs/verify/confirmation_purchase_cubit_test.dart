@@ -99,9 +99,13 @@ class _FakeRepository extends Fake implements SupporterRepository {
   /// When set, what the repository waits on before the store can open.
   Completer<void>? beforeStore;
   bool unfinishedPurchase = false;
+  bool claimInFlight = false;
 
   @override
   bool hasUnfinishedPurchase(Set<String> productIds) => unfinishedPurchase;
+
+  @override
+  bool hasClaimInFlight(String productId) => claimInFlight;
   Completer<SupporterEntitlement>? purchaseCompleter;
   Object? purchaseError;
   SupporterEntitlement purchaseResult = SupporterEntitlement.inactive;
@@ -1038,6 +1042,196 @@ void main() {
           expect(
             cubit.state,
             _at(ConfirmationPurchaseStatus.receivedNotActive),
+          );
+        });
+
+        test('does not open the store a second time while the first claim is '
+            'still in flight', () async {
+          check = _AccessCheck([_hasNot, _hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.claimInFlight = true;
+          repository.changesController.addError(_storeError);
+          await pumpEventQueue();
+
+          await cubit.buy();
+          expect(repository.purchased, hasLength(1));
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          repository.claimInFlight = false;
+          await settle();
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('allows buying again after an ownershipConflict ends the '
+            'claim', () async {
+          check = _AccessCheck([_hasNot, _hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.changesController.addError(
+            const SupporterApiException(
+              SupporterApiFailureKind.ownershipConflict,
+              'Owned by another account.',
+            ),
+          );
+          await pumpEventQueue();
+          expect(cubit.state.canBuy, isTrue);
+
+          await cubit.buy();
+          expect(repository.purchased, hasLength(2));
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          await settle();
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('allows buying again after restoring an expired unaccepted '
+            'purchase', () async {
+          check = _AccessCheck([_hasNot, _hasNot, _hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.changesController.addError(_refusal);
+          await pumpEventQueue();
+          expect(cubit.state.canBuy, isFalse);
+
+          await cubit.restore();
+          repository.restoredController.add(_product.productId);
+          await pumpEventQueue();
+          expect(cubit.state.canBuy, isTrue);
+
+          await cubit.buy();
+          expect(repository.purchased, hasLength(2));
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          await settle();
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('settles the first claim on claimedRestores even after Restore '
+            'was tapped before a second buy', () async {
+          check = _AccessCheck([_hasNot, _hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.claimInFlight = true;
+          repository.changesController.addError(_storeError);
+          await pumpEventQueue();
+
+          await cubit.restore();
+          await cubit.buy();
+          expect(repository.purchased, hasLength(1));
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          repository.claimInFlight = false;
+          repository.restoredController.add(_product.productId);
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('settles a restored claim when Restore then Buy runs on a fresh '
+            'screen while the claim is in flight', () async {
+          check = _AccessCheck([_hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await start(cubit);
+          await cubit.restore();
+          repository.claimInFlight = true;
+
+          await cubit.buy();
+          expect(repository.purchased, isEmpty);
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          repository.claimInFlight = false;
+          repository.restoredController.add(_product.productId);
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('settles an in-flight claim found by Buy on a reopened '
+            'screen', () async {
+          check = _AccessCheck([_hasNot, _has]);
+          repository.claimInFlight = true;
+          final cubit = build();
+          addTearDown(cubit.close);
+          await start(cubit);
+
+          await cubit.buy();
+          expect(repository.purchased, isEmpty);
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          repository.claimInFlight = false;
+          await settle();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('settles the first purchase even when its claim lands on '
+            'claimedRestores', () async {
+          check = _AccessCheck([_hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.changesController.addError(_storeError);
+          await pumpEventQueue();
+
+          repository.restoredController.add(_product.productId);
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('ends confirming if the first store purchase fails after a '
+            'second buy waited on it', () async {
+          final store = repository.purchaseCompleter = Completer();
+          final cubit = build();
+          addTearDown(cubit.close);
+          await start(cubit);
+          unawaited(cubit.buy());
+          await pumpEventQueue();
+          repository.changesController.addError(_storeError);
+          await pumpEventQueue();
+
+          await cubit.buy();
+          expect(repository.purchased, hasLength(1));
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          store.completeError(
+            const PurchaseFailedException('cancelled', 'Cancelled.'),
+          );
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(
+              ConfirmationPurchaseStatus.ready,
+              failure: ConfirmationPurchaseFailure.cancelled,
+            ),
           );
         });
       });

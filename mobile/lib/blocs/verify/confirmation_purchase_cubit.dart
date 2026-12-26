@@ -66,6 +66,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// screen while the purchase behind it goes through.
   bool _awaitingClaim = false;
 
+  /// The checkout currently inside the store sheet (after `canOpenStore`
+  /// allowed it to open and before `_repository.purchase` returned).
+  Object? _storeInFlight;
+
   /// Whether divine-supporters accepted this screen's purchase. Only the
   /// verifier's answer can change how it ends after that.
   bool _claimSettled = false;
@@ -122,7 +126,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// product, it is loaded again and no purchase starts.
   Future<void> buy() async {
     final product = state.product;
-    if (product == null || !state.canBuy) return;
+    if (product == null || !state.canBuy || _claimSettled) return;
     emit(
       state.copyWith(
         status: ConfirmationPurchaseStatus.purchasing,
@@ -137,11 +141,22 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         case ConfirmationAccess.hasNot:
           break;
         case ConfirmationAccess.has:
-          emit(state.copyWith(status: _restingStatus));
+          emitIfOpen(state.copyWith(status: _restingStatus));
           return;
         case ConfirmationAccess.unknown || null:
           _endCheckout(ConfirmationPurchaseFailure.serviceUnavailable);
           return;
+      }
+      if (_storeInFlight != null ||
+          _repository.hasClaimInFlight(product.productId)) {
+        // The store sheet or claim for this product is still in flight. Wait
+        // for it instead of replacing the open checkout or opening the store
+        // again, and accept its settlement when it lands.
+        _awaitingClaim = true;
+        emitIfOpen(
+          state.copyWith(status: ConfirmationPurchaseStatus.confirming),
+        );
+        return;
       }
       final entitlement = await _openStore(product, checkout);
       if (entitlement == null) return;
@@ -163,12 +178,14 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         );
         return;
       }
-      emit(state.copyWith(status: ConfirmationPurchaseStatus.confirming));
+      emitIfOpen(state.copyWith(status: ConfirmationPurchaseStatus.confirming));
     } on StoreOfferChangedException {
+      if (_claimSettled) return;
       await _loadProduct(
         checkoutFailure: ConfirmationPurchaseFailure.offerChanged,
       );
     } on StoreProductNotFoundException {
+      if (_claimSettled) return;
       await _loadProduct(
         checkoutFailure: ConfirmationPurchaseFailure.purchaseFailed,
       );
@@ -211,15 +228,39 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         product.productId,
         quotedTier: product,
         canOpenStore: () {
-          if (_isOpen(checkout)) return _awaitingClaim = true;
+          if (_isOpen(checkout) &&
+              _storeInFlight == null &&
+              !_repository.hasClaimInFlight(product.productId)) {
+            _storeInFlight = checkout;
+            _awaitingClaim = true;
+            return true;
+          }
           endedEarly = true;
           return false;
         },
       );
-    } on Object {
-      if (endedEarly || !identical(checkout, _checkout)) return null;
+    } on Object catch (error) {
+      if (identical(_storeInFlight, checkout)) {
+        _storeInFlight = null;
+        _awaitingClaim = false;
+        if (!identical(checkout, _checkout)) {
+          _endCheckout(
+            error is EntitlementException
+                ? _storeFailure(error)
+                : ConfirmationPurchaseFailure.unknown,
+          );
+          return null;
+        }
+      }
+      if (endedEarly || _claimSettled || !identical(checkout, _checkout)) {
+        return null;
+      }
       _awaitingClaim = false;
       rethrow;
+    } finally {
+      if (identical(_storeInFlight, checkout)) {
+        _storeInFlight = null;
+      }
     }
   }
 
@@ -392,7 +433,15 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// that can't sign without asking would otherwise never show it, and the
   /// screen would go on offering what they just restored.
   Future<void> _handleRestored(String productId) async {
-    if (!_restoreAsked || state.hasConfirmation) return;
+    if (state.hasConfirmation) return;
+    if (_awaitingClaim &&
+        productId == state.product?.productId &&
+        (!_restoreAsked ||
+            state.status == ConfirmationPurchaseStatus.confirming)) {
+      await _handleSettled(SupporterEntitlement.inactive);
+      return;
+    }
+    if (!_restoreAsked) return;
     if (_checkingRestored) {
       _uncheckedRestores.add(productId);
       return;
@@ -409,6 +458,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
     );
     _checkingRestored = true;
     _uncheckedRestores.add(productId);
+    final checkoutBeforeRestore = _checkout;
     // A "has not" may be older than a purchase restored while it was asked
     // for, so ask again about that one. Any other answer is the last word: it
     // is held, or the signer or verifier can't say.
@@ -423,7 +473,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         _uncheckedRestores.isNotEmpty);
     _uncheckedRestores.clear();
     _checkingRestored = false;
-    emit(
+    if (thisProduct && identical(checkoutBeforeRestore, _checkout)) {
+      _awaitingClaim = false;
+    }
+    emitIfOpen(
       state.copyWith(
         status: state.status == ConfirmationPurchaseStatus.restoring
             ? _restingStatus
@@ -535,6 +588,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   }
 
   void _endCheckout(ConfirmationPurchaseFailure failure) {
+    if (_claimSettled) return;
     emitIfOpen(state.copyWith(status: _restingStatus, failure: failure));
   }
 

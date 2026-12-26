@@ -112,6 +112,9 @@ class SupporterRepository {
   /// must a purchase of another product.
   _Checkout? _openCheckout;
 
+  /// Number of foreground claim requests currently in flight per product ID.
+  final Map<String, int> _inFlightClaims = <String, int>{};
+
   /// The current entitlement (hydrated from cache on construction, refreshed by
   /// the validator stream as purchases arrive).
   SupporterEntitlement get current => _current;
@@ -135,6 +138,10 @@ class SupporterRepository {
             key.startsWith(_pendingOwnerPrefix) &&
             _prefs.getString(key) == _pubkey,
       );
+
+  /// Whether a foreground claim for [productId] is currently in flight.
+  bool hasClaimInFlight(String productId) =>
+      (_inFlightClaims[productId] ?? 0) > 0;
 
   /// Whether this account started a purchase of one of [productIds] that was
   /// never claimed, so the user may have paid without getting it.
@@ -533,6 +540,22 @@ class SupporterRepository {
       return;
     }
 
+    var claimTracked = !background;
+    if (claimTracked) {
+      _inFlightClaims[proof.productId] =
+          (_inFlightClaims[proof.productId] ?? 0) + 1;
+    }
+    void releaseInFlightClaim() {
+      if (!claimTracked) return;
+      claimTracked = false;
+      final remaining = (_inFlightClaims[proof.productId] ?? 1) - 1;
+      if (remaining <= 0) {
+        _inFlightClaims.remove(proof.productId);
+      } else {
+        _inFlightClaims[proof.productId] = remaining;
+      }
+    }
+
     try {
       // Legacy restores acquire local ownership only after server acceptance.
       if (owner != null) await _rememberOwner(proofOwnerKey);
@@ -548,6 +571,9 @@ class SupporterRepository {
       );
       await _rememberOwner(proofOwnerKey);
       _handleSnapshot(snapshot);
+      // Clear the in-flight marker before emitting the terminal claim event so
+      // a subsequent buy cannot start waiting after the event has fired.
+      releaseInFlightClaim();
       // A checkout's claim is terminal even when it granted nothing: the
       // Worker verified the purchase and its canonical state is not active.
       // Report the resolved entitlement on the claim-only stream so callers can
@@ -585,6 +611,8 @@ class SupporterRepository {
       if (!background) _handleValidatorError(error, stackTrace);
       // Keep the purchase unacknowledged so the store can redeliver it after
       // the Worker or signer becomes available.
+    } finally {
+      releaseInFlightClaim();
     }
   }
 

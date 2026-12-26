@@ -1468,6 +1468,47 @@ void main() {
         },
       );
 
+      test(
+        'tracks hasClaimInFlight while a foreground claim is pending and '
+        'clears it on success or failure',
+        () async {
+          await repo.purchase(productId);
+          final gate = holdNextClaim();
+          validator.proofController.add(proof('in-flight-ok'));
+          await pumpEventQueue();
+
+          expect(repo.hasClaimInFlight(productId), isTrue);
+          expect(
+            repo.hasClaimInFlight(confirmationProductIds.first),
+            isFalse,
+          );
+
+          gate.complete();
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isFalse);
+
+          // Failure path also clears hasClaimInFlight.
+          final errors = <Object>[];
+          final errSub = repo.changes.listen((_) {}, onError: errors.add);
+          addTearDown(errSub.cancel);
+          await repo.purchase(productId);
+          final failGate = holdNextClaim();
+          validator.proofController.add(proof('in-flight-fail'));
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isTrue);
+
+          failGate.completeError(
+            const SupporterApiException(
+              SupporterApiFailureKind.ownershipConflict,
+              'Owned by another account.',
+            ),
+          );
+          await pumpEventQueue();
+          expect(repo.hasClaimInFlight(productId), isFalse);
+          expect(errors, isNotEmpty);
+        },
+      );
+
       test('settles a checkout only once', () async {
         await repo.purchase(productId);
         validator.proofController

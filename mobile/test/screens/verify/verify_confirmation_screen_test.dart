@@ -64,6 +64,9 @@ class _FakeRepository extends Fake implements SupporterRepository {
   bool hasUnfinishedPurchase(Set<String> productIds) => unfinishedPurchase;
 
   @override
+  bool hasClaimInFlight(String productId) => false;
+
+  @override
   Stream<SupporterEntitlement> get changes => changesController.stream;
 
   @override
