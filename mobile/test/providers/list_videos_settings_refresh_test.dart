@@ -679,7 +679,7 @@ void main() {
     });
 
     group('a video whose proof the server rejected', () {
-      // The tag alone passes the camera-verified setting.
+      // The tag alone earns nothing: only the server's verdict counts.
       Event revision({
         required int createdAt,
         String file = 'clip',
@@ -919,7 +919,9 @@ void main() {
         }
       }
 
-      test('does not hide an edit with another file', () async {
+      // Only a verdict counts, so an edit nobody has judged stays hidden
+      // whatever its file; the server's own answer on it decides.
+      test('does not hide a verified edit with another file', () async {
         when(() => nostr.readEvents(any())).thenAnswer(
           (_) async =>
               const QueryResult(events: [], endedBy: QueryEnd.complete),
@@ -931,7 +933,7 @@ void main() {
             SubscriptionType.discovery,
           )
           ..addVideoEventForTesting(
-            VideoEvent.fromNostrEvent(edit),
+            judged(edit, 'verified'),
             SubscriptionType.profile,
           );
         await showVerifiedOnly();
@@ -1839,13 +1841,14 @@ void main() {
       });
 
       test('an older revision does not replace a hidden newer one', () async {
+        // Another file each time: an edit of the same file keeps its verdict.
         Event revision({required int createdAt, bool verified = false}) =>
             Event(
               _author,
               NIP71VideoKinds.addressableShortVideo,
               [
                 ['d', 'edited'],
-                ['url', 'https://media.divine.video/edited.mp4'],
+                ['url', 'https://media.divine.video/edited-$createdAt.mp4'],
                 ['m', 'video/mp4'],
                 if (verified) ['verification', 'verified_web'],
               ],
@@ -1853,7 +1856,12 @@ void main() {
               createdAt: createdAt,
             );
         final olderEvent = revision(createdAt: 1787236269, verified: true);
-        final older = VideoEvent.fromNostrEvent(olderEvent);
+        final older = VideoEvent.fromNostrEvent(olderEvent).copyWith(
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+          ),
+        );
         final service = container.read(videoEventServiceProvider)
           ..addVideoEvent(older);
         final list = videoEventsByIdsProvider(['34236:$_author:edited']);
