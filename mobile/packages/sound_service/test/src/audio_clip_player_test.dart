@@ -2,9 +2,10 @@
 // ABOUTME: Validates setClip, playback controls, completionStream, dispose
 
 import 'dart:async';
-import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:mocktail/mocktail.dart';
@@ -12,92 +13,30 @@ import 'package:sound_service/sound_service.dart';
 
 class _MockAudioPlayer extends Mock implements AudioPlayer {}
 
+class _MockRemoteAudioCache extends Mock implements RemoteAudioCache {}
+
 class _MockHttpClient extends Mock implements HttpClient {}
 
 class _MockHttpClientRequest extends Mock implements HttpClientRequest {}
 
 class _FakeAudioSource extends Fake implements AudioSource {}
 
+class _FakeHttpHeaders extends Fake implements HttpHeaders {
+  @override
+  String? value(String name) => null;
+}
+
 class _FakeHttpClientResponse extends Stream<List<int>>
     implements HttpClientResponse {
-  _FakeHttpClientResponse(this.statusCode, List<int> bytes)
-    : _bytes = List<int>.unmodifiable(bytes);
-
-  @override
-  final int statusCode;
+  _FakeHttpClientResponse(this._bytes);
 
   final List<int> _bytes;
-
-  @override
-  int get contentLength => _bytes.length;
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) {
-    return Stream<List<int>>.fromIterable([_bytes]).listen(
-      onData,
-      onError: onError,
-      onDone: onDone,
-      cancelOnError: cancelOnError,
-    );
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-Future<HttpClientResponse> _okHttpResponse(Invocation _) async =>
-    _FakeHttpClientResponse(HttpStatus.ok, const [1, 2, 3, 4]);
-
-Future<HttpClientResponse> _notFoundHttpResponse(Invocation _) async =>
-    _FakeHttpClientResponse(HttpStatus.notFound, const []);
-
-/// A `List<int>` that reports an arbitrary [length] without allocating
-/// any backing storage. Used to drive the maxBytes guard in the default
-/// remote audio loader without allocating ~50 MB of real bytes.
-class _FakeOversizedChunk with ListMixin<int> {
-  _FakeOversizedChunk(this._length);
-
-  final int _length;
-
-  @override
-  int get length => _length;
-
-  @override
-  set length(int newLength) => throw UnsupportedError('readonly');
-
-  @override
-  int operator [](int index) => 0;
-
-  @override
-  void operator []=(int index, int value) => throw UnsupportedError('readonly');
-}
-
-/// HTTP response that yields a single fake chunk reporting [byteCount]
-/// bytes. Never materializes the bytes — useful for size-limit tests.
-class _OversizedHttpClientResponse extends Stream<List<int>>
-    implements HttpClientResponse {
-  _OversizedHttpClientResponse(this.byteCount);
-
-  final int byteCount;
 
   @override
   int get statusCode => HttpStatus.ok;
 
   @override
-  int get contentLength => byteCount;
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
+  final HttpHeaders headers = _FakeHttpHeaders();
 
   @override
   StreamSubscription<List<int>> listen(
@@ -105,29 +44,15 @@ class _OversizedHttpClientResponse extends Stream<List<int>>
     Function? onError,
     void Function()? onDone,
     bool? cancelOnError,
-  }) {
-    return Stream<List<int>>.fromIterable([
-      _FakeOversizedChunk(byteCount),
-    ]).listen(
-      onData,
-      onError: onError,
-      onDone: onDone,
-      cancelOnError: cancelOnError,
-    );
-  }
+  }) => Stream<List<int>>.value(_bytes).listen(
+    onData,
+    onError: onError,
+    onDone: onDone,
+    cancelOnError: cancelOnError,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-Future<HttpClientRequest> Function(Invocation) _httpRequestAnswer(
-  HttpClientRequest request,
-) {
-  return (_) async => request;
-}
-
-HttpClient Function(SecurityContext?) _httpClientFactory(HttpClient client) {
-  return (_) => client;
 }
 
 void main() {
@@ -226,314 +151,134 @@ void main() {
     });
 
     group('setClip', () {
-      test('sets network audio source', () async {
-        var loaderCallCount = 0;
+      const remoteClip = AudioSourceConfig.network(
+        'https://example.com/audio',
+        start: Duration(seconds: 1),
+        end: Duration(seconds: 5),
+      );
+
+      ClippingAudioSource capturedSource() =>
+          verify(
+                () => mockAudioPlayer.setAudioSource(captureAny()),
+              ).captured.single
+              as ClippingAudioSource;
+
+      test('plays a network sound from the file the cache keeps', () async {
+        final cache = _MockRemoteAudioCache();
+        when(
+          () => cache.fileFor(any()),
+        ).thenAnswer((_) async => File('/cache/sound.mp4'));
         player = AudioClipPlayer(
           audioPlayer: mockAudioPlayer,
-          remoteAudioFileLoader: (uri, cachedFile, cachedUri) async {
-            loaderCallCount++;
-            final dir = Directory.systemTemp.createTempSync('audio_clip_test_');
-            final file = File('${dir.path}/clip.mp3')
-              ..writeAsBytesSync(const [1, 2, 3], flush: true);
-            return file;
-          },
+          remoteAudioCache: cache,
         );
 
-        await player.setClip(
-          const AudioSourceConfig.network(
-            'https://example.com/audio.mp3',
-            start: Duration(seconds: 1),
-            end: Duration(seconds: 5),
-          ),
-        );
+        await player.setClip(remoteClip);
 
-        final capturedSource =
-            verify(
-                  () => mockAudioPlayer.setAudioSource(captureAny()),
-                ).captured.single
-                as ClippingAudioSource;
-        expect(capturedSource.child.uri.scheme, 'file');
-        expect(loaderCallCount, 1);
+        final source = capturedSource();
+        expect(source.child.uri.toFilePath(), '/cache/sound.mp4');
+        expect(source.start, const Duration(seconds: 1));
+        expect(source.end, const Duration(seconds: 5));
+        verify(
+          () => cache.fileFor(Uri.parse('https://example.com/audio')),
+        ).called(1);
       });
 
-      test(
-        'reuses cached file for repeated network clips from same URI',
-        () async {
-          File? cachedFile;
-          var loaderCallCount = 0;
-          player = AudioClipPlayer(
-            audioPlayer: mockAudioPlayer,
-            remoteAudioFileLoader: (uri, existingFile, existingUri) async {
-              loaderCallCount++;
-              if (existingFile != null &&
-                  existingUri == uri &&
-                  existingFile.existsSync()) {
-                return existingFile;
-              }
+      // Divine's media URLs end in a bare hash. Saved under that name, a song
+      // stayed silent on iOS: AVFoundation answers "Cannot Open" for a local
+      // file without an extension.
+      test('gives a sound whose URL has no extension the one of its content '
+          'and downloads it once', () async {
+        final directory = Directory.systemTemp.createTempSync('clip_player_');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final client = _MockHttpClient();
+        final request = _MockHttpClientRequest();
+        when(() => client.getUrl(any())).thenAnswer((_) async => request);
+        when(request.close).thenAnswer(
+          (_) async => _FakeHttpClientResponse([
+            0, 0, 0, 28, ...ascii.encode('ftypM4A '), 0, 0, 0, 0, //
+          ]),
+        );
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: RemoteAudioCache(
+            httpClientFactory: () => client,
+            directory: directory,
+          ),
+        );
+        const url =
+            'https://media.example.com/'
+            '46ac0b4bffbd8cea1f556668956bc116c79dd1731d3f288d399133790516dd59';
 
-              final dir = Directory.systemTemp.createTempSync(
-                'audio_clip_test_',
-              );
-              cachedFile = File('${dir.path}/clip.mp3');
-              cachedFile!.writeAsBytesSync(const [1, 2, 3], flush: true);
-              return cachedFile!;
-            },
-          );
+        await player.setClip(
+          const AudioSourceConfig.network(url, end: Duration(seconds: 2)),
+        );
+        await player.setClip(
+          const AudioSourceConfig.network(url, end: Duration(seconds: 3)),
+        );
 
-          const source = AudioSourceConfig.network(
-            'https://example.com/audio.mp3',
-            start: Duration(seconds: 1),
-            end: Duration(seconds: 5),
-          );
+        final sources = verify(
+          () => mockAudioPlayer.setAudioSource(captureAny()),
+        ).captured.cast<ClippingAudioSource>();
+        expect(sources, hasLength(2));
+        for (final source in sources) {
+          expect(source.child.uri.scheme, 'file');
+          expect(source.child.uri.path, endsWith('.mp4'));
+        }
+        verify(() => client.getUrl(any())).called(1);
+      });
 
-          await player.setClip(source);
-          await player.setClip(
-            const AudioSourceConfig.network(
-              'https://example.com/audio.mp3',
-              start: Duration(seconds: 2),
-              end: Duration(seconds: 6),
-            ),
-          );
+      test('throws when the sound cannot be downloaded', () async {
+        final cache = _MockRemoteAudioCache();
+        when(() => cache.fileFor(any())).thenThrow(
+          RemoteAudioDownloadException(
+            Uri.parse('https://example.com/audio'),
+            statusCode: HttpStatus.notFound,
+          ),
+        );
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: cache,
+        );
 
-          verify(() => mockAudioPlayer.setAudioSource(any())).called(2);
-          expect(loaderCallCount, 2);
-          expect(cachedFile, isNotNull);
-          expect(cachedFile!.existsSync(), isTrue);
-        },
-      );
+        await expectLater(
+          player.setClip(remoteClip),
+          throwsA(isA<RemoteAudioDownloadException>()),
+        );
+        verifyNever(() => mockAudioPlayer.setAudioSource(any()));
+      });
 
-      test(
-        'clears cached remote file when switching away from network audio',
-        () async {
-          late File cachedFile;
-          late File siblingFile;
-          player = AudioClipPlayer(
-            audioPlayer: mockAudioPlayer,
-            remoteAudioFileLoader: (uri, existingFile, existingUri) async {
-              final dir = Directory.systemTemp.createTempSync(
-                'audio_clip_test_',
-              );
-              siblingFile = File('${dir.path}/keep.txt')
-                ..writeAsStringSync('keep', flush: true);
-              return cachedFile = File('${dir.path}/clip.mp3')
-                ..writeAsBytesSync(const [1, 2, 3], flush: true);
-            },
-          );
+      test('loads nothing when disposed during the download', () async {
+        final cache = _MockRemoteAudioCache();
+        final download = Completer<File>();
+        when(() => cache.fileFor(any())).thenAnswer((_) => download.future);
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: cache,
+        );
 
-          await player.setClip(
-            const AudioSourceConfig.network(
-              'https://example.com/audio.mp3',
-              start: Duration(seconds: 1),
-              end: Duration(seconds: 5),
-            ),
-          );
+        final loading = player.setClip(remoteClip);
+        await player.dispose();
+        download.complete(File('/cache/sound.mp4'));
+        await loading;
 
-          await player.setClip(
-            const AudioSourceConfig.asset(
-              'assets/sounds/clip.mp3',
-              start: Duration.zero,
-              end: Duration(seconds: 3),
-            ),
-          );
+        verify(() => cache.fileFor(any())).called(1);
+        verifyNever(() => mockAudioPlayer.setAudioSource(any()));
+      });
 
-          expect(cachedFile.existsSync(), isFalse);
-          expect(siblingFile.existsSync(), isTrue);
-        },
-      );
+      test('plays the URL itself where nothing can be downloaded', () async {
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          downloadRemoteAudio: false,
+        );
 
-      test(
-        'downloads and caches network audio with the default loader',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-          final mockRequest = _MockHttpClientRequest();
-          when(
-            () => mockHttpClient.getUrl(any()),
-          ).thenAnswer(_httpRequestAnswer(mockRequest));
-          when(mockRequest.close).thenAnswer(_okHttpResponse);
+        await player.setClip(remoteClip);
 
-          await HttpOverrides.runZoned(
-            () => player.setClip(
-              const AudioSourceConfig.network(
-                'https://example.com/remote clip.m4a',
-                start: Duration.zero,
-                end: Duration(seconds: 2),
-              ),
-            ),
-            createHttpClient: _httpClientFactory(mockHttpClient),
-          );
-
-          final capturedSource =
-              verify(
-                    () => mockAudioPlayer.setAudioSource(captureAny()),
-                  ).captured.single
-                  as ClippingAudioSource;
-          expect(capturedSource.child.uri.scheme, 'file');
-          expect(capturedSource.child.uri.pathSegments.last, 'remote_clip.m4a');
-        },
-      );
-
-      test(
-        'reuses the default cached file for repeated network clips',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-          final mockRequest = _MockHttpClientRequest();
-          when(
-            () => mockHttpClient.getUrl(any()),
-          ).thenAnswer(_httpRequestAnswer(mockRequest));
-          when(mockRequest.close).thenAnswer(_okHttpResponse);
-
-          const uri = 'https://example.com';
-
-          await HttpOverrides.runZoned(
-            () => player.setClip(
-              const AudioSourceConfig.network(
-                uri,
-                start: Duration.zero,
-                end: Duration(seconds: 2),
-              ),
-            ),
-            createHttpClient: _httpClientFactory(mockHttpClient),
-          );
-          await HttpOverrides.runZoned(
-            () => player.setClip(
-              const AudioSourceConfig.network(
-                uri,
-                start: Duration(seconds: 1),
-                end: Duration(seconds: 3),
-              ),
-            ),
-            createHttpClient: _httpClientFactory(mockHttpClient),
-          );
-
-          final capturedSources = verify(
-            () => mockAudioPlayer.setAudioSource(captureAny()),
-          ).captured.cast<ClippingAudioSource>();
-          expect(capturedSources, hasLength(2));
-          expect(
-            capturedSources.first.child.uri.path,
-            capturedSources.last.child.uri.path,
-          );
-          expect(
-            capturedSources.last.child.uri.pathSegments.last,
-            'audio_clip',
-          );
-          verify(() => mockHttpClient.getUrl(any())).called(1);
-        },
-      );
-
-      test(
-        'replaces the default cached file when the network URI changes',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-          final mockRequest = _MockHttpClientRequest();
-          when(
-            () => mockHttpClient.getUrl(any()),
-          ).thenAnswer(_httpRequestAnswer(mockRequest));
-          when(mockRequest.close).thenAnswer(_okHttpResponse);
-
-          await HttpOverrides.runZoned(
-            () => player.setClip(
-              const AudioSourceConfig.network(
-                'https://example.com/first.m4a',
-                start: Duration.zero,
-                end: Duration(seconds: 2),
-              ),
-            ),
-            createHttpClient: _httpClientFactory(mockHttpClient),
-          );
-
-          final firstSource =
-              verify(
-                    () => mockAudioPlayer.setAudioSource(captureAny()),
-                  ).captured.single
-                  as ClippingAudioSource;
-          final firstFile = File(firstSource.child.uri.toFilePath());
-          expect(firstFile.existsSync(), isTrue);
-
-          await HttpOverrides.runZoned(
-            () => player.setClip(
-              const AudioSourceConfig.network(
-                'https://example.com/second.m4a',
-                start: Duration.zero,
-                end: Duration(seconds: 2),
-              ),
-            ),
-            createHttpClient: _httpClientFactory(mockHttpClient),
-          );
-
-          final secondSource =
-              verify(
-                    () => mockAudioPlayer.setAudioSource(captureAny()),
-                  ).captured.last
-                  as ClippingAudioSource;
-          expect(
-            secondSource.child.uri.path,
-            isNot(firstSource.child.uri.path),
-          );
-          expect(firstFile.existsSync(), isFalse);
-        },
-      );
-
-      test(
-        'throws when the default network loader gets a non-success response',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-          final mockRequest = _MockHttpClientRequest();
-          when(
-            () => mockHttpClient.getUrl(any()),
-          ).thenAnswer(_httpRequestAnswer(mockRequest));
-          when(mockRequest.close).thenAnswer(_notFoundHttpResponse);
-
-          await expectLater(
-            HttpOverrides.runZoned(
-              () => player.setClip(
-                const AudioSourceConfig.network(
-                  'https://example.com/missing.m4a',
-                  start: Duration.zero,
-                  end: Duration(seconds: 2),
-                ),
-              ),
-              createHttpClient: _httpClientFactory(mockHttpClient),
-            ),
-            throwsA(isA<HttpException>()),
-          );
-        },
-      );
-
-      test(
-        'throws when the default network loader exceeds the byte limit',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-          final mockRequest = _MockHttpClientRequest();
-          when(
-            () => mockHttpClient.getUrl(any()),
-          ).thenAnswer(_httpRequestAnswer(mockRequest));
-          // 50 MiB + 1 byte — exceeds the loader's hard cap.
-          when(mockRequest.close).thenAnswer(
-            (_) async => _OversizedHttpClientResponse(50 * 1024 * 1024 + 1),
-          );
-
-          await expectLater(
-            HttpOverrides.runZoned(
-              () => player.setClip(
-                const AudioSourceConfig.network(
-                  'https://example.com/huge.m4a',
-                  start: Duration.zero,
-                  end: Duration(seconds: 2),
-                ),
-              ),
-              createHttpClient: _httpClientFactory(mockHttpClient),
-            ),
-            throwsA(
-              isA<HttpException>().having(
-                (e) => e.message,
-                'message',
-                contains('byte limit'),
-              ),
-            ),
-          );
-        },
-      );
+        expect(
+          capturedSource().child.uri,
+          Uri.parse('https://example.com/audio'),
+        );
+      });
 
       test('sets asset audio source', () async {
         await player.setClip(
@@ -561,38 +306,29 @@ void main() {
 
       // Regression coverage for #4395: a caller that mis-classifies a
       // local file path as network audio must hit an actionable
-      // ArgumentError before the default loader reaches HttpClient.
-      test(
-        'default network loader rejects non-http(s) URIs with ArgumentError',
-        () async {
-          final mockHttpClient = _MockHttpClient();
-
-          await expectLater(
-            HttpOverrides.runZoned(
-              () => player.setClip(
-                const AudioSourceConfig.network(
-                  '/var/mobile/extracted_audio.wav',
-                  start: Duration.zero,
-                  end: Duration(seconds: 2),
-                ),
-              ),
-              createHttpClient: _httpClientFactory(mockHttpClient),
-            ),
-            throwsA(isA<ArgumentError>()),
-          );
-
-          verifyNever(() => mockHttpClient.getUrl(any()));
-        },
-      );
-
-      test('AudioSourceConfig.file never invokes the remote loader', () async {
-        var loaderCallCount = 0;
+      // ArgumentError before anything is downloaded.
+      test('rejects a network URL that is not http(s)', () async {
+        final cache = _MockRemoteAudioCache();
         player = AudioClipPlayer(
           audioPlayer: mockAudioPlayer,
-          remoteAudioFileLoader: (_, _, _) async {
-            loaderCallCount++;
-            throw StateError('remote loader must not be called');
-          },
+          remoteAudioCache: cache,
+        );
+
+        await expectLater(
+          player.setClip(
+            const AudioSourceConfig.network('/var/mobile/extracted_audio.wav'),
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+
+        verifyNever(() => cache.fileFor(any()));
+      });
+
+      test('never downloads a local file', () async {
+        final cache = _MockRemoteAudioCache();
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: cache,
         );
 
         await player.setClip(
@@ -603,8 +339,374 @@ void main() {
           ),
         );
 
-        expect(loaderCallCount, 0);
         verify(() => mockAudioPlayer.setAudioSource(any())).called(1);
+        verifyNever(() => cache.fileFor(any()));
+      });
+    });
+
+    group('streaming', () {
+      final uri = Uri.parse('https://example.com/audio');
+      const clip = AudioSourceConfig.network(
+        'https://example.com/audio',
+        start: Duration(seconds: 1),
+        end: Duration(seconds: 5),
+      );
+      final file = File('/cache/sound.mp4');
+      final stopped = PlayerException(0, 'Source error', 0);
+
+      late _MockRemoteAudioCache cache;
+      late StreamController<PlayerException> errors;
+      late StreamController<ProcessingState> states;
+      late StreamController<Duration> positions;
+      late List<Duration?> startedAt;
+      late List<UriAudioSource> loaded;
+      late bool hangs;
+
+      void reach(ProcessingState state) {
+        when(() => mockAudioPlayer.processingState).thenReturn(state);
+        states.add(state);
+      }
+
+      setUp(() {
+        cache = _MockRemoteAudioCache();
+        errors = StreamController.broadcast();
+        states = StreamController.broadcast();
+        positions = StreamController.broadcast();
+        startedAt = [];
+        loaded = [];
+        hangs = false;
+        when(() => cache.cachedFileFor(uri)).thenReturn(null);
+        when(
+          () => mockAudioPlayer.setAudioSource(
+            any(),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).thenAnswer((invocation) async {
+          final source =
+              invocation.positionalArguments.single as ClippingAudioSource;
+          startedAt.add(
+            invocation.namedArguments[#initialPosition] as Duration?,
+          );
+          loaded.add(source.child);
+          return hangs ? Completer<Duration?>().future : null;
+        });
+        when(
+          () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(any()),
+        ).thenAnswer((_) async {});
+        when(() => mockAudioPlayer.setSpeed(any())).thenAnswer((_) async {});
+        when(() => mockAudioPlayer.speed).thenReturn(1);
+        when(
+          () => mockAudioPlayer.position,
+        ).thenReturn(const Duration(seconds: 2));
+        when(
+          () => mockAudioPlayer.processingState,
+        ).thenReturn(ProcessingState.ready);
+        when(
+          () => mockAudioPlayer.errorStream,
+        ).thenAnswer((_) => errors.stream);
+        when(
+          () => mockAudioPlayer.processingStateStream,
+        ).thenAnswer((_) => states.stream);
+        when(
+          () => mockAudioPlayer.positionStream,
+        ).thenAnswer((_) => positions.stream);
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: cache,
+          streamUnlessCached: true,
+        );
+        addTearDown(errors.close);
+        addTearDown(states.close);
+        addTearDown(positions.close);
+      });
+
+      test('plays a sound from its URL without downloading it first', () async {
+        await player.setClip(clip);
+
+        expect(loaded.single.uri, uri);
+        verifyNever(() => cache.fileFor(any()));
+      });
+
+      test('plays a downloaded sound from its file', () async {
+        when(() => cache.cachedFileFor(uri)).thenReturn(file);
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+
+        await player.setClip(clip);
+
+        expect(loaded.single.uri.toFilePath(), file.path);
+      });
+
+      // AVPlayer holds a stream back until it has seconds of it in hand, but
+      // told not to, it stops for good when the data runs out later.
+      test('starts on the first data, then lets the player wait', () async {
+        await player.setClip(clip);
+        verify(
+          () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(false),
+        ).called(1);
+
+        positions.add(const Duration(milliseconds: 100));
+        await pumpEventQueue();
+        verifyNever(
+          () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(true),
+        );
+
+        positions.add(const Duration(milliseconds: 400));
+        await pumpEventQueue();
+        verifyInOrder([
+          () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(true),
+          () => mockAudioPlayer.setSpeed(1),
+        ]);
+      });
+
+      test('plays on when the player cannot be told to wait', () async {
+        await player.setClip(clip);
+        when(
+          () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(true),
+        ).thenThrow(PlatformException(code: 'gone'));
+
+        positions.add(const Duration(seconds: 1));
+        await pumpEventQueue();
+
+        verifyNever(() => mockAudioPlayer.setSpeed(any()));
+        expect(loaded, hasLength(1));
+      });
+
+      test('downloads a sound it cannot stream, also the next time', () async {
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        var isFirst = true;
+        when(
+          () => mockAudioPlayer.setAudioSource(any()),
+        ).thenAnswer((invocation) async {
+          final source =
+              invocation.positionalArguments.single as ClippingAudioSource;
+          loaded.add(source.child);
+          if (!isFirst) return null;
+          isFirst = false;
+          throw stopped;
+        });
+
+        await player.setClip(clip);
+        await player.setClip(clip);
+
+        expect(loaded.map((source) => source.uri.scheme), [
+          'https',
+          'file',
+          'file',
+        ]);
+      });
+
+      test('goes on from the download where a stream ran dry', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        await player.setClip(clip);
+
+        reach(ProcessingState.buffering);
+        await pumpEventQueue();
+        expect(loaded, hasLength(1));
+
+        download.complete(file);
+        await pumpEventQueue();
+
+        expect(loaded.last.uri.toFilePath(), file.path);
+        expect(startedAt.last, const Duration(seconds: 2));
+      });
+
+      test('keeps a stream that caught up before the download', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        await player.setClip(clip);
+
+        reach(ProcessingState.buffering);
+        await pumpEventQueue();
+        reach(ProcessingState.ready);
+        download.complete(file);
+        await pumpEventQueue();
+
+        expect(loaded.map((source) => source.uri), [uri]);
+      });
+
+      // AVPlayer reports a loop that lacks the data for its next pass as
+      // playing.
+      testWidgets('starts over from the download when the loop stands still at '
+          'its end', (tester) async {
+        final length = clip.end! - clip.start!;
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        when(() => mockAudioPlayer.duration).thenReturn(length);
+        await player.setClip(clip);
+
+        when(() => mockAudioPlayer.position).thenReturn(length);
+        positions.add(length);
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(loaded.last.uri.toFilePath(), file.path);
+        expect(startedAt.last, Duration.zero);
+      });
+
+      testWidgets('keeps streaming a loop that passes its end', (tester) async {
+        final length = clip.end! - clip.start!;
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        when(() => mockAudioPlayer.duration).thenReturn(length);
+        await player.setClip(clip);
+
+        for (final position in [length, Duration.zero]) {
+          when(() => mockAudioPlayer.position).thenReturn(position);
+          positions.add(position);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(loaded.map((source) => source.uri), [uri]);
+        verifyNever(() => cache.fileFor(any()));
+      });
+
+      test('goes on from the download when the stream breaks off, and does not '
+          'stream it again', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        await player.setClip(clip);
+        final isWaiting = <bool>[];
+        final sub = player.bufferingStream.listen(isWaiting.add);
+        addTearDown(sub.cancel);
+
+        errors.add(stopped);
+        reach(ProcessingState.idle);
+        await pumpEventQueue();
+        expect(isWaiting, [true]);
+
+        when(() => mockAudioPlayer.position).thenReturn(Duration.zero);
+        download.complete(file);
+        await pumpEventQueue();
+        expect(startedAt.last, const Duration(seconds: 2));
+
+        await player.setClip(clip);
+        expect(loaded.map((source) => source.uri.scheme), [
+          'https',
+          'file',
+          'file',
+        ]);
+      });
+
+      test('pauses and reports the clip when the download fails too', () async {
+        when(
+          () => cache.fileFor(uri),
+        ).thenAnswer((_) async => throw RemoteAudioDownloadException(uri));
+        await player.setClip(clip);
+        final failure = expectLater(
+          player.failureStream,
+          emits(isA<RemoteAudioDownloadException>()),
+        );
+
+        reach(ProcessingState.buffering);
+
+        await failure;
+        verify(() => mockAudioPlayer.pause()).called(1);
+      });
+
+      test('reports the clip when the download cannot be opened', () async {
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        await player.setClip(clip);
+        when(
+          () => mockAudioPlayer.setAudioSource(
+            any(),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).thenAnswer((_) async => throw stopped);
+        final failure = expectLater(player.failureStream, emits(stopped));
+
+        errors.add(stopped);
+
+        await failure;
+      });
+
+      testWidgets('downloads a sound whose stream does not open in time', (
+        tester,
+      ) async {
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        hangs = true;
+
+        unawaited(player.setClip(clip));
+        await tester.pump(const Duration(seconds: 9));
+        verifyNever(() => mockAudioPlayer.stop());
+        hangs = false;
+        await tester.pump(const Duration(seconds: 1));
+
+        verify(() => mockAudioPlayer.stop()).called(1);
+        expect(loaded.last.uri.toFilePath(), file.path);
+      });
+
+      test('gives up on a stream that hangs for a later clip', () async {
+        hangs = true;
+        unawaited(player.setClip(clip));
+        await pumpEventQueue();
+        hangs = false;
+
+        await player.setClip(const AudioSourceConfig.file('/own/sound.wav'));
+
+        verify(() => mockAudioPlayer.stop()).called(1);
+        expect(loaded.last.uri.toFilePath(), '/own/sound.wav');
+      });
+
+      test('leaves a later clip alone when an earlier stream fails', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        await player.setClip(clip);
+        reach(ProcessingState.buffering);
+        await pumpEventQueue();
+
+        await player.setClip(const AudioSourceConfig.file('/own/sound.wav'));
+        when(() => cache.cachedFileFor(uri)).thenReturn(file);
+        download.complete(file);
+        errors.add(stopped);
+        await pumpEventQueue();
+
+        expect(loaded.last.uri.toFilePath(), '/own/sound.wav');
+      });
+
+      test('gives way to a clip set while the download runs', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        player = AudioClipPlayer(
+          audioPlayer: mockAudioPlayer,
+          remoteAudioCache: cache,
+        );
+
+        final earlier = player.setClip(clip);
+        await player.setClip(const AudioSourceConfig.file('/own/sound.wav'));
+        download.complete(file);
+        await earlier;
+
+        expect(loaded.single.uri.toFilePath(), '/own/sound.wav');
+      });
+
+      test('does not watch a stream loaded after it was disposed', () async {
+        final load = Completer<Duration?>();
+        when(
+          () => mockAudioPlayer.setAudioSource(any()),
+        ).thenAnswer((_) => load.future);
+
+        final loading = player.setClip(clip);
+        await pumpEventQueue();
+        await player.dispose();
+        load.complete(null);
+        await loading;
+
+        expect(errors.hasListener, isFalse);
+      });
+
+      test('reports while it waits for data', () async {
+        final emissions = <bool>[];
+        final sub = player.bufferingStream.listen(emissions.add);
+        addTearDown(sub.cancel);
+
+        [
+          ProcessingState.loading,
+          ProcessingState.ready,
+          ProcessingState.buffering,
+          ProcessingState.ready,
+        ].forEach(states.add);
+        await pumpEventQueue();
+
+        expect(emissions, [false, true, false]);
       });
     });
 
@@ -773,63 +875,6 @@ void main() {
 
         // Should not throw — error is caught and logged.
         await expectLater(player.dispose(), completes);
-      });
-
-      test(
-        'still deletes cached remote file when audio player dispose throws',
-        () async {
-          late File cachedFile;
-          player = AudioClipPlayer(
-            audioPlayer: mockAudioPlayer,
-            remoteAudioFileLoader: (uri, existingFile, existingUri) async {
-              final dir = Directory.systemTemp.createTempSync(
-                'audio_clip_test_',
-              );
-              return cachedFile = File('${dir.path}/clip.mp3')
-                ..writeAsBytesSync(const [1, 2, 3], flush: true);
-            },
-          );
-
-          await player.setClip(
-            const AudioSourceConfig.network(
-              'https://example.com/audio.mp3',
-              start: Duration.zero,
-              end: Duration(seconds: 2),
-            ),
-          );
-
-          when(
-            () => mockAudioPlayer.dispose(),
-          ).thenThrow(Exception('dispose failed'));
-
-          await player.dispose();
-
-          expect(cachedFile.existsSync(), isFalse);
-        },
-      );
-
-      test('deletes cached remote file during dispose', () async {
-        late File cachedFile;
-        player = AudioClipPlayer(
-          audioPlayer: mockAudioPlayer,
-          remoteAudioFileLoader: (uri, existingFile, existingUri) async {
-            final dir = Directory.systemTemp.createTempSync('audio_clip_test_');
-            return cachedFile = File('${dir.path}/clip.mp3')
-              ..writeAsBytesSync(const [1, 2, 3], flush: true);
-          },
-        );
-
-        await player.setClip(
-          const AudioSourceConfig.network(
-            'https://example.com/audio.mp3',
-            start: Duration.zero,
-            end: Duration(seconds: 2),
-          ),
-        );
-
-        await player.dispose();
-
-        expect(cachedFile.existsSync(), isFalse);
       });
     });
   });

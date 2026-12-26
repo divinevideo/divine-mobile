@@ -1,17 +1,20 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
+import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -21,7 +24,13 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
 class _FakeDivineVideoPlayerController extends DivineVideoPlayerController {
-  _FakeDivineVideoPlayerController() : super();
+  _FakeDivineVideoPlayerController({this.requiresExplicitPlayback = false});
+
+  @override
+  final bool requiresExplicitPlayback;
+
+  @override
+  bool get isInitialized => true;
 
   final _streamController =
       StreamController<DivineVideoPlayerState>.broadcast();
@@ -64,7 +73,7 @@ void main() {
       await autoAdvanceCubit.close();
     });
 
-    Widget buildSubject() {
+    Widget buildSubject({DesktopStageCubit? stage}) {
       return ProviderScope(
         overrides: [sharedPreferencesProvider.overrideWithValue(mockPrefs)],
         child: MaterialApp(
@@ -74,6 +83,8 @@ void main() {
             providers: [
               BlocProvider<FeedAutoAdvanceCubit>.value(value: autoAdvanceCubit),
               BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
+              if (stage != null)
+                BlocProvider<DesktopStageCubit>.value(value: stage),
             ],
             child: Scaffold(
               body: PausedVideoOverlay(
@@ -89,6 +100,38 @@ void main() {
       (widget) =>
           widget is CenterPlaybackControl &&
           widget.state == CenterPlaybackControlState.play,
+    );
+
+    testWidgets(
+      'offers Play before the first frame on a Mac-hosted player once stable',
+      (tester) async {
+        await controller.dispose();
+        controller = _FakeDivineVideoPlayerController(
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+        expect(findPlayControl(), findsNothing);
+
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.ready),
+        );
+        await tester.pump();
+        // Transient ready state during foreground autoplay must not flash Play.
+        expect(findPlayControl(), findsNothing);
+
+        // Once the player remains ready/paused past the debounce, offer Play.
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(findPlayControl(), findsOneWidget);
+
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.error),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(findPlayControl(), findsNothing);
+      },
     );
 
     testWidgets(
@@ -122,6 +165,32 @@ void main() {
           find.bySemanticsLabel(l10n.videoSettingsCaptionsDisable),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'shows the play affordance without the toggles on the desktop stage, '
+      'whose bar already holds them',
+      (tester) async {
+        final stage = DesktopStageCubit();
+        addTearDown(stage.close);
+        await tester.pumpWidget(buildSubject(stage: stage));
+
+        controller.pushState(
+          const DivineVideoPlayerState(
+            status: PlaybackStatus.paused,
+            isFirstFrameRendered: true,
+            videoWidth: 1280,
+            videoHeight: 720,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 220));
+
+        expect(findPlayControl(), findsOneWidget);
+        expect(find.byType(FeedPlaybackTogglesPill), findsNothing);
+        expect(find.bySemanticsLabel(l10n.videoPlayerMute), findsNothing);
       },
     );
 

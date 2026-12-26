@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
+import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/capture_look_filters.dart';
 import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
@@ -132,6 +134,32 @@ void main() {
       expect(
         meta[VideoEditorConstants.clipsStateHistoryKey],
         isA<List<dynamic>>().having((clips) => clips.length, 'length', 1),
+      );
+    });
+
+    test('setSeriesCuts writes the cuts and keeps the rest of the entry', () {
+      when(() => stateManager.activeMeta).thenReturn({
+        VideoEditorConstants.timelineMarkersStateHistoryKey: [1500],
+      });
+
+      editor.setSeriesCuts(const [
+        Duration(milliseconds: 2628),
+        Duration(milliseconds: 5588),
+      ]);
+
+      final meta =
+          verify(
+                () => editor.addHistory(meta: captureAny(named: 'meta')),
+              ).captured.single
+              as Map<String, dynamic>;
+
+      expect(
+        meta[VideoEditorConstants.seriesCutsStateHistoryKey],
+        equals([2628, 5588]),
+      );
+      expect(
+        meta[VideoEditorConstants.timelineMarkersStateHistoryKey],
+        equals([1500]),
       );
     });
 
@@ -1405,6 +1433,122 @@ void main() {
       );
       // The previous history entry keeps its own highlights for undo.
       expect(captionLayer.highlights, captionWordHighlights(spoken));
+    });
+
+    group('setCaptionCueTimeline refits', () {
+      const spoken = CaptionCue(
+        id: 'cue-1',
+        text: 'Hello there',
+        start: Duration(milliseconds: 500),
+        end: Duration(milliseconds: 2500),
+        words: [
+          CaptionSegment(
+            text: 'Hello',
+            start: Duration(milliseconds: 600),
+            end: Duration(milliseconds: 900),
+          ),
+          CaptionSegment(
+            text: 'there',
+            start: Duration(milliseconds: 1200),
+            end: Duration(milliseconds: 1600),
+          ),
+        ],
+      );
+
+      /// Trims the end of [spoken] to [end], burned in with [presetId], and
+      /// returns its layer: a new history entry, or the current one while the
+      /// handle is still [dragging].
+      TextLayer trim(
+        String presetId, {
+        required Duration end,
+        required bool dragging,
+      }) {
+        final preset = CaptionStylePreset.byId(presetId);
+        expect(preset.id, presetId);
+        final captionLayer = TextLayer(
+          text: spoken.text,
+          meta: {
+            VideoEditorConstants.captionCueMetaKey: true,
+            VideoEditorConstants.captionCueIdMetaKey: spoken.id,
+          },
+          startTime: spoken.start,
+          endTime: spoken.end,
+          animations: [...preset.enter, ...preset.leave].toLayerAnimations(),
+        );
+        when(() => editor.activeLayers).thenReturn([captionLayer]);
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.captionsStateHistoryKey: track
+              .copyWith(presetId: presetId, cues: [spoken])
+              .toJson(),
+        });
+        editor.setCaptionCueTimeline(
+          cueId: spoken.id,
+          endTime: end,
+          skipUpdateHistory: dragging,
+        );
+        if (dragging) return captionLayer;
+        final layers =
+            verify(
+                  () => editor.addHistory(
+                    layers: captureAny(named: 'layers'),
+                    meta: any(named: 'meta'),
+                  ),
+                ).captured.single
+                as List<Layer>;
+        return layers.single as TextLayer;
+      }
+
+      for (final dragging in [false, true]) {
+        test('the words that stay lit (dragging: $dragging)', () {
+          final layer = trim(
+            'singAlong',
+            end: const Duration(milliseconds: 2000),
+            dragging: dragging,
+          );
+
+          expect(layer.highlights.map((h) => (h.start, h.end)), [
+            (0, 5),
+            (0, 11),
+          ]);
+        });
+
+        for (final presetId in ['wordByWord', 'oneWord']) {
+          test('the words of $presetId in a cue that ends before the first one '
+              'is spoken (dragging: $dragging)', () {
+            final end =
+                spoken.words.first.start - const Duration(milliseconds: 10);
+            final layer = trim(presetId, end: end, dragging: dragging);
+
+            // Without a lit word the canvas and the export show the whole text.
+            expect(layer.highlights, hasLength(spoken.words.length));
+            for (
+              var time = spoken.start;
+              time < end;
+              time += const Duration(milliseconds: 1)
+            ) {
+              expect(layer.highlightIndexAt(time), isNotNull, reason: '$time');
+            }
+          });
+        }
+
+        test('the typing to a shorter cue (dragging: $dragging)', () {
+          final layer = trim(
+            'typing',
+            end: const Duration(milliseconds: 900),
+            dragging: dragging,
+          );
+
+          final typing = layer.animations.firstWhere(
+            (a) => a.isTextReveal,
+          );
+          expect(typing.duration, const Duration(milliseconds: 280));
+          // The fade out is left as it is.
+          expect(
+            layer.animations.last.duration,
+            CaptionStylePreset.byId('typing').leave.single.duration,
+          );
+        });
+      }
     });
 
     test('setCaptionCueTimeline lights the words again after a drag left '

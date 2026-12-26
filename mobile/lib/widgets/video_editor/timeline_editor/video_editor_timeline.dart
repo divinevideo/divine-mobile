@@ -288,6 +288,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       (VideoEditorMainBloc b) =>
           b.state.isSubEditorOpen || b.state.isCanvasFullscreen,
     );
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
     // Anything added during a loop suggestion would be saved with the
     // previewed trim.
     final showEditingTools =
@@ -316,6 +319,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             return VideoEditorTimelineInteractiveBody(
               playheadPosition: _playheadPosition,
               totalDuration: displayDuration,
+              maxOutputDuration: maxOutputDuration,
               formatPosition: (pos) {
                 final totalSeconds = pos.inMilliseconds / 1000.0;
                 final minutes = totalSeconds ~/ 60;
@@ -415,7 +419,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             state.currentPosition,
             isPlaying: state.isPlaying,
             isShortLoop: state.isShortLoop,
-            isHidden: state.isEditingClipMotion,
+            isHidden: state.isTimelineCovered,
           ),
         ),
         BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
@@ -706,6 +710,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
         previousClips: _clipTrimStartClips ?? clipEditorBloc.state.clips,
         clips: clipEditorBloc.state.clips,
         timelineMarkers: rebasedMarkers,
+        maxOutputDuration: clipEditorBloc.state.maxOutputDuration,
       );
       _clipTrimStartClips = null;
       _clipTrimStartMarkers = null;
@@ -1333,7 +1338,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     // paused/seeking player can stall). During playback the canvas playhead
     // ticker owns this notifier, so leave it untouched.
     final mainState = context.read<VideoEditorMainBloc>().state;
-    if (!mainState.isPlaying && !mainState.isEditingClipMotion) {
+    if (!mainState.isPlaying && !mainState.isTimelineCovered) {
       _scopePlayTimeNotifier?.value = position;
     }
   }

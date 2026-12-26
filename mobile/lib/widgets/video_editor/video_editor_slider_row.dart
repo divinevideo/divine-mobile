@@ -1,5 +1,5 @@
 // ABOUTME: A slider with its name in front and its value behind, on one line,
-// ABOUTME: shared by the text style panel and the custom caption style.
+// ABOUTME: shared by the text style panel, custom captions and censor tools.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';

@@ -61,10 +61,9 @@ abstract class CancellableDownloader {
   ///
   /// Unlike [close], the downloader stays usable afterwards — new [download]
   /// calls still work. Used to tear down in-flight requests when the app is
-  /// backgrounded: on Apple platforms the native NSURLSession stack
-  /// (`cupertino_http`) delivers delegate callbacks through a Dart FFI
-  /// trampoline that aborts the process if the isolate is suspended while a
-  /// request is still in flight.
+  /// backgrounded: on Apple platforms, `cupertino_http` before 3.1.0 aborted
+  /// the process when a native NSURLSession callback arrived after its isolate
+  /// was gone.
   void cancelActiveDownloads();
 
   /// Releases any resources owned by this downloader.

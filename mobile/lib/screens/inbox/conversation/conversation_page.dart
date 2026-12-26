@@ -6,7 +6,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation/collaborator_invite_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
@@ -15,10 +14,12 @@ import 'package:openvine/blocs/dm/conversation/conversation_refile_cubit.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
+import 'package:openvine/router/route_arrival.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
@@ -164,26 +165,14 @@ class _ConversationPageContent extends ConsumerWidget {
 
 /// Bounces a DM-restricted user back to the inbox, where the filtered
 /// conversation list still reaches anything they may access (#176).
-class DeniedConversationRedirect extends StatefulWidget {
+class DeniedConversationRedirect extends StatelessWidget {
   const DeniedConversationRedirect({super.key});
 
   @override
-  State<DeniedConversationRedirect> createState() =>
-      _DeniedConversationRedirectState();
-}
-
-class _DeniedConversationRedirectState
-    extends State<DeniedConversationRedirect> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.go(InboxPage.path);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: SizedBox.shrink());
+  Widget build(BuildContext context) => const RouteArrivalRedirect(
+    location: InboxPage.path,
+    child: Scaffold(body: SizedBox.shrink()),
+  );
 }
 
 class _ConversationBlocScope extends ConsumerWidget {
@@ -314,12 +303,21 @@ class _ConversationBlocScope extends ConsumerWidget {
           ),
         ),
       ],
-      child: _FollowRefiledMessages(
-        child: ConversationView(
-          conversationId: conversationId,
-          participantPubkeys: participantPubkeys,
-          subject: subject,
-          messageId: messageId,
+      child: BlocListener<ConversationBloc, ConversationState>(
+        listenWhen: (previous, current) =>
+            previous.status != current.status &&
+            current.status == ConversationStatus.loaded,
+        // Tells a chat that is slow to load from an app that hangs.
+        listener: (_, _) => ref
+            .read(screenAnalyticsServiceProvider)
+            .markDataLoaded(ConversationPage.routeName),
+        child: _FollowRefiledMessages(
+          child: ConversationView(
+            conversationId: conversationId,
+            participantPubkeys: participantPubkeys,
+            subject: subject,
+            messageId: messageId,
+          ),
         ),
       ),
     );
@@ -351,17 +349,19 @@ class _FollowRefiledMessagesState extends State<_FollowRefiledMessages> {
       (ConversationRefileCubit cubit) => cubit.state,
     );
     final isCurrent = ModalRoute.isCurrentOf(context) ?? true;
-    if (movedTo.isNotEmpty && isCurrent && !_followed) {
-      _followed = true;
+    if (movedTo.length == 1 && isCurrent && !_followed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        if (movedTo.length == 1) {
-          ConversationRouteData(id: movedTo.single).pushReplacement(context);
-        } else {
-          context.go(InboxPage.path);
+        if (!mounted || _followed || ModalRoute.isCurrentOf(context) == false) {
+          return;
         }
+        _followed = true;
+        ConversationRouteData(id: movedTo.single).pushReplacement(context);
       });
     }
-    return widget.child;
+    return RouteArrivalRedirect(
+      enabled: movedTo.length > 1 && !_followed,
+      location: InboxPage.path,
+      child: widget.child,
+    );
   }
 }

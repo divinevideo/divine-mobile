@@ -179,7 +179,12 @@ class _SavedSoundDetailsEditorState extends State<SavedSoundDetailsEditor> {
   }
 
   void _removeHashtag(String hashtag) {
-    setState(() => _hashtags.remove(hashtag));
+    setState(() {
+      _hashtags = [
+        for (final existing in _hashtags)
+          if (existing != hashtag) existing,
+      ];
+    });
     _scheduleSave();
   }
 

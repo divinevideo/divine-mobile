@@ -17,6 +17,7 @@ import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_mode.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:test/test.dart';
 
 import '../support/test_relay_server.dart';
@@ -95,6 +96,64 @@ void main() {
       completer.future.ignore();
       signer.callbacks[id] = completer;
     }
+
+    test(
+      'malformed responses and uncorrelated challenge IDs stay out of logs',
+      () async {
+        const secret = 'synthetic-pairing-credential';
+        final logs = <String>[];
+        final remoteSigner = NostrRemoteSigner(
+          RelayMode.baseMode,
+          NostrRemoteSignerInfo(
+            remoteSignerPubkey: bunkerPub,
+            relays: const [],
+            optionalSecret: secret,
+            nsec: Nip19.encodePrivateKey(clientPriv),
+          ),
+          logger: logs.add,
+        );
+        addTearDown(remoteSigner.close);
+        remoteSigner.localNostrSigner = LocalNostrSigner(clientPriv);
+        final malformed = Event(
+          bunkerPub,
+          EventKind.nostrRemoteSigning,
+          [
+            ['p', clientPub],
+          ],
+          (await LocalNostrSigner(
+            bunkerPriv,
+          ).nip44Encrypt(clientPub, '{"result":"$secret"'))!,
+        );
+        malformed.sign(bunkerPriv);
+        await remoteSigner.onMessage(idleRelay(), [
+          'EVENT',
+          'sub',
+          malformed.toJson(),
+        ]);
+        expect(
+          logs.any((line) => line.contains('failed to decrypt response')),
+          isTrue,
+        );
+        for (final payload in [
+          {'id': secret, 'result': 'auth_url'},
+          authUrlPayload(secret, 'https://example.com/approval'),
+        ]) {
+          final response = await buildResponse(bunkerPriv, payload: payload);
+          await remoteSigner.onMessage(idleRelay(), [
+            'EVENT',
+            'sub',
+            response.toJson(),
+          ]);
+        }
+        expect(
+          logs.any(
+            (line) => line.contains('ignoring auth challenge for unknown'),
+          ),
+          isTrue,
+        );
+        expect(logs.where((line) => line.contains(secret)), isEmpty);
+      },
+    );
 
     test('a verified response replay is not decrypted a second time', () async {
       final countingSigner = _CountingLocalSigner(clientPriv);
@@ -601,6 +660,115 @@ void main() {
           expect(signer.info.userPubkey, bunkerPub);
         },
       );
+
+      test(
+        'connect() does not log the echoed pairing secret or nsec (#3356)',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          const pairingSecret = 'super-secret-bunker-token-1234';
+          final clientNsec = Nip19.encodePrivateKey(clientPriv);
+          final logs = <String>[];
+          final signer = NostrRemoteSigner(
+            RelayMode.baseMode,
+            NostrRemoteSignerInfo.parseBunkerUrl(
+              'bunker://$bunkerPub?relay=${server.url}&secret=$pairingSecret'
+              '&nsec=$clientNsec',
+            ),
+            logger: logs.add,
+          );
+          addTearDown(signer.close);
+
+          final pending = signer.connect();
+          final id = await awaitRequestId(server);
+          final response = await buildResponse(
+            bunkerPriv,
+            payload: {'id': id, 'result': pairingSecret},
+          );
+          server.push(['EVENT', 'sub', response.toJson()]);
+
+          expect(await pending, equals(pairingSecret));
+          expect(
+            logs.any(
+              (line) =>
+                  line.contains('[NIP46] connect: completed (hasResult=true)'),
+            ),
+            isTrue,
+            reason: 'connect() must log completion via the injected logger',
+          );
+          for (final diagnostic in [
+            '[NIP46] genQueryMsg: subscription',
+            '[NIP46] sendAndWaitForResult: sending event',
+            '[NIP46] onMessage: received event',
+          ]) {
+            expect(logs.any((line) => line.contains(diagnostic)), isTrue);
+          }
+          for (final line in logs) {
+            expect(line, isNot(contains(pairingSecret)));
+            expect(line, isNot(contains('secret=')));
+            expect(line, isNot(contains(clientNsec)));
+            expect(line, isNot(contains('bunker://')));
+          }
+        },
+      );
+      for (final operation in ['connect', 'get_public_key']) {
+        test(
+          '$operation redacts pairing material in a refusal reason',
+          () async {
+            final server = await TestRelayServer.start();
+            addTearDown(server.close);
+            const pairingSecret = 'example pairing/token';
+            final logs = <String>[];
+            final signer = NostrRemoteSigner(
+              RelayMode.baseMode,
+              NostrRemoteSignerInfo.parseBunkerUrl(
+                'bunker://$bunkerPub?relay=${server.url}'
+                '&secret=${Uri.encodeQueryComponent(pairingSecret)}'
+                '&nsec=${Nip19.encodePrivateKey(clientPriv)}',
+              ),
+              logger: logs.add,
+            );
+            addTearDown(signer.close);
+
+            if (operation == 'get_public_key') {
+              await signer.connect(sendConnectRequest: false);
+            }
+            final pending = operation == 'connect'
+                ? signer.connect()
+                : signer.pullPubkey();
+            final refused = expectLater(
+              pending,
+              throwsA(
+                isA<SignerRequestRefusedException>()
+                    .having((error) => error.operation, 'operation', operation)
+                    .having(
+                      (error) => error.reason,
+                      'reason',
+                      'Invalid pairing token [REDACTED] ([REDACTED])',
+                    ),
+              ),
+            );
+            final id = await awaitRequestId(server);
+            final response = await buildResponse(
+              bunkerPriv,
+              payload: {
+                'id': id,
+                'error':
+                    'Invalid pairing token $pairingSecret '
+                    '(${Uri.encodeComponent(pairingSecret)})',
+              },
+            );
+            server.push(['EVENT', 'sub', response.toJson()]);
+
+            await refused;
+            expect(
+              logs.any((line) => line.contains('bunker returned error')),
+              isTrue,
+            );
+            expect(logs.where((line) => line.contains(pairingSecret)), isEmpty);
+          },
+        );
+      }
     });
 
     group('auth challenge bookkeeping (#8101)', () {

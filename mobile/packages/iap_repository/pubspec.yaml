@@ -14,6 +14,7 @@ dependencies:
     sdk: flutter
   in_app_purchase: ^3.2.0
   in_app_purchase_android: ^0.5.2
+  in_app_purchase_storekit: ^0.4.10
   meta: ^1.17.0
   models:
     path: ../models

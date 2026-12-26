@@ -14,6 +14,7 @@ import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
+import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -21,6 +22,14 @@ import '../../helpers/test_helpers.dart';
 import '../../mocks/mock_path_provider_platform.dart';
 
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+/// Extracts nothing, at once. The default extractor retries for 600 ms per
+/// upload attempt, because unit tests have no decoder to answer it.
+Future<ThumbnailResult?> _noThumbnail({
+  required String videoPath,
+  required Duration targetTimestamp,
+  required int quality,
+}) async => null;
 
 void main() {
   setUpAll(() async {
@@ -119,6 +128,7 @@ void main() {
         // upload_retry_policy_test.dart. maxRetries stays at the production
         // default so exhaustion still takes the same number of attempts.
         retryConfig: const UploadRetryConfig(initialDelay: Duration.zero),
+        thumbnailExtractor: _noThumbnail,
       );
       await uploadManager.initialize();
     });

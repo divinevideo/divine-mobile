@@ -1400,6 +1400,14 @@ void main() {
 
       expect(json['importedSource'], isTrue);
       expect(restored.importedSource, isTrue);
+      expect(restored.importChecked, isFalse);
+      expect(
+        DivineVideoClip.fromJson(
+          restored.copyWith(importChecked: true).toJson(),
+          '/tmp',
+        ).importChecked,
+        isTrue,
+      );
     });
 
     test('reads false from stored JSON written before the field existed', () {

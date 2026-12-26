@@ -292,6 +292,21 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
        super(const ClipEditorState()) {
     // Clip data
     on<ClipEditorInitialized>(_onInitialized);
+    on<ClipEditorMaxOutputDurationChanged>(
+      (event, emit) =>
+          emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
+    );
+    on<ClipEditorSeriesCutsEdited>(
+      (event, emit) => emit(
+        state.copyWith(
+          seriesCuts: event.cuts,
+          seriesCutsRevision: state.seriesCutsRevision + 1,
+        ),
+      ),
+    );
+    on<ClipEditorSeriesCutsChanged>(
+      (event, emit) => emit(state.copyWith(seriesCuts: event.cuts)),
+    );
     on<ClipEditorClipRemoved>(_onClipRemoved);
     on<ClipEditorClipInserted>(_onClipInserted);
     on<ClipEditorClipUpdated>(_onClipUpdated);
@@ -495,6 +510,21 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
 
   // === CLIP DATA ===
 
+  /// Changes to the cut positions to sync back to the recording session.
+  ///
+  /// A duration change can emit the initial empty cuts before restored cuts
+  /// arrive. Treat that initial value as already seen or it overwrites the
+  /// session, which echoes it back as a new change. A later undo to empty
+  /// still needs to reach the session.
+  Stream<List<Duration>> get seriesCutsChanges {
+    final initial = state.seriesCuts;
+    const equality = ListEquality<Duration>();
+    return stream
+        .map((state) => state.seriesCuts)
+        .distinct(equality.equals)
+        .skipWhile((cuts) => equality.equals(cuts, initial));
+  }
+
   void _onInitialized(
     ClipEditorInitialized event,
     Emitter<ClipEditorState> emit,
@@ -624,6 +654,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         before,
         event.result,
         operationId: event.operationId,
+        maxOutputDuration: state.maxOutputDuration,
       );
       emit(
         state.copyWith(
@@ -2595,13 +2626,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
   /// Whether footage that plays for [playback] would outgrow the export as a
   /// boomerang, which plays it twice; reports it when it would.
   ///
-  /// The export stops at [VideoEditorConstants.maxDuration], so the way back
-  /// would be cut off.
+  /// The export stops at [ClipEditorState.maxOutputDuration], so the way
+  /// back would be cut off.
   bool _rejectTooLongBoomerang(
     Duration playback,
     Emitter<ClipEditorState> emit,
   ) {
-    const maxDuration = VideoEditorConstants.maxDuration;
+    final maxDuration = state.maxOutputDuration;
     if (playback * 2 <= maxDuration) return false;
     emit(
       state.copyWith(

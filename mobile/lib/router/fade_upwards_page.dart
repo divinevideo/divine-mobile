@@ -26,19 +26,32 @@ CustomTransitionPage<void> fadeUpwardsPage({
     },
     restorationId: state.pageKey.value,
     child: child,
-    // It brings its own transition, so the theme's frame never reaches it:
-    // framed here, as the theme's page routes are, the page ends before a
-    // status bar column and the column stays put while the page fades in.
-    transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-        StatusBarColumnFrame(
-          child: const FadeUpwardsPageTransitionsBuilder()
-              .buildTransitions<void>(
-                null,
-                context,
-                animation,
-                secondaryAnimation,
-                child,
-              ),
-        ),
+    transitionsBuilder: fadeUpwardsTransition,
+  );
+}
+
+/// The transition of [fadeUpwardsPage], for a route pushed without go_router.
+///
+/// It brings its own transition, so the theme's frame never reaches it:
+/// framed here, as the theme's page routes are, the page ends before a
+/// status bar column and the column stays put while the page fades in.
+///
+/// Under reduced motion the page only fades, without the slide.
+Widget fadeUpwardsTransition(
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  Widget child,
+) {
+  return StatusBarColumnFrame(
+    child: MediaQuery.disableAnimationsOf(context)
+        ? FadeTransition(opacity: animation, child: child)
+        : const FadeUpwardsPageTransitionsBuilder().buildTransitions<void>(
+            null,
+            context,
+            animation,
+            secondaryAnimation,
+            child,
+          ),
   );
 }

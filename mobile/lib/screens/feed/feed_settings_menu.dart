@@ -39,9 +39,13 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
     this.video,
     this.onInteraction,
     this.onOpenChanged,
+    this.allowAutoAdvanceWithReducedMotion = false,
   });
 
   final VideoEvent? video;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// Reports activation of the trigger or a control in its popover.
   final VoidCallback? onInteraction;
@@ -63,6 +67,10 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   /// [OverlayPortalController] is not a [Listenable], so we drive this
   /// notifier from the toggle / close callbacks alongside the controller.
   final ValueNotifier<bool> _isShowing = ValueNotifier(false);
+  VideoEvent? _menuVideo;
+
+  VideoEvent? get _actionVideo =>
+      _menuVideo?.id == widget.video?.id ? _menuVideo : null;
 
   @override
   void initState() {
@@ -77,7 +85,22 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   @override
+  void didUpdateWidget(FeedSettingsMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isShowing.value || oldWidget.video?.id == widget.video?.id) return;
+    // The source can replace an episode without a swipe. Close its menu after
+    // the rebuild, and invalidate its actions immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _actionVideo == null) _close();
+    });
+  }
+
+  @override
   void dispose() {
+    final onOpenChanged = widget.onOpenChanged;
+    if (_isShowing.value && onOpenChanged != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onOpenChanged(false));
+    }
     unawaited(_ownerVideoActionsCubit.close());
     _isShowing.dispose();
     super.dispose();
@@ -86,24 +109,25 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   void _toggle() {
     widget.onInteraction?.call();
     if (_controller.isShowing) {
-      _controller.hide();
-      _isShowing.value = false;
-    } else {
-      _controller.show();
-      _isShowing.value = true;
+      _close();
+      return;
     }
-    widget.onOpenChanged?.call(_isShowing.value);
+    _menuVideo = widget.video;
+    _controller.show();
+    _isShowing.value = true;
+    widget.onOpenChanged?.call(true);
   }
 
   void _close() {
     if (!_controller.isShowing) return;
     _controller.hide();
+    _menuVideo = null;
     _isShowing.value = false;
     widget.onOpenChanged?.call(false);
   }
 
   bool get _isOwnVideo {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return false;
     final currentUserPubkey = ref
         .watch(authServiceProvider)
@@ -114,7 +138,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   bool _addingToSeries = false;
 
   void _addToSeries() {
-    final video = widget.video;
+    final video = _actionVideo;
     if (_addingToSeries ||
         video == null ||
         _ownerVideoActionsCubit.isDeleteInProgress(video.id)) {
@@ -138,7 +162,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   void _editVideo() {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return;
     if (_ownerVideoActionsCubit.isDeleteInProgress(video.id)) return;
     _close();
@@ -154,7 +178,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   Future<void> _confirmDeleteVideo() async {
-    final video = widget.video;
+    final video = _actionVideo;
     if (video == null) return;
 
     final confirmed = await showOwnerVideoDeleteConfirmationDialog(context);
@@ -206,8 +230,8 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
           value: _ownerVideoActionsCubit,
           child: BlocBuilder<OwnerVideoActionsCubit, OwnerVideoActionsState>(
             builder: (context, state) {
-              final operation = state.forVideo(widget.video?.id ?? '');
-              final video = widget.video;
+              final video = _actionVideo;
+              final operation = state.forVideo(video?.id ?? '');
               final isOwnVideo = _isOwnVideo;
               final canAddToSeries =
                   isOwnVideo &&
@@ -221,6 +245,8 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
                 link: _link,
                 onClose: _close,
                 onInteraction: widget.onInteraction,
+                allowAutoAdvanceWithReducedMotion:
+                    widget.allowAutoAdvanceWithReducedMotion,
                 isOwnVideo: isOwnVideo,
                 isAddingToSeries: _addingToSeries,
                 onAddToSeries: canAddToSeries ? _addToSeries : null,
@@ -237,7 +263,9 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
         child: ValueListenableBuilder<bool>(
           valueListenable: _isShowing,
           builder: (context, isShowing, _) => DivineIconButton(
-            icon: isShowing ? DivineIconName.x : DivineIconName.dotsThree,
+            icon: isShowing
+                ? DivineIconName.x
+                : DivineIconName.slidersHorizontal,
             size: DivineIconButtonSize.small,
             type: DivineIconButtonType.ghostOverMedia,
             semanticLabel: isShowing
@@ -259,6 +287,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
     required this.link,
     required this.onClose,
     required this.onInteraction,
+    required this.allowAutoAdvanceWithReducedMotion,
     required this.isOwnVideo,
     required this.isDeleting,
     required this.isAddingToSeries,
@@ -270,6 +299,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
   final LayerLink link;
   final VoidCallback onClose;
   final VoidCallback? onInteraction;
+  final bool allowAutoAdvanceWithReducedMotion;
   final bool isOwnVideo;
   final bool isDeleting;
   final bool isAddingToSeries;
@@ -336,6 +366,8 @@ class _FeedSettingsOverlay extends StatelessWidget {
                   FeedPlaybackTogglesPill(
                     onAutoAdvanceToggled: onClose,
                     onInteraction: onInteraction,
+                    allowAutoAdvanceWithReducedMotion:
+                        allowAutoAdvanceWithReducedMotion,
                   ),
                 ],
               ),

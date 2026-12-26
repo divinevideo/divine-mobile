@@ -13,6 +13,7 @@ class VineBottomSheetActionData {
     required this.label,
     this.isDestructive = false,
     this.closeOnTap = true,
+    this.shrinksLabel = false,
     this.onTap,
   });
 
@@ -31,6 +32,11 @@ class VineBottomSheetActionData {
   ///
   /// Defaults to `true`.
   final bool closeOnTap;
+
+  /// Whether a label too wide for its row is drawn smaller instead of cut off.
+  ///
+  /// For labels of a word or two, which stay readable. Defaults to `false`.
+  final bool shrinksLabel;
 
   /// Callback when the action is tapped.
   ///
@@ -107,6 +113,13 @@ class _VineBottomSheetListTile extends StatelessWidget {
               : colors.primaryText
         : colors.disabled;
 
+    final label = Text(
+      data.label,
+      style: VineTheme.titleMediumFont(color: color),
+      maxLines: 1,
+      overflow: .ellipsis,
+    );
+
     return Material(
       color: Colors.transparent,
       child: ListTile(
@@ -119,12 +132,13 @@ class _VineBottomSheetListTile extends StatelessWidget {
             colorFilter: .mode(color, .srcIn),
           ),
         ),
-        title: Text(
-          data.label,
-          style: VineTheme.titleMediumFont(color: color),
-          maxLines: 1,
-          overflow: .ellipsis,
-        ),
+        title: data.shrinksLabel
+            ? FittedBox(
+                fit: .scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: label,
+              )
+            : label,
         onTap: isEnabled
             ? () {
                 if (data.closeOnTap) Navigator.pop(context);

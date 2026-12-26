@@ -9,6 +9,7 @@ import 'dart:ui' show Locale;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -19,17 +20,21 @@ import 'package:nostr_sdk/utils/nostr_timestamp.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_metadata_update_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 import 'package:videos_repository/videos_repository.dart';
 
@@ -49,6 +54,8 @@ class _MockSignedEventRelayPublisher extends Mock
     implements SignedEventRelayPublisher {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _FakeEvent extends Fake implements Event {}
 
@@ -429,6 +436,7 @@ void main() {
               ['r', 'wss://relay.divine.video'],
               ['proofmode', 'proof-payload'],
               ['c2pa_manifest_id', 'manifest-123'],
+              ['version', '1.0.40'],
             ],
           );
 
@@ -439,6 +447,9 @@ void main() {
           );
 
           expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags.where((tag) => tag.first == 'version'), [
+            ['version', '1.0.40'],
+          ]);
           expect(
             capturedTags,
             contains(
@@ -1748,7 +1759,10 @@ void main() {
         );
         final inviteTags = invite.captured.single as List<List<String>>;
         expect(
-          parseCollaboratorInviteRumorTags(inviteTags)?.videoAddress,
+          parseCollaboratorInviteRumorTags(
+            inviteTags,
+            senderPubkey: _ownerPubkey,
+          )?.videoAddress,
           '34235:$_ownerPubkey:video-d-tag',
         );
       });
@@ -2416,6 +2430,300 @@ void main() {
           );
         },
       );
+
+      group('flashing-lights warning preservation (#11891)', () {
+        VideoMetadataUpdateService serviceWithFlashCheck(
+          Future<ClipFlashCheck?> Function(VideoEvent video)? checkFlashes,
+        ) => VideoMetadataUpdateService(
+          authService: mockAuthService,
+          blossomService: mockBlossomUploadService,
+          relayPublisher: mockRelayPublisher,
+          personalEventCache: mockPersonalEventCacheService,
+          videoEventService: mockVideoEventService,
+          readLatestRevision: mockVideosRepository.fetchLatestVideoRevision,
+          collaboratorInviteService: CollaboratorInviteService(
+            dmRepository: mockDmRepository,
+            l10n: lookupAppLocalizations(const Locale('en')),
+          ),
+          checkPublishedVideoFlashes: checkFlashes,
+        );
+
+        VideoEvent flashingVideo() => _testVideo(
+          extraTags: const [
+            ['content-warning', 'flashing-lights'],
+            ['L', 'content-warning'],
+            ['l', 'flashing-lights', 'content-warning'],
+          ],
+        );
+
+        test(
+          'keeps flashing-lights when removed without a flash check',
+          () async {
+            final video = flashingVideo();
+            final editorState = editorStateFromPublishedVideo(
+              video,
+            ).copyWith(contentWarnings: const {});
+
+            final result = await updateFromRelay(
+              originalVideo: video,
+              editorState: editorState,
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(
+              capturedTags,
+              contains(equals(['content-warning', 'flashing-lights'])),
+            );
+            expect(capturedTags, contains(equals(['L', 'content-warning'])));
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'keeps flashing-lights when re-checking finds the video flashes',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.general);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'keeps flashing-lights when the flash check fails (e.g. offline)',
+          () async {
+            final video = flashingVideo();
+            final checkedService = serviceWithFlashCheck(
+              (_) => Future.error(StateError('offline')),
+            );
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'allows removing flashing-lights when the flash check confirms the '
+          'video does not flash',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck();
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags.where((t) => t.firstOrNull == 'content-warning'),
+              isEmpty,
+            );
+            expect(
+              capturedTags,
+              isNot(
+                contains(equals(['l', 'flashing-lights', 'content-warning'])),
+              ),
+            );
+          },
+        );
+
+        test(
+          'reuses a verified non-flashing publishedFlashCheck on editorState '
+          'for the same video URL without re-running the checker',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.general);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(video).copyWith(
+                contentWarnings: const {},
+                publishedFlashCheck: const ClipFlashCheck(),
+              ),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 0);
+            expect(
+              capturedTags,
+              isNot(
+                contains(equals(['l', 'flashing-lights', 'content-warning'])),
+              ),
+            );
+          },
+        );
+
+        test(
+          're-runs the checker when latest has a different video URL than '
+          'publishedFlashCheck',
+          () async {
+            final opened = flashingVideo();
+            final latest = VideoEvent.fromNostrEvent(
+              Event.fromJson({
+                'id': 'newer-event-id',
+                'pubkey': _ownerPubkey,
+                'kind': NIP71VideoKinds.addressableShortVideo,
+                'created_at': 1757385300,
+                'content': 'Test video content',
+                'tags': const [
+                  ['d', 'video-d-tag'],
+                  ['title', 'Test Video Title'],
+                  [
+                    'imeta',
+                    'url https://cdn.example.com/other.mp4',
+                    'm video/mp4',
+                  ],
+                  ['content-warning', 'flashing-lights'],
+                  ['L', 'content-warning'],
+                  ['l', 'flashing-lights', 'content-warning'],
+                ],
+              }),
+            );
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.red);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(latest)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: opened,
+              editorState: editorStateFromPublishedVideo(opened).copyWith(
+                contentWarnings: const {},
+                publishedFlashCheck: const ClipFlashCheck(),
+              ),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'skips the flash check when the edit keeps flashing-lights selected',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck();
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(title: 'Updated title'),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 0);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+      });
 
       test('replaces collaborator p-tags but keeps mention p-tags', () async {
         const removedCollaborator =
@@ -3664,6 +3972,369 @@ void main() {
           verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
         },
       );
+    });
+    group('description mentions', () {
+      const relayHint = 'wss://relay.divine.video';
+      const caption = 'I went to explore Dunedin with @sam';
+      final sam = testPubkeyFromSeed(41);
+      final leah = testPubkeyFromSeed(42);
+      late _MockProfileRepository profileRepository;
+
+      List<String> mentionTag(String pubkey) => [
+        'p',
+        pubkey,
+        relayHint,
+        'mention',
+      ];
+
+      UserProfile profileNamed(String pubkey, String name) => UserProfile(
+        pubkey: pubkey,
+        name: name,
+        rawData: const {},
+        createdAt: DateTime.utc(2026),
+        eventId: 'event-$pubkey',
+      );
+
+      CaptionMention pickedSam() => CaptionMention(
+        display: 'sam',
+        pubkey: sam,
+        start: caption.indexOf('@sam'),
+        end: caption.length,
+      );
+
+      setUp(() {
+        profileRepository = _MockProfileRepository();
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const <UserProfile>[]);
+        when(
+          () => profileRepository.searchUsersFromApi(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const <UserProfile>[]);
+        service = VideoMetadataUpdateService(
+          authService: mockAuthService,
+          blossomService: mockBlossomUploadService,
+          relayPublisher: mockRelayPublisher,
+          personalEventCache: mockPersonalEventCacheService,
+          videoEventService: mockVideoEventService,
+          readLatestRevision: mockVideosRepository.fetchLatestVideoRevision,
+          collaboratorInviteService: CollaboratorInviteService(
+            dmRepository: mockDmRepository,
+            l10n: lookupAppLocalizations(const Locale('en')),
+          ),
+          mentionResolutionService: MentionResolutionService(
+            profileRepository: profileRepository,
+          ),
+        );
+      });
+
+      test('tags an account picked from the mention suggestions', () async {
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(
+            description: caption,
+            captionMentions: [pickedSam()],
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(mentionTag(sam))));
+      });
+
+      test('publishes the edit when the profile lookup fails', () async {
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: 'sam',
+            limit: any(named: 'limit'),
+          ),
+        ).thenThrow(StateError('Database closed'));
+
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(description: caption),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(['summary', caption])));
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+      });
+
+      test(
+        'keeps a revision published while resolving a new mention',
+        () async {
+          final opened = _testVideo();
+          const newSubtitle = [
+            'text-track',
+            'https://cdn.example.com/subs-en.vtt',
+            'wss://relay.divine.video',
+            'captions',
+            'en',
+          ];
+          var latest = relayRevisionOf(opened);
+          when(
+            () => mockVideosRepository.fetchLatestVideoRevision(
+              any(),
+              notOlderThan: any(named: 'notOlderThan'),
+            ),
+          ).thenAnswer((_) async => LatestVideoRevisionFound(latest));
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'sam',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async {
+            latest = Event(
+              _ownerPubkey,
+              opened.eventKind!,
+              [...latest.tags, newSubtitle],
+              opened.content,
+              createdAt: opened.nostrCreatedAt + 1,
+            );
+            return [profileNamed(sam, 'sam')];
+          });
+
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(newSubtitle)));
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+        },
+      );
+
+      test(
+        'resolves new names without retagging untouched ones',
+        () async {
+          final lee = testPubkeyFromSeed(43);
+          final opened = _testVideo(
+            content: caption,
+            extraTags: [mentionTag(sam)],
+          );
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'sam',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [profileNamed(leah, 'sam')]);
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'lee',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [profileNamed(lee, 'lee')]);
+
+          final result = await updateFromRelay(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: '$caption! Thanks @lee.',
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+          expect(capturedTags, isNot(contains(equals(mentionTag(leah)))));
+          expect(capturedTags, contains(equals(mentionTag(lee))));
+        },
+      );
+
+      test('tags a typed @name that matches exactly one account', () async {
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: 'sam',
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => [profileNamed(sam, 'sam')]);
+
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(description: caption),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(mentionTag(sam))));
+      });
+
+      test(
+        'does not tag an account twice when it is already mentioned',
+        () async {
+          final result = await updateFromRelay(
+            originalVideo: _testVideo(
+              extraTags: [mentionTag(sam)],
+            ),
+            editorState: VideoEditorProviderState(
+              description: caption,
+              captionMentions: [pickedSam()],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          final samTags = capturedTags.where(
+            (tag) => tag.length >= 2 && tag.first == 'p' && tag[1] == sam,
+          );
+          expect(samTags, [equals(mentionTag(sam))]);
+        },
+      );
+
+      test('does not add a mention tag for a collaborator', () async {
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(
+            description: caption,
+            captionMentions: [pickedSam()],
+            collaboratorPubkeys: {sam},
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(
+          capturedTags,
+          contains(equals(['p', sam, relayHint, 'collaborator'])),
+        );
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+      });
+
+      test(
+        'tags a picked account even when the description stays the same',
+        () async {
+          const unchanged = 'Out with @leah and @sam';
+          final result = await updateFromRelay(
+            originalVideo: _testVideo(content: unchanged),
+            editorState: VideoEditorProviderState(
+              description: unchanged,
+              captionMentions: [
+                CaptionMention(
+                  display: 'sam',
+                  pubkey: sam,
+                  start: unchanged.indexOf('@sam'),
+                  end: unchanged.length,
+                ),
+              ],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+          verifyNever(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+            ),
+          );
+          verifyNever(
+            () => profileRepository.searchUsersFromApi(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+            ),
+          );
+        },
+      );
+
+      test('ignores picks belonging to a superseded description', () async {
+        final opened = _testVideo(content: caption);
+        const latestDescription = 'Out with @leah';
+        final latest = Event(
+          _ownerPubkey,
+          NIP71VideoKinds.addressableShortVideo,
+          relayRevisionOf(opened).tags,
+          latestDescription,
+          createdAt: opened.nostrCreatedAt + 500,
+        );
+        when(
+          () => mockVideosRepository.fetchLatestVideoRevision(
+            any(),
+            notOlderThan: any(named: 'notOlderThan'),
+          ),
+        ).thenAnswer((_) async => LatestVideoRevisionFound(latest));
+
+        final result = await service.updateVideo(
+          originalVideo: opened,
+          editorState: editorStateFromPublishedVideo(opened).copyWith(
+            captionMentions: [pickedSam()],
+            title: 'Retitled',
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(['summary', latestDescription])));
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+        verifyNever(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        );
+      });
+
+      test(
+        'preserves a secondary inspired-by credit when mentioning that account',
+        () async {
+          final leahNpub = NostrKeyUtils.encodePubKey(leah);
+          final opened = _testVideo(
+            content: 'Original\n\nInspired by nostr:$leahNpub',
+            extraTags: [
+              ['p', leah, relayHint, 'inspired-by'],
+              ['p', sam, relayHint, 'inspired-by'],
+            ],
+          );
+
+          final result = await updateFromRelay(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+              captionMentions: [pickedSam()],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          final updated = (result as VideoUpdateSuccess).updatedEvent;
+          expect(
+            capturedTags,
+            contains(equals(['p', sam, relayHint, 'inspired-by'])),
+          );
+          expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+          expect(updated.creditedInspiredByPubkeys, containsAll([leah, sam]));
+        },
+      );
+
+      test('looks nothing up when the description was not edited', () async {
+        const unchanged = 'Out with @leah';
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(content: unchanged),
+          editorState: VideoEditorProviderState(
+            description: unchanged,
+            title: 'Retitled',
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, isNot(contains(equals(mentionTag(leah)))));
+        verifyNever(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        );
+      });
     });
   });
 }

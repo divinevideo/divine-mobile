@@ -97,11 +97,8 @@ void _stubRead(
   String pubkey = _pubkey,
 }) {
   when(
-    () => repository.fetchFreshProfile(
-      pubkey: pubkey,
-      requireRawKind0: true,
-    ),
-  ).thenAnswer((_) async => profile);
+    () => repository.readProfileForSettingsSave(pubkey: pubkey),
+  ).thenAnswer((_) async => (profile: profile, conclusive: true));
 }
 
 Future<void> _mount(
@@ -142,12 +139,12 @@ void main() {
         when(() => repository.watchProfile(pubkey: _pubkey))
             .thenAnswer((_) => Stream.value(_profile()));
         when(
-          () => repository.fetchFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
-        ).thenAnswer((_) => raw.future);
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+        ).thenAnswer(
+          (_) => raw.future.then((p) => (profile: p, conclusive: true)),
+        );
         List<MonetizationLink>? published;
+        Set<MonetizationLinkProvider>? replaced;
         when(
           () => repository.saveProfileEvent(
             displayName: any(named: 'displayName'),
@@ -157,12 +154,19 @@ void main() {
             banner: any(named: 'banner'),
             monetizationLinks: any(named: 'monetizationLinks'),
             currentProfile: any(named: 'currentProfile'),
+            useLatestProfileFields: any(named: 'useLatestProfileFields'),
+            replacedMonetizationProviders: any(
+              named: 'replacedMonetizationProviders',
+            ),
           ),
         ).thenAnswer((invocation) async {
           published =
               (invocation.namedArguments[#monetizationLinks]
                       as Iterable<MonetizationLink>)
                   .toList();
+          replaced =
+              invocation.namedArguments[#replacedMonetizationProviders]
+                  as Set<MonetizationLinkProvider>?;
           return _profile(links: published!);
         });
         await _mount(tester, repository: repository, auth: auth);
@@ -193,18 +197,17 @@ void main() {
         await tester.tap(find.text(save));
         await tester.pump();
         await tester.pump();
-        expect(
-          published,
-          containsAll([
-            const MonetizationLink(
-              provider: MonetizationLinkProvider.cashApp,
-              category: MonetizationLinkCategory.tip,
-              url: r'https://cash.app/$updated',
-              enabled: true,
-            ),
-            _links[1],
-          ]),
-        );
+        expect(published, [
+          const MonetizationLink(
+            provider: MonetizationLinkProvider.cashApp,
+            category: MonetizationLinkCategory.tip,
+            url: r'https://cash.app/$updated',
+            enabled: true,
+          ),
+        ]);
+        // The save does not claim Patreon, so the repository keeps it from the
+        // raw profile it reads when the save goes out.
+        expect(replaced, {MonetizationLinkProvider.cashApp});
       });
     }
 
@@ -282,11 +285,10 @@ void main() {
         final newAuth = replaceAccount ? _auth(pubkey: newPubkey) : oldAuth;
         final oldRead = Completer<UserProfile?>();
         when(
-          () => oldRepository.fetchFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
-        ).thenAnswer((_) => oldRead.future);
+          () => oldRepository.readProfileForSettingsSave(pubkey: _pubkey),
+        ).thenAnswer(
+          (_) => oldRead.future.then((p) => (profile: p, conclusive: true)),
+        );
         await _mount(tester, repository: oldRepository, auth: oldAuth);
         _stubRead(
           newRepository,

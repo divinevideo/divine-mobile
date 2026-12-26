@@ -63,6 +63,7 @@ import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:openvine/services/video_event_publisher.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/startup/app_composition_root.dart';
 import 'package:openvine/widgets/app_lifecycle_handler.dart';
@@ -133,6 +134,9 @@ class _NoopVideoPublishNotifier extends VideoPublishNotifier {
 }
 
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
+  @override
+  bool get isRestricted => false;
+
   @override
   Stream<void> get changes => const Stream<void>.empty();
 
@@ -236,7 +240,8 @@ void main() {
             ),
             appendSeriesEpisodeProvider.overrideWith((ref) {
               appendReads++;
-              return (seriesId, episodeCoordinate) async {};
+              return (seriesId, episodeCoordinate) async =>
+                  SeriesEpisodeOutcome.settled;
             }),
           ],
           child: Consumer(

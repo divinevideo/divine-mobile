@@ -322,9 +322,12 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   AnimationCurve _curve = AnimationCurve.linear;
   ClipTransitionDirection _direction = ClipTransitionDirection.left;
 
-  static const _options = <ClipTransitionType?>[
+  /// Without [ClipTransitionType.custom], which stands for a transition the app
+  /// registers itself: Divine has none, and one would need a tile of its own.
+  static final _options = <ClipTransitionType?>[
     null,
-    ...ClipTransitionType.values,
+    for (final type in ClipTransitionType.values)
+      if (type != ClipTransitionType.custom) type,
   ];
 
   /// Dip transitions fade out then in (no simultaneous blend), so they may run
@@ -677,7 +680,7 @@ class _TransitionEffect extends StatelessWidget {
       height: _previewHeight,
       child: switch (type) {
         // Hard cut: snap from the first to the second frame at the midpoint.
-        null => clamped < 0.5 ? from : to,
+        null || ClipTransitionType.custom => clamped < 0.5 ? from : to,
         ClipTransitionType.dissolve => Stack(
           fit: .expand,
           children: [
@@ -1391,7 +1394,7 @@ String _durationLabel(Duration duration) =>
 
 String _typeLabel(AppLocalizations l10n, ClipTransitionType? type) =>
     switch (type) {
-      null => l10n.videoEditorTransitionNone,
+      null || ClipTransitionType.custom => l10n.videoEditorTransitionNone,
       ClipTransitionType.dissolve => l10n.videoEditorTransitionDissolve,
       ClipTransitionType.fadeToBlack => l10n.videoEditorTransitionFadeToBlack,
       ClipTransitionType.fadeToWhite => l10n.videoEditorTransitionFadeToWhite,

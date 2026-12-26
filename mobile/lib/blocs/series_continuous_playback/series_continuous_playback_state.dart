@@ -85,7 +85,8 @@ class SeriesContinuousPlaybackState extends Equatable {
   /// Whether the player is on screen and uncovered.
   final bool exposed;
 
-  /// Whether the viewer paused it.
+  /// Whether playback waits for the viewer: they paused it, or an
+  /// explicit-Play host has had no Play since it loaded or was covered.
   final bool pausedByViewer;
 
   /// Whether the player was last told to play, or null when it was not told

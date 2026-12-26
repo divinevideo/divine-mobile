@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
+import 'package:openvine/services/feed_viewers.dart';
 import 'package:openvine/services/video_event_service.dart';
 
 /// Model for hashtag statistics
@@ -54,6 +55,9 @@ class HashtagService {
   }
 
   final VideoEventService _videoService;
+
+  /// The screens showing each hashtag. Several can show the same one.
+  final FeedViewers _viewers = FeedViewers();
   final Map<String, HashtagVideoStats> _hashtagStats = {};
   List<_HashtagVideoSnapshot>? _snapshot;
   DateTime? _nextAgeChange;
@@ -225,17 +229,32 @@ class HashtagService {
   List<VideoEvent> getVideosByHashtags(List<String> hashtags) =>
       _videoService.getVideoEventsByHashtags(hashtags);
 
+  /// Keeps the relay request for [hashtag] until [viewer] is removed again.
+  void addViewer(String hashtag, Object viewer) =>
+      _viewers.add(hashtag, viewer);
+
+  /// Ends the relay request for [hashtag] if [viewer] was the last to show it.
+  void removeViewer(String hashtag, Object viewer) {
+    if (!_viewers.remove(hashtag, viewer)) return;
+    _videoService.unsubscribeFromHashtagVideos(hashtag);
+  }
+
   /// Subscribe to videos with specific hashtags
+  ///
+  /// A subscription that is already open is reused. Set [refresh] to ask the
+  /// relays again instead.
   Future<void> subscribeToHashtagVideos(
     List<String> hashtags, {
     int limit = 50,
     int? until,
+    bool refresh = false,
   }) => _videoService.subscribeToVideoFeed(
     subscriptionType: SubscriptionType.hashtag,
     hashtags: hashtags,
     limit: limit,
     until: until,
     replace: false, // Don't replace - support multiple hashtag subscriptions
+    force: refresh,
   );
 
   /// Search hashtags by prefix

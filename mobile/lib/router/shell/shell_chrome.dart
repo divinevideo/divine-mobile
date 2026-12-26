@@ -9,6 +9,7 @@ import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/environment_indicator.dart';
 import 'package:openvine/widgets/environment_indicator_line.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
@@ -74,14 +75,17 @@ class ShellChrome extends StatelessWidget {
     // Other wide landscape windows (tablets) move the tabs into a rail along
     // the leading edge, so the feed keeps the height.
     final usesRail = !navInColumn && layout.isWideLandscape;
+    // The desktop layout draws its own rail beside every screen, so the tabs
+    // draw no navigation of their own.
+    final desktopLayout = DesktopLayoutScope.isActiveOf(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final navOnLeft = navInColumn
-        ? !statusBarColumn.onRight
-        : usesRail && !isRtl;
-    final navOnRight = navInColumn
-        ? statusBarColumn.onRight
-        : usesRail && isRtl;
-    final navAtBottom = !navOnLeft && !navOnRight;
+    final navOnLeft =
+        !desktopLayout &&
+        (navInColumn ? !statusBarColumn.onRight : usesRail && !isRtl);
+    final navOnRight =
+        !desktopLayout &&
+        (navInColumn ? statusBarColumn.onRight : usesRail && isRtl);
+    final navAtBottom = !desktopLayout && !navOnLeft && !navOnRight;
     // web/index.html sets `pointer-events: none` on every platform view
     // (videos included), so taps reach this nav without a PointerInterceptor.
     final navigation = VineBottomNav(

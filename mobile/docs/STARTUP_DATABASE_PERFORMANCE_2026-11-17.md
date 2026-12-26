@@ -69,7 +69,8 @@ The [cache index audit](CACHE_INDEX_AUDIT.md) identifies existing cases:
   than adding a B-tree index to a substring predicate.
 - Snapshot eviction reads payload lengths and sorts entry metadata. Bound the
   work and measure projection costs before adding an index to an existing cache.
-- Active event expiry and metrics-orphan sweeps still run on database open.
+- Active event expiry runs on database open. The app sweeps orphaned metrics
+  after startup when it is in the foreground and the feed is idle.
   Their cost on long-lived or expired caches needs measurement independently
   of the one-time v36 replacement.
 - Retention runs at particular lifecycle boundaries, so declared TTLs and caps

@@ -219,27 +219,6 @@ void main() {
               videosRepository.getVideosForList(any(), includeFeedShape: false),
         ).called(1);
       });
-
-      testWidgets('recovers first-episode art when the capture-verified-only '
-          'filter is relaxed', (tester) async {
-        answerSeries([_series('story', 2)]);
-        await pumpShelf(tester);
-        expect(find.byType(VideoThumbnailWidget), findsNothing);
-
-        when(
-          () => videosRepository.getVideosForList(
-            any(),
-            includeFeedShape: false,
-          ),
-        ).thenAnswer((_) async => [_episode('story-1')]);
-        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
-            .read(videoProvenanceFilterVersionProvider.notifier)
-            .increment();
-        await tester.pump();
-        await tester.pump();
-
-        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
-      });
     });
 
     group('renders', () {
@@ -506,7 +485,14 @@ void main() {
       setUp(() {
         communityLabels = _MockCommunityContentLabelService();
         registerFallbackValue(_episode('fallback'));
+        registerFallbackValue(() => true);
         when(() => communityLabels.prefetch(any())).thenAnswer((_) async {});
+        when(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).thenAnswer((_) async {});
         when(() => communityLabels.warnLabelsFor(any())).thenReturn({});
         when(() => communityLabels.remainingValidity(any())).thenReturn(
           const Duration(minutes: 5),
@@ -538,8 +524,12 @@ void main() {
         when(() => communityLabels.remainingValidity(any())).thenAnswer(
           (_) => validity,
         );
-        when(() => communityLabels.prefetch(any()))
-            .thenAnswer((_) => read.future);
+        when(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).thenAnswer((_) => read.future);
         await pumpShelf(tester, communityLabels: communityLabels);
         await tester.pump();
         expect(find.byType(SeriesShelfCard), findsOneWidget);
@@ -559,7 +549,12 @@ void main() {
         await tester.pump(const Duration(minutes: 5));
         await tester.pump();
         expect(find.byType(VideoThumbnailWidget), findsNothing);
-        verify(() => communityLabels.prefetch(any())).called(2);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(2);
       });
 
       testWidgets('fetches the warnings of the episode that covers the card', (
@@ -569,7 +564,10 @@ void main() {
         await tester.pump();
 
         final prefetched = verify(
-          () => communityLabels.prefetch(captureAny()),
+          () => communityLabels.prefetchPreview(
+            captureAny(),
+            isMounted: any(named: 'isMounted'),
+          ),
         ).captured;
         expect(prefetched, hasLength(1));
         expect((prefetched.single as VideoEvent).id, equals('story-1-event'));
@@ -581,7 +579,12 @@ void main() {
           'warning only for a while', (tester) async {
         await pumpShelf(tester, communityLabels: communityLabels);
         await tester.pump();
-        verify(() => communityLabels.prefetch(any())).called(1);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(1);
 
         lastSeen = {'story-1-event': DateTime.utc(2026, 12)};
         tester
@@ -630,7 +633,12 @@ void main() {
         ).thenAnswer((_) => watching.future);
         await pumpShelf(tester, communityLabels: communityLabels);
         await tester.pump();
-        verify(() => communityLabels.prefetch(any())).called(1);
+        verify(
+          () => communityLabels.prefetchPreview(
+            any(),
+            isMounted: any(named: 'isMounted'),
+          ),
+        ).called(1);
 
         await tester.tap(find.byType(SeriesShelfCard));
         await tester.pump();
@@ -664,7 +672,12 @@ void main() {
           when(
             () => communityLabels.warnLabelsFor(any()),
           ).thenAnswer((_) => warnLabels);
-          when(() => communityLabels.prefetch(any())).thenAnswer((_) async {
+          when(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          ).thenAnswer((_) async {
             warnLabels = {'nudity'};
           });
 
@@ -702,7 +715,12 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          verifyNever(() => communityLabels.prefetch(any()));
+          verifyNever(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          );
           expect(find.byType(VideoThumbnailWidget), findsOneWidget);
 
           warningsEnabled = true;
@@ -713,7 +731,12 @@ void main() {
           );
           await tester.pump();
 
-          verify(() => communityLabels.prefetch(any())).called(1);
+          verify(
+            () => communityLabels.prefetchPreview(
+              any(),
+              isMounted: any(named: 'isMounted'),
+            ),
+          ).called(1);
           expect(find.byType(VideoThumbnailWidget), findsNothing);
         },
       );

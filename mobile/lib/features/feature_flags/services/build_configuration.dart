@@ -92,6 +92,8 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.yearInReview:
+        return const bool.fromEnvironment('FF_YEAR_IN_REVIEW');
       case FeatureFlag.seriesPlayer:
         // On: the episode strip and Explore's Series tab let people watch and
         // find series (#11402). Turning it off also stops posting into a
@@ -102,10 +104,15 @@ class BuildConfiguration {
         );
       case FeatureFlag.seriesCover:
         return const bool.fromEnvironment('FF_SERIES_COVER');
+      case FeatureFlag.seriesEpisodeTags:
+        return const bool.fromEnvironment('FF_SERIES_EPISODE_TAGS');
       case FeatureFlag.seriesContinuousPlayback:
-        // Default OFF until a series playing as one video has been watched on
-        // every platform (#8105).
-        return const bool.fromEnvironment('FF_SERIES_CONTINUOUS_PLAYBACK');
+        // On: a series plays straight through with no gap (#8105). Off, its
+        // episodes play page by page, each advancing to the next.
+        return const bool.fromEnvironment(
+          'FF_SERIES_CONTINUOUS_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -129,9 +136,12 @@ class BuildConfiguration {
           defaultValue: true,
         );
       case FeatureFlag.seriesTabSelector:
-        // Default OFF until the Popular order and the create button are
-        // settled (#11402).
-        return const bool.fromEnvironment('FF_SERIES_TAB_SELECTOR');
+        // Popular reads Funnelcake's weekly series popularity
+        // (divine-funnelcake#1865).
+        return const bool.fromEnvironment(
+          'FF_SERIES_TAB_SELECTOR',
+          defaultValue: true,
+        );
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).
@@ -142,6 +152,13 @@ class BuildConfiguration {
       case FeatureFlag.thirtyDaysOfDivine:
         // Default OFF until the quest service is deployed (#11627).
         return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
+      case FeatureFlag.sixtySecondSeries:
+        // Default OFF until a 60s series has been posted end to end and its
+        // run of posts checked in followers' feeds (#8105).
+        return const bool.fromEnvironment('FF_SIXTY_SECOND_SERIES');
+      case FeatureFlag.desktopLayout:
+        // Default OFF until every screen has its desktop layout.
+        return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
     }
   }
 
@@ -196,10 +213,14 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.yearInReview:
+        return 'FF_YEAR_IN_REVIEW';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.seriesCover:
         return 'FF_SERIES_COVER';
+      case FeatureFlag.seriesEpisodeTags:
+        return 'FF_SERIES_EPISODE_TAGS';
       case FeatureFlag.seriesContinuousPlayback:
         return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:
@@ -212,12 +233,16 @@ class BuildConfiguration {
         return 'FF_DM_TYPING_SEND';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
+      case FeatureFlag.sixtySecondSeries:
+        return 'FF_SIXTY_SECOND_SERIES';
       case FeatureFlag.manageSeriesEpisodes:
         return 'FF_MANAGE_SERIES_EPISODES';
       case FeatureFlag.seriesTabSelector:
         return 'FF_SERIES_TAB_SELECTOR';
       case FeatureFlag.thirtyDaysOfDivine:
         return 'FF_THIRTY_DAYS_OF_DIVINE';
+      case FeatureFlag.desktopLayout:
+        return 'FF_DESKTOP_LAYOUT';
     }
   }
 }

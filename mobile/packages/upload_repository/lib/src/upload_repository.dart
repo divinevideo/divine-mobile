@@ -248,10 +248,15 @@ class UploadRepository {
   PendingUpload? getUploadByFilePath(String filePath) =>
       _store.getUploadByFilePath(filePath);
 
-  /// Delete all persisted uploads belonging to [ownerPubkey].
-  Future<int> deleteAllForOwner(String ownerPubkey) async {
+  /// Stops every upload belonging to [ownerPubkey] and returns them. They stay
+  /// stored until [deleteAllForOwner], so a cleanup can delete their files
+  /// first.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the stored uploads cannot
+  /// be read.
+  Future<List<PendingUpload>> stopAllForOwner(String ownerPubkey) async {
     _purgedUploadOwners.add(ownerPubkey);
-    final uploads = _store.uploadsForOwner(ownerPubkey);
+    final uploads = await _store.uploadsForOwner(ownerPubkey);
     final uploadIds = uploads.map((upload) => upload.id).toSet();
 
     _retryPolicy.discardUploads(uploadIds);
@@ -274,7 +279,20 @@ class UploadRepository {
         }
       }
     }
+    return uploads;
+  }
 
+  /// Delete all persisted uploads belonging to [ownerPubkey].
+  ///
+  /// Returns 0 when the stored uploads cannot be read. A browser can block
+  /// their storage for good, which must not keep an account from being deleted.
+  Future<int> deleteAllForOwner(String ownerPubkey) async {
+    try {
+      await stopAllForOwner(ownerPubkey);
+    } on UploadStorageUnavailableException {
+      // Nothing that is stored can be stopped. The store still drops the
+      // uploads that wait to be saved.
+    }
     return _store.deleteAllForOwner(ownerPubkey);
   }
 

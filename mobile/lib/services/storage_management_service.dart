@@ -10,6 +10,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/storage_footprint.dart';
@@ -346,7 +347,7 @@ class StorageManagementService {
 
   /// Documents subdirectories that hold only regenerable previews. Counted
   /// and cleared as cache, never as the user's content.
-  static const Set<String> _documentsCacheDirs = {
+  static const Set<String> documentsCacheDirs = {
     _seamDir,
     _transitionFramesDir,
   };
@@ -385,7 +386,7 @@ class StorageManagementService {
     final playerCache = await _playerCacheDirectory();
     final protectedPaths = _normalizedProtectedPaths();
     var transitionBytes = 0;
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       transitionBytes += (await _dirSize(
         Directory(p.join(docs.path, dir)),
       )).bytes;
@@ -463,7 +464,7 @@ class StorageManagementService {
       await _deleteDirContents(Directory(p.join(temp.path, dir)));
     }
     final docs = await _documentsDirectoryProvider();
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       await _deleteDirContents(Directory(p.join(docs.path, dir)));
     }
     // `clearCache()` drops each cache's measured-bytes flag until the next
@@ -522,6 +523,17 @@ class StorageManagementService {
     final scan = await _scanDocuments();
     return _deleteAll(scan.recordings, kind: 'unclaimed recording');
   }
+
+  /// What the trash of every account on this device holds. Those clips are part
+  /// of [DocumentsUsage.contentBytes], because each can still be restored.
+  ///
+  /// Throws what [ClipLibraryService.trashUsage] throws.
+  Future<ClipTrashUsage> trashUsage() => _clipLibrary.trashUsage();
+
+  /// Permanently deletes the trashed clips [trashUsage] counts.
+  ///
+  /// Throws what [ClipLibraryService.emptyTrashOfAllAccounts] throws.
+  Future<void> emptyTrash() => _clipLibrary.emptyTrashOfAllAccounts();
 
   /// Deletes [files], logging and skipping any that fail. Returns the bytes
   /// freed.
@@ -795,7 +807,7 @@ class StorageManagementService {
     try {
       await for (final entity in docs.list(followLinks: false)) {
         if (entity is Directory) {
-          if (_documentsCacheDirs.contains(p.basename(entity.path))) continue;
+          if (documentsCacheDirs.contains(p.basename(entity.path))) continue;
           contentBytes += (await _dirSize(entity)).bytes;
         } else if (entity is File) {
           // One stat rather than a length + modified pair, so a file deleted

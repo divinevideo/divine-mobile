@@ -6,12 +6,11 @@
 import 'dart:async';
 
 import 'package:analytics/analytics.dart';
-import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -25,8 +24,10 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:rxdart/rxdart.dart' show BehaviorSubject;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/fake_clock.dart';
 import '../../../helpers/screen_load_recorder.dart';
 
 import '../../../helpers/stub_blocklist_mute_subscription.dart';
@@ -63,6 +64,9 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   final Set<String> approved;
 
   @override
+  bool get isRestricted => true;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override
@@ -83,10 +87,12 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   }
 }
 
-/// A gate whose approval set can change at runtime; revoking emits on [changes]
-/// so the bloc must re-filter (models receive-time revalidation).
+/// A gate whose approval set and restriction can change at runtime; each change
+/// emits on [changes] so the bloc must re-filter (models receive-time
+/// revalidation).
 class _MutableInboxGate implements ProtectedMinorInboxGate {
-  _MutableInboxGate(Set<String> approved) : _approved = approved;
+  _MutableInboxGate(Set<String> approved, {this.isRestricted = true})
+    : _approved = approved;
   Set<String> _approved;
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
@@ -94,6 +100,14 @@ class _MutableInboxGate implements ProtectedMinorInboxGate {
     _approved = {..._approved}..remove(pubkey);
     _changes.add(null);
   }
+
+  void restrict() {
+    isRestricted = true;
+    _changes.add(null);
+  }
+
+  @override
+  bool isRestricted;
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -106,6 +120,7 @@ class _MutableInboxGate implements ProtectedMinorInboxGate {
     List<DmConversation> conversations, {
     required String userPubkey,
   }) {
+    if (!isRestricted) return conversations;
     return conversations
         .where(
           (c) => c.participantPubkeys
@@ -149,6 +164,7 @@ void _stubStreams(
   _MockDmRepository repo, {
   List<DmConversation> accepted = const [],
   List<DmConversation> potentialRequests = const [],
+  Stream<Set<String>>? dismissedIds,
   Stream<bool>? recoveryStream,
   bool isRecovering = false,
   bool recoveryComplete = true,
@@ -159,6 +175,9 @@ void _stubStreams(
   when(
     () => repo.watchPotentialRequests(),
   ).thenAnswer((_) => Stream.value(potentialRequests));
+  when(
+    repo.watchDismissedConversationIds,
+  ).thenAnswer((_) => dismissedIds ?? Stream.value(const {}));
   when(() => repo.isRecoveringHistory).thenReturn(isRecovering);
   // Recovery-aware request gate (#5304): defaults to "complete" so the normal
   // follow-based split applies; gate tests pass `recoveryComplete: false`.
@@ -5662,6 +5681,213 @@ void main() {
         );
       },
     );
+
+    Future<ConversationListState> dismissedSlice(ConversationListBloc bloc) {
+      bloc.add(const ConversationListFilterChanged(InboxFilter.dismissed));
+      return bloc.stream.firstWhere((s) => s.filter == InboxFilter.dismissed);
+    }
+
+    for (final (name, peer) in [
+      ('a friend', _testPubkey2),
+      ('Divine Moderation', moderationPubkey),
+    ]) {
+      test(
+        'lists a dismissed chat with $name under Dismissed (#12038)',
+        () async {
+          final id = DmRepository.computeConversationId([_testPubkey1, peer]);
+          final thread = _createConversation(
+            id: id,
+            currentUserHasSent: true,
+            participantPubkeys: [_testPubkey1, peer],
+          ).copyWith(isDismissed: true);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [thread],
+            dismissedIds: Stream.value({id}),
+          );
+          final bloc = createSupportBloc();
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.visibleConversations, isEmpty);
+          expect(
+            state.pinnedSupport?.conversation.id,
+            peer == moderationPubkey ? isNull : equals(supportId),
+          );
+          expect(
+            (await dismissedSlice(bloc)).visibleConversations.map((c) => c.id),
+            equals([id]),
+          );
+        },
+      );
+    }
+
+    test(
+      'lists a dismissed notice the user never answered there too (#12038)',
+      () async {
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        final notice = _createConversation(
+          id: supportId,
+          participantPubkeys: const [_testPubkey1, moderationPubkey],
+        ).copyWith(isDismissed: true);
+        _stubStreams(
+          mockDmRepository,
+          potentialRequests: [notice],
+          dismissedIds: Stream.value({supportId}),
+        );
+        final bloc = createSupportBloc();
+        addTearDown(bloc.close);
+
+        final state = await loadedState(bloc);
+
+        expect(state.pinnedSupport, isNull);
+        expect(state.dismissedRequestConversations, isEmpty);
+        expect(
+          (await dismissedSlice(bloc)).visibleConversations.map((c) => c.id),
+          equals([supportId]),
+        );
+      },
+    );
+
+    for (final hasBlockedChat in [false, true]) {
+      test(
+        'moves an empty support row to Dismissed and back '
+        '${hasBlockedChat ? 'beside a blocked chat' : 'in an empty inbox'} '
+        '(#12038)',
+        () async {
+          final blocklist = ContentBlocklistRepository();
+          addTearDown(blocklist.dispose);
+          if (hasBlockedChat) await blocklist.blockUser(_testPubkey2);
+          final dismissedIds = BehaviorSubject.seeded({supportId});
+          addTearDown(dismissedIds.close);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (hasBlockedChat)
+                _createConversation(
+                  id: _testConversationId2,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, _testPubkey2],
+                ),
+            ],
+            dismissedIds: dismissedIds,
+          );
+          final bloc = createSupportBloc(blocklist: blocklist);
+          addTearDown(bloc.close);
+
+          final hidden = await loadedState(bloc);
+
+          expect(hidden.pinnedSupport, isNull);
+          final row = (await dismissedSlice(bloc)).visibleConversations.single;
+          expect(row.id, equals(supportId));
+          expect(row.isDismissed, isTrue);
+
+          dismissedIds.add(const {});
+          await pumpEventQueue();
+
+          expect(bloc.state.pinnedSupport, isNotNull);
+          expect(bloc.state.conversations, isEmpty);
+          // An empty inbox shows no filter buttons, so none may stay selected.
+          expect(
+            bloc.state.filter,
+            equals(hasBlockedChat ? InboxFilter.dismissed : InboxFilter.all),
+          );
+        },
+      );
+    }
+
+    for (final (name, isRead, isBlocked, isMinor, canDismiss) in [
+      ('a read chat', true, false, false, true),
+      ('an unread chat', false, false, false, false),
+      ('no chat yet', null, false, false, true),
+      ('a read chat of a blocked account', true, true, false, true),
+      ('an unread chat of a blocked account', false, true, false, false),
+      ("a protected minor's read chat", true, false, true, false),
+      ('a protected minor with no chat yet', null, false, true, false),
+    ]) {
+      test(
+        '${canDismiss ? 'may' : 'may not'} be dismissed: $name (#12038)',
+        () async {
+          final blocklist = ContentBlocklistRepository();
+          addTearDown(blocklist.dispose);
+          if (isBlocked) await blocklist.blockUser(moderationPubkey);
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (isRead != null)
+                _createConversation(
+                  id: supportId,
+                  isRead: isRead,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, moderationPubkey],
+                ),
+            ],
+          );
+          final bloc = createSupportBloc(
+            blocklist: blocklist,
+            gate: isMinor
+                ? _FakeInboxGate(approved: const {moderationPubkey})
+                : null,
+          );
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.pinnedSupport?.canDismiss, equals(canDismiss));
+        },
+      );
+    }
+
+    test(
+      'returns to the top once the viewer turns out to be a protected minor '
+      '(#12038)',
+      () async {
+        final gate = _MutableInboxGate(const {
+          moderationPubkey,
+        }, isRestricted: false);
+        _stubStreams(mockDmRepository, dismissedIds: Stream.value({supportId}));
+        final bloc = createSupportBloc(gate: gate);
+        addTearDown(bloc.close);
+        expect((await loadedState(bloc)).pinnedSupport, isNull);
+
+        gate.restrict();
+        await pumpEventQueue();
+
+        expect(bloc.state.pinnedSupport?.canDismiss, isFalse);
+        expect(bloc.state.conversations, isEmpty);
+      },
+    );
+
+    for (final hasChat in [true, false]) {
+      test(
+        'stays pinned for a protected minor who dismissed it '
+        '${hasChat ? 'with' : 'without'} a chat (#12038)',
+        () async {
+          _stubStreams(
+            mockDmRepository,
+            accepted: [
+              if (hasChat)
+                _createConversation(
+                  id: supportId,
+                  currentUserHasSent: true,
+                  participantPubkeys: const [_testPubkey1, moderationPubkey],
+                ).copyWith(isDismissed: true),
+            ],
+            dismissedIds: Stream.value({supportId}),
+          );
+          final bloc = createSupportBloc(
+            gate: _FakeInboxGate(approved: const {moderationPubkey}),
+          );
+          addTearDown(bloc.close);
+
+          final state = await loadedState(bloc);
+
+          expect(state.pinnedSupport?.conversation.id, equals(supportId));
+          expect(state.conversations, isEmpty);
+        },
+      );
+    }
 
     test(
       'absorbs an inbound-only moderation thread out of message requests',

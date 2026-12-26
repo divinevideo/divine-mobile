@@ -84,6 +84,9 @@ enum DivineIconName {
   clockCountdown('clock_countdown'),
   clockCountdown10('clock_countdown_10'),
   clockCountdown3('clock_countdown_3'),
+
+  /// A clock whose hands turn back: videos watched earlier.
+  clockCounterClockwise('clock_counter_clockwise'),
   closedCaptioning('closed_captioning'),
   closedCaptioningFill('closed_captioning_fill'),
 
@@ -364,6 +367,9 @@ enum DivineIconName {
   userPlus('userPlus'),
   users('users'),
   videoCamera('video_camera'),
+
+  /// A video camera with its lens open: recording a new video.
+  videoCreation('video_creation'),
 
   /// A video with a half-drawn progress bar: an unfinished draft.
   videoDraft('video_draft'),

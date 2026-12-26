@@ -7,6 +7,18 @@ part of 'drafts_library_bloc.dart';
 sealed class DraftsLibraryState extends Equatable {
   const DraftsLibraryState();
 
+  /// The drafts this state lists, or `null` when it lists none yet.
+  List<DraftSummary>? get listedDrafts => switch (this) {
+    DraftsLibraryLoaded(:final drafts) ||
+    DraftsLibraryDraftDuplicated(:final drafts) ||
+    DraftsLibraryDuplicateFailed(:final drafts) ||
+    DraftsLibraryDraftDeleted(:final drafts) ||
+    DraftsLibraryDeleteFailed(:final drafts) => drafts,
+    DraftsLibraryInitial() ||
+    DraftsLibraryLoading() ||
+    DraftsLibraryError() => null,
+  };
+
   @override
   List<Object?> get props => [];
 }
@@ -16,7 +28,7 @@ final class DraftsLibraryInitial extends DraftsLibraryState {
   const DraftsLibraryInitial();
 }
 
-/// Loading state while drafts are being fetched.
+/// Loading state while drafts are fetched and there is no list to show yet.
 final class DraftsLibraryLoading extends DraftsLibraryState {
   const DraftsLibraryLoading();
 }

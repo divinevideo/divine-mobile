@@ -37,7 +37,7 @@ class OriginalDownloadsTest(unittest.TestCase):
             "SHOREBIRD_RELEASE_VERSION=1.0.1+123\nRELEASE_SOURCE_SHA=" + SOURCE + "\n")
         aab = Path("build/app/outputs/bundle/release")
         aab.mkdir(parents=True)
-        (aab / "app.aab").write_bytes(b"original aab")
+        release_train_fakes.write_android_bundle(aab / "app.aab")
         self.apk_root = Path("build/app/outputs/apk/release")
         self.apk_root.mkdir(parents=True)
         for name in APK_NAMES:
@@ -220,6 +220,28 @@ class OriginalDownloadsTest(unittest.TestCase):
                                    download=self.download, now=2000000010)
         self.assertEqual(self.github.calls, [])
         self.assertIn("ANDROID_DISTRIBUTION_VERSION=1.0.1", Path(env["CM_ENV"]).read_text())
+
+    def test_release_asks_older_apps_to_update_only_when_it_satisfies_the_minimum(self):
+        for minimum, marker in ((None, False), ("1.0.1", True), ("1.0.2", False)):
+            publisher, env = self.approved_fixture()
+            with self.subTest(minimum=minimum), \
+                    patch.object(publisher, "minimum_version", return_value=minimum):
+                publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                           download=self.download, now=2000000010)
+                self.assertFalse(self.github.record["draft"])
+                self.assertEqual("<!-- minimum_version: 1.0.1 -->" in self.github.record["body"],
+                                 marker)
+
+    def test_marker_changed_since_publication_does_not_stop_the_signing_receipt(self):
+        publisher, env = self.approved_fixture()
+        publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                   download=self.download, now=2000000010)
+        published = self.github.record["body"]
+        Path("build/distribution/zapstore-succeeded").write_text("1.0.1\npublication-job\n")
+        with patch.object(publisher, "minimum_version", return_value="1.0.1"):
+            publisher.record_published(env, self.ledger, self.github)
+        self.assertIn("distributions/android/123.json", self.ledger.files)
+        self.assertEqual(self.github.record["body"], published)
 
     def test_existing_stable_release_notes_are_not_overwritten(self):
         publisher, env = self.approved_fixture()
@@ -547,12 +569,154 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
         self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
 
+    def test_unsupported_zip_version_does_not_block_direct_apks(self):
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        aab.write_bytes(release_train_fakes.unsupported_android_bundle())
+        self.publish()
+        self.assertIn("artifacts/android-downloads/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("play_bundle_error", artifact)
+        self.assertNotIn("play_upload_skipped", artifact)
+        self.assertFalse(self.uploads)
+
+    def test_bad_play_bundle_preserves_direct_apks_without_offering_play_retry(self):
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        aab = Path("build/app/outputs/bundle/release/app.aab")
+        release_train_fakes.write_android_bundle(aab, omit="base/lib/x86_64/libflutter.so")
+        self.approved_fixture()
+        self.publish()  # idempotent with the same immutable identities
+        self.assertFalse(self.uploads)
+        self.assertNotIn("uploads/android/123.json", self.ledger.files)
+        artifact = self.ledger.files["artifacts/android/123.json"]
+        self.assertIn("uploads/android/123.invalid.json", self.ledger.files)
+        self.assertIn("x86_64", artifact["play_bundle_error"])
+        self.assertFalse(artifact.get("play_upload_skipped"))  # old runners use this as eligibility
+        self.assertEqual(artifact["digest"], hashlib.sha256(aab.read_bytes()).hexdigest())
+        receipt = json.loads(Path("build/shorebird/android_upload.json").read_text())
+        self.assertEqual(receipt["status"], "invalid_play_bundle")
+
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+        artifact["play_bundle_error"] = "different validation result"
+        with self.assertRaisesRegex(ProviderError, "identity is already spent"):
+            self.publish()
+
+    def test_unreadable_aab_identity_does_not_block_verified_apks(self):
+        from release_train.ledger import LedgerError
+        from release_train.runner import Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        read_json = self.ledger.read_json
+
+        def read(path):
+            if path == "artifacts/android-identities/123.json":
+                raise LedgerError("AAB identity unavailable")
+            return read_json(path)
+
+        for rejected in (False, True):
+            with self.subTest(rejected=rejected):
+                snap = approved_snapshot()
+                snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+                state = {"invalid_android_uploads": [123]} if rejected else {}
+                with patch.object(self.ledger, "read_json", side_effect=read):
+                    runtime.collect_distribution(snap, state)
+                data = snap["distribution"]
+                self.assertEqual(data.get("unreadable_play", []), [] if rejected else [123])
+                self.assertFalse(data.get("play_upload_candidates"))
+                plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(plan)], [123])
+
+    def test_rejected_play_bundles_do_not_displace_a_valid_retry_from_the_apk_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime, reconcile_android_uploads
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["android"].update(internal=[], production=[{"number": 122, "version": "1.0.0"}])
+        snap["cm"] = [{"id": job, "platform": "android", "status": "finished"}
+                      for job in ("original-native-build", "newer-native-build")]
+        state = {"acknowledged": []}
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            number = 123 + offset
+            self._add_newer_candidate(number, f"1.0.{1 + offset}", f"{offset:040x}")
+            artifact = self.ledger.files[f"artifacts/android/{number}.json"]
+            artifact.pop("play_upload_skipped")
+            artifact["play_bundle_error"] = "Missing Android library"
+            self.ledger.files[f"uploads/android/{number}.invalid.json"] = {
+                "number": number, "status": "failed", "reason": "invalid-bundle",
+            }
+            state["acknowledged"].append(f"android-upload:{number}")
+        reconcile_android_uploads(state, snap, self.ledger)
+        runtime.collect_distribution(snap, state)
+        self.assertNotIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual([a["number"] for a in plan["actions"]
+                          if a["kind"] == "retry-android-upload"], [123])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
+        # A read failure for 123 cannot authorize the older build 122.
+        self._add_newer_candidate(122, "1.0.0", "f" * 40)
+        snap["android"]["production"] = [{"number": 121, "version": "0.9.9"}]
+        original = runtime.candidate_evidence
+
+        def unavailable(n, *args):
+            if n == 123:
+                raise ProviderError("unavailable")
+            return original(n, *args)
+
+        with patch.object(runtime, "candidate_evidence", side_effect=unavailable):
+            runtime.collect_distribution(snap, state)
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse([a for a in plan["actions"] if a["kind"] == "retry-android-upload"])
+        self.assertTrue(any("Play" in e and "123" in e for e in plan["errors"]), plan["errors"])
+        self.assertEqual(distribution_actions(plan)[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+
+        snap["android"]["production"] = [{"number": 124, "version": "1.0.2"}]
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertFalse(any("Play retry evidence" in e for e in plan["errors"]), plan["errors"])
+
+    def test_outstanding_apk_operation_cannot_extend_the_play_retry_window(self):
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime
+
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
+        self.approved_fixture()
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            self.ledger.files[f"artifacts/android-downloads/{123 + offset}.json"] = {}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        state = {"operations": {"android-distribution:android:123": {
+            "status": "started", "action": {"kind": "android-distribution", "platform": "android",
+                                           "build": {"number": 123}},
+        }}}
+        runtime.collect_distribution(snap, state)
+        self.assertIn(123, [b["number"] for b in snap["distribution"]["downloads"]])
+        self.assertFalse(snap["distribution"].get("play_upload_candidates"))
+
     def test_only_finished_ci_verified_skipped_aabs_are_offered_to_play(self):
         from release_train.runner import Runtime
 
+        self.env["SKIP_PLAY_UPLOAD"] = "true"
         self.approved_fixture()
-        retained = self.ledger.files["artifacts/android/123.json"]
-        retained.update(play_upload_skipped=True, digest="d" * 64, artifact_name="app.aab")
         runtime = Runtime.__new__(Runtime)
         runtime.ledger = self.ledger
         for status, ci_passed in [("finished", True), ("failed", True), ("finished", False)]:

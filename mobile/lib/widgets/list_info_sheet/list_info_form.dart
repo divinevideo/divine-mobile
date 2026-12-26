@@ -1,5 +1,5 @@
-// ABOUTME: The body of the list info sheet: name and description inputs, a
-// ABOUTME: series' cover and the visibility switch.
+// ABOUTME: The list info sheet includes the name, description and visibility.
+// ABOUTME: Series also offer a cover and default episode tags.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,7 +17,6 @@ import 'package:openvine/widgets/list_info_sheet/list_info_failure_message.dart'
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_recovery_pending_message.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_row_divider.dart';
-import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// The form inside the list info sheet.
@@ -58,6 +57,9 @@ class _ListInfoFormState extends State<ListInfoForm> {
 
   @override
   Widget build(BuildContext context) {
+    final isSeries = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.isSeries,
+    );
     return BlocListener<CuratedListInfoCubit, CuratedListInfoState>(
       listenWhen: (previous, current) =>
           (!previous.canClose && current.canClose) ||
@@ -105,14 +107,13 @@ class _ListInfoFormState extends State<ListInfoForm> {
                           _DescriptionField(
                             controller: _descriptionController,
                           ),
+                          if (isSeries) const _EpisodeTagsField(),
                         ],
                       ),
                     ),
                     const ListInfoCoverRow(),
                     const ListInfoRowDivider(),
                     _VisibilityTile(isSeries: widget.isSeries),
-                    const ListInfoRowDivider(),
-                    const _SeriesPlaybackRow(),
                   ],
                 ),
               ),
@@ -292,46 +293,24 @@ class _DescriptionField extends StatelessWidget {
   }
 }
 
-/// A series' choice to play as one video, while
-/// [FeatureFlag.seriesContinuousPlayback] is on, and nothing for any other
-/// list.
-class _SeriesPlaybackRow extends ConsumerWidget {
-  const _SeriesPlaybackRow();
+class _EpisodeTagsField extends ConsumerWidget {
+  const _EpisodeTagsField();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isSeries = context.select(
-      (CuratedListInfoCubit cubit) => cubit.state.isSeries,
-    );
-    final offered = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
-    );
-    if (!isSeries || !offered) return const SizedBox.shrink();
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [_ContinuousPlaybackTile(), ListInfoRowDivider()],
-    );
-  }
-}
-
-class _ContinuousPlaybackTile extends StatelessWidget {
-  const _ContinuousPlaybackTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final continuous = context.select(
-      (CuratedListInfoCubit cubit) => cubit.state.playsContinuously,
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+      return const SizedBox.shrink();
+    }
+    final tags = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.episodeTags,
     );
     final isSaving = context.select(
       (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
     );
-    return ContinuousPlaybackSwitchTile(
-      value: continuous,
-      onChanged: isSaving
-          ? null
-          : (value) => context
-                .read<CuratedListInfoCubit>()
-                .continuousPlaybackChanged(continuous: value),
+    return ListEpisodeTagsField(
+      tags: tags,
+      enabled: !isSaving,
+      onChanged: context.read<CuratedListInfoCubit>().episodeTagsChanged,
     );
   }
 }

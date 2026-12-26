@@ -41,7 +41,6 @@ class ZapVideoAction extends ConsumerWidget {
       icon: DivineIconName.lightning,
       semanticIdentifier: 'zap_button',
       semanticLabel: l10n.zapActionLabel,
-      labelWhenZero: l10n.zapActionLabel,
       onPressed: () async {
         final repository = ref.read(walletRepositoryProvider);
         if (!repository.isEnabled) return;

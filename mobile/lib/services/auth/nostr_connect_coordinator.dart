@@ -135,7 +135,8 @@ class NostrConnectCoordinator {
     }
 
     Log.info(
-      'NostrConnect session started, URL: ${session.connectUrl}',
+      'NostrConnect session started: '
+      '${redactNip46UrlForLogs(session.connectUrl)}',
       name: 'NostrConnectCoordinator',
       category: LogCategory.auth,
     );

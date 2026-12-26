@@ -133,6 +133,10 @@ void main() {
 
       expect(a.read(databaseProvider), same(database));
       expect(b.read(databaseProvider), same(a.read(databaseProvider)));
+      expect(
+        b.read(profileVanishStateProvider),
+        same(a.read(profileVanishStateProvider)),
+      );
     });
 
     test('account containers share pending-verification storage ordering', () {

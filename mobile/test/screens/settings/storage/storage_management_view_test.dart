@@ -11,6 +11,7 @@ import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
@@ -84,6 +85,7 @@ void main() {
       ),
     );
     when(service.findBrokenClips).thenAnswer((_) async => []);
+    when(service.trashUsage).thenAnswer((_) async => .empty);
   });
 
   /// A cubit with the caches, the content and the library measured.
@@ -311,6 +313,33 @@ void main() {
       );
     });
 
+    testWidgets('names the deleted clips and the space they still take', (
+      tester,
+    ) async {
+      when(service.trashUsage).thenAnswer(
+        (_) async => const ClipTrashUsage(clipCount: 3, bytes: 2 * _mb),
+      );
+      final cubit = await loadedCubit();
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsStorageTrashTitle(3)), findsOneWidget);
+      expect(
+        find.text(l10n.settingsStorageTrashSubtitle('2.0 MB')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leaves the trash out when it is empty', (tester) async {
+      final cubit = await loadedCubit();
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsStorageTrashTitle(0)), findsNothing);
+    });
+
     testWidgets('shows no clip warning when every clip plays', (tester) async {
       final cubit = await loadedCubit();
 
@@ -387,6 +416,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsStorageError), findsOneWidget);
+    });
+
+    testWidgets('emptying the trash is gated behind a confirmation', (
+      tester,
+    ) async {
+      when(service.trashUsage).thenAnswer(
+        (_) async => const ClipTrashUsage(clipCount: 3, bytes: 2 * _mb),
+      );
+      when(service.emptyTrash).thenAnswer((_) async {
+        when(service.trashUsage).thenAnswer((_) async => .empty);
+        when(service.documentsUsage).thenAnswer(
+          (_) async => const DocumentsUsage(
+            contentBytes: 3 * _mb,
+            orphanedFileCount: 2,
+            orphanedBytes: _mb,
+          ),
+        );
+      });
+      final cubit = await loadedCubit();
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsStorageTrashTitle(3)));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.libraryTrashEmptyConfirmMessage(3)),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.settingsStorageTrashOtherAccounts), findsNothing);
+      verifyNever(service.emptyTrash);
+
+      await tester.tap(find.text(l10n.libraryTrashEmptyAllLabel));
+      await tester.pumpAndSettle();
+
+      verify(service.emptyTrash).called(1);
+      expect(find.text(l10n.settingsStorageFreedUp('2.0 MB')), findsOneWidget);
+      expect(find.text(l10n.settingsStorageTrashTitle(3)), findsNothing);
+    });
+
+    testWidgets('says when the trash holds clips of other accounts', (
+      tester,
+    ) async {
+      when(service.trashUsage).thenAnswer(
+        (_) async => const ClipTrashUsage(
+          clipCount: 1,
+          bytes: _mb,
+          includesOtherAccounts: true,
+        ),
+      );
+      final cubit = await loadedCubit();
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsStorageTrashTitle(1)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsStorageTrashOtherAccounts), findsOneWidget);
+
+      await tester.tap(find.text(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+
+      verifyNever(service.emptyTrash);
     });
 
     testWidgets('clips without a video file are flagged and can be removed', (

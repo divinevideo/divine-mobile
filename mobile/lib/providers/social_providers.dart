@@ -16,6 +16,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/collab_room_service.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/notifications/providers/announcement_providers.dart';
+import 'package:openvine/providers/account_deletion_recovery_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/services/account_media_cleanup_service.dart';
 import 'package:openvine/services/analytics_ingest_client.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
@@ -76,9 +78,10 @@ part 'social_providers.g.dart';
 /// each time `connectivity_plus` reports any non-`none` result, so work queued
 /// during a brief network drop is re-driven the moment connectivity returns —
 /// without waiting for an app-foreground transition. `→ none` transitions are
-/// filtered out because a sweep fired on going offline has nothing to do; the
-/// profile-save consumer relies on that to avoid a futile offline trigger.
-/// The DM reaction sweep wakes on a relay connecting instead (#8516).
+/// filtered out because a sweep fired on going offline has nothing to do. Both
+/// sweeps also check [dmSendConnectivityIsOffline] before attempting (#8389),
+/// so the filter only skips a pass that would stop there. The DM reaction
+/// sweep wakes on a relay connecting instead (#8516).
 Stream<void> _dmRetryConnectivityTriggerStream() => Connectivity()
     .onConnectivityChanged
     .where((results) => results.any((r) => r != ConnectivityResult.none))
@@ -92,6 +95,23 @@ final pendingUploadOwnerCleanupProvider = Provider<PendingUploadOwnerCleanup>((
   return (ownerPubkey) =>
       ref.read(uploadManagerProvider).deleteAllForOwner(ownerPubkey);
 });
+
+final accountUploadsStopProvider = Provider<AccountUploadsStop>((ref) {
+  return (ownerPubkey) =>
+      ref.read(uploadManagerProvider).stopAllForOwner(ownerPubkey);
+});
+
+final accountMediaCleanupServiceProvider = Provider<AccountMediaCleanupService>(
+  (ref) {
+    final db = ref.watch(databaseProvider);
+    return AccountMediaCleanupService(
+      draftsDao: db.draftsDao,
+      clipsDao: db.clipsDao,
+      preferences: ref.watch(sharedPreferencesProvider),
+      stopUploads: ref.watch(accountUploadsStopProvider),
+    );
+  },
+);
 
 /// Clears the live watch-history service as well as its device-wide stores.
 ///
@@ -436,6 +456,7 @@ final profileSaveRetryServiceProvider = Provider<ProfileSaveRetryService?>((
     // Shared connectivity trigger: re-drive the moment the network returns,
     // not only on an app-foreground transition.
     retryTriggerStream: _dmRetryConnectivityTriggerStream(),
+    isOffline: dmSendConnectivityIsOffline,
   );
 
   runProviderDetached(
@@ -854,6 +875,21 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           }
         }
 
+        // Every device where an account is signed in can delete its rows, but
+        // only the one that asked for the deletion said that the recordings go.
+        final request = ref.read(submittedAccountDeletionAttemptProvider);
+        final askedHere =
+            userPubkey != null && request?.pubkeyHex == userPubkey;
+        // The previews go as soon as the account signs out after asking: by the
+        // time it is deleted, another account can have its editor open. They go
+        // first, because a required step that fails ends the cleanup.
+        if (askedHere && !preserveActiveSession) {
+          await safeCleanup(
+            'transitionPreviews',
+            AccountMediaCleanupService.deleteTransitionPreviews,
+          );
+        }
+
         if (!preserveActiveSession) {
           await requiredCleanup(
             'dmRepository',
@@ -1094,6 +1130,19 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
+          // Only a request that finished is stored as completed. One that was
+          // cancelled on another device is still here when a later one finishes.
+          if (askedHere && request?.attempt.status == .completed) {
+            // Only the rows deleted below name these files, so a failed lookup
+            // stops here for a retry. A file that cannot be deleted does not:
+            // the next app start tries it again.
+            await requiredCleanup(
+              'accountFiles',
+              () => ref
+                  .read(accountMediaCleanupServiceProvider)
+                  .deleteFilesOf(userPubkey),
+            );
+          }
           await requiredDelete(
             'drafts',
             () => db.draftsDao.deleteAllForUser(userPubkey),
@@ -1449,6 +1498,7 @@ Future<ReportRetryService?> reportRetryService(Ref ref) async {
     userPubkey: userPubkey,
     appForegroundStream: foregroundController.stream,
     retryTriggerStream: _dmRetryConnectivityTriggerStream(),
+    isOffline: dmSendConnectivityIsOffline,
     // The worker subscribes to the reporting service rather than the service
     // reading this provider back: this provider watches the service, and
     // Riverpod refuses a read that closes that loop.

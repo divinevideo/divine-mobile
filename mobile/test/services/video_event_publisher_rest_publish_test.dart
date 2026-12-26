@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_client/nostr_client.dart';
@@ -22,6 +22,8 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/async_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fake_clock.dart';
 
 class _MockUploadManager extends Mock implements UploadManager {}
 

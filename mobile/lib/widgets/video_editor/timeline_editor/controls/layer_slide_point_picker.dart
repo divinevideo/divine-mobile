@@ -9,6 +9,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/layer_slide_point.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 import 'package:pro_image_editor/core/models/layers/layer.dart' show Layer;
 import 'package:pro_video_editor/pro_video_editor.dart' show AnimationPhase;
 
@@ -350,7 +351,7 @@ class _LayerSlidePointPickerViewState extends State<LayerSlidePointPickerView> {
                   top: false,
                   child: Padding(
                     padding: const .fromSTEB(24, 0, 24, 24),
-                    child: _HintPill(text: hint),
+                    child: VideoEditorHintPill(text: hint),
                   ),
                 ),
               ),
@@ -397,31 +398,6 @@ class _PickerToolbar extends StatelessWidget {
               onPressed: onDone,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The instruction shown while the point is being placed.
-class _HintPill extends StatelessWidget {
-  const _HintPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: VineTheme.scrim65,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Padding(
-        padding: const .symmetric(horizontal: 16, vertical: 10),
-        child: Text(
-          text,
-          textAlign: .center,
-          style: VineTheme.labelMediumFont(color: VineTheme.whiteText),
         ),
       ),
     );

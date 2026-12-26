@@ -89,6 +89,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     on<Nip05ModeChanged>(_onNip05ModeChanged);
     on<ExternalNip05Changed>(_onExternalNip05Changed);
     on<InitialExternalNip05Set>(_onInitialExternalNip05Set);
+    on<InitialNip05Cleared>(_onInitialNip05Cleared);
     on<UsernameRechecked>(_onUsernameRechecked);
     // Drop concurrent upload requests while one is already in flight.
     // The UI disables avatar-source actions during upload; this prevents a
@@ -720,19 +721,10 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     try {
       if (_shouldDropSaveBecauseUploadInFlight('ProfileNip05Saved')) return;
 
-      final displayName =
-          event.currentProfile.displayName ?? event.currentProfile.name ?? '';
-      if (displayName.trim().isEmpty) {
-        Log.error(
-          'NIP-05 save ignored because the loaded profile has no display name',
-          name: 'ProfileEditorBloc',
-        );
-        return;
-      }
-
       final saveEvent = ProfileSaved(
         pubkey: event.currentProfile.pubkey,
-        displayName: displayName,
+        displayName:
+            event.currentProfile.displayName ?? event.currentProfile.name ?? '',
         about: event.currentProfile.about,
         username: state.nip05Mode == Nip05Mode.divine ? state.username : null,
         externalNip05: state.nip05Mode == Nip05Mode.external_
@@ -742,7 +734,23 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         banner: event.currentProfile.banner,
       );
 
-      await _saveProfile(saveEvent, _resolveEffectivePicture(saveEvent), emit);
+      // This screen edits only the NIP-05, so every other field is taken from
+      // the profile as it is when the save is published, not as it was when
+      // the screen loaded.
+      await _saveProfile(
+        saveEvent,
+        _resolveEffectivePicture(saveEvent),
+        emit,
+        useLatestProfileFields: true,
+        openingTaggedProfileCreatedAt: event.currentProfile.rawTags.isNotEmpty
+            ? event.currentProfile.createdAt
+            : null,
+        // Keeps an older relay copy from being published over the version this
+        // screen loaded.
+        knownProfileCreatedAt: event.currentProfile.hasAuthoritativeTimestamp
+            ? event.currentProfile.createdAt
+            : null,
+      );
     } on Object catch (error, stackTrace) {
       // Classification: Invariant — matrix-YES. Same coverage as
       // [_onProfileSaved] — `Error` types that escape `_saveProfile`'s typed
@@ -1017,6 +1025,21 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     );
   }
 
+  void _onInitialNip05Cleared(
+    InitialNip05Cleared event,
+    Emitter<ProfileEditorState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        nip05Mode: Nip05Mode.divine,
+        username: '',
+        initialUsername: null,
+        externalNip05: '',
+        initialExternalNip05: null,
+      ),
+    );
+  }
+
   /// Re-checks a previously reserved username against the nameserver.
   ///
   /// Removes the username from the local reserved cache and performs a fresh
@@ -1122,19 +1145,33 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
   /// once sent, so publishing it before confirming the claim could leave the
   /// user advertising a `_@<name>.divine.video` identifier that the registry
   /// has no record of — irrecoverable without manual intervention.
+  ///
+  /// Set [useLatestProfileFields] for a settings-only save: the queued publish
+  /// then takes display name, bio, website, picture and banner from the
+  /// profile as it is when it goes out, not from [event].
   Future<void> _saveProfile(
     ProfileSaved event,
     String? effectivePicture,
-    Emitter<ProfileEditorState> emit,
-  ) async {
+    Emitter<ProfileEditorState> emit, {
+    bool useLatestProfileFields = false,
+    DateTime? openingTaggedProfileCreatedAt,
+    DateTime? knownProfileCreatedAt,
+  }) async {
     emit(state.copyWith(status: ProfileEditorStatus.loading));
+
+    // The editor's load can clear the seeded NIP-05 while this save awaits,
+    // so decide from the form as it was when Save was tapped.
+    final nip05Mode = state.nip05Mode;
+    final formExternalNip05 = state.externalNip05;
+    final initialUsername = state.initialUsername;
+    final initialExternalNip05 = state.initialExternalNip05;
 
     final displayName = event.displayName.trim();
     final about = await _canonicalizeProfileAbout(event);
     final website = event.website?.trim();
 
-    // Bloc decides which NIP-05 value to use based on current mode
-    final isExternal = state.nip05Mode == Nip05Mode.external_;
+    // Bloc decides which NIP-05 value to use based on the form's mode
+    final isExternal = nip05Mode == Nip05Mode.external_;
     final trimmedUsername = event.username?.trim();
     final username = isExternal || (trimmedUsername?.isEmpty ?? true)
         ? null
@@ -1143,7 +1180,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
             DivineUsernameInvalid() => trimmedUsername,
           };
     final externalSource = (event.externalNip05?.trim().isEmpty ?? true)
-        ? state.externalNip05
+        ? formExternalNip05
         : event.externalNip05!;
     final externalNip05 = !isExternal || externalSource.trim().isEmpty
         ? null
@@ -1160,7 +1197,17 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     final clearNip05 =
         !isExternal &&
         username == null &&
-        (state.initialUsername != null || state.initialExternalNip05 != null);
+        (initialUsername != null || initialExternalNip05 != null);
+    // Edit Profile has no external address field, and an untouched handle is
+    // only what the form was seeded with, which can predate a removal on
+    // another device. Leave either to the profile as it is when the save goes
+    // out rather than publishing the seeded value back.
+    final nip05Untouched =
+        !useLatestProfileFields &&
+        (isExternal
+            ? externalNip05 == initialExternalNip05?.trim().toLowerCase()
+            : username != null &&
+                  username.toLowerCase() == initialUsername?.toLowerCase());
     final picture = effectivePicture;
     // Banner is owned by bloc state (staged URL > staged color > persisted),
     // with `event.banner` as a legacy fallback for callers that haven't
@@ -1192,7 +1239,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     // on web. See #4199.
     final requestedLower = username?.toLowerCase();
     final ownedLower = <String?>[
-      state.initialUsername,
+      initialUsername,
       currentProfile?.divineUsername,
     ].whereType<String>().map((u) => u.toLowerCase()).toSet();
     final shouldClaimUsername =
@@ -1253,11 +1300,14 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         displayName: displayName,
         about: about,
         website: website,
-        username: username,
-        nip05: externalNip05,
+        username: nip05Untouched ? null : username,
+        nip05: nip05Untouched ? null : externalNip05,
         clearNip05: clearNip05,
         picture: picture,
         banner: banner,
+        useLatestProfileFields: useLatestProfileFields,
+        openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+        knownProfileCreatedAt: knownProfileCreatedAt,
       ),
       claimConfirmed: true,
     );

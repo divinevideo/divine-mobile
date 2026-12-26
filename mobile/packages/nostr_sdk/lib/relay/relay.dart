@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import '../count_response.dart';
 import '../subscription.dart';
 import 'client_connected.dart';
+import 'read_scope.dart';
 import 'relay_diagnostics.dart';
 import 'relay_info.dart';
 import 'relay_info_util.dart';
@@ -361,7 +362,7 @@ abstract class Relay {
     }
 
     for (var message in messagesToSend) {
-      if (message is GuardedPublishFrame && !message.canPublish()) continue;
+      if (_isRevokedFrame(message)) continue;
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
       final eventId = _extractEventId(message);
@@ -374,7 +375,7 @@ abstract class Relay {
           skipReconnect: true,
         );
         if (!result) {
-          if (message is GuardedPublishFrame && !message.canPublish()) {
+          if (_isRevokedFrame(message)) {
             if (recorded) takeSentFrame(eventId);
             continue;
           }
@@ -387,6 +388,10 @@ abstract class Relay {
           );
         }
       } catch (e) {
+        if (_isRevokedFrame(message)) {
+          if (recorded) takeSentFrame(eventId);
+          continue;
+        }
         requeueFailed(message, eventId: eventId, recorded: recorded);
         log("message send exception onConnected");
         log('$e');
@@ -400,6 +405,10 @@ abstract class Relay {
   bool _hasPendingAuthedEvent(String? eventId) =>
       eventId != null &&
       pendingAuthedMessages.any((frame) => _extractEventId(frame) == eventId);
+
+  bool _isRevokedFrame(List<dynamic> message) =>
+      (message is GuardedPublishFrame && !message.canPublish()) ||
+      (message is ScopedReadRequest && !message.scope.canRead);
 
   bool _isReqNaming(List<dynamic> message, Set<String> ids) =>
       message.length > 1 && message[0] == 'REQ' && ids.contains(message[1]);
@@ -429,8 +438,33 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - re-issuing ${saved.length} saved REQs',
     );
     for (final subscription in saved) {
+      final stillQuery = identical(_queries[subscription.id], subscription);
+      final stillSubscription = identical(
+        _subscriptions[subscription.id],
+        subscription,
+      );
+      if (!stillSubscription && !stillQuery) {
+        continue;
+      }
+      if (subscription.readScope?.canRead == false) {
+        if (stillQuery) discardQuery(subscription.id);
+        continue;
+      }
       try {
         final sent = await send(subscription.toJson(), skipReconnect: true);
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          if (sent) {
+            await send(
+              ['CLOSE', subscription.id],
+              skipReconnect: true,
+              queueIfFailed: false,
+            );
+          }
+          continue;
+        }
         if (sent) continue;
         log('Saved relay request ${subscription.id} was not sent');
         diagnose(
@@ -439,6 +473,12 @@ abstract class Relay {
           'Saved relay request ${subscription.id} was not sent',
         );
       } catch (e, stackTrace) {
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          continue;
+        }
         diagnose(
           RelayDiagnosticSite.subscriptionReplay,
           RelayDiagnosticLevel.error,
@@ -529,6 +569,9 @@ abstract class Relay {
   }) {
     if (message is GuardedPublishFrame &&
         (!supportsGuardedPublish || !message.canPublish())) {
+      return Future.value(false);
+    }
+    if (message is ScopedReadRequest && !message.scope.canRead) {
       return Future.value(false);
     }
     return send(
@@ -660,6 +703,7 @@ abstract class Relay {
     // all subscription should be close
     var sub = _queries.remove(id);
     if (sub != null) {
+      _discardQueuedReq(id);
       await send(["CLOSE", id]);
       return true;
     }

@@ -52,8 +52,8 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
 
-        // Without this the video keeps playing behind the sheet, because
-        // activeVideoProvider is gated on hasVisibleOverlay.
+        // Without this the video keeps playing behind the sheet, because the
+        // feeds gate playback on hasVisibleOverlay.
         expect(
           container.read(overlayVisibilityProvider).isBottomSheetOpen,
           isTrue,

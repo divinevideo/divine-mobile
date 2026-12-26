@@ -281,6 +281,7 @@ void _commitBoomerang(
       clips: state.clips,
       timelineMarkers: markers,
       replacedClipIds: replacedClipIds,
+      maxOutputDuration: state.maxOutputDuration,
     );
   } else {
     editor.setClipState(
@@ -738,6 +739,7 @@ void _commitLengtheningInsert(
     previousClips: previousClips,
     clips: state.clips,
     timelineMarkers: markers,
+    maxOutputDuration: state.maxOutputDuration,
   );
 }
 
@@ -898,6 +900,7 @@ class _DetachedClipReattachResultListener extends StatelessWidget {
       clips: state.clips,
       layerId: result.layerId,
       timelineMarkers: rebasedMarkers,
+      maxOutputDuration: state.maxOutputDuration,
     );
   }
 }
@@ -1013,7 +1016,12 @@ class _AudioExtractionResultListener extends StatelessWidget {
     // combine with the new audio track for a single atomic history entry
     // so undo/redo reverts both the mute and the added track together.
     final updatedTracks = [...editor.stateManager.audioTracks, audioEvent];
-    editor.setClipAndAudioState(clips: state.clips, audioTracks: updatedTracks);
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.setClipAndAudioState(
+        clips: state.clips,
+        audioTracks: updatedTracks,
+      ),
+    );
   }
 }
 
@@ -1108,6 +1116,7 @@ class _ClipLibraryImportResultListener extends StatelessWidget {
           previousClips: previousClips,
           clips: state.clips,
           addedAudioTracks: audioTracks,
+          maxOutputDuration: state.maxOutputDuration,
         );
         // A library clip recorded with the color mask carries the key it was
         // recorded with, still unbaked.
@@ -1238,6 +1247,7 @@ class _ClipStylePasteResultListener extends StatelessWidget {
       previousClips: previousClips,
       clips: clips,
       timelineMarkers: rebasedMarkers,
+      maxOutputDuration: context.read<ClipEditorBloc>().state.maxOutputDuration,
     );
   }
 }

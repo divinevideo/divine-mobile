@@ -22,7 +22,10 @@ import 'package:openvine/services/auth_service.dart';
 import '../../../helpers/go_router.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
-class _MockDmRepository extends Mock implements DmRepository {}
+class _MockDmRepository extends Mock implements DmRepository {
+  @override
+  Stream<Set<String>> watchDismissedConversationIds() => Stream.value(const {});
+}
 
 class _MockAuthService extends Mock implements AuthService {}
 

@@ -111,40 +111,16 @@ class _ShareWithSection extends StatelessWidget {
                       );
                     }
 
-                    final contact = displayContacts[index - 1];
-                    final isPendingIdentity =
-                        !contactsLoaded || !contact.hasVisibleIdentity;
-                    if (isPendingIdentity &&
-                        disabledPubkeys.contains(contact.pubkey)) {
-                      return const SizedBox(width: _itemWidth);
-                    }
-                    if (isPendingIdentity) {
-                      // Placeholder bone — not interactive, excluded from a11y.
-                      return IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: IdentitySkeletonizer(
-                            isLoading: true,
-                            child: _ContactItem(
-                              user: _skeletonContact,
-                              isSelected: false,
-                              onTap: (_) {},
-                              enabled: false,
-                            ),
-                          ),
-                        ),
-                      );
-                    }
-
-                    return _ContactItem(
-                      user: contact,
-                      isSelected: selectedPubkeys.contains(contact.pubkey),
-                      enabled:
-                          !disabledPubkeys.contains(contact.pubkey) &&
-                          !isSending,
+                    return _ShareContactSlot(
+                      contact: displayContacts[index - 1],
+                      index: index - 1,
+                      contactsLoaded: contactsLoaded,
+                      disabledPubkeys: disabledPubkeys,
+                      selectedPubkeys: selectedPubkeys,
+                      isSending: isSending,
                       tapSends: tapSends,
-                      semanticIdentifier: SemanticIds.shareContact(index - 1),
-                      onTap: onContactTapped,
-                      onLongPress: onContactLongPressed,
+                      onTapped: onContactTapped,
+                      onLongPressed: onContactLongPressed,
                     );
                   },
                 ),
@@ -153,6 +129,66 @@ class _ShareWithSection extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The contact at [index] of a "Share with" row: the person, a placeholder
+/// while they load, or an empty slot when they can no longer be sent to.
+class _ShareContactSlot extends StatelessWidget {
+  const _ShareContactSlot({
+    required this.contact,
+    required this.index,
+    required this.contactsLoaded,
+    required this.disabledPubkeys,
+    required this.selectedPubkeys,
+    required this.isSending,
+    required this.tapSends,
+    required this.onTapped,
+    required this.onLongPressed,
+  });
+
+  final ShareableUser contact;
+  final int index;
+  final bool contactsLoaded;
+  final Set<String> disabledPubkeys;
+  final Set<String> selectedPubkeys;
+  final bool isSending;
+  final bool tapSends;
+  final ValueChanged<ShareableUser> onTapped;
+  final ValueChanged<ShareableUser> onLongPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPendingIdentity = !contactsLoaded || !contact.hasVisibleIdentity;
+    if (isPendingIdentity && disabledPubkeys.contains(contact.pubkey)) {
+      return const SizedBox(width: _ShareWithSection._itemWidth);
+    }
+    if (isPendingIdentity) {
+      // Placeholder bone — not interactive, excluded from a11y.
+      return IgnorePointer(
+        child: ExcludeSemantics(
+          child: IdentitySkeletonizer(
+            isLoading: true,
+            child: _ContactItem(
+              user: _skeletonContact,
+              isSelected: false,
+              onTap: (_) {},
+              enabled: false,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return _ContactItem(
+      user: contact,
+      isSelected: selectedPubkeys.contains(contact.pubkey),
+      enabled: !disabledPubkeys.contains(contact.pubkey) && !isSending,
+      tapSends: tapSends,
+      semanticIdentifier: SemanticIds.shareContact(index),
+      onTap: onTapped,
+      onLongPress: onLongPressed,
     );
   }
 }

@@ -18,6 +18,7 @@ import 'package:openvine/blocs/video_editor/audio_timing/audio_timing_cubit.dart
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/remote_audio_cache_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sound_rhythm_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -69,12 +70,18 @@ class VideoAudioEditorTimingScreen extends ConsumerStatefulWidget {
     required this.sound,
     this.enableDeleteButton = true,
     this.enableLoopLength = false,
+    this.maxDuration = VideoEditorConstants.maxDuration,
     @visibleForTesting this.clipPlayer,
     super.key,
   });
 
   /// The sound to edit timing for.
   final AudioEvent sound;
+
+  /// The longest the video plays, and so how much of the sound it can use:
+  /// one video's [VideoEditorConstants.maxDuration], or a 60s recording's
+  /// minute.
+  final Duration maxDuration;
 
   /// Whether the delete button is shown in the toolbar.
   final bool enableDeleteButton;
@@ -132,32 +139,32 @@ class _VideoAudioEditorTimingScreenState
   @override
   void initState() {
     super.initState();
-    _waveformBloc = SoundWaveformBloc();
+    // The preview, the waveform and the beat all read the same song; one cache
+    // downloads it once for all of them.
+    final remoteAudioCache = ref.read(remoteAudioCacheProvider);
+    _waveformBloc = SoundWaveformBloc(remoteAudioCache: remoteAudioCache);
     _flingController = AnimationController.unbounded(vsync: this);
     _flingController.addListener(_onFlingUpdate);
     _audioTimingCubit = AudioTimingCubit(
       sound: widget.sound,
-      clipPlayer: widget.clipPlayer,
+      clipPlayer:
+          widget.clipPlayer ??
+          AudioClipPlayer(
+            remoteAudioCache: remoteAudioCache,
+            streamUnlessCached: true,
+          ),
       // Both live as long as the app, so reading them once is enough.
       rhythmService: ref.read(soundRhythmServiceProvider),
       sharedPreferences: ref.read(sharedPreferencesProvider),
       canChangeLength: widget.enableLoopLength,
+      maxDuration: widget.maxDuration,
     );
 
     // Delay initialization until after first frame
     addPostFrameCallbackIfMounted(() {
-      // Sync fling controller with initial offset after cubit initializes
-      _runDetached(_initializeOffset(), 'initialize audio timing');
-
+      _runDetached(_audioTimingCubit.initialize(), 'initialize audio timing');
       _extractWaveform();
     });
-  }
-
-  Future<void> _initializeOffset() async {
-    await _audioTimingCubit.initialize();
-    if (mounted) {
-      _flingController.value = _audioTimingCubit.state.startOffset;
-    }
   }
 
   void _runDetached(Future<void> operation, String description) {
@@ -352,13 +359,14 @@ class _VideoAudioEditorTimingScreenState
                         child: IgnorePointer(
                           child: VideoEditorAudioChip(
                             selectedSound: widget.sound,
+                            maxDuration: widget.maxDuration,
                             onSoundChanged: (_) {},
                           ),
                         ),
                       ),
                     ),
 
-                    const Spacer(),
+                    const Expanded(child: _PreviewStatus()),
 
                     // Bottom controls
                     BlocConsumer<AudioTimingCubit, AudioTimingState>(
@@ -381,6 +389,7 @@ class _VideoAudioEditorTimingScreenState
                             loopBeats: _audioTimingCubit.loopBeats,
                             status: timingState.beatStatus,
                           ),
+                          videoSecs: _audioTimingCubit.maxDurationSecs,
                           onOffsetChanged: _handleOffsetChanged,
                           onFling: _handleFling,
                           onDragStart: _handleDragStart,
@@ -409,6 +418,69 @@ class _VideoAudioEditorTimingScreenState
   }
 }
 
+/// Says why nothing is heard yet: a spinner while the sound downloads, a
+/// message when it could not be loaded.
+class _PreviewStatus extends StatelessWidget {
+  const _PreviewStatus();
+
+  /// How long a load runs before the spinner starts to show, so resuming a
+  /// sound that is already downloaded does not flash it. Reduced motion skips
+  /// this delay together with the fade.
+  static const _spinnerDelay = Duration(milliseconds: 200);
+  static const _fade = Duration(milliseconds: 200);
+
+  @override
+  Widget build(BuildContext context) {
+    final status = context.select(
+      (AudioTimingCubit cubit) => cubit.state.previewStatus,
+    );
+    final reduceMotion = context.reduceMotion;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const .fromLTRB(16, 0, 16, 16),
+        child: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : _spinnerDelay + _fade,
+          reverseDuration: reduceMotion ? Duration.zero : _fade,
+          switchInCurve: Interval(
+            _spinnerDelay.inMilliseconds /
+                (_spinnerDelay + _fade).inMilliseconds,
+            1,
+            curve: Curves.easeOut,
+          ),
+          switchOutCurve: Curves.easeIn,
+          // The default one keys the transition by its child, which throws
+          // when a status returns while it still fades out.
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
+          child: switch (status) {
+            AudioPreviewStatus.loading => SizedBox.square(
+              key: const ValueKey(AudioPreviewStatus.loading),
+              dimension: 24,
+              child: DivineCircularProgressIndicator(
+                strokeWidth: 2,
+                color: VineTheme.whiteText,
+                semanticsLabel: context.l10n.commonLoading,
+              ),
+            ),
+            AudioPreviewStatus.failed => Semantics(
+              key: const ValueKey(AudioPreviewStatus.failed),
+              liveRegion: true,
+              child: Text(
+                context.l10n.soundPreviewFailed,
+                style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
+                textAlign: .center,
+              ),
+            ),
+            AudioPreviewStatus.initial ||
+            AudioPreviewStatus.ready => const SizedBox.shrink(),
+          },
+        ),
+      ),
+    );
+  }
+}
+
 /// What a finger is moving on the timing screen.
 enum _Dragging {
   /// Nothing.
@@ -431,6 +503,7 @@ class _BottomControls extends StatelessWidget {
     required this.loopSecs,
     required this.canChangeLength,
     required this.snap,
+    required this.videoSecs,
     required this.onOffsetChanged,
     required this.onFling,
     required this.onDragStart,
@@ -448,7 +521,7 @@ class _BottomControls extends StatelessWidget {
   final double? audioDuration;
 
   /// Seconds of audio the video plays at its longest: the sound's speed
-  /// times [VideoEditorConstants.maxDuration].
+  /// times the video's longest length.
   final double selectionSecs;
 
   /// Seconds of the sound the loop plays.
@@ -458,6 +531,9 @@ class _BottomControls extends StatelessWidget {
   final bool canChangeLength;
 
   final _SnapInfo snap;
+
+  /// Seconds the video plays at its longest.
+  final double videoSecs;
   final ValueChanged<double> onOffsetChanged;
   final ValueChanged<double> onFling;
   final VoidCallback onDragStart;
@@ -514,6 +590,7 @@ class _BottomControls extends StatelessWidget {
             beat: snap.beat,
             beats: snap.beats,
             loopHandle: canChangeLength ? loopHandle : null,
+            videoSecs: videoSecs,
             onOffsetChanged: onOffsetChanged,
             onFling: onFling,
             onDragStart: onDragStart,
@@ -582,10 +659,6 @@ const double _trackPadding = 16;
 /// How many seconds a screen reader's step changes a loop that does not snap
 /// to the beat by.
 const double _loopNudgeSecs = 0.25;
-
-/// [VideoEditorConstants.maxDuration] expressed in seconds.
-double get _maxDurationSecs =>
-    VideoEditorConstants.maxDuration.inMilliseconds / 1000.0;
 
 /// Converts [seconds] of audio into a [Duration].
 Duration _secondsToDuration(double seconds) =>
@@ -780,6 +853,7 @@ class _AudioWaveformSelector extends StatelessWidget {
     required this.beat,
     required this.beats,
     required this.loopHandle,
+    required this.videoSecs,
     required this.onOffsetChanged,
     required this.onFling,
     required this.onDragStart,
@@ -798,7 +872,7 @@ class _AudioWaveformSelector extends StatelessWidget {
   final double? audioDuration;
 
   /// Seconds of audio the video plays at its longest: the sound's speed
-  /// times [VideoEditorConstants.maxDuration].
+  /// times the video's longest length.
   final double selectionSecs;
 
   /// Seconds of the sound the loop plays.
@@ -814,6 +888,8 @@ class _AudioWaveformSelector extends StatelessWidget {
   /// What the handle at the loop's end does, or `null` without a handle.
   final _LoopHandleCallbacks? loopHandle;
 
+  /// Seconds the video plays at its longest.
+  final double videoSecs;
   final ValueChanged<double> onOffsetChanged;
   final ValueChanged<double> onFling;
   final VoidCallback onDragStart;
@@ -835,7 +911,7 @@ class _AudioWaveformSelector extends StatelessWidget {
       trackWidth: screenWidth,
       audioDurationSecs: audioDurationSecs,
       selectionSecs: selectionSecs,
-      minWidth: _maxDurationSecs * VideoEditorConstants.editorFps,
+      minWidth: videoSecs * VideoEditorConstants.editorFps,
     );
     // The longest loop is centered; a shorter one keeps its start there.
     final selectionLeft = (screenWidth - selectionWidth) / 2;

@@ -4,6 +4,7 @@
 // kinds 22, 21, 34236, 34235
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
@@ -61,6 +62,18 @@ enum ReuseConsent {
 /// The creator's `allow_audio_reuse` marker on a video event.
 typedef AudioReuseConsent = ReuseConsent;
 
+/// What the backend found out about the proof a video carries.
+enum ProofVerdict {
+  /// It checked the proof and accepts it.
+  verified,
+
+  /// It checked the proof and does not accept it.
+  rejected,
+
+  /// It has not judged the proof, only noted which parts the post carries.
+  undecided,
+}
+
 /// Compact backend-computed ProofMode verification result for feed/list rows.
 @immutable
 class ProofVerificationSummary {
@@ -81,7 +94,8 @@ class ProofVerificationSummary {
         : const <String, bool?>{};
 
     final checkedAt = json['checked_at'];
-    final checkedAtSeconds = (checkedAt as num?)?.toInt();
+    final checkedAtSeconds = checkedAt is num ? checkedAt.toInt() : null;
+    final version = json['version'];
     return ProofVerificationSummary(
       status: json['status']?.toString() ?? 'unknown',
       level: json['level']?.toString(),
@@ -91,10 +105,16 @@ class ProofVerificationSummary {
               checkedAtSeconds * 1000,
               isUtc: true,
             ),
-      version: (json['version'] as num?)?.toInt() ?? 0,
+      version: version is num ? version.toInt() : 0,
       checks: checks,
     );
   }
+
+  /// The summary in a row's `proof` field, or null when the row has none.
+  static ProofVerificationSummary? maybeFromJson(Object? json) =>
+      json is Map<String, dynamic>
+      ? ProofVerificationSummary.fromJson(json)
+      : null;
 
   final String status;
   final String? level;
@@ -106,6 +126,26 @@ class ProofVerificationSummary {
   bool get isInvalid => status == 'invalid';
   bool get isPresent => status == 'present';
   bool get isVerified => status == 'verified';
+
+  /// What this answer says about the proof as a whole.
+  ///
+  /// `present` and `unknown` leave it open, unless a single check failed. Any
+  /// other status than `verified` is a rejection, including one this version
+  /// does not know: the backend turns clients strict by no longer answering
+  /// `present`, without an app release.
+  ProofVerdict get verdict {
+    if (isVerified) return ProofVerdict.verified;
+    final isOpen = (isPresent || isUnknown) && !hasFailedCheck;
+    return isOpen ? ProofVerdict.undecided : ProofVerdict.rejected;
+  }
+
+  /// Whether the backend checked a part of the proof and it did not pass.
+  bool get hasFailedCheck =>
+      proofmodeParseOk == false ||
+      pgpSignatureValid == false ||
+      deviceAttestationValid == false ||
+      c2paManifestValid == false;
+
   bool get canUseAsProofSignal => isPresent || isVerified;
   bool get hasUsableProofmode =>
       canUseAsProofSignal &&
@@ -257,6 +297,7 @@ class VideoEvent {
     this.isFlaggedContent = false,
     this.moderationStatus,
     this.originalLoops,
+    this.liveLoops,
     this.loopCountSnapshot,
     this.originalLikes,
     this.originalComments,
@@ -386,6 +427,7 @@ class VideoEvent {
       isFlaggedContent: json['isFlaggedContent'] as bool? ?? false,
       moderationStatus: json['moderationStatus'] as String?,
       originalLoops: optInt(json['originalLoops']),
+      liveLoops: optInt(json['liveLoops']),
       loopCountSnapshot: switch (snapshot) {
         {'count': final int count, 'fetchedAt': final String date} => (
           count: count,
@@ -488,8 +530,7 @@ class VideoEvent {
     int? originalComments;
     int? originalReposts;
     int? expirationTimestamp;
-    String? audioEventId;
-    String? audioEventRelay;
+    final audioReference = videoAudioReferenceFromTags(event.tags);
     var sourceRelay = videoSourceRelayFromTags(event.tags);
     String? addressableDTag;
     final collaboratorPubkeys = <String>[];
@@ -679,30 +720,6 @@ class VideoEvent {
             videoUrlCandidates.add(tagValue);
           }
         case 'e':
-          // Event reference - check for audio reference marker
-          // Format: ["e", "<audio-event-id>", "<relay>", "audio"]
-          // The marker can be at index 2 (no relay) or index 3 (with relay)
-          // Also recognize bundled sound IDs (prefixed "bundled_") even
-          // without the "audio" marker for backward compatibility.
-          // Only use the first audio reference found
-          if (audioEventId == null && tagValue.isNotEmpty) {
-            if (tag.length >= 3) {
-              final marker = tag.length >= 4 ? tag[3] : tag[2];
-              if (marker == 'audio') {
-                audioEventId = tagValue;
-                if (tag.length >= 4 && tag[2].isNotEmpty) {
-                  audioEventRelay = tag[2];
-                }
-              }
-            }
-            // Bundled sounds may lack the "audio" marker
-            if (audioEventId == null && tagValue.startsWith('bundled_')) {
-              audioEventId = tagValue;
-              if (tag.length >= 3 && tag[2].isNotEmpty) {
-                audioEventRelay = tag[2];
-              }
-            }
-          }
           // Also check if it's a media URL in disguise (legacy behavior)
           if (tagValue.isNotEmpty &&
               VideoUrlResolver.isValidVideoUrl(tagValue)) {
@@ -846,8 +863,8 @@ class VideoEvent {
       originalComments: originalComments,
       originalReposts: originalReposts,
       expirationTimestamp: expirationTimestamp,
-      audioEventId: audioEventId,
-      audioEventRelay: audioEventRelay,
+      audioEventId: audioReference?.id,
+      audioEventRelay: audioReference?.relay,
       collaboratorPubkeys: collaboratorPubkeys,
       inspiredByVideo: attribution.inspiredByVideo,
       inspiredByNpub: inspiredByNpub,
@@ -939,6 +956,9 @@ class VideoEvent {
 
   // Original Vine metrics (from imported data)
   final int? originalLoops; // Original loop count from classic Vine
+
+  /// Loops counted on Divine, without the archived [originalLoops].
+  final int? liveLoops;
 
   /// Reconciled playback total and fetch time from the bulk stats endpoint.
   final ({int count, DateTime fetchedAt})? loopCountSnapshot;
@@ -1048,8 +1068,9 @@ class VideoEvent {
   /// Whether Funnelcake could not check this event against its archive.
   ///
   /// True only for a Funnelcake row whose `verified_archive: false` came
-  /// without an available archive snapshot. Relay-delivered events carry no
-  /// row, so they stay false: unverified, not unknown.
+  /// without an available archive snapshot, and for a [withArchiveClaim]
+  /// copy. Relay-delivered events carry no row, so they stay false:
+  /// unverified, not unknown.
   final bool isArchiveVerificationUnknown;
 
   /// Whether Funnelcake enables audio reuse for this verified classic Vine.
@@ -1441,19 +1462,27 @@ class VideoEvent {
   /// Total likes combining original Vine likes and live Nostr reactions.
   int get totalLikes => (originalLikes ?? 0) + (nostrLikeCount ?? 0);
 
-  /// Total loops combining archived Vine loops and live diVine views.
-  int get totalLoops =>
-      (originalLoops ?? 0) + (int.tryParse(rawTags['views'] ?? '') ?? 0);
+  /// The loop count every surface shows: archived Vine loops plus the higher
+  /// of Divine's live loops and views, and never less than [loopCountSnapshot].
+  ///
+  /// The sources lag behind each other, so the highest one wins (#5067).
+  int get totalLoops => math.max(
+    loopCountSnapshot?.count ?? 0,
+    (originalLoops ?? 0) +
+        math.max(liveLoops ?? 0, int.tryParse(rawTags['views'] ?? '') ?? 0),
+  );
 
   /// Whether this video carries any loop-count metadata.
   ///
   /// Used by video metadata UI to decide whether to render
   /// `"$totalLoops loops"` or fall back to relative time. Returns true when
-  /// any of the three loop-related fields is present, even when the
+  /// any of the loop-related fields is present, even when the
   /// derived [totalLoops] is zero (a deliberate `0` count is still
   /// metadata).
   bool get hasLoopMetadata =>
       originalLoops != null ||
+      liveLoops != null ||
+      loopCountSnapshot != null ||
       rawTags.containsKey('loops') ||
       rawTags.containsKey('views');
 
@@ -1499,11 +1528,8 @@ class VideoEvent {
 
   /// ProofMode: Get PGP signature from the embedded `proofmode` manifest.
   ///
-  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag.
-  /// The standalone `pgp_fingerprint` tag is only published when the
-  /// publisher could derive a fingerprint from a stored public key —
-  /// the manifest's `pgpSignature` field is the load-bearing signal that
-  /// the video was actually PGP-signed.
+  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag, which
+  /// only videos published by earlier app versions carry.
   String? get proofModePgpFingerprint {
     final signature = proofModeManifestJson?['pgpSignature'];
     if (signature is String && signature.isNotEmpty) return signature;
@@ -1522,10 +1548,9 @@ class VideoEvent {
   /// Parsed `proofmode` tag manifest, or `null` when the tag is missing or
   /// not a JSON object.
   ///
-  /// The `proofmode` Nostr tag carries the full `NativeProofData` JSON, so
-  /// it is the source of truth for proof signals (`pgpSignature`,
-  /// `sensorDataCsv`, `deviceAttestation`, `c2paManifestId`) that the
-  /// publisher may not have additionally surfaced as standalone tags.
+  /// The published manifest may include proof signals without standalone
+  /// tags. Older events can also include a PGP signature. New publishers
+  /// keep the signature and public key out of this tag.
   Map<String, dynamic>? get proofModeManifestJson {
     final manifest = proofModeManifest;
     if (manifest == null || manifest.isEmpty) return null;
@@ -1621,7 +1646,7 @@ class VideoEvent {
   ///
   /// Null without a `d` tag, and for a regular kind (21, 22) even when the
   /// event carries one: those videos have no address. An unknown kind is read
-  /// as 34236, the only kind Divine publishes.
+  /// as 34236, Divine's short-video kind.
   String? get addressableId {
     final kind = _coordinateKind;
     if (!hasAddressableDTag || kind == null) return null;
@@ -1636,8 +1661,8 @@ class VideoEvent {
   };
 
   /// The kind other events name this video by in their `k` and `K` tags:
-  /// its own, or 34236, the only kind Divine publishes, for a row stored
-  /// before [eventKind] was kept.
+  /// its own, or 34236 for a row stored before [eventKind] was kept, when that
+  /// was the only kind Divine published.
   int get referenceKind => eventKind ?? NIP71VideoKinds.addressableShortVideo;
 
   /// The coordinate Divine-only formats name this video by: profile pins,
@@ -1666,6 +1691,18 @@ class VideoEvent {
         hasProofModeDeviceAttestation ||
         hasProofModeC2paManifestId;
   }
+
+  /// Whether trust decisions (the "verified only" preference, the Not Divine
+  /// and Human-Made badges) accept this video's proof.
+  ///
+  /// The backend's verdict decides it, whatever the video's own tags say.
+  /// Only while the backend has not judged the proof, or sent no answer, does
+  /// [hasProofMode] stand in.
+  bool get hasAcceptedProof => switch (proofSummary?.verdict) {
+    ProofVerdict.verified => true,
+    ProofVerdict.rejected => false,
+    ProofVerdict.undecided || null => hasProofMode,
+  };
 
   /// ProofMode: Check if video is verified mobile (highest level)
   bool get isVerifiedMobile {
@@ -1715,8 +1752,15 @@ class VideoEvent {
   /// platform tag only when archive verification is unavailable. This label
   /// does not grant verification or audio reuse.
   bool get isClassicVine {
-    if (!countsAsArchiveVine) return false;
+    return countsAsArchiveVine && isFromVineYears;
+  }
 
+  /// Whether the original publish date, or a legacy event date from before
+  /// Vine shut down, falls in 2017 or earlier.
+  ///
+  /// Any publisher can write the date, so on its own it says no more than that
+  /// asking the server about the video is worthwhile.
+  bool get isFromVineYears {
     final originalPublishedAt =
         int.tryParse(publishedAt ?? '') ??
         int.tryParse(rawTags['published_at'] ?? '') ??
@@ -1730,9 +1774,23 @@ class VideoEvent {
   ///
   /// Funnelcake's verification decides it. Only while Funnelcake could not
   /// check ([isArchiveVerificationUnknown]) does the `platform=vine` tag
-  /// stand in, which keeps classics visible through an archive outage.
+  /// stand in, which keeps classics visible through an archive outage and in
+  /// lists read without asking Funnelcake ([withArchiveClaim]).
   bool get countsAsArchiveVine =>
       isVerifiedArchive || (isArchiveVerificationUnknown && isOriginalVine);
+
+  /// This video with its own `platform=vine` tag standing in for Funnelcake's
+  /// archive check, when its date is from the Vine years too.
+  ///
+  /// For a read that does not ask Funnelcake, such as a private list's: a
+  /// relay copy carries no answer, so the "verified only" preference would
+  /// hide every archived Vine. Later videos carry the tag as well, so it does
+  /// not count alone. Do not add the copy to a shared cache: a relay copy
+  /// merged in later does not clear the mark.
+  VideoEvent get withArchiveClaim =>
+      !isVerifiedArchive && isOriginalVine && isFromVineYears
+      ? copyWith(isArchiveVerificationUnknown: true)
+      : this;
 
   /// All hashtags including the synthetic "classic" tag for original Vines.
   List<String> get allHashtags => [if (isOriginalVine) 'classic', ...hashtags];
@@ -2010,6 +2068,7 @@ class VideoEvent {
     bool? isFlaggedContent,
     String? moderationStatus,
     int? originalLoops,
+    int? liveLoops,
     ({int count, DateTime fetchedAt})? loopCountSnapshot,
     int? originalLikes,
     int? originalComments,
@@ -2084,6 +2143,7 @@ class VideoEvent {
     originalLoops: clearOriginalLoops
         ? null
         : (originalLoops ?? this.originalLoops),
+    liveLoops: liveLoops ?? this.liveLoops,
     loopCountSnapshot: loopCountSnapshot ?? this.loopCountSnapshot,
     originalLikes: clearOriginalLikes
         ? null
@@ -2190,6 +2250,7 @@ class VideoEvent {
     'isFlaggedContent': isFlaggedContent,
     'moderationStatus': moderationStatus,
     'originalLoops': originalLoops,
+    'liveLoops': liveLoops,
     if (loopCountSnapshot case final snapshot?)
       'loopCountSnapshot': {
         'count': snapshot.count,

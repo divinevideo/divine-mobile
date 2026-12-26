@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/auth/pending_account_cleanup.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -212,12 +213,16 @@ void main() {
       },
     );
 
-    test(
-      'refused owner-scoped removal retains required retry intent',
-      () async {
-        final soundsKey = SavedSoundsService.accountStorageKey(owner);
-        await preferences.setString(soundsKey, 'saved sound');
-        backend.refusedRemoval = 'flutter.$soundsKey';
+    for (final (key, expectedDatabaseAttempts) in [
+      (SeriesStartNudgeStore.storageKey(owner), 0),
+      // The database cleanup reads My Sounds, so that key goes after it.
+      (SavedSoundsService.accountStorageKey(owner), 1),
+    ]) {
+      test('refused removal of $key retains required retry intent', () async {
+        // The unreadable lists of the setup would stop the deletion earlier.
+        await preferences.setString('curated_lists', '[]');
+        await preferences.setString(key, 'stored value');
+        backend.refusedRemoval = 'flutter.$key';
         var databaseAttempts = 0;
         cleanup.onDatabaseCleanup = ({
           userPubkey,
@@ -232,16 +237,17 @@ void main() {
           ),
           throwsA(isA<UserDataCleanupException>()),
         );
-        expect(databaseAttempts, 0);
-        expect((await backend.getAll())['flutter.$soundsKey'], 'saved sound');
+        expect(backend.removedKeys, contains('flutter.$key'));
+        expect(databaseAttempts, expectedDatabaseAttempts);
+        expect((await backend.getAll())['flutter.$key'], 'stored value');
         expect((await backend.getAll()).containsKey(marker), isTrue);
 
         SharedPreferences.resetStatic();
         preferences = await SharedPreferences.getInstance();
         cleanup = UserDataCleanupService(preferences);
         expect(cleanup.shouldClearDataForUser(incoming), isTrue);
-      },
-    );
+      });
+    }
 
     for (final invalid in <Object>['not JSON', '{}', true]) {
       test(

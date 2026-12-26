@@ -105,12 +105,12 @@ class ProfileActionButtons extends ConsumerWidget {
     // Create MyFollowingBloc at this level so both the follow button
     // and the row ordering share the same optimistic state.
     //
-    // NotifyBellCubit is provided here too, above the follow-gated bell, so
-    // it survives the bell unmounting on unfollow and can still publish the
-    // teardown. Both are keyed on their repositories' identity so an auth
-    // flip rebuilds them instead of leaving a stale capture.
+    // NotifyBellCubit stays above the follow-gated bell and keeps watching
+    // subscriptions when the button unmounts. Key both providers on the
+    // target and their dependencies so profile and auth switches recreate them.
     return MultiBlocProvider(
       key: ValueKey((
+        userIdHex,
         followRepository,
         contentBlocklistRepository,
         notifySubscriptions,

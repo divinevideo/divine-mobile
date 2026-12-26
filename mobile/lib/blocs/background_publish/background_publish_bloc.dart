@@ -11,6 +11,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -18,7 +19,8 @@ part 'background_publish_event.dart';
 part 'background_publish_state.dart';
 
 class BackgroundPublishBloc
-    extends Bloc<BackgroundPublishEvent, BackgroundPublishState> {
+    extends Bloc<BackgroundPublishEvent, BackgroundPublishState>
+    implements SeriesPublishControl {
   BackgroundPublishBloc({
     required Future<VideoPublishService> Function({
       required OnProgressChanged onProgress,
@@ -72,7 +74,31 @@ class BackgroundPublishBloc
   /// handler is still awaiting those publishes, and account-switch teardown
   /// settles them after the park returns. Recording that settlement would
   /// delete the parked draft or mark it failed.
-  final Set<String> _parkedDraftIds = <String>{};
+  /// Each id maps to its surviving draft until the old attempt has settled.
+  final Map<String, String> _parkedDraftIds = {};
+  // The result can finish before the queued event removes its upload.
+  final Set<String> _settledParkedDrafts = {};
+
+  // A cut or checkpoint can finish while parking is waiting for the lock.
+  // Stop the next episode immediately, before the draft writes start.
+  bool _parking = false;
+
+  @override
+  bool isSeriesParked(String draftId) =>
+      _parking || _parkedDraftIds.containsKey(draftId);
+
+  @override
+  Future<void> saveSeriesProgress(DivineVideoDraft draft) =>
+      _withResultRecordLock(() async {
+        final parkedId = _parkedDraftIds[draft.id];
+        if (parkedId == null) {
+          await _draftStorageService.saveDraft(draft);
+          return;
+        }
+        // A post or append already in flight can settle after parking.
+        // Update just the checkpoint, preserving status and any edits.
+        await _transferSeriesProgress(draft, parkedId);
+      });
 
   /// Serializes a park write with applying a publish result. A check outside
   /// this lock is not enough: the result handler awaits a cover read after
@@ -111,13 +137,16 @@ class BackgroundPublishBloc
     _BackgroundPublishQueued event,
     Emitter<BackgroundPublishState> emit,
   ) async {
-    if (_settledResultIsStale(event.draft.id)) {
-      await _awaitPublishResult(event.publishmentProcess);
-      return;
-    }
-
-    await _beginForegroundSession(event.draft.id);
+    final id = event.draft.id;
+    var foreground = false;
     try {
+      if (_settledResultIsStale(id)) {
+        await _awaitPublishResult(event.publishmentProcess);
+        return;
+      }
+
+      await _beginForegroundSession(id);
+      foreground = true;
       final result = await _awaitPublishResult(event.publishmentProcess);
       if (_settledResultIsStale(event.draft.id)) return;
 
@@ -139,7 +168,17 @@ class BackgroundPublishBloc
         );
       });
     } finally {
-      await _endForegroundSession(event.draft.id);
+      if (foreground) await _endForegroundSession(id);
+      if (isSeriesParked(id)) {
+        await _withResultRecordLock(() async {
+          if (!_parkedDraftIds.containsKey(id)) return;
+          if (state.uploads.any((upload) => upload.draft.id == id)) {
+            _settledParkedDrafts.add(id);
+          } else {
+            _parkedDraftIds.remove(id);
+          }
+        });
+      }
     }
   }
 
@@ -354,6 +393,12 @@ class BackgroundPublishBloc
     }).toList();
     emit(state.copyWith(uploads: remainingUploads));
 
+    if (_parkedDraftIds.containsKey(event.draftId)) {
+      if (_settledParkedDrafts.remove(event.draftId)) {
+        _parkedDraftIds.remove(event.draftId);
+      }
+      return;
+    }
     await _park(draftId: event.draftId, draft: uploadToVanish?.draft);
   }
 
@@ -363,36 +408,36 @@ class BackgroundPublishBloc
   /// A caller that is about to tear down the container this bloc lives in —
   /// the account switch — must use this instead of adding one
   /// [BackgroundPublishVanished] per upload: `add` is fire-and-forget, so the
-  /// handler's writes would race the teardown and the video would be lost on
-  /// anything slower than a single fast write. The events are still dispatched
-  /// afterwards, for the in-memory cleanup only; re-parking an already parked
-  /// upload is a no-op.
+  /// handler's writes would race the teardown and the video could be lost.
   Future<void> parkInFlight() async {
-    final parked = <BackgroundUpload>[];
-    await _withResultRecordLock(() async {
-      final inFlight = state.uploads
-          .where((upload) => upload.result == null)
-          .toList();
-      for (final upload in inFlight) {
-        await _park(
-          draftId: upload.draft.id,
-          draft: upload.draft,
-          propagateFailure: true,
-        );
-        _parkedDraftIds.add(upload.draft.id);
-        parked.add(upload);
+    final parked = <String>[];
+    _parking = true;
+    try {
+      await _withResultRecordLock(() async {
+        final inFlight = state.uploads.where((upload) => upload.result == null);
+        for (final upload in inFlight) {
+          final id = upload.draft.id;
+          if (_parkedDraftIds.containsKey(id)) continue;
+          _parkedDraftIds[id] = await _park(
+            draftId: id,
+            draft: upload.draft,
+            propagateFailure: true,
+          );
+          parked.add(id);
+        }
+      });
+    } finally {
+      _parking = false;
+      for (final id in parked) {
+        addIfOpen(BackgroundPublishVanished(draftId: id));
       }
-    });
-    for (final upload in parked) {
-      if (isClosed) return;
-      add(BackgroundPublishVanished(draftId: upload.draft.id));
     }
   }
 
   /// True when applying a publish result would undo a park, or the upload
   /// has already left the in-flight list.
   bool _settledResultIsStale(String draftId) {
-    if (_parkedDraftIds.contains(draftId)) return true;
+    if (_parkedDraftIds.containsKey(draftId)) return true;
     return !state.uploads.any(
       (upload) => upload.draft.id == draftId && upload.result == null,
     );
@@ -421,7 +466,7 @@ class BackgroundPublishBloc
   /// keyed on the draft's primary key and none of them touch `ownerPubkey`, so
   /// the row stays with the account that recorded it no matter which account
   /// the service handed here belongs to.
-  Future<void> _park({
+  Future<String> _park({
     required String draftId,
     required DivineVideoDraft? draft,
     bool propagateFailure = false,
@@ -430,9 +475,11 @@ class BackgroundPublishBloc
     if (sourceDraftId != null &&
         sourceDraftId != draft!.id &&
         sourceDraftId != VideoEditorConstants.autoSaveId &&
-        await _draftStorageService.draftExists(sourceDraftId)) {
+        await _draftStorageService.draftExists(sourceDraftId) &&
+        (await _draftStorageService.getDraftById(draft.id))?.postsAsSeries !=
+            true) {
       await _deleteDraft(draft.id);
-      return;
+      return sourceDraftId;
     }
 
     await _persistPublishStatus(
@@ -440,6 +487,27 @@ class BackgroundPublishBloc
       status: PublishStatus.draft,
       propagateFailure: propagateFailure,
     );
+    return draftId;
+  }
+
+  Future<bool> _transferSeriesProgress(
+    DivineVideoDraft copy,
+    String sourceId,
+  ) async {
+    final source = await _draftStorageService.getDraftById(sourceId);
+    if (source == null) return false;
+    await _draftStorageService.saveDraft(
+      source.copyWith(
+        seriesSelection: copy.seriesSelection,
+        seriesPartsPublished: copy.seriesPartsPublished,
+        seriesEpisodeNotAdded: copy.seriesEpisodeNotAdded,
+        clearSeriesEpisodeNotAdded: copy.seriesEpisodeNotAdded == null,
+        seriesCheckpoint: copy.seriesProgress,
+        seriesPublishedUntil: copy.seriesPublishedUntilFor(source.clips),
+        skipUpdateLastModified: true,
+      ),
+    );
+    return true;
   }
 
   Future<void> _onBackgroundPublishRetryRequested(
@@ -471,6 +539,7 @@ class BackgroundPublishBloc
 
     final newPublishProcess = videoPublishService.publishVideo(
       draft: uploadToRetry.draft,
+      seriesControl: this,
     );
 
     add(
@@ -526,24 +595,34 @@ class BackgroundPublishBloc
   /// service intentionally leaves the draft in place (see
   /// [VideoPublishService.publishVideo]).
   Future<void> _deletePublishedDrafts(DivineVideoDraft publishedDraft) async {
+    // The series copy is the only checkpoint and hides the stale source
+    // in Library. Keep it until the original is gone, even on interruption.
+    if (publishedDraft.sourceDraftId != null && publishedDraft.postsAsSeries) {
+      if (await _deleteSourceDraft(publishedDraft)) {
+        await _deleteDraft(publishedDraft.id);
+      }
+      return;
+    }
     await _deleteDraft(publishedDraft.id);
     await _deleteSourceDraft(publishedDraft);
   }
 
   /// Reclaims the draft a publish copy was made from, never the autosave
   /// slot (see [_park]).
-  Future<void> _deleteSourceDraft(DivineVideoDraft publishCopy) async {
+  Future<bool> _deleteSourceDraft(DivineVideoDraft publishCopy) async {
     final sourceDraftId = publishCopy.sourceDraftId;
     if (sourceDraftId != null &&
         sourceDraftId != publishCopy.id &&
         sourceDraftId != VideoEditorConstants.autoSaveId) {
-      await _deleteDraft(sourceDraftId);
+      return _deleteDraft(sourceDraftId);
     }
+    return true;
   }
 
-  Future<void> _deleteDraft(String draftId) async {
+  Future<bool> _deleteDraft(String draftId) async {
     try {
       await _draftStorageService.deleteDraft(draftId);
+      return true;
     } catch (error, stackTrace) {
       Log.error(
         'Failed to delete publish draft $draftId: $error',
@@ -552,6 +631,7 @@ class BackgroundPublishBloc
         stackTrace: stackTrace,
       );
       addError(error, stackTrace);
+      return false;
     }
   }
 

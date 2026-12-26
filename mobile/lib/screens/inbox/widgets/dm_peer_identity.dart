@@ -149,6 +149,7 @@ String dmPeerDisplayName(
   required bool isVanished,
   required ModerationPresentation moderation,
   UserProfile? profile,
+  String? resolvedProfileName,
   String? displayNameOverride,
   bool isResolving = false,
 }) => dmPeerName(
@@ -156,13 +157,15 @@ String dmPeerDisplayName(
   isVanished: isVanished,
   moderation: moderation,
   labels: dmPeerLabels(context),
-  profileName: switch (profile) {
-    UserProfile(displayName: final name?) when name.isNotEmpty =>
-      UserProfile.sanitizeDisplayName(name),
-    UserProfile(name: final name?) when name.isNotEmpty =>
-      UserProfile.sanitizeDisplayName(name),
-    _ => null,
-  },
+  profileName: resolvedProfileName == null || resolvedProfileName.isEmpty
+      ? switch (profile) {
+          UserProfile(displayName: final name?) when name.isNotEmpty =>
+            UserProfile.sanitizeDisplayName(name),
+          UserProfile(name: final name?) when name.isNotEmpty =>
+            UserProfile.sanitizeDisplayName(name),
+          _ => null,
+        }
+      : UserProfile.sanitizeDisplayName(resolvedProfileName),
   displayNameOverride: displayNameOverride,
   isResolving: isResolving,
 );

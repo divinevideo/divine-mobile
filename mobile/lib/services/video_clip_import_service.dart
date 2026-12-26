@@ -12,9 +12,11 @@ import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/published_clip_source_resolver.dart';
 import 'package:openvine/services/subtitle_service.dart';
+import 'package:openvine/utils/clip_swap_files.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
@@ -42,10 +44,6 @@ typedef VideoMetadataReader = Future<VideoMetadata> Function(EditorVideo video);
 
 /// Returns the lowercase hex SHA-256 of the file at `filePath`.
 typedef FileSha256Hasher = Future<String> Function(String filePath);
-
-/// Answers whether the account `authorPubkey` lets others use its videos as
-/// clips (see [RemixConsentRepository.consentFor]).
-typedef RemixConsentReader = Future<RemixConsent> Function(String authorPubkey);
 
 class VideoClipThumbnail {
   const VideoClipThumbnail({required this.path, required this.timestamp});
@@ -91,15 +89,34 @@ enum VideoClipImportFailureReason {
   /// shows where it came from.
   notArchivedVine,
 
-  /// The account credited as the received footage's creator does not let
-  /// others use its videos as clips.
+  /// Nothing shows that the published video was shot with the Divine camera:
+  /// its file fails the C2PA check and is not an archived Vine.
+  noCameraProof,
+
+  /// Whether the published video was shot with the Divine camera could not be
+  /// checked, so the import fails closed.
+  cameraProofUnknown,
+
+  /// The footage's credited creator does not let others use it as a clip,
+  /// either this post or any video of theirs.
   remixBlocked,
 
-  /// Whether the account credited as the received footage's creator lets
-  /// others use its videos as clips could not be read, so the import fails
-  /// closed.
+  /// Whether the footage's credited creator lets others use it as a clip could
+  /// not be read, so the import fails closed.
   remixConsentUnknown,
   saveFailed,
+}
+
+/// Thrown when an earlier import could not be checked for its camera proof.
+class ImportedClipCheckException implements Exception {
+  /// Creates an [ImportedClipCheckException] for [reason].
+  const ImportedClipCheckException(this.reason);
+
+  /// Why it could not be told whether the clip may be used.
+  final VideoClipImportFailureReason reason;
+
+  @override
+  String toString() => 'ImportedClipCheckException: ${reason.name}';
 }
 
 class VideoClipImportService {
@@ -109,22 +126,24 @@ class VideoClipImportService {
     required VideoClipDownloader downloadVideo,
     required VideoClipThumbnailExtractor extractThumbnail,
     required VideoClipLastFrameExtractor extractLastFrame,
+    required ClipProvenanceVerifier provenanceVerifier,
     Clock? now,
     VideoMetadataReader? readVideoMetadata,
     FileSha256Hasher? hashFile,
     PublishedClipSourceResolver? publishedSourceResolver,
-    RemixConsentReader? readRemixConsent,
+    RemixConsentRepository? remixConsentRepository,
   }) : _clipLibraryService = clipLibraryService,
        _getDocumentsPath = getDocumentsPath,
        _downloadVideo = downloadVideo,
        _extractThumbnail = extractThumbnail,
        _extractLastFrame = extractLastFrame,
+       _provenanceVerifier = provenanceVerifier,
        _now = now ?? DateTime.now,
        _readVideoMetadata =
            readVideoMetadata ?? ProVideoEditor.instance.getMetadata,
        _hashFile = hashFile ?? NativeProofModeService.generateSha256FileHash,
        _publishedSourceResolver = publishedSourceResolver,
-       _readRemixConsent = readRemixConsent;
+       _remixConsentRepository = remixConsentRepository;
 
   static const _logName = 'VideoClipImportService';
 
@@ -138,18 +157,37 @@ class VideoClipImportService {
   final VideoClipDownloader _downloadVideo;
   final VideoClipThumbnailExtractor _extractThumbnail;
   final VideoClipLastFrameExtractor _extractLastFrame;
+  final ClipProvenanceVerifier _provenanceVerifier;
   final Clock _now;
   final VideoMetadataReader _readVideoMetadata;
   final PublishedClipSourceResolver? _publishedSourceResolver;
-  final RemixConsentReader? _readRemixConsent;
+  final RemixConsentRepository? _remixConsentRepository;
   final FileSha256Hasher _hashFile;
 
+  /// Imports the published [video] into the library, crediting its author.
+  ///
+  /// Only footage shot with the Divine camera gets in, as for
+  /// [importReceivedClip]: the file its creator uploaded must pass the C2PA
+  /// check, or be an archived Vine, which was filmed before Divine existed.
+  /// Any other video fails with [VideoClipImportFailureReason.noCameraProof],
+  /// and one that could not be checked with
+  /// [VideoClipImportFailureReason.cameraProofUnknown].
+  ///
+  /// A checked clip keeps the upload's manifest and a proof record naming it,
+  /// so an edit of it is signed with that history as an ingredient.
+  ///
+  /// The creator's consent is the caller's concern.
   Future<VideoClipImportResult> importToLibrary(
     models.VideoEvent video, {
     String? libraryTitle,
   }) async {
-    final playableUrl = await video.getPlayableUrl();
-    if (playableUrl == null || playableUrl.isEmpty) {
+    // The server vouches for an archived Vine, so any copy of it will do.
+    // Everything else is judged by its manifest, which only the upload has.
+    final isArchivedVine = video.isVerifiedArchive;
+    final sourceUrl = isArchivedVine
+        ? await video.getPlayableUrl()
+        : await video.getOriginalUrl();
+    if (sourceUrl == null || sourceUrl.isEmpty) {
       return const VideoClipImportFailure(
         VideoClipImportFailureReason.missingVideoUrl,
       );
@@ -163,13 +201,21 @@ class VideoClipImportService {
     }
 
     final downloaded = await _downloadVideo(
-      url: playableUrl,
-      cacheKey: video.id,
+      url: sourceUrl,
+      // The feed caches a rendition under the plain id.
+      cacheKey: isArchivedVine ? video.id : '${video.id}_original',
     );
     if (downloaded == null || !downloaded.existsSync()) {
       return const VideoClipImportFailure(
         VideoClipImportFailureReason.downloadFailed,
       );
+    }
+
+    final proof = isArchivedVine
+        ? const _CameraProof.archivedVine()
+        : await _cameraProofOf(video, downloaded);
+    if (proof.refusal case final refusal?) {
+      return VideoClipImportFailure(refusal);
     }
 
     final importedAt = _now();
@@ -178,6 +224,7 @@ class VideoClipImportService {
       final clip = await _clipOfPublishedVideo(
         video,
         source: downloaded,
+        c2paManifestId: proof.c2paManifestId,
         documentsPath: documentsPath,
         clipId: _clipIdFor(video, importedAt),
         importedAt: importedAt,
@@ -208,11 +255,297 @@ class VideoClipImportService {
   }
 
   /// The clip an earlier [importToLibrary] of [video] left in the library
-  /// this service imports into, or null when it holds none.
+  /// this service imports into, or null when it holds none that
+  /// [importToLibrary] would still let in.
   ///
-  /// See [ClipLibraryService.findImportedClipOf] for what counts as one.
-  Future<DivineVideoClip?> findImportedClipOf(models.VideoEvent video) =>
-      _clipLibraryService.findImportedClipOf(video);
+  /// See [ClipLibraryService.findImportedClipOf] for what counts as one. An
+  /// import from before the camera proof was asked for is checked as
+  /// [checkImportedClip] does.
+  ///
+  /// Throws an [ImportedClipCheckException] when that check could not tell,
+  /// so the caller does not import the video a second time.
+  Future<DivineVideoClip?> findImportedClipOf(models.VideoEvent video) async {
+    final clip = await _clipLibraryService.findImportedClipOf(video);
+    if (clip == null || video.isVerifiedArchive) return clip;
+    return switch (await checkImportedClip(clip)) {
+      VideoClipImportSuccess(:final clip) => clip,
+      VideoClipImportFailure(
+        reason: VideoClipImportFailureReason.noCameraProof,
+      ) =>
+        null,
+      VideoClipImportFailure(:final reason) => throw ImportedClipCheckException(
+        reason,
+      ),
+    };
+  }
+
+  /// Whether [clip] was imported before the camera proof was asked for, so
+  /// [checkImportedClip] has to look at it before it is used.
+  ///
+  /// Never on a platform that cannot read a manifest, where the check could
+  /// only ever turn a clip away.
+  static bool needsCheck(DivineVideoClip clip) =>
+      clip.isImportedClip &&
+      !clip.importChecked &&
+      !_namesManifest(clip.proofManifestJson) &&
+      ClipProvenanceVerifier.isSupportedPlatform;
+
+  static bool _namesManifest(String? proofManifestJson) {
+    if (proofManifestJson == null) return false;
+    try {
+      final proof = jsonDecode(proofManifestJson);
+      return proof is Map<String, dynamic> &&
+          (models.NativeProofData.fromJson(proof).c2paManifestId?.isNotEmpty ??
+              false);
+    } on Object {
+      // An unreadable record proves nothing, so the clip is checked again.
+      return false;
+    }
+  }
+
+  /// Checks an imported [clip] of the library the way [importToLibrary] checks
+  /// a video on its way in, and returns the clip to use in its place.
+  ///
+  /// A clip that needs no check ([needsCheck]) is returned as it is. Earlier
+  /// imports often hold a server rendition, which never has a manifest, so a
+  /// clip whose own file proves nothing is judged by the file its post was
+  /// uploaded with. The clip then plays that file from here on, so an edit of
+  /// it can be signed. A pass is saved with the clip, so it is not checked
+  /// again.
+  ///
+  /// Fails with [VideoClipImportFailureReason.noCameraProof] when nothing
+  /// shows the footage was shot with the Divine camera, and with any other
+  /// reason when that could not be told. Either way the clip stays in the
+  /// library unchanged.
+  Future<VideoClipImportResult> checkImportedClip(DivineVideoClip clip) async {
+    if (!needsCheck(clip)) return VideoClipImportSuccess(clip);
+
+    final result = await _checkEarlierImport(clip);
+    if (result case VideoClipImportFailure(:final reason)) {
+      Log.warning(
+        'The imported clip ${clip.id} cannot be used: ${reason.name}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    }
+    return result;
+  }
+
+  Future<VideoClipImportResult> _checkEarlierImport(
+    DivineVideoClip clip,
+  ) async {
+    final path = await clip.video?.safeFilePath();
+    if (path != null) {
+      final provenance = await _provenanceVerifier.verify(
+        path,
+        unsettledSignerIsUnavailable: true,
+      );
+      if (provenance.isVerified) {
+        return _saveChecked(
+          clip.copyWith(
+            importChecked: true,
+            proofManifestJson: await _proofRecord(
+              File(path),
+              provenance.activeManifestId,
+            ),
+          ),
+        );
+      }
+      if (!provenance.isRejected) {
+        return const VideoClipImportFailure(
+          VideoClipImportFailureReason.cameraProofUnknown,
+        );
+      }
+    }
+
+    final address = clip.sourceAddressableId;
+    final models.VideoEvent? post;
+    try {
+      // The first Vine imports did not note their post, so only their file can
+      // tell what they are.
+      if (address == null &&
+          path != null &&
+          await findArchivedVine(File(path)) != null) {
+        return await _saveChecked(clip.copyWith(importChecked: true));
+      }
+      post = address == null
+          ? null
+          : await _publishedSourceResolver?.findPostAt(address);
+    } on PublishedClipSourceLookupException catch (e) {
+      Log.warning(
+        'Could not look up the post of the imported clip ${clip.id}: $e',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const VideoClipImportFailure(
+        VideoClipImportFailureReason.sourceLookupFailed,
+      );
+    }
+    if (post == null) {
+      Log.info(
+        address == null
+            ? 'The imported clip ${clip.id} names no post'
+            : 'The post of the imported clip ${clip.id} is gone',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const VideoClipImportFailure(
+        VideoClipImportFailureReason.noCameraProof,
+      );
+    }
+    if (post.isVerifiedArchive) {
+      return _saveChecked(clip.copyWith(importChecked: true));
+    }
+
+    final original = await _downloadOriginal(post);
+    if (original == null) {
+      return const VideoClipImportFailure(
+        VideoClipImportFailureReason.downloadFailed,
+      );
+    }
+    final proof = await _cameraProofOf(post, original);
+    if (proof.refusal case final refusal?) {
+      return VideoClipImportFailure(refusal);
+    }
+    // An edited clip plays a file rendered from the import, not the import.
+    final isUntouched = clip.derivedFrom == null && clip.swapFiles.isEmpty;
+    if (proof.c2paManifestId == null || !isUntouched) {
+      return _saveChecked(clip.copyWith(importChecked: true));
+    }
+    return _swapInOriginal(clip, original, proof.c2paManifestId);
+  }
+
+  /// Makes [clip] play a copy of [original], the file its post was uploaded
+  /// with. The file it played before stays, since a draft may still use it.
+  Future<VideoClipImportResult> _swapInOriginal(
+    DivineVideoClip clip,
+    File original,
+    String? c2paManifestId,
+  ) async {
+    final File copy;
+    try {
+      copy = await _copyVideoIntoDocuments(
+        original,
+        await _getDocumentsPath(),
+        '${clip.id}_original',
+      );
+    } on FileSystemException catch (e) {
+      Log.warning(
+        'Failed to copy the original of an imported clip: ${_failureKind(e)}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const VideoClipImportFailure(
+        VideoClipImportFailureReason.copyFailed,
+      );
+    }
+    final duration = (await _probeMetadata(copy))?.duration;
+    return _saveChecked(
+      clip.copyWith(
+        video: EditorVideo.file(copy.path),
+        // A split keeps its cut in the duration, so it never gets longer.
+        duration:
+            duration != null &&
+                duration > Duration.zero &&
+                duration < clip.duration
+            ? duration
+            : null,
+        importChecked: true,
+        proofManifestJson: await _proofRecord(copy, c2paManifestId),
+      ),
+    );
+  }
+
+  /// Saves [clip] with what its check found.
+  ///
+  /// A failed save does not take the clip away from the user: it is allowed,
+  /// and is only checked again next time.
+  Future<VideoClipImportResult> _saveChecked(DivineVideoClip clip) async {
+    try {
+      await _clipLibraryService.saveClip(clip);
+    } on Exception catch (e) {
+      Log.warning(
+        'Failed to save the check of an imported clip: ${_failureKind(e)}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    }
+    return VideoClipImportSuccess(clip);
+  }
+
+  /// The file [video]'s creator uploaded, or null when it cannot be had.
+  Future<File?> _downloadOriginal(models.VideoEvent video) async {
+    final url = await video.getOriginalUrl();
+    if (url == null || url.isEmpty) return null;
+    final file = await _downloadVideo(
+      url: url,
+      // The feed caches a rendition under the plain id.
+      cacheKey: '${video.id}_original',
+    );
+    return file != null && file.existsSync() ? file : null;
+  }
+
+  /// The proof record of [file], whose manifest [c2paManifestId] was checked,
+  /// or null when it has none.
+  Future<String?> _proofRecord(File file, String? c2paManifestId) async =>
+      c2paManifestId == null
+      ? null
+      : jsonEncode(
+          models.NativeProofData(
+            videoHash: await _hashFile(file.path),
+            c2paManifestId: c2paManifestId,
+          ).toJson(),
+        );
+
+  /// Whether [source], a file of the published [video], was shot with the
+  /// Divine camera or is an archived Vine.
+  ///
+  /// Whether a post is an archived Vine is the server's call, not this app's:
+  /// a file without a manifest must be the exact file of a Vine post the
+  /// server verifies (see [findArchivedVine]). A file whose manifest fails the
+  /// check claims a history it cannot show, so it is not looked up.
+  Future<_CameraProof> _cameraProofOf(
+    models.VideoEvent video,
+    File source,
+  ) async {
+    final provenance = await _provenanceVerifier.verify(
+      source.path,
+      unsettledSignerIsUnavailable: true,
+    );
+    if (provenance.isVerified) {
+      return _CameraProof.signed(provenance.activeManifestId);
+    }
+    if (!provenance.isRejected) {
+      return const _CameraProof.refused(
+        VideoClipImportFailureReason.cameraProofUnknown,
+      );
+    }
+    if (provenance.status == ClipProvenanceStatus.noCredentials &&
+        video.isOriginalVine) {
+      try {
+        if (await findArchivedVine(source) != null) {
+          return const _CameraProof.archivedVine();
+        }
+      } catch (e) {
+        Log.warning(
+          'Could not tell whether ${video.id} is an archived Vine: $e',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return const _CameraProof.refused(
+          VideoClipImportFailureReason.cameraProofUnknown,
+        );
+      }
+    }
+    Log.info(
+      'Refused to import ${video.id}: ${provenance.status.name}',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    return const _CameraProof.refused(
+      VideoClipImportFailureReason.noCameraProof,
+    );
+  }
 
   /// Brings an earlier import back into the visible library without copying it.
   ///
@@ -238,8 +571,9 @@ class VideoClipImportService {
   /// [VideoClipImportFailureReason.sourceLookupFailed] rather than guess.
   ///
   /// The first credited account, unless it is the library's own or the
-  /// sender's, must let others use its videos as clips: otherwise the import
-  /// fails with
+  /// sender's, must let others use the footage as a clip, on the published
+  /// post itself as well as on its whole account: otherwise the import fails
+  /// with
   /// [VideoClipImportFailureReason.remixBlocked], or with
   /// [VideoClipImportFailureReason.remixConsentUnknown] when that cannot be
   /// read, before anything is copied.
@@ -282,7 +616,6 @@ class VideoClipImportService {
       contributorPubkeys: contributorPubkeys,
       beforeSave: beforeSave,
       importedSource: true,
-      checkRemixConsent: true,
     );
   }
 
@@ -367,6 +700,7 @@ class VideoClipImportService {
     }
     final refusal = await _remixRefusal(
       vine.pubkey,
+      post: vine,
       senderPubkey: senderPubkey,
     );
     if (refusal != null) return VideoClipImportFailure(refusal);
@@ -420,6 +754,10 @@ class VideoClipImportService {
   /// credited, so its own recording or post comes back without a credit.
   /// When it cannot be told whether the file is a published post, the import
   /// fails with [VideoClipImportFailureReason.sourceLookupFailed].
+  ///
+  /// A post someone else published needs their consent, as it does for
+  /// [importReceivedClip] and with the same failures: saving a post's file
+  /// outside the app is no way around their answer.
   ///
   /// Footage the library already holds is not added twice: a clip outside
   /// the trash signed with [c2paManifestId], such as the recording the
@@ -477,12 +815,16 @@ class VideoClipImportService {
   ///
   /// Footage crediting nobody, the library's own account, or [senderPubkey]
   /// — a creator who sent their own footage chose to share it — is never
-  /// asked about. Anyone else must let others use their videos as clips: a
-  /// block is [VideoClipImportFailureReason.remixBlocked], and an answer that
-  /// could not be read — including no reader at all — is
+  /// asked about. Anyone else must let others use [post], the published video
+  /// the footage is, as a clip; without a [post] only their account is asked.
+  /// A block is [VideoClipImportFailureReason.remixBlocked], and an answer
+  /// that could not be read — including no repository at all, or a [post]
+  /// missing because of [postLookupFailed] — is
   /// [VideoClipImportFailureReason.remixConsentUnknown].
   Future<VideoClipImportFailureReason?> _remixRefusal(
     String? authorPubkey, {
+    models.VideoEvent? post,
+    bool postLookupFailed = false,
     String? senderPubkey,
   }) async {
     if (authorPubkey == null) return null;
@@ -492,21 +834,26 @@ class VideoClipImportService {
       return null;
     }
 
-    final readConsent = _readRemixConsent;
+    final repository = _remixConsentRepository;
     final RemixConsent consent;
-    if (readConsent == null) {
+    if (repository == null) {
       Log.warning(
-        'No remix consent reader — refusing the received clip',
+        'No remix consent repository — refusing the imported clip',
         name: _logName,
         category: LogCategory.video,
       );
       consent = RemixConsent.unknown;
+    } else if (post != null) {
+      consent = await repository.consentForVideo(post);
+    } else if (postLookupFailed) {
+      // The post may decline even though the account allows remixes.
+      consent = RemixConsent.unknown;
     } else {
-      consent = await readConsent(authorPubkey);
+      consent = await repository.consentFor(authorPubkey);
     }
     if (consent != RemixConsent.allowed) {
       Log.info(
-        'Refused a received clip crediting ${pubkeyForLogs(authorPubkey)}: '
+        'Refused an imported clip crediting ${pubkeyForLogs(authorPubkey)}: '
         'remix consent ${consent.name}',
         name: _logName,
         category: LogCategory.video,
@@ -556,10 +903,9 @@ class VideoClipImportService {
   /// [importedSource] marks the clip as footage someone sent rather than the
   /// device's own coming back (see [DivineVideoClip.importedSource]).
   ///
-  /// With [checkRemixConsent], footage whose first credit would go to an
-  /// account other than the library's or [senderPubkey] is refused, before
-  /// anything is copied, unless that account lets others use its videos as
-  /// clips (see [_remixRefusal]).
+  /// Footage whose first credit would go to an account other than the
+  /// library's or [senderPubkey] is refused, before anything is copied, unless
+  /// that account lets others use it as a clip (see [_remixRefusal]).
   Future<VideoClipImportResult> _importVerifiedClip({
     required File source,
     required String clipId,
@@ -570,7 +916,6 @@ class VideoClipImportService {
     models.AspectRatio? targetAspectRatio,
     Future<void> Function()? beforeSave,
     bool importedSource = false,
-    bool checkRemixConsent = false,
   }) async {
     final documentsPath = await _getDocumentsPath();
     if (documentsPath.isEmpty) {
@@ -608,13 +953,13 @@ class VideoClipImportService {
       // way a clip imported from a published video is. Only footage that was
       // never published credits the person who sent it.
       final author = post?.pubkey ?? published?.ownerPubkey ?? senderPubkey;
-      if (checkRemixConsent) {
-        final refusal = await _remixRefusal(
-          author,
-          senderPubkey: senderPubkey,
-        );
-        if (refusal != null) return VideoClipImportFailure(refusal);
-      }
+      final refusal = await _remixRefusal(
+        author,
+        post: post,
+        postLookupFailed: published?.postLookupFailed ?? false,
+        senderPubkey: senderPubkey,
+      );
+      if (refusal != null) return VideoClipImportFailure(refusal);
 
       await Directory(documentsPath).create(recursive: true);
       copiedVideo = await _copyVideoIntoDocuments(
@@ -742,7 +1087,8 @@ class VideoClipImportService {
   /// Copies [source], the file of the published [video], into
   /// [documentsPath] as [clipId], and describes the copy as a clip of that
   /// post. Every file it writes is added to [written], so a failed import
-  /// can delete them.
+  /// can delete them. A [source] that passed the C2PA check is stored with a
+  /// proof record naming its [c2paManifestId].
   Future<DivineVideoClip> _clipOfPublishedVideo(
     models.VideoEvent video, {
     required File source,
@@ -750,6 +1096,7 @@ class VideoClipImportService {
     required String clipId,
     required DateTime importedAt,
     String? libraryTitle,
+    String? c2paManifestId,
     List<String>? written,
   }) async {
     await Directory(documentsPath).create(recursive: true);
@@ -791,7 +1138,9 @@ class VideoClipImportService {
       originalAspectRatio: actualRatio ?? 1,
       targetAspectRatio: _targetAspectRatioFor(video, actualRatio),
       ghostFramePath: ghostFramePath,
+      proofManifestJson: await _proofRecord(source, c2paManifestId),
       importedSource: true,
+      importChecked: true,
       sourceAuthorPubkey: video.pubkey,
       sourceEventId: video.id,
       sourceAddressableId: video.addressableId,
@@ -1027,4 +1376,24 @@ class VideoClipImportService {
     if (video.isOriginalVine) return models.AspectRatio.square;
     return _targetAspectRatioForRatio(actualRatio);
   }
+}
+
+/// What [VideoClipImportService] found out about where a published video's
+/// file came from.
+class _CameraProof {
+  /// Shot with the Divine camera, as the manifest [c2paManifestId] shows.
+  const _CameraProof.signed(this.c2paManifestId) : refusal = null;
+
+  /// The file of an archived Vine, which carries no manifest.
+  const _CameraProof.archivedVine() : refusal = null, c2paManifestId = null;
+
+  /// Neither, or it could not be told; [refusal] says which.
+  const _CameraProof.refused(VideoClipImportFailureReason this.refusal)
+    : c2paManifestId = null;
+
+  /// Why the file may not enter the library, or null when it may.
+  final VideoClipImportFailureReason? refusal;
+
+  /// The manifest that proves it, when there is one.
+  final String? c2paManifestId;
 }

@@ -600,6 +600,41 @@ void main() {
     });
   });
 
+  group('canSignCanonicalPayload', () {
+    late _MockNostrSigner signer;
+
+    setUp(() {
+      signer = _MockNostrSigner();
+    });
+
+    test('is true for an identity that may still sign over RPC', () {
+      final identity = KeycastNostrIdentity(
+        pubkey: testPublicKey,
+        rpcSigner: _MockKeycastRpc(),
+      );
+
+      expect(identity.canSignCanonicalPayload, isTrue);
+    });
+
+    test('is false where the protocol only signs events', () {
+      final identities = [
+        PubkeyOnlyNostrIdentity(pubkey: testPublicKey),
+        KeycastNostrIdentity(pubkey: testPublicKey, rpcSigner: signer),
+        BunkerNostrIdentity(pubkey: testPublicKey, remoteSigner: signer),
+        AmberNostrIdentity(pubkey: testPublicKey, amberSigner: signer),
+        Nip07NostrIdentity(pubkey: testPublicKey, nip07Signer: signer),
+      ];
+
+      for (final identity in identities) {
+        expect(
+          identity.canSignCanonicalPayload,
+          isFalse,
+          reason: '${identity.runtimeType}',
+        );
+      }
+    });
+  });
+
   group(BunkerNostrIdentity, () {
     late _MockNostrSigner mockRemote;
 

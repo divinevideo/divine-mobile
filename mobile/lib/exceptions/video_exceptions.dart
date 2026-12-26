@@ -81,6 +81,21 @@ class PollPublishException implements Exception {
   String toString() => 'PollPublishException: $message';
 }
 
+/// A full-length (kind 34235) publish whose active account, or whose signed
+/// event, no longer matches the owner and coordinate it was started for.
+class VideoPublishIdentityException implements Exception {
+  const VideoPublishIdentityException.inactiveOwner()
+    : reason = 'The upload owner is no longer the active account.';
+
+  const VideoPublishIdentityException.signedCoordinateMismatch()
+    : reason = 'The signed event does not match the requested video.';
+
+  final String reason;
+
+  @override
+  String toString() => 'VideoPublishIdentityException: $reason';
+}
+
 /// The authoritative Divine publish surface rejected the signed-in account.
 class AccountRestrictedPublishException implements Exception {
   const AccountRestrictedPublishException({
@@ -125,16 +140,20 @@ class VideoSeriesNotCreatedException implements Exception {
   String toString() => 'VideoSeriesNotCreatedException';
 }
 
-/// Exception thrown when a post would go out as a series episode and also has
+/// Exception thrown when a 60s recording, which goes out as a series, also has
 /// a post time (#8105).
 ///
-/// An episode is added to its series when it goes out, and a scheduled post is
-/// signed long before that, so the two cannot be combined. Nothing was
-/// created, uploaded or published; clearing the post time or the series lets
-/// it post.
+/// Its episodes go out one after the other right away, so none can wait.
+/// Nothing was created, uploaded or published; clearing the post time lets it
+/// post.
 class VideoSeriesScheduledException implements Exception {
   const VideoSeriesScheduledException();
 
   @override
   String toString() => 'VideoSeriesScheduledException';
+}
+
+/// The edited timeline has an episode below the minimum, before encoding.
+class VideoSeriesPartTooShortException implements Exception {
+  const VideoSeriesPartTooShortException();
 }

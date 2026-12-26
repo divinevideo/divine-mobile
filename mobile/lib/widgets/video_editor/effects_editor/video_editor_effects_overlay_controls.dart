@@ -18,10 +18,10 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_snack_bar.dart';
-import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart'
     show videoEffectLabel;
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_effect_styles_sheet.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
@@ -223,7 +223,7 @@ class _LeftButton extends StatelessWidget {
     final hasEffect = context.select(
       (VideoEditorEffectsCubit c) => c.state.selectedType != null,
     );
-    return hasEffect ? const _FavoriteButton() : const _StylesButton();
+    return hasEffect ? const _EffectFavoriteButton() : const _StylesButton();
   }
 }
 
@@ -263,11 +263,9 @@ class _StylesButton extends StatelessWidget {
   }
 }
 
-/// Stars the picked effect, so the effects picker shows it under Favorites,
-/// or takes it out of the favourites, with the feedback of
-/// [toggleFavoriteEffect]; only while an effect is picked.
-class _FavoriteButton extends StatelessWidget {
-  const _FavoriteButton();
+/// The [FavoriteButton] of the picked effect; only while an effect is picked.
+class _EffectFavoriteButton extends StatelessWidget {
+  const _EffectFavoriteButton();
 
   @override
   Widget build(BuildContext context) {
@@ -278,20 +276,10 @@ class _FavoriteButton extends StatelessWidget {
     final isFavorite = context.select(
       (EffectShortcutsCubit c) => c.state.isFavorite(type),
     );
-    final name = videoEffectLabel(context, type);
-    final label = isFavorite
-        ? context.l10n.videoEditorEffectRemoveFromFavorites(name)
-        : context.l10n.videoEditorEffectAddToFavorites(name);
-    return FavoritePop(
+    return FavoriteButton(
+      label: videoEffectLabel(context, type),
       isFavorite: isFavorite,
-      child: DivineIconButton(
-        icon: isFavorite ? .starFill : .star,
-        type: isFavorite ? .primary : .secondary,
-        size: .small,
-        tooltip: label,
-        semanticLabel: label,
-        onPressed: () => toggleFavoriteEffect(context, type, label: name),
-      ),
+      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
     );
   }
 }
@@ -332,6 +320,10 @@ class _IntensitySlider extends StatelessWidget {
             IntroOutroLook.pixelate => l10n.videoEditorEffectShapePixelateSize,
             IntroOutroLook.shutter => l10n.videoEditorEffectShapeShutterBlades,
             IntroOutroLook.blinds => l10n.videoEditorEffectShapeBlindsSlats,
+            IntroOutroLook.eyes => l10n.videoEditorEffectShapeFocusBlur,
+            IntroOutroLook.ink => l10n.videoEditorEffectShapeInkDrops,
+            IntroOutroLook.zipper => l10n.videoEditorEffectShapeZipperTeeth,
+            IntroOutroLook.burn => l10n.videoEditorEffectShapeTvGlow,
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,

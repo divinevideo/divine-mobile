@@ -32,6 +32,18 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   final SubtitleRepository _repository;
   final VideoEvent _video;
 
+  bool get _hasExplicitTrackRefs =>
+      _video.textTrackRefs.any((ref) => ref.isNotEmpty) ||
+      (_video.textTrackRef != null && _video.textTrackRef!.isNotEmpty);
+
+  /// Whether cues from [source] may be edited and saved as this video's
+  /// track: a generated track stands in only when the video names none.
+  bool _canEdit(SubtitleFetchSource? source) => switch (source) {
+    null || SubtitleFetchSource.ref || SubtitleFetchSource.embedded => true,
+    SubtitleFetchSource.autoTranscript ||
+    SubtitleFetchSource.translation => !_hasExplicitTrackRefs,
+  };
+
   /// Loads existing subtitle cues for the video.
   ///
   /// Emits [SubtitleEditorStatus.loading] then either:
@@ -39,8 +51,14 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// - [SubtitleEditorStatus.processing] when transcription is still running.
   /// - [SubtitleEditorStatus.empty] when transcription finished but found
   ///   nothing to transcribe.
-  /// - [SubtitleEditorStatus.unavailable] when no source held a track.
-  /// - [SubtitleEditorStatus.failure] and calls [addError] on any exception.
+  /// - [SubtitleEditorStatus.unavailable] when the video names no track and
+  ///   no source held one.
+  /// - [SubtitleEditorStatus.trackUnreadable] when the video names a track but
+  ///   the load came back without it (#12313). A generated track served in its
+  ///   place (#9003) is also reported through [addError].
+  /// - [SubtitleEditorStatus.failure] on any exception, or
+  ///   [SubtitleEditorStatus.trackUnreadable] when the video names a track.
+  ///   Both call [addError].
   ///
   /// Whatever it resolves to describes the whole state: a load that finds no
   /// track drops any cues a previous load left behind rather than leaving
@@ -51,11 +69,26 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     try {
       final result = await _repository.loadCues(_video);
       if (isClosed) return;
+      if (!_canEdit(result.source)) {
+        // The repository never serves a generated track for a video with
+        // refs, so reaching this is a bug there: report it, open nothing.
+        addError(
+          StateError(
+            'loadCues served ${result.source} for a video with text-track refs',
+          ),
+          StackTrace.current,
+        );
+        _emitTrackUnreadable();
+        return;
+      }
       final loaded = switch (result.status) {
         SubtitleFetchStatus.available => SubtitleEditorStatus.ready,
         SubtitleFetchStatus.processing => SubtitleEditorStatus.processing,
         SubtitleFetchStatus.empty => SubtitleEditorStatus.empty,
-        SubtitleFetchStatus.unavailable => SubtitleEditorStatus.unavailable,
+        SubtitleFetchStatus.unavailable =>
+          _hasExplicitTrackRefs
+              ? SubtitleEditorStatus.trackUnreadable
+              : SubtitleEditorStatus.unavailable,
       };
       emit(
         state.copyWith(
@@ -63,6 +96,10 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
           cues: result.cues.map(EditableCue.fromCue).toList(),
           isDirty: false,
           clearSelectedCue: true,
+          isBurnedIn: result.isBurnedIn,
+          clearIsBurnedIn:
+              loaded == SubtitleEditorStatus.trackUnreadable &&
+              !result.isBurnedIn,
           loadedTrackRef: result.ref,
           clearLoadedTrackRef: result.ref == null,
         ),
@@ -70,9 +107,24 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     } catch (e, st) {
       if (isClosed) return;
       addError(e, st);
+      if (_hasExplicitTrackRefs) {
+        _emitTrackUnreadable();
+        return;
+      }
       emit(state.copyWith(status: SubtitleEditorStatus.failure));
     }
   }
+
+  void _emitTrackUnreadable() => emit(
+    state.copyWith(
+      status: SubtitleEditorStatus.trackUnreadable,
+      cues: const [],
+      isDirty: false,
+      clearIsBurnedIn: true,
+      clearSelectedCue: true,
+      clearLoadedTrackRef: true,
+    ),
+  );
 
   /// Whether an edit must be dropped: the cubit is gone, or a publish is in
   /// flight. Editing mid-publish would clear the busy state and let a second
@@ -196,6 +248,7 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
         video: _video,
         cues: ordered.map((c) => c.toCue()).toList(),
         loadedRef: state.loadedTrackRef,
+        burnedIn: state.isBurnedIn,
       );
       if (isClosed) return;
       emit(

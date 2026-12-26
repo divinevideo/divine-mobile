@@ -65,8 +65,9 @@ class ConcordInviteFragment {
   final List<String> relays;
 }
 
-/// Validated membership material. Its name and private-channel previews are
-/// cosmetic: only an owner-rooted Control fold may expose a room to the UI.
+/// Validated membership material. Its private-channel previews are cosmetic:
+/// only an owner-rooted Control fold may expose a room to the UI. Its name is
+/// not validated here, and can stand in for a missing signed community name.
 class ConcordInviteBundle {
   ConcordInviteBundle._(this.raw);
 

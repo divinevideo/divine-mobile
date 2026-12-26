@@ -22,13 +22,16 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   const VideoMetadataCaptionField({
     required this.controller,
     required this.focusNode,
-    this.enableMentionAutocomplete = true,
+    this.onSeriesPartChanged,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
+
+  /// Later episodes have their own caption. Only the post's description
+  /// stores mention ranges, so this callback bypasses its mention picker.
+  final ValueChanged<String>? onSeriesPartChanged;
 
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
@@ -56,6 +59,10 @@ class _VideoMetadataCaptionFieldState
   @override
   void didUpdateWidget(covariant VideoMetadataCaptionField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.onSeriesPartChanged == null &&
+        widget.onSeriesPartChanged != null) {
+      _cubit.clear();
+    }
     if (oldWidget.focusNode == widget.focusNode) return;
     oldWidget.focusNode.removeListener(_handleFocusChange);
     widget.focusNode.addListener(_handleFocusChange);
@@ -79,7 +86,7 @@ class _VideoMetadataCaptionFieldState
       child: _CaptionFieldView(
         controller: widget.controller,
         focusNode: widget.focusNode,
-        enableMentionAutocomplete: widget.enableMentionAutocomplete,
+        onSeriesPartChanged: widget.onSeriesPartChanged,
       ),
     );
   }
@@ -89,16 +96,15 @@ class _CaptionFieldView extends ConsumerWidget {
   const _CaptionFieldView({
     required this.controller,
     required this.focusNode,
-    required this.enableMentionAutocomplete,
+    required this.onSeriesPartChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
+  final ValueChanged<String>? onSeriesPartChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
     ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
-    if (!enableMentionAutocomplete) return;
     unawaited(
       context.read<CaptionMentionsCubit>().search(
         activeMentionQuery(value, controller.selection.baseOffset),
@@ -161,11 +167,12 @@ class _CaptionFieldView extends ConsumerWidget {
           keyboardType: .multiline,
           textInputAction: .newline,
           primaryWhenFilled: true,
-          minLines: 1,
+          minLines: 3,
           maxLines: 10,
-          onChanged: (value) => _onChanged(context, ref, value),
+          onChanged:
+              onSeriesPartChanged ?? (value) => _onChanged(context, ref, value),
         ),
-        if (enableMentionAutocomplete)
+        if (onSeriesPartChanged == null)
           _CaptionMentionSuggestions(
             controller: controller,
             canSelect: (displayName) =>

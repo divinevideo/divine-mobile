@@ -8,7 +8,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,8 +28,8 @@ import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/local_search.dart';
-import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -46,9 +45,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// The categories are led by the creator's own effects, from the
 /// [EffectShortcutsCubit]: one row of the effects they used last, and their
 /// favourites under a Favorites tab, shown once there is one. Pressing and
-/// holding a tile stars its effect, or unstars it, with the feedback of
-/// [toggleFavoriteEffect]; a favourite's tile wears a small star, which pops
-/// when the effect is starred.
+/// holding a tile stars its effect, or unstars it; see [FavoritePickerTile].
 ///
 /// The effects can be searched by name, or by their category's name; see
 /// [VideoEditorCategoryPickerSearch].
@@ -176,14 +173,12 @@ class _EffectItem extends StatelessWidget {
       (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
     );
     final label = videoEffectLabel(context, type);
-    final tile = VideoEditorCategoryPickerTile(
+    return FavoritePickerTile(
       label: label,
       isSelected: isSelected,
+      isFavorite: isFavorite,
       onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
-      onLongPress: () => toggleFavoriteEffect(context, type, label: label),
-      longPressHint: isFavorite
-          ? context.l10n.videoEditorEffectRemoveFromFavorites(label)
-          : context.l10n.videoEditorEffectAddToFavorites(label),
+      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
       preview: path == null || path.isEmpty
           ? const SizedBox.expand()
           : type == EditorEffectType.echo
@@ -218,64 +213,6 @@ class _EffectItem extends StatelessWidget {
                 child: _Thumbnail(path: path),
               ),
             },
-    );
-    // The badge stays in the tree, so it can pop when the effect is starred.
-    return Stack(
-      fit: .expand,
-      clipBehavior: .none,
-      children: [
-        tile,
-        _FavoriteBadge(isFavorite: isFavorite),
-      ],
-    );
-  }
-}
-
-/// The small star in the top corner of a favourite effect's tile. It pops in
-/// when the effect is starred on this tile; see [FavoritePop].
-class _FavoriteBadge extends StatelessWidget {
-  const _FavoriteBadge({required this.isFavorite});
-
-  final bool isFavorite;
-
-  @override
-  Widget build(BuildContext context) {
-    // The tile tells screen readers what a press and hold does instead.
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Align(
-          alignment: .topCenter,
-          child: SizedBox.square(
-            dimension: VideoEditorCategoryPickerTile.previewSize,
-            child: Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: Padding(
-                padding: const .all(5),
-                child: FavoritePop(
-                  isFavorite: isFavorite,
-                  appear: true,
-                  child: isFavorite
-                      ? const DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: VineTheme.scrim50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: .all(2),
-                            child: DivineIcon(
-                              icon: .starFill,
-                              size: 12,
-                              color: VineTheme.accentYellow,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -865,6 +802,17 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
   ];
 }
 
+/// Seconds into the digital rain at which its tile shows it, when drops run all
+/// over the thumbnail.
+const _digitalRainTileSeconds = 2.0;
+
+/// Seconds into the underwater effect at which its tile shows it.
+const _underwaterTileSeconds = 2.0;
+
+/// How far the 3D tilt tile's card is turned about its upright and its level
+/// axis, in radians: near the left end of its default sway.
+const _tilt3dTile = [0.26, -0.1];
+
 /// How far the film burn tile shows its holes grown: halfway through its
 /// window, the first spot wide open, the second just caught and the edges
 /// starting to char.
@@ -950,6 +898,14 @@ ShaderTile? shaderTileOf(
 }) => switch (type.customId) {
   timeSplitVideoEffectId => (
     asset: 'shaders/time_split.frag',
+    values: [
+      1.0,
+      0.012,
+      ..._settingDefaults(type, const [EffectSettingKeys.delay]),
+    ],
+  ),
+  timeMirrorVideoEffectId => (
+    asset: 'shaders/time_mirror.frag',
     values: [
       1.0,
       0.012,
@@ -1206,6 +1162,204 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.glow]),
     ],
   ),
+  // Developed far enough to show the picture through the last of the haze.
+  instantPhotoVideoEffectId => (
+    asset: 'shaders/instant_photo.frag',
+    values: [
+      1.0,
+      0.75,
+    ],
+  ),
+  webcamVideoEffectId => (
+    asset: 'shaders/webcam.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.grain,
+      ]),
+      0.0,
+    ],
+  ),
+  brokenScreenVideoEffectId => (
+    asset: 'shaders/broken_screen.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.size,
+        EffectSettingKeys.density,
+      ]),
+    ],
+  ),
+  // Characters twice the default size, which would be specks on a tile.
+  digitalRainVideoEffectId => (
+    asset: 'shaders/digital_rain.frag',
+    values: [
+      1.0,
+      _digitalRainTileSeconds,
+      2.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.speed,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  chalkboardVideoEffectId => (
+    asset: 'shaders/chalkboard.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.outline,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  underwaterVideoEffectId => (
+    asset: 'shaders/underwater.frag',
+    values: [
+      1.0,
+      _underwaterTileSeconds,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.depth,
+      ]),
+    ],
+  ),
+  blackHoleVideoEffectId => (
+    asset: 'shaders/black_hole.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.size,
+      ]),
+      // The gas before it turns.
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  insectEyeVideoEffectId => (
+    asset: 'shaders/insect_eye.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+      ]),
+    ],
+  ),
+  // The rays at the default sensitivity and angle.
+  starGlintVideoEffectId => (
+    asset: 'shaders/star_glint.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.length,
+      ]),
+      0.6,
+      ..._turnOf(_degreesOf(type, EffectSettingKeys.angle)),
+    ],
+  ),
+  tilt3dVideoEffectId => (
+    asset: 'shaders/tilt_3d.frag',
+    values: [
+      1.0,
+      ..._tilt3dTile,
+    ],
+  ),
+  frozenWindowVideoEffectId => (
+    asset: 'shaders/frozen_window.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.length]),
+    ],
+  ),
+  // Grains twice the default size, which would be specks on a tile.
+  pixelDustVideoEffectId => (
+    asset: 'shaders/pixel_dust.frag',
+    values: [
+      1.0,
+      0.0,
+      2.0,
+    ],
+  ),
+  robotVisionVideoEffectId => (
+    asset: 'shaders/robot_vision.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  // Stitches, and below lines, twice the default size for the same reason.
+  knittedVideoEffectId => (
+    asset: 'shaders/knitted.frag',
+    values: [
+      1.0,
+      2.0,
+    ],
+  ),
+  lineReliefVideoEffectId => (
+    asset: 'shaders/line_relief.frag',
+    values: [
+      1.0,
+      2.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  funhouseMirrorVideoEffectId => (
+    asset: 'shaders/funhouse_mirror.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+    ],
+  ),
+  mirrorLakeVideoEffectId => (
+    asset: 'shaders/mirror_lake.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.position]),
+    ],
+  ),
+  // Fully grown.
+  frostVideoEffectId => (
+    asset: 'shaders/frost.frag',
+    values: [
+      1.0,
+      1.0,
+    ],
+  ),
+  neonFrameVideoEffectId => (
+    asset: 'shaders/neon_frame.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  // The beam on its way across, where the effect starts.
+  passingCarVideoEffectId => (
+    asset: 'shaders/passing_car.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1294,6 +1448,26 @@ ShaderTile? shaderTileOf(
   paperPlanesVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 20.0, ..._particleDefaults(type)],
+  ),
+  streamersVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 21.0, ..._particleDefaults(type)],
+  ),
+  dandelionsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 22.0, ..._particleDefaults(type)],
+  ),
+  batsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 23.0, ..._particleDefaults(type)],
+  ),
+  starFlightVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 24.0, ..._particleDefaults(type)],
+  ),
+  colorPowderVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 25.0, ..._particleDefaults(type)],
   ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
@@ -1719,6 +1893,9 @@ ShaderTile? shaderTileOf(
       type,
       amount: _introOutroStillAmount,
       progress: _introOutroStillAmount,
+      // Too little to see, but halfway through the burning paper only tells by
+      // its sign whether it burns in or out.
+      swing: type.placement == EditorEffectPlacement.ending ? 0.01 : -0.01,
     ),
   ),
   _ => null,
@@ -2033,6 +2210,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   // The others Divine renders itself.
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
+    timeMirrorVideoEffectId => context.l10n.videoEditorEffectTimeMirror,
     longExposureVideoEffectId => context.l10n.videoEditorEffectLongExposure,
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
@@ -2060,6 +2238,26 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
     firelightVideoEffectId => context.l10n.videoEditorEffectFirelight,
     blackLightVideoEffectId => context.l10n.videoEditorEffectBlackLight,
+    instantPhotoVideoEffectId => context.l10n.videoEditorEffectInstantPhoto,
+    webcamVideoEffectId => context.l10n.videoEditorEffectWebcam,
+    brokenScreenVideoEffectId => context.l10n.videoEditorEffectBrokenScreen,
+    digitalRainVideoEffectId => context.l10n.videoEditorEffectDigitalRain,
+    chalkboardVideoEffectId => context.l10n.videoEditorEffectChalkboard,
+    underwaterVideoEffectId => context.l10n.videoEditorEffectUnderwater,
+    blackHoleVideoEffectId => context.l10n.videoEditorEffectBlackHole,
+    insectEyeVideoEffectId => context.l10n.videoEditorEffectInsectEye,
+    starGlintVideoEffectId => context.l10n.videoEditorEffectStarGlint,
+    tilt3dVideoEffectId => context.l10n.videoEditorEffectTilt3d,
+    frozenWindowVideoEffectId => context.l10n.videoEditorEffectFrozenWindow,
+    pixelDustVideoEffectId => context.l10n.videoEditorEffectPixelDust,
+    robotVisionVideoEffectId => context.l10n.videoEditorEffectRobotVision,
+    knittedVideoEffectId => context.l10n.videoEditorEffectKnitted,
+    lineReliefVideoEffectId => context.l10n.videoEditorEffectLineRelief,
+    funhouseMirrorVideoEffectId => context.l10n.videoEditorEffectFunhouseMirror,
+    mirrorLakeVideoEffectId => context.l10n.videoEditorEffectMirrorLake,
+    frostVideoEffectId => context.l10n.videoEditorEffectFrost,
+    neonFrameVideoEffectId => context.l10n.videoEditorEffectNeonFrame,
+    passingCarVideoEffectId => context.l10n.videoEditorEffectPassingCar,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2081,6 +2279,11 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
     shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
     paperPlanesVideoEffectId => context.l10n.videoEditorEffectPaperPlanes,
+    streamersVideoEffectId => context.l10n.videoEditorEffectStreamers,
+    dandelionsVideoEffectId => context.l10n.videoEditorEffectDandelions,
+    batsVideoEffectId => context.l10n.videoEditorEffectBats,
+    starFlightVideoEffectId => context.l10n.videoEditorEffectStarFlight,
+    colorPowderVideoEffectId => context.l10n.videoEditorEffectColorPowder,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
@@ -2138,6 +2341,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     goldenHourLookId => context.l10n.videoEditorEffectGoldenHour,
     moonlightLookId => context.l10n.videoEditorEffectMoonlight,
     silverLookId => context.l10n.videoEditorEffectSilver,
+    infraredLookId => context.l10n.videoEditorEffectInfrared,
+    horrorLookId => context.l10n.videoEditorEffectHorror,
     colorSplashVideoEffectId => context.l10n.videoEditorEffectColorSplash,
     cyberpunkVideoEffectId => context.l10n.videoEditorEffectCyberpunk,
     vaporwaveVideoEffectId => context.l10n.videoEditorEffectVaporwave,
@@ -2163,6 +2368,14 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
     introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
     outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
+    introEyesVideoEffectId => context.l10n.videoEditorEffectEyesOpen,
+    outroEyesVideoEffectId => context.l10n.videoEditorEffectEyesClose,
+    introInkVideoEffectId => context.l10n.videoEditorEffectInkIn,
+    outroInkVideoEffectId => context.l10n.videoEditorEffectInkOut,
+    introZipperVideoEffectId => context.l10n.videoEditorEffectZipperOpen,
+    outroZipperVideoEffectId => context.l10n.videoEditorEffectZipperClose,
+    introBurnVideoEffectId => context.l10n.videoEditorEffectBurnIn,
+    outroBurnVideoEffectId => context.l10n.videoEditorEffectBurnOut,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

@@ -48,6 +48,7 @@ class DivineVideoClip {
     this.trimStart = Duration.zero,
     this.trimEnd = Duration.zero,
     this.sourceStartOffset = Duration.zero,
+    this.splitSourceClipId,
     this.minTrimStart = Duration.zero,
     this.volume = 1,
     this.equalizer = model.EqualizerSettings.none,
@@ -83,6 +84,7 @@ class DivineVideoClip {
     this.flashCheck,
     this.hasBakedFlashingEffects = false,
     this.importedSource = false,
+    this.importChecked = false,
     this.secondaryCamera,
     this.captureLook,
     String? sourceAuthorPubkey,
@@ -204,6 +206,10 @@ class DivineVideoClip {
   /// timeline thumbnail raster — can stay anchored to the original
   /// recording's timeline instead of re-anchoring at the new file's zero.
   final Duration sourceStartOffset;
+
+  /// ID of the timeline clip these split frames came from. Splitting again
+  /// keeps it, but duplicating starts a separate use of the same file.
+  final String? splitSourceClipId;
 
   /// The lowest [trimStart] this clip may be trimmed back to — its floor within
   /// the source file.
@@ -567,6 +573,15 @@ class DivineVideoClip {
   /// it; renders that combine clips into a new one do not. See
   /// [isImportedClip] for clips stored before it existed.
   final bool importedSource;
+
+  /// Whether this clip passed the camera proof check, when it was imported
+  /// from a published video or later, when an earlier import was used. It is
+  /// what lets an archived Vine and an edited clip through, whose files name
+  /// no C2PA manifest.
+  ///
+  /// An import with neither this nor a proof naming a manifest is checked
+  /// when it is used.
+  final bool importChecked;
 
   /// All factual source credits carried by this clip.
   ///
@@ -936,6 +951,7 @@ class DivineVideoClip {
     Duration? trimStart,
     Duration? trimEnd,
     Duration? sourceStartOffset,
+    String? splitSourceClipId,
     Duration? minTrimStart,
     double? volume,
     model.EqualizerSettings? equalizer,
@@ -994,6 +1010,7 @@ class DivineVideoClip {
     List<model.ClipSourceCredit>? sourceCredits,
     bool clearSourceCredits = false,
     bool? importedSource,
+    bool? importChecked,
     SecondaryCameraTake? secondaryCamera,
     CaptureLook? captureLook,
   }) {
@@ -1024,6 +1041,9 @@ class DivineVideoClip {
       trimStart: trimStart ?? this.trimStart,
       trimEnd: trimEnd ?? this.trimEnd,
       sourceStartOffset: sourceStartOffset ?? this.sourceStartOffset,
+      splitSourceClipId:
+          splitSourceClipId ??
+          (isNewLogicalClip ? null : this.splitSourceClipId),
       minTrimStart: minTrimStart ?? this.minTrimStart,
       volume: volume ?? this.volume,
       equalizer: equalizer ?? this.equalizer,
@@ -1104,6 +1124,7 @@ class DivineVideoClip {
       hasBakedFlashingEffects:
           hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
       importedSource: importedSource ?? this.importedSource,
+      importChecked: importChecked ?? this.importChecked,
       secondaryCamera: isNewLogicalClip
           ? null
           : (secondaryCamera ?? this.secondaryCamera),
@@ -1144,6 +1165,7 @@ class DivineVideoClip {
       ..._subMillisecondJson('trimEndUs', trimEnd),
       if (sourceStartOffset > Duration.zero)
         'sourceStartOffsetMs': sourceStartOffset.inMilliseconds,
+      if (splitSourceClipId != null) 'splitSourceClipId': splitSourceClipId,
       if (minTrimStart > Duration.zero)
         'minTrimStartMs': minTrimStart.inMilliseconds,
       'volume': volume,
@@ -1187,6 +1209,7 @@ class DivineVideoClip {
       if (flashCheck case final check?) 'flashCheck': check.toJson(),
       if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
       if (importedSource) 'importedSource': true,
+      if (importChecked) 'importChecked': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
       if (captureLook case final look?) captureLookJsonKey: look.toJson(),
       if (sourceAuthorPubkey != null) 'sourceAuthorPubkey': sourceAuthorPubkey,
@@ -1295,6 +1318,7 @@ class DivineVideoClip {
       sourceStartOffset: Duration(
         milliseconds: (json['sourceStartOffsetMs'] as int?) ?? 0,
       ),
+      splitSourceClipId: json['splitSourceClipId'] as String?,
       minTrimStart: Duration(
         milliseconds: (json['minTrimStartMs'] as int?) ?? 0,
       ),
@@ -1400,6 +1424,7 @@ class DivineVideoClip {
       flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
       hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
       importedSource: json['importedSource'] == true,
+      importChecked: json['importChecked'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],
         documentsPath,

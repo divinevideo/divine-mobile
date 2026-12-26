@@ -10,6 +10,7 @@ import 'package:follow_repository/src/follower_stats.dart';
 import 'package:follow_repository/src/followers_snapshot.dart';
 import 'package:follow_repository/src/following_cache_record.dart';
 import 'package:follow_repository/src/following_snapshot.dart';
+import 'package:follow_repository/src/incomplete_follower_lookup_exception.dart';
 import 'package:follow_repository/src/my_followers_sync_state.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:meta/meta.dart';
@@ -33,9 +34,18 @@ typedef _FollowerSourceResult = ({
   Object? error,
   StackTrace? stackTrace,
   bool anySourceFailed,
+  bool anySourceAnswered,
 });
 
-typedef _FollowerBatch = ({List<_FollowerRef> refs, bool anySourceFailed});
+/// What one source returned.
+///
+/// Both flags can be true: a source can stand for several relays, and an
+/// answer can be cut short.
+typedef _FollowerBatch = ({
+  List<_FollowerRef> refs,
+  bool anySourceFailed,
+  bool anySourceAnswered,
+});
 
 typedef _OrderedFollowers = ({
   List<String> pubkeys,
@@ -387,6 +397,22 @@ class FollowRepository {
   );
   Stream<String> get rolledBackFollowStream =>
       _rolledBackFollowController.stream;
+
+  /// Emits an account when the viewer follows or unfollows it on this device,
+  /// before [followingStream] shows the edit. A list loaded from a cache or
+  /// adopted from a relay emits nothing, and neither does an edit that fails
+  /// and is taken back, so a listener can tell the viewer's own edit, made by
+  /// any control, from the list arriving.
+  final _localFollowEditController = StreamController<String>.broadcast(
+    sync: true,
+  );
+  Stream<String> get localFollowEditStream => _localFollowEditController.stream;
+
+  void _emitLocalFollowEdit(String pubkey) {
+    if (!_localFollowEditController.isClosed) {
+      _localFollowEditController.add(pubkey);
+    }
+  }
 
   // In-memory cache — following
   List<String> _followingPubkeys = [];
@@ -789,6 +815,9 @@ class FollowRepository {
     }
     if (!_rolledBackFollowController.isClosed) {
       unawaited(_rolledBackFollowController.close());
+    }
+    if (!_localFollowEditController.isClosed) {
+      unawaited(_localFollowEditController.close());
     }
   }
 
@@ -2490,6 +2519,12 @@ class FollowRepository {
     );
   }
 
+  static const _FollowerBatch _noFollowerAnswer = (
+    refs: [],
+    anySourceFailed: true,
+    anySourceAnswered: false,
+  );
+
   /// The three follower sources, started in parallel.
   ///
   /// Order is fixed — `[REST API, connected relays, indexer relays]` — because
@@ -2509,11 +2544,13 @@ class FollowRepository {
                   ],
                   anySourceFailed:
                       page.hasMore || page.total > page.pubkeys.length,
+                  anySourceAnswered: true,
                 ),
               )
         : Future<_FollowerBatch>.value((
             refs: const <_FollowerRef>[],
             anySourceFailed: false,
+            anySourceAnswered: false,
           ));
 
     return [
@@ -2531,12 +2568,14 @@ class FollowRepository {
       error: null,
       stackTrace: null,
       anySourceFailed: result.anySourceFailed,
+      anySourceAnswered: result.anySourceAnswered,
     ),
     onError: (Object error, StackTrace stackTrace) => (
       refs: const <_FollowerRef>[],
       error: error,
       stackTrace: stackTrace,
       anySourceFailed: true,
+      anySourceAnswered: false,
     ),
   );
 
@@ -2556,9 +2595,12 @@ class FollowRepository {
   ///
   /// A failing source is skipped — a working one still yields a usable list,
   /// and a strict consumer keeps filtering rather than falling back. The
-  /// stream only emits an error when it ends up with *no* followers at all
-  /// and at least one source failed, which is the case where the caller
-  /// genuinely cannot tell "you have no followers" from "the lookup broke".
+  /// stream only emits an error when it ends up with *no* followers at all,
+  /// at least one source failed and the REST API did not answer in full,
+  /// which is the case where the caller genuinely cannot tell "you have no
+  /// followers" from "the lookup broke".
+  /// That error is an [IncompleteFollowerLookupException] when a source did
+  /// answer, so a caller can tell it from a lookup nobody answered.
   /// It emits an error, and asks no source, when no account is signed in.
   Stream<List<String>> streamMyFollowers() => Stream.multi((controller) {
     var canceled = false;
@@ -2603,14 +2645,24 @@ class FollowRepository {
     Object? lastError;
     StackTrace? lastStackTrace;
     var anySourceFailed = false;
+    var anySourceAnswered = false;
 
-    final guarded = _followerSources(pubkey).map(_guardFollowerSource);
+    final guarded = _followerSources(
+      pubkey,
+    ).map(_guardFollowerSource).toList();
 
     await for (final result in Stream<_FollowerSourceResult>.fromFutures(
       guarded,
     )) {
-      final (:refs, :error, :stackTrace, anySourceFailed: failed) = result;
+      final (
+        :refs,
+        :error,
+        :stackTrace,
+        anySourceFailed: failed,
+        anySourceAnswered: answered,
+      ) = result;
       anySourceFailed |= failed;
+      anySourceAnswered |= answered;
       if (error != null) {
         lastError = error;
         lastStackTrace = stackTrace;
@@ -2636,8 +2688,22 @@ class FollowRepository {
       }
     }
 
-    if (merged.isEmpty && lastError != null) {
-      Error.throwWithStackTrace(lastError, lastStackTrace ?? StackTrace.empty);
+    // The relays only add to the REST list. When that list arrived in full and
+    // names nobody, a silent relay doesn't make this a failed lookup.
+    final restAnswered =
+        (_funnelcakeApiClient?.isAvailable ?? false) &&
+        !(await guarded.first).anySourceFailed;
+    if (merged.isEmpty && anySourceFailed && !restAnswered) {
+      if (anySourceAnswered) throw const IncompleteFollowerLookupException();
+      if (lastError != null) {
+        Error.throwWithStackTrace(
+          lastError,
+          lastStackTrace ?? StackTrace.empty,
+        );
+      }
+      // Relay timeouts and incomplete query results can report failure without
+      // throwing. An empty partial union cannot establish zero followers.
+      throw Exception('No follower source answered');
     }
 
     if (beforePersist != null) await beforePersist;
@@ -2692,6 +2758,10 @@ class FollowRepository {
         // proves that a missing follower has unfollowed.
         anySourceFailed:
             result != null && (!result.isComplete || result.possiblyCapped),
+        anySourceAnswered:
+            result == null ||
+            result.isComplete ||
+            result.answeredNetworkRelayCount > 0,
       );
     } on TimeoutException {
       Log.warning(
@@ -2699,7 +2769,7 @@ class FollowRepository {
         name: 'FollowRepository',
         category: LogCategory.system,
       );
-      return (refs: <_FollowerRef>[], anySourceFailed: true);
+      return _noFollowerAnswer;
     }
   }
 
@@ -2715,7 +2785,7 @@ class FollowRepository {
         (url) => _queryIndexerForFollowerRefs(
           url,
           pubkey,
-        ).catchError((_) => (refs: <_FollowerRef>[], anySourceFailed: true)),
+        ).catchError((_) => _noFollowerAnswer),
       ),
     );
 
@@ -2731,6 +2801,7 @@ class FollowRepository {
     return (
       refs: refs,
       anySourceFailed: results.any((result) => result.anySourceFailed),
+      anySourceAnswered: results.any((result) => result.anySourceAnswered),
     );
   }
 
@@ -2805,9 +2876,7 @@ class FollowRepository {
         deadline,
         onTimeout: () => false,
       );
-      if (!connected) {
-        return (refs: <_FollowerRef>[], anySourceFailed: true);
-      }
+      if (!connected) return _noFollowerAnswer;
 
       final result = await _awaitIndexerOperation<List<_FollowerRef>>(
         completer.future,
@@ -2830,7 +2899,11 @@ class FollowRepository {
             onTimeout: () => false,
           );
         }
-        return (refs: result, anySourceFailed: true);
+        return (
+          refs: result,
+          anySourceFailed: true,
+          anySourceAnswered: false,
+        );
       }
 
       // Connection starts NIP-11 asynchronously. EOSE can beat it, so wait
@@ -2861,6 +2934,7 @@ class FollowRepository {
                   _indexerFollowerLimit,
                   advertisedLimit ?? _indexerFollowerLimit,
                 ),
+        anySourceAnswered: true,
       );
     } catch (e) {
       Log.warning(
@@ -2868,7 +2942,12 @@ class FollowRepository {
         name: 'FollowRepository',
         category: LogCategory.system,
       );
-      return (refs: List<_FollowerRef>.of(followers), anySourceFailed: true);
+      return (
+        refs: List<_FollowerRef>.of(followers),
+        anySourceFailed: true,
+        // The relay can drop after its answer, while the read is closing.
+        anySourceAnswered: completer.isCompleted && !failed,
+      );
     } finally {
       await _disconnectIndexer(relay, indexerUrl, deadline);
     }
@@ -3114,6 +3193,7 @@ class FollowRepository {
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
+      _emitLocalFollowEdit(pubkey);
       _followingPubkeys = [..._followingPubkeys, pubkey];
       _emitFollowingList();
       await _invalidateMyFollowingCache();
@@ -3261,6 +3341,7 @@ class FollowRepository {
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
+      _emitLocalFollowEdit(pubkey);
       _followingPubkeys = _followingPubkeys.where((p) => p != pubkey).toList();
       _emitFollowingList();
       await _invalidateMyFollowingCache();

@@ -10,6 +10,7 @@ import 'package:openvine/constants/clip_library_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
@@ -980,6 +981,72 @@ class ClipLibraryService {
     return purged;
   }
 
+  /// What the trash of every account on this device holds.
+  ///
+  /// The library shows only [ownerPubkey]'s trash, but the clips other
+  /// accounts deleted take up space on the same device.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from the database queries.
+  Future<ClipTrashUsage> trashUsage() async {
+    final rows = await _clipsDao.getAllTrashedClips();
+    if (rows.isEmpty) return ClipTrashUsage.empty;
+    final clips = await _parseTrashedRows(rows);
+    return ClipTrashUsage(
+      // A clip that went through the editor has two rows. Backdrops the editor
+      // generated are left out, as in [getTrashedClips].
+      clipCount: {
+        for (final clip in clips)
+          if (!clip.isPlaceholder && !clip.isFreezeFrame) clip.id,
+      }.length,
+      bytes: await FileCleanupService.sizeHeldByTrash(
+        clips,
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      ),
+      includesOtherAccounts: rows.any(
+        (row) => row.ownerPubkey != null && row.ownerPubkey != ownerPubkey,
+      ),
+    );
+  }
+
+  /// Permanently deletes every trashed clip of every account on this device,
+  /// and the files nothing else uses.
+  ///
+  /// Rows go in one step and files once afterwards, as in [purgeExpiredTrash].
+  /// A row too corrupt to parse leaves its files to the Storage screen, as in
+  /// [purgeOrphanedDraftClips].
+  ///
+  /// Returns the number of rows removed.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from deleting the rows. Failures to delete a file are logged.
+  Future<int> emptyTrashOfAllAccounts() async {
+    final rows = await _clipsDao.deleteAllTrashedClips();
+    if (rows.isEmpty) return 0;
+    await FileCleanupService.deleteRecordingClipsFiles(
+      await _parseTrashedRows(rows),
+      draftsDao: _draftsDao,
+      clipsDao: _clipsDao,
+    );
+    Log.info(
+      '🧹 Emptied the trash of every account: ${rows.length} clip row(s)',
+      name: 'ClipLibraryService',
+      category: LogCategory.video,
+    );
+    return rows.length;
+  }
+
+  Future<List<DivineVideoClip>> _parseTrashedRows(List<ClipRow> rows) async {
+    final documentsPath = await getDocumentsPath();
+    return [
+      for (final row in rows)
+        ?_tryParseClipRow(row, documentsPath, label: 'trashed clip'),
+    ];
+  }
+
   /// Removes the clip rows of drafts that no longer exist, then the media only
   /// those rows still referenced. Idempotent and safe to run on every startup.
   ///
@@ -1108,7 +1175,8 @@ class ClipLibraryService {
         final videoPath = await clip.video!.safeFilePath();
         // Nothing to extract from, and trying anyway reports a failed
         // extraction to Crashlytics on every library load.
-        if (!File(videoPath).existsSync()) {
+        final source = File(videoPath).statSync();
+        if (source.type != FileSystemEntityType.file || source.size == 0) {
           missingVideoClipIds.add(clip.id);
           continue;
         }
@@ -1172,7 +1240,7 @@ class ClipLibraryService {
       // log summaries, which keep warnings but drop older debug lines.
       Log.warning(
         '📚 Skipped asset recovery for ${missingVideoClipIds.length} clip(s) '
-        'whose video file is missing: ${missingVideoClipIds.join(', ')}',
+        'whose video file is missing or empty: ${missingVideoClipIds.join(', ')}',
         name: 'ClipLibraryService',
         category: LogCategory.video,
       );

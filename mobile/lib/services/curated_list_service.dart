@@ -12,6 +12,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/curated_list_callbacks.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/curated_list_relay_gateway.dart';
 import 'package:openvine/services/curated_lists/curated_list_account_authority.dart';
@@ -281,6 +282,9 @@ class CuratedListService extends ChangeNotifier {
   // Track relay sync status
   bool _hasSyncedWithRelays = false;
 
+  /// The sync [_syncWithRelays] is running, if any.
+  Future<void>? _relaySync;
+
   /// Stops the service while the outgoing account is quiescent.
   bool _isSuspended = false;
   bool get _isStopped => _isDisposed || _isSuspended;
@@ -416,7 +420,7 @@ class CuratedListService extends ChangeNotifier {
   /// Merges relay data with local cache when complete.
   Future<void> _syncWithRelaysInBackground() async {
     try {
-      await fetchUserListsFromRelays();
+      await _syncWithRelays();
       Log.info(
         'Background relay sync complete, now have ${_lists.length} lists',
         name: 'CuratedListService',
@@ -466,15 +470,28 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105), which plays as one video when [continuous].
+  /// [description] (#8105). Its [tags] are the ones every new episode
+  /// starts with.
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
+  ///
+  /// A caller that repeats a failed try passes the [address] it saved before
+  /// the first one. Only set [freshAddress] on the first send of a newly
+  /// generated address. A saved address may already have episodes on relays.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
-    bool continuous = false,
-  }) => _queueSeriesCreation(name, description, continuous: continuous);
+    List<String> tags = const [],
+    SeriesCreationAddress? address,
+    bool freshAddress = false,
+  }) => _queueSeriesCreation(
+    name,
+    description,
+    tags,
+    address,
+    freshAddress: freshAddress,
+  );
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
@@ -786,7 +803,6 @@ class CuratedListService extends ChangeNotifier {
     List<String>? previousAllowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
-    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) {
@@ -829,7 +845,6 @@ class CuratedListService extends ChangeNotifier {
         previousAllowedCollaborators: collaboratorBaseline,
         thumbnailEventId: thumbnailEventId,
         playOrder: playOrder,
-        continuousPlayback: continuousPlayback,
         onLocalSaved: onLocalSaved,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       ),
@@ -850,7 +865,6 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
-    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) async {
@@ -913,9 +927,6 @@ class CuratedListService extends ChangeNotifier {
             allowedCollaborators: collaborators,
             thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
             playOrder: playOrder ?? list.playOrder,
-            preservedTags: list.tagsWithPlayback(
-              continuous: continuousPlayback,
-            ),
             updatedAt: clock.now(),
           )
           .withoutLapsedCover();

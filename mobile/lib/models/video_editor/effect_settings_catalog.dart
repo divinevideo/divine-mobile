@@ -174,6 +174,10 @@ abstract final class EffectSettingKeys {
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
 
+  /// How long the instant photo takes to develop, or the frost to grow, in
+  /// microseconds.
+  static const develop = 'developUs';
+
   /// How far the handheld sway rolls the picture, as a share of the default.
   static const roll = 'roll';
 }
@@ -223,6 +227,26 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       auroraVideoEffectId => _auroraSettings,
       firelightVideoEffectId => _firelightSettings,
       blackLightVideoEffectId => _blackLightSettings,
+      instantPhotoVideoEffectId => _instantPhotoSettings,
+      frostVideoEffectId => _instantPhotoSettings,
+      webcamVideoEffectId => _webcamSettings,
+      brokenScreenVideoEffectId => _brokenScreenSettings,
+      digitalRainVideoEffectId => _digitalRainSettings,
+      chalkboardVideoEffectId => _chalkboardSettings,
+      underwaterVideoEffectId => _underwaterSettings,
+      blackHoleVideoEffectId => _blackHoleSettings,
+      insectEyeVideoEffectId => _insectEyeSettings,
+      starGlintVideoEffectId => _starGlintSettings,
+      tilt3dVideoEffectId => _tilt3dSettings,
+      frozenWindowVideoEffectId => _frozenWindowSettings,
+      pixelDustVideoEffectId => _pixelDustSettings,
+      robotVisionVideoEffectId => _robotVisionSettings,
+      knittedVideoEffectId => _knittedSettings,
+      lineReliefVideoEffectId => _lineReliefSettings,
+      funhouseMirrorVideoEffectId => _funhouseMirrorSettings,
+      mirrorLakeVideoEffectId => _mirrorLakeSettings,
+      neonFrameVideoEffectId => _neonFrameSettings,
+      passingCarVideoEffectId => _passingCarSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -243,7 +267,12 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       butterfliesVideoEffectId ||
       flamesVideoEffectId ||
       shootingStarsVideoEffectId ||
-      paperPlanesVideoEffectId => _particleSettings,
+      paperPlanesVideoEffectId ||
+      streamersVideoEffectId ||
+      dandelionsVideoEffectId ||
+      batsVideoEffectId ||
+      starFlightVideoEffectId ||
+      colorPowderVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
@@ -273,7 +302,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       crossStitchVideoEffectId => _crossStitchSettings,
       bricksVideoEffectId => _bricksSettings,
       echoVideoEffectId => _echoSettings,
-      timeSplitVideoEffectId => _timeSplitSettings,
+      timeSplitVideoEffectId || timeMirrorVideoEffectId => _timeSplitSettings,
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
@@ -1238,6 +1267,266 @@ const _blackLightSettings = <EffectSetting>[
   ),
 ];
 
+/// How long the instant photo takes to develop, or the frost's ice to grow, up
+/// to five seconds; at none it shows finished from the start.
+const _instantPhotoSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.develop,
+    label: EffectSettingLabel.duration,
+    group: EffectSettingGroup.timing,
+    defaultValue: 2,
+    max: 5,
+    divisions: 50,
+    unit: EffectSliderUnit.seconds,
+  ),
+];
+
+/// How large the webcam's pixels are and how strong its noise is, as shares of
+/// the default.
+const _webcamSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.pixelSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// Where the screen was hit, how far the damage reaches and how many of its
+/// columns are stuck, the last two as shares of the default.
+const _brokenScreenSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.density,
+    label: EffectSettingLabel.density,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// The digital rain's colour, how large its characters are and how fast its
+/// drops fall, the last two as shares of the default.
+const _digitalRainSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1AFF59,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2.5,
+  ),
+  _lightSpeed,
+];
+
+/// The board's colour and how strong the chalk outlines are, as a share of the
+/// default.
+const _chalkboardSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1A3D2B,
+  ),
+  _outline,
+];
+
+/// How much colour the water swallows and how fast the light and the water
+/// move, as shares of the default.
+const _underwaterSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.depth,
+    label: EffectSettingLabel.depth,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+/// Where the black hole sits, its size, the colour of its gas and how fast the
+/// gas turns, its size and speed as shares of the default.
+const _blackHoleSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF8C26,
+  ),
+  _lightSpeed,
+];
+
+/// How large the insect eye's lenses are, as a share of the default.
+const _insectEyeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+];
+
+/// How long the stars' rays are, as a share of the default, how dim a light
+/// may be and still make one, and how far the rays are turned.
+const _starGlintSettings = <EffectSetting>[
+  _lightLength,
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 20,
+    min: -45,
+    max: 45,
+    divisions: 18,
+    unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// How far the card tilts, in degrees, and how fast, as a share of the
+/// default; at no speed it leans to one side and holds still.
+const _tilt3dSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.angle,
+    label: EffectSettingLabel.angle,
+    group: EffectSettingGroup.look,
+    defaultValue: 16,
+    min: 5,
+    max: 30,
+    divisions: 25,
+    unit: EffectSliderUnit.degrees,
+  ),
+  _lightSpeed,
+];
+
+const _frozenWindowSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.length,
+    label: EffectSettingLabel.length,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+const _pixelDustSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _robotVisionSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  _lightSize,
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF1F14,
+  ),
+];
+
+const _knittedSettings = <EffectSetting>[
+  _lightSize,
+];
+
+const _lineReliefSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.spacing,
+    label: EffectSettingLabel.spacing,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFFFFF,
+  ),
+];
+
+const _funhouseMirrorSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _mirrorLakeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.position,
+    label: EffectSettingLabel.position,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.42,
+    min: 0.15,
+    max: 0.8,
+  ),
+  _lightSpeed,
+];
+
+const _neonFrameSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1AD9FF,
+  ),
+  _lightSize,
+];
+
+const _passingCarSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFE0A8,
+  ),
+  _lightSpeed,
+];
+
 /// Every kind of particle: how large, how fast they fall or rise, and how
 /// hard the wind blows them sideways.
 const _particleSettings = <EffectSetting>[
@@ -1851,8 +2140,9 @@ const _echoSettings = <EffectSetting>[
   ),
 ];
 
-/// How far back green and blue lag, from a frame and two to three times the
-/// default three and six frames.
+/// How far back the time split's green and blue lag, from a frame and two to
+/// three times the default three and six frames, or the time mirror's mirrored
+/// half, from four frames to three times the default twelve.
 const _timeSplitSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.delay,

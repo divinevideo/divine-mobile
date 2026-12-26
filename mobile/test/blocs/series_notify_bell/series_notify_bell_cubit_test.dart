@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/notify_bell/notify_bell_cubit.dart';
 import 'package:openvine/blocs/series_notify_bell/series_notify_bell_cubit.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -15,6 +17,8 @@ import '../../helpers/test_pubkeys.dart';
 
 class _MockNotifySubscriptionsRepository extends Mock
     implements NotifySubscriptionsRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
 
 final String _viewer = testPubkeyFromSeed(1);
 final String _creator = testPubkeyFromSeed(2);
@@ -49,6 +53,15 @@ void main() {
       isSubscribed: true,
     );
     const unsubscribed = NotifyBellState(status: NotifyBellStatus.ready);
+    const savingOn = NotifyBellState(
+      status: NotifyBellStatus.saving,
+      isSubscribed: true,
+    );
+    const savingOff = NotifyBellState(status: NotifyBellStatus.saving);
+    const confirmed = NotifyBellState(
+      status: NotifyBellStatus.subscribed,
+      isSubscribed: true,
+    );
 
     group('load', () {
       blocTest<SeriesNotifyBellCubit, NotifyBellState>(
@@ -101,7 +114,7 @@ void main() {
       );
 
       blocTest<SeriesNotifyBellCubit, NotifyBellState>(
-        'subscribes to the series and stays on',
+        'subscribes to the series, stays on and confirms it',
         setUp: () {
           when(
             () => repository.subscribeToSeries(
@@ -115,7 +128,7 @@ void main() {
         build: build,
         seed: () => unsubscribed,
         act: (cubit) => cubit.toggle(),
-        expect: () => const [subscribed],
+        expect: () => const [savingOn, confirmed],
         verify: (_) {
           verify(
             () => repository.subscribeToSeries(
@@ -125,6 +138,107 @@ void main() {
           ).called(1);
         },
       );
+
+      test('confirms nothing before the publish goes through', () async {
+        final publish = Completer<PeopleListPublishResult>();
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        final cubit = build()..load();
+        addTearDown(cubit.close);
+        subscriptions.add(const {});
+        await pumpEventQueue();
+
+        final toggled = cubit.toggle();
+        await pumpEventQueue();
+        expect(cubit.state, savingOn);
+
+        publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
+        await toggled;
+        expect(cubit.state, confirmed);
+      });
+
+      test('does not confirm a bell turned off before its publish goes '
+          'through', () async {
+        final publish = Completer<PeopleListPublishResult>();
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer((_) => publish.future);
+        when(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'f'),
+        );
+        final cubit = build()..load();
+        addTearDown(cubit.close);
+        subscriptions.add(const {});
+        await pumpEventQueue();
+
+        final turnedOn = cubit.toggle();
+        await cubit.toggle();
+        publish.complete(const PeopleListPublishResult.submitted(eventId: 'e'));
+        await turnedOn;
+
+        expect(cubit.state, unsubscribed);
+        verifyInOrder([
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _series,
+          ),
+        ]);
+      });
+
+      // The repository re-reads the list before it publishes, and that read
+      // reports the series as not subscribed yet.
+      test('stays on and confirms while the repository re-reads the '
+          'list', () async {
+        registerFallbackValue(Event(_viewer, 1, const [], ''));
+        final client = _MockNostrClient();
+        when(
+          () => client.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+          ),
+        ).thenAnswer((_) async => const CurrentVersionAbsent());
+        when(() => client.publishEvent(any())).thenAnswer(
+          (invocation) async => PublishSuccess(
+            event: invocation.positionalArguments.first as Event,
+          ),
+        );
+        final listRepository = NotifySubscriptionsRepositoryImpl(
+          nostrClient: client,
+        );
+        addTearDown(listRepository.dispose);
+        final cubit = SeriesNotifyBellCubit(
+          repository: listRepository,
+          viewerPubkey: _viewer,
+          seriesCoordinate: _series,
+        )..load();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        final states = <NotifyBellState>[];
+        final subscription = cubit.stream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        await cubit.toggle();
+        await pumpEventQueue();
+
+        expect(states, const [savingOn, confirmed, subscribed]);
+      });
 
       blocTest<SeriesNotifyBellCubit, NotifyBellState>(
         'unsubscribes when already subscribed',
@@ -141,7 +255,7 @@ void main() {
         build: build,
         seed: () => subscribed,
         act: (cubit) => cubit.toggle(),
-        expect: () => const [unsubscribed],
+        expect: () => const [savingOff, unsubscribed],
       );
 
       blocTest<SeriesNotifyBellCubit, NotifyBellState>(
@@ -158,7 +272,7 @@ void main() {
         seed: () => unsubscribed,
         act: (cubit) => cubit.toggle(),
         expect: () => const [
-          subscribed,
+          savingOn,
           NotifyBellState(status: NotifyBellStatus.failure),
         ],
       );
@@ -177,7 +291,7 @@ void main() {
         seed: () => unsubscribed,
         act: (cubit) => cubit.toggle(),
         expect: () => const [
-          subscribed,
+          savingOn,
           NotifyBellState(status: NotifyBellStatus.failure),
         ],
         errors: () => [

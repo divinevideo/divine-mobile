@@ -195,12 +195,14 @@ class _VideosGrid extends StatelessWidget {
 
 /// A video thumbnail tile for search results with author name overlay.
 ///
-/// Used by [VideosSection] to render each result in the videos grid.
+/// Used by [VideosSection] and the search of one profile's videos to render
+/// each result.
 class SearchVideoTile extends StatelessWidget {
   const SearchVideoTile({
     required this.video,
     required this.index,
     required this.onTap,
+    this.caption,
     super.key,
   });
 
@@ -210,6 +212,10 @@ class SearchVideoTile extends StatelessWidget {
   /// Called on tap with a reader for this tile's origin; see
   /// [VideoGridTapCallback] for when to call it.
   final ValueChanged<ValueGetter<VideoTileOrigin?>> onTap;
+
+  /// Shown over the bottom of the thumbnail in place of the author's name,
+  /// for results that are all by one author.
+  final Widget? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -246,23 +252,25 @@ class SearchVideoTile extends StatelessWidget {
                         colors: [VineTheme.transparent, VineTheme.scrim80],
                       ),
                     ),
-                    child: UserName.fromPubKey(
-                      video.pubkey,
-                      embeddedName: video.authorName,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: VineTheme.primaryText,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        shadows: [
-                          Shadow(
-                            offset: Offset(0, 1),
-                            blurRadius: 3,
-                            color: VineTheme.scrim50,
+                    child:
+                        caption ??
+                        UserName.fromPubKey(
+                          video.pubkey,
+                          embeddedName: video.authorName,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: VineTheme.primaryText,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            shadows: [
+                              Shadow(
+                                offset: Offset(0, 1),
+                                blurRadius: 3,
+                                color: VineTheme.scrim50,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
                   ),
                 ),
               ),

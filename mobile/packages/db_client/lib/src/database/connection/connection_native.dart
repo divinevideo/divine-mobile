@@ -256,7 +256,8 @@ Future<bool> encryptedDatabaseKeyDecrypts({
 
 /// Suffix for the in-progress salvage copy built by
 /// [salvageCorruptEncryptedDatabase].
-const _salvageSuffix = '.corruption_salvage';
+@visibleForTesting
+const salvageDatabaseSuffix = '.corruption_salvage';
 
 /// Tables a salvage copies: their rows have no other copy, so a row dropped
 /// here is lost.
@@ -437,7 +438,7 @@ Future<bool> salvageCorruptEncryptedDatabase({
   final dbPath = databasePath ?? await getSharedDatabasePath();
   if (!File(dbPath).existsSync()) return false;
 
-  final salvagePath = '$dbPath$_salvageSuffix';
+  final salvagePath = '$dbPath$salvageDatabaseSuffix';
   deleteDatabaseAndSidecars(salvagePath);
 
   // Build the salvage copy, then only swap it in if it is itself sound. On any
@@ -794,7 +795,7 @@ Future<CipherMigrationOutcome> migratePlaintextToEncrypted({
   // Until an unfinished restore is completed the live files are not the ones
   // to read, and everything below reads them.
   completeUnfinishedHotJournalRestore(databasePath: dbPath);
-  final encryptedPath = '$dbPath$_migratingSuffix';
+  final encryptedPath = '$dbPath$migratingDatabaseSuffix';
 
   // Resume an interrupted swap. A force-kill between renaming the plaintext
   // original to its backup and moving the verified encrypted copy into place
@@ -856,7 +857,7 @@ Future<bool> _resumeInterruptedSalvage({
   required String dbPath,
   required String rawKeyHex,
 }) async {
-  final salvagePath = '$dbPath$_salvageSuffix';
+  final salvagePath = '$dbPath$salvageDatabaseSuffix';
   if (!File(salvagePath).existsSync()) return false;
 
   if (await encryptedDatabaseOpensWithKey(
@@ -874,7 +875,8 @@ Future<bool> _resumeInterruptedSalvage({
   return false;
 }
 
-const _migratingSuffix = '.sqlcipher_migrating';
+@visibleForTesting
+const migratingDatabaseSuffix = '.sqlcipher_migrating';
 const _sqliteNotADb = 26; // SQLITE_NOTADB
 // Primary result code for every SQLITE_CORRUPT_* extended code (e.g. 779
 // SQLITE_CORRUPT_INDEX), so this matches whichever variant SQLite reports.
@@ -1046,7 +1048,7 @@ CipherMigrationOutcome _rekeyPlaintextInPlace({
   required String rawKeyHex,
   required Duration lockWait,
 }) {
-  final encryptedPath = '$dbPath$_migratingSuffix';
+  final encryptedPath = '$dbPath$migratingDatabaseSuffix';
   // Remove any partial artifact from an interrupted previous attempt.
   deleteDatabaseAndSidecars(encryptedPath);
 
@@ -1647,8 +1649,8 @@ bool _macOsDatabaseContainsData(String path) {
   // A version file or empty SQLite file can be left by an early launch.
   final database = File(path);
   return (database.existsSync() && database.lengthSync() > 0) ||
-      File('$path$_migratingSuffix').existsSync() ||
-      File('$path$_salvageSuffix').existsSync() ||
+      File('$path$migratingDatabaseSuffix').existsSync() ||
+      File('$path$salvageDatabaseSuffix').existsSync() ||
       hasUnfinishedHotJournalDatabaseRestore(path);
 }
 

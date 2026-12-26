@@ -1126,6 +1126,30 @@ abstract class AppLocalizations {
   /// **'Retrying'**
   String get profileCollaboratorInviteRetryingAction;
 
+  /// Own-profile banner headline when a saved profile edit could not be published after every automatic retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile changes didn\'t go out'**
+  String get profileSaveFailedTitle;
+
+  /// Own-profile banner detail under profileSaveFailedTitle: the edit is kept on the device and Retry sends it again.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept them. Retry to send them now.'**
+  String get profileSaveFailedDetail;
+
+  /// Button on the failed profile-save banner that sends the kept edit again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get profileSaveRetryAction;
+
+  /// Label of the failed profile-save banner button while the retry is being queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get profileSaveRetryingAction;
+
   /// No description provided for @profileCollaboratorInviteRetryUnavailable.
   ///
   /// In en, this message translates to:
@@ -1449,6 +1473,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No videos yet'**
   String get profileNoVideosTitle;
+
+  /// Label of the search button in a profile's header, and the hint of the search field it opens. The search covers the videos of that one profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Search videos'**
+  String get profileVideoSearchLabel;
+
+  /// Heading on the profile video search before anything is typed, on the viewer's own profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your videos'**
+  String get profileVideoSearchOwnTitle;
+
+  /// Heading on the profile video search before anything is typed. {name} is the display name of the profile whose videos are searched.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {name}\'s videos'**
+  String profileVideoSearchTitle(String name);
+
+  /// Line under the heading on the profile video search before anything is typed, saying what a video can be found by. The description is the text posted with a video, not its subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Find any video by its title, description or hashtags.'**
+  String get profileVideoSearchSubtitle;
 
   /// No description provided for @profileNoVideosOwnSubtitle.
   ///
@@ -1900,10 +1948,10 @@ abstract class AppLocalizations {
   /// **'Username (Optional)'**
   String get profileSetupUsernameLabel;
 
-  /// No description provided for @profileSetupUsernameHelper.
+  /// Hint under the username field. Name the display-name field exactly as profileSetupDisplayNameLabel does, and write the example username in a-z.
   ///
   /// In en, this message translates to:
-  /// **'Use letters, numbers, or hyphens. Your username becomes a divine.video address. Use your display name for spaces or symbols.'**
+  /// **'Stick to a-z, numbers, and hyphens: this becomes your web address, yourname.divine.video. Spaces and symbols are fine in your Display Name.'**
   String get profileSetupUsernameHelper;
 
   /// No description provided for @profileSetupSaveButton.
@@ -2149,7 +2197,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileSetupUsernameInvalidFormat.
   ///
   /// In en, this message translates to:
-  /// **'Only letters, numbers, and hyphens are allowed'**
+  /// **'Only a-z, numbers, and hyphens are allowed'**
   String get profileSetupUsernameInvalidFormat;
 
   /// No description provided for @profileSetupUsernameInvalidHyphenPlacement.
@@ -2229,6 +2277,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use your own NIP-05 address'**
   String get profileSetupUseOwnNip05;
+
+  /// Caption under the profileSetupUseOwnNip05 row on the edit-profile and sign-up forms. Not shown to someone who already uses their own address.
+  ///
+  /// In en, this message translates to:
+  /// **'A name like you@yourdomain.com that points to your Nostr account. No domain of your own? Skip this: your divine.video username already does the job.'**
+  String get profileSetupUseOwnNip05Helper;
 
   /// No description provided for @profileSetupNip05AddressLabel.
   ///
@@ -2377,7 +2431,7 @@ abstract class AppLocalizations {
   /// No description provided for @nostrInfoUsernameLabel.
   ///
   /// In en, this message translates to:
-  /// **'Nostr username:'**
+  /// **'Nostr username (NIP-05 address):'**
   String get nostrInfoUsernameLabel;
 
   /// No description provided for @nostrInfoUsernameDescription.
@@ -2547,12 +2601,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 new video} other{{count} new videos}}'**
   String exploreNewVideosCount(int count);
-
-  /// No description provided for @exploreLoadNewVideosLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Load {count} new {count, plural, =1{video} other{videos}}'**
-  String exploreLoadNewVideosLabel(int count);
 
   /// No description provided for @videoPlayerPlayVideo.
   ///
@@ -2980,12 +3028,6 @@ abstract class AppLocalizations {
   /// **'You suggested this'**
   String get communitySuggestAlready;
 
-  /// Short caption under the video overlay action that opens the community content-warning suggestion sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Classify'**
-  String get communitySuggestActionLabel;
-
   /// No description provided for @videoErrorNotFound.
   ///
   /// In en, this message translates to:
@@ -3376,12 +3418,6 @@ abstract class AppLocalizations {
   /// **'Like'**
   String get videoActionLikeLabel;
 
-  /// No description provided for @videoActionReplyLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply'**
-  String get videoActionReplyLabel;
-
   /// No description provided for @videoActionRepostLabel.
   ///
   /// In en, this message translates to:
@@ -3394,7 +3430,7 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get videoActionShareLabel;
 
-  /// Short caption shown beneath the Report icon in the video overlay action column.
+  /// Short label for the Report action, shown as a menu item on desktop and as a button tooltip.
   ///
   /// In en, this message translates to:
   /// **'Report'**
@@ -3411,12 +3447,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save video'**
   String get videoActionSave;
-
-  /// Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get videoActionEditLabel;
 
   /// Screen reader label for the Edit action button in the video overlay action column. Tapping opens the video edit dialog.
   ///
@@ -3938,6 +3968,12 @@ abstract class AppLocalizations {
   /// **'Get notified when episode {episode} drops'**
   String seriesStripNotifyNextEpisode(String episode);
 
+  /// Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll let you know when new episodes drop.'**
+  String get seriesNotifyBellSubscribed;
+
   /// Heading of the shelf of a creator's series on their profile, above their videos.
   ///
   /// In en, this message translates to:
@@ -4022,10 +4058,16 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create your series. Check your connection and try again.'**
   String get videoSeriesNotCreated;
 
-  /// Shown when a post would go out as a series episode and also has a post time. Nothing was posted: an episode joins its series when it goes out, so the creator clears the post time or the series.
+  /// Shown before posting a series when an edit leaves an episode under the half-second minimum.
   ///
   /// In en, this message translates to:
-  /// **'Episodes go out right away, so this one can\'t have a post time. Post it now or take it out of the series.'**
+  /// **'Make each episode at least half a second long before posting.'**
+  String get videoSeriesPartTooShort;
+
+  /// Shown when a 60-second recording, which is posted as a series, also has a post time. Nothing was posted: its episodes go out one after the other right away, so the creator sets the post time back to Now (videoMetadataScheduleNow).
+  ///
+  /// In en, this message translates to:
+  /// **'A 60s series goes out right away, so it can\'t have a post time. Set the post time to Now.'**
   String get videoSeriesScheduled;
 
   /// Label of the field on a new post's details screen that picks the series the video is posted into.
@@ -4232,23 +4274,17 @@ abstract class AppLocalizations {
   /// **'Series name'**
   String get videoSeriesNameLabel;
 
-  /// Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts.
+  /// Label of the field, in the New series form and when editing a series, for the tags every new episode of the series starts with. Episode: one video of a series.
   ///
   /// In en, this message translates to:
-  /// **'Play as one video'**
-  String get videoSeriesContinuousLabel;
+  /// **'Episode tags'**
+  String get videoSeriesEpisodeTagsLabel;
 
-  /// Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them.
+  /// Hint under the Episode tags field: picking the series for a new post fills in these tags, and the creator can still add or remove tags on that post.
   ///
   /// In en, this message translates to:
-  /// **'Episodes run into each other with no gap'**
-  String get videoSeriesContinuousOnSubtitle;
-
-  /// Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next.
-  ///
-  /// In en, this message translates to:
-  /// **'One episode at a time, swipe for the next'**
-  String get videoSeriesContinuousOffSubtitle;
+  /// **'New episodes start with these tags. You can still change them on each post.'**
+  String get videoSeriesEpisodeTagsHelper;
 
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
@@ -4490,22 +4526,22 @@ abstract class AppLocalizations {
   /// **'What these checks mean'**
   String get metadataVerificationInfoTitle;
 
-  /// Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin.
+  /// Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them.
   ///
   /// In en, this message translates to:
-  /// **'These signals come from the camera and the video file itself. The more of them a video carries, the more we can prove about where it came from.'**
+  /// **'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.'**
   String get metadataVerificationInfoIntro;
 
-  /// Explanation of the 'Device attestation' check in the verification explainer sheet.
+  /// Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera.
   ///
   /// In en, this message translates to:
-  /// **'The phone\'s operating system vouched for the app that recorded this. Strong evidence it came off a camera, not a file someone uploaded.'**
+  /// **'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.'**
   String get metadataVerificationInfoDeviceAttestation;
 
-  /// Explanation of the 'PGP signature' check in the verification explainer sheet.
+  /// Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature.
   ///
   /// In en, this message translates to:
-  /// **'The video was cryptographically signed the moment it was captured. Change a single frame afterwards and the signature breaks.'**
+  /// **'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.'**
   String get metadataVerificationInfoPgpSignature;
 
   /// Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet.
@@ -4514,16 +4550,16 @@ abstract class AppLocalizations {
   /// **'An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.'**
   String get metadataVerificationInfoC2paCredentials;
 
-  /// Explanation of the 'Proof manifest' check in the verification explainer sheet.
+  /// Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present.
   ///
   /// In en, this message translates to:
-  /// **'The full ProofMode record: file fingerprint, timestamp and capture context, bundled with the video.'**
+  /// **'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.'**
   String get metadataVerificationInfoProofManifest;
 
-  /// Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee.
+  /// Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals.
   ///
   /// In en, this message translates to:
-  /// **'A missing check doesn\'t make a video fake. Older clips and uploads never got one — it only means we can\'t prove that part.'**
+  /// **'A missing check doesn\'t make a video fake. It means that proof is missing.'**
   String get metadataVerificationInfoFootnote;
 
   /// Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.
@@ -5368,10 +5404,10 @@ abstract class AppLocalizations {
   /// **'Client Attribution'**
   String get nostrSettingsClientAttribution;
 
-  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action.
+  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action. The third sentence says that lists saved without the tag are left out of the Explore > Lists gallery, which shows only lists made in Divine.
   ///
   /// In en, this message translates to:
-  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them.'**
+  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them. Lists you save without it don\'t show up in Explore.'**
   String get nostrSettingsClientAttributionSubtitle;
 
   /// No description provided for @nostrSettingsMoveAccount.
@@ -6133,6 +6169,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View Data'**
   String get analyticsViewDataTitle;
+
+  /// Notice above the Creator Analytics totals when older videos could not be loaded, so the video count, views and other totals below only cover the newest videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your newest videos are counted here. The older ones didn\'t load.'**
+  String get analyticsOlderVideosMissing;
 
   /// No description provided for @analyticsUpdatedTimestamp.
   ///
@@ -7598,7 +7640,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t confirm this was shot with the Divine camera, so it stays out of your clips.'**
   String get dmClipNotVerified;
 
-  /// SnackBar shown when the C2PA check on a received clip cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
+  /// SnackBar shown when the C2PA check on a received clip, on a published video someone wants to remix or add to their clips, or on a clip imported earlier that is about to be used, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t check this clip right now. Try again in a bit.'**
@@ -7753,6 +7795,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start the remix. Try again.'**
   String get remixStartFailed;
+
+  /// Title of the sheet shown when Remix or Add to clips is refused, or a clip imported earlier cannot be used, because nothing proves the video was shot with the Divine camera. The body explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera proof is missing'**
+  String get remixNoCameraProofTitle;
+
+  /// Body of the sheet shown when Remix or Add to clips is refused: the video carries no C2PA content credential from Divine that shows it was recorded with the Divine camera. It can be the user's own video. Must not accuse the creator; the video may simply lack credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this video was shot with the Divine camera. Without that proof, it can\'t be remixed or added to your clips.'**
+  String get remixNoCameraProofBody;
+
+  /// Body of the sheet shown when the one library clip the user picked cannot be used: it was imported from a published video before the app asked for a camera proof, and nothing shows it was shot with the Divine camera. The title is remixNoCameraProofTitle. The clip is not deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this clip was shot with the Divine camera. Without that proof, you can\'t use it. It stays in your library.'**
+  String get libraryClipNoCameraProof;
+
+  /// Same sheet when the user picked several library clips and at least one of them has no camera proof. Those are deselected so the rest can be used, and none is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that some of these clips were shot with the Divine camera. We took them out of your selection. They stay in your library.'**
+  String get libraryClipsNoCameraProof;
 
   /// Error when saving the account-wide remix setting fails, including a failed profile read before publishing.
   ///
@@ -10742,12 +10808,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get soundCloseTooltip;
 
-  /// No description provided for @exploreNotExploreRoute.
-  ///
-  /// In en, this message translates to:
-  /// **'Not an explore route'**
-  String get exploreNotExploreRoute;
-
   /// No description provided for @legalTitle.
   ///
   /// In en, this message translates to:
@@ -12290,24 +12350,6 @@ abstract class AppLocalizations {
   /// **'Show conversation actions'**
   String get inboxConversationTileLongPressHint;
 
-  /// No description provided for @exploreVideoId.
-  ///
-  /// In en, this message translates to:
-  /// **'ID: {id}'**
-  String exploreVideoId(String id);
-
-  /// No description provided for @exploreVideoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Title: {title}'**
-  String exploreVideoTitle(String title);
-
-  /// No description provided for @exploreVideoCounter.
-  ///
-  /// In en, this message translates to:
-  /// **'Video {current}/{total}'**
-  String exploreVideoCounter(int current, int total);
-
   /// No description provided for @exploreSearchHint.
   ///
   /// In en, this message translates to:
@@ -12683,7 +12725,7 @@ abstract class AppLocalizations {
   /// Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”.
   ///
   /// In en, this message translates to:
-  /// **'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.'**
+  /// **'Choose a series in Post details. A draft only becomes an episode when you post it.'**
   String get librarySeriesPostHelp;
 
   /// Explains how to edit a series and what happens to a video when its episode is removed.
@@ -13046,7 +13088,7 @@ abstract class AppLocalizations {
   /// **'Waiting…'**
   String get libraryGalleryImportItemWaiting;
 
-  /// Row status: the video's C2PA credential is being checked.
+  /// Row status: the video's C2PA credential is being checked. Also shown over the clip library while clips imported earlier are checked before they are used.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**
@@ -14627,10 +14669,10 @@ abstract class AppLocalizations {
   /// **'Account deletion requested. Some existing posts could not be individually confirmed for deletion.'**
   String get deleteAccountSuccessContentUnverified;
 
-  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account.
+  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account. The last sentence is about the account's own recordings on this device, which are deleted for good.
   ///
   /// In en, this message translates to:
-  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there.'**
+  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there. Drafts and clips saved on this device for this account are deleted.'**
   String get deleteAccountWarningBody;
 
   /// No description provided for @findPeopleNoContacts.
@@ -14848,6 +14890,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get publishErrorGeneric;
+
+  /// Upload error when one episode of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again.
+  ///
+  /// In en, this message translates to:
+  /// **'This episode is up, but it\'s not in your series yet. Try again to add it.'**
+  String get publishErrorSeriesEpisodeNotAdded;
 
   /// No description provided for @publishErrorRateLimited.
   ///
@@ -17493,6 +17541,12 @@ abstract class AppLocalizations {
   /// **'Time Split'**
   String get videoEditorEffectTimeSplit;
 
+  /// Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Mirror'**
+  String get videoEditorEffectTimeMirror;
+
   /// Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler.
   ///
   /// In en, this message translates to:
@@ -17601,7 +17655,7 @@ abstract class AppLocalizations {
   /// **'Window Light'**
   String get videoEditorEffectWindowLight;
 
-  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it.
+  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it. Also the name of a text effect: dark letters with a round light wandering over them.
   ///
   /// In en, this message translates to:
   /// **'Spotlight'**
@@ -17613,7 +17667,7 @@ abstract class AppLocalizations {
   /// **'Disco'**
   String get videoEditorEffectDisco;
 
-  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it.
+  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it. Also the name of a text effect: a laser burns the text in from left to right.
   ///
   /// In en, this message translates to:
   /// **'Laser'**
@@ -17654,6 +17708,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Black Light'**
   String get videoEditorEffectBlackLight;
+
+  /// Name of a video effect in the video effects picker: the picture in the white frame of an instant photo, slowly coming up out of a pale haze as it develops. A generic term, not a brand name.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Photo'**
+  String get videoEditorEffectInstantPhoto;
+
+  /// Name of a video effect in the video effects picker: a grainy, blocky video call as from a webcam in the year 2005.
+  ///
+  /// In en, this message translates to:
+  /// **'Webcam 2005'**
+  String get videoEditorEffectWebcam;
+
+  /// Name of a video effect in the video effects picker: the picture on a cracked phone or computer screen with a black ink blot and coloured lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken Screen'**
+  String get videoEditorEffectBrokenScreen;
+
+  /// Name of a video effect in the video effects picker: the picture made of green characters that rain down a black screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Digital Rain'**
+  String get videoEditorEffectDigitalRain;
+
+  /// Name of a video effect in the video effects picker: the picture drawn in chalk on a green school board.
+  ///
+  /// In en, this message translates to:
+  /// **'Chalkboard'**
+  String get videoEditorEffectChalkboard;
+
+  /// Name of a video effect in the video effects picker: the picture turns blue-green and sways under dancing light, as if filmed under water.
+  ///
+  /// In en, this message translates to:
+  /// **'Underwater'**
+  String get videoEditorEffectUnderwater;
+
+  /// Name of a video effect in the video effects picker: the picture bends around a black disc in space with a glowing ring around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Black Hole'**
+  String get videoEditorEffectBlackHole;
+
+  /// Name of a video effect in the video effects picker: the picture seen through many small hexagonal lenses, as an insect sees it.
+  ///
+  /// In en, this message translates to:
+  /// **'Insect Eye'**
+  String get videoEditorEffectInsectEye;
+
+  /// Name of a video effect in the video effects picker: small bright points of the picture, such as lamps or jewellery, sparkle as four-pointed stars.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Glint'**
+  String get videoEditorEffectStarGlint;
+
+  /// Name of a video effect in the video effects picker: the picture floats as a card in space and slowly tilts back and forth.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Tilt'**
+  String get videoEditorEffectTilt3d;
+
+  /// Name of a video effect in the video effects picker: the picture is in the window of an old computer that has hung, and dragging it leaves frozen copies behind.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen Window'**
+  String get videoEditorEffectFrozenWindow;
+
+  /// Name of a video effect in the video effects picker: the picture crumbles into square grains that the wind blows away.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Dust'**
+  String get videoEditorEffectPixelDust;
+
+  /// Name of a video effect in the video effects picker: the picture in red as a robot sees it, with a target frame and running readouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Robot Vision'**
+  String get videoEditorEffectRobotVision;
+
+  /// Name of a video effect in the video effects picker: the picture as if knitted out of wool, like a jumper.
+  ///
+  /// In en, this message translates to:
+  /// **'Knitted'**
+  String get videoEditorEffectKnitted;
+
+  /// Name of a video effect in the video effects picker: white lines across black that the bright parts of the picture lift like mountains.
+  ///
+  /// In en, this message translates to:
+  /// **'Line Relief'**
+  String get videoEditorEffectLineRelief;
+
+  /// Name of a video effect in the video effects picker: the picture in a wavy fairground mirror that makes people thick and thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Funhouse Mirror'**
+  String get videoEditorEffectFunhouseMirror;
+
+  /// Name of a video effect in the video effects picker: the lower part of the picture is a lake that mirrors the rest of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror Lake'**
+  String get videoEditorEffectMirrorLake;
+
+  /// Name of a video effect in the video effects picker: ice flowers grow over the picture from its edges, as on a cold window.
+  ///
+  /// In en, this message translates to:
+  /// **'Frost'**
+  String get videoEditorEffectFrost;
+
+  /// Name of a video effect in the video effects picker: a glowing neon tube runs round the edge of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Frame'**
+  String get videoEditorEffectNeonFrame;
+
+  /// Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room.
+  ///
+  /// In en, this message translates to:
+  /// **'Passing Car'**
+  String get videoEditorEffectPassingCar;
 
   /// Name of a video effect: snowflakes fall over the picture.
   ///
@@ -17787,6 +17961,36 @@ abstract class AppLocalizations {
   /// **'Paper Planes'**
   String get videoEditorEffectPaperPlanes;
 
+  /// Name of a video effect in the video effects picker: curled paper streamers, as thrown at parties, fall over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Streamers'**
+  String get videoEditorEffectStreamers;
+
+  /// Name of a video effect in the video effects picker: dandelion seeds with their white parachutes drift across the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Dandelions'**
+  String get videoEditorEffectDandelions;
+
+  /// Name of a video effect in the video effects picker: a swarm of small dark bats, the animals, flutters across the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Bats'**
+  String get videoEditorEffectBats;
+
+  /// Name of a video effect in the video effects picker: stars rush towards the viewer, as when flying through space.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Flight'**
+  String get videoEditorEffectStarFlight;
+
+  /// Name of a video effect in the video effects picker: clouds of colourful powder burst open over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Powder'**
+  String get videoEditorEffectColorPowder;
+
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
   /// In en, this message translates to:
@@ -17919,7 +18123,7 @@ abstract class AppLocalizations {
   /// **'Tiny Planet'**
   String get videoEditorEffectTinyPlanet;
 
-  /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
+  /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics. Also the name of a caption style in a pixel game font.
   ///
   /// In en, this message translates to:
   /// **'8-Bit'**
@@ -17985,13 +18189,13 @@ abstract class AppLocalizations {
   /// **'Cross-Stitch'**
   String get videoEditorEffectCrossStitch;
 
-  /// Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name.
+  /// Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name. Also the name of a text effect: letters built from such bricks.
   ///
   /// In en, this message translates to:
   /// **'Bricks'**
   String get videoEditorEffectBricks;
 
-  /// Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper.
+  /// Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper. Also the name of a text effect: paper letters with watercolour running over them.
   ///
   /// In en, this message translates to:
   /// **'Watercolor'**
@@ -18123,6 +18327,18 @@ abstract class AppLocalizations {
   /// **'Silver'**
   String get videoEditorEffectSilver;
 
+  /// Name of a video effect in the video effects picker: a colour look like infrared film, on which green plants turn pink.
+  ///
+  /// In en, this message translates to:
+  /// **'Infrared'**
+  String get videoEditorEffectInfrared;
+
+  /// Name of a video effect in the video effects picker: a colour look like a horror film: cold green, deep shadows, hardly any colour.
+  ///
+  /// In en, this message translates to:
+  /// **'Horror'**
+  String get videoEditorEffectHorror;
+
   /// Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'.
   ///
   /// In en, this message translates to:
@@ -18183,7 +18399,7 @@ abstract class AppLocalizations {
   /// **'Motion'**
   String get videoEditorEffectCategoryMotion;
 
-  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames.
+  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind.
   ///
   /// In en, this message translates to:
   /// **'Time'**
@@ -18213,7 +18429,7 @@ abstract class AppLocalizations {
   /// **'Outro'**
   String get videoEditorEffectCategoryOutro;
 
-  /// Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last.
+  /// Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last.
   ///
   /// In en, this message translates to:
   /// **'Favorites'**
@@ -18225,31 +18441,31 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get videoEditorEffectCategoryRecent;
 
-  /// Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.
+  /// Screen reader label and tooltip of the star button that adds the picked effect or color filter to the favourites of its picker in the video editor; also read as what pressing and holding its tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Add {effect} to favorites'**
   String videoEditorEffectAddToFavorites(String effect);
 
-  /// Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.
+  /// Screen reader label and tooltip of the star button that takes the picked effect or color filter out of the favourites of its picker in the video editor; also read as what pressing and holding a favourite's tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Remove {effect} from favorites'**
   String videoEditorEffectRemoveFromFavorites(String effect);
 
-  /// Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator starred an effect or a color filter in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} added to favorites'**
   String videoEditorEffectAddedToFavorites(String effect);
 
-  /// Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator took an effect or a color filter out of the favourites in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} removed from favorites'**
   String videoEditorEffectRemovedFromFavorites(String effect);
 
-  /// Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were.
+  /// Snack bar above the effects or filter picker when starring or unstarring an effect or a color filter was not saved; the favorites stay as they were.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t update your favorites. Try again.'**
@@ -18279,13 +18495,13 @@ abstract class AppLocalizations {
   /// **'Number of folds'**
   String get videoEditorEffectShapeCurtainFolds;
 
-  /// Screen reader label of the slider while a focus intro or outro is picked: it sets how blurred the picture gets.
+  /// Screen reader label of the slider while a focus intro or outro, or one of opening or closing eyes, is picked: it sets how blurred the picture gets.
   ///
   /// In en, this message translates to:
   /// **'Blur strength'**
   String get videoEditorEffectShapeFocusBlur;
 
-  /// Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads.
+  /// Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads.
   ///
   /// In en, this message translates to:
   /// **'Glow size'**
@@ -18320,6 +18536,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Number of slats'**
   String get videoEditorEffectShapeBlindsSlats;
+
+  /// Screen reader label of the slider while an ink intro or outro is picked: it sets how many ink drops spread over the paper, from one to seven.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of ink drops'**
+  String get videoEditorEffectShapeInkDrops;
+
+  /// Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are.
+  ///
+  /// In en, this message translates to:
+  /// **'Teeth size'**
+  String get videoEditorEffectShapeZipperTeeth;
 
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
@@ -18446,6 +18674,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blinds Close'**
   String get videoEditorEffectBlindsClose;
+
+  /// Name of an intro effect in the video effects picker: the video starts black, as with closed eyes, which open, blink once and then open wide.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes Open'**
+  String get videoEditorEffectEyesOpen;
+
+  /// Name of an outro effect in the video effects picker: the eyes that see the picture blink and then close, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes Close'**
+  String get videoEditorEffectEyesClose;
+
+  /// Name of an intro effect in the video effects picker: ink drops spread over white paper and reveal the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink In'**
+  String get videoEditorEffectInkIn;
+
+  /// Name of an outro effect in the video effects picker: white paper covers the picture until only a last ink blot of it is left and vanishes, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink Out'**
+  String get videoEditorEffectInkOut;
+
+  /// Name of an intro effect in the video effects picker: a zipper runs down denim and opens onto the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Open'**
+  String get videoEditorEffectZipperOpen;
+
+  /// Name of an outro effect in the video effects picker: a zipper runs up and closes denim over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Close'**
+  String get videoEditorEffectZipperClose;
+
+  /// Name of an intro effect in the video effects picker: a sheet of paper burns away and shows the picture beneath it.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn In'**
+  String get videoEditorEffectBurnIn;
+
+  /// Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn Out'**
+  String get videoEditorEffectBurnOut;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -18867,7 +19143,7 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get videoEditorEffectSettingZoomOut;
 
-  /// Slider label in a video effect's settings: how far apart the ripple's rings are.
+  /// Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines.
   ///
   /// In en, this message translates to:
   /// **'Spacing'**
@@ -18885,7 +19161,7 @@ abstract class AppLocalizations {
   /// **'Hue'**
   String get videoEditorEffectSettingHue;
 
-  /// Slider label in a video effect's settings: how long the effect's rays or streaks of light are.
+  /// Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's.
   ///
   /// In en, this message translates to:
   /// **'Length'**
@@ -19083,7 +19359,7 @@ abstract class AppLocalizations {
   /// **'Sepia'**
   String get videoEditorEffectSettingSepia;
 
-  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers.
+  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign.
   ///
   /// In en, this message translates to:
   /// **'Flicker'**
@@ -19191,7 +19467,7 @@ abstract class AppLocalizations {
   /// **'Roll'**
   String get videoEditorEffectSettingRoll;
 
-  /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
+  /// Slider label in the video editor: how strongly a colour filter's colour shows, or how strongly the censor tools hide an area.
   ///
   /// In en, this message translates to:
   /// **'Strength'**
@@ -19413,11 +19689,47 @@ abstract class AppLocalizations {
   /// **'Open captions editor'**
   String get videoEditorOpenCaptionsSemanticLabel;
 
-  /// Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published).
+  /// Tab of the captions editor with the looks the captions can have. Next to the tab named Text.
   ///
   /// In en, this message translates to:
-  /// **'Burn into video'**
-  String get videoEditorCaptionsBurnInLabel;
+  /// **'Style'**
+  String get videoEditorCaptionsStyleTab;
+
+  /// First tile in the caption style grid: no style, the captions are published as closed captions (CC) and not drawn into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'CC only'**
+  String get videoEditorCaptionsCcOnly;
+
+  /// Line above the caption styles while 'CC only' is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can turn the captions on and off.'**
+  String get videoEditorCaptionsCcOnlyHint;
+
+  /// Line above the caption styles while a style is chosen, which draws the captions into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'The captions are part of the video and always visible.'**
+  String get videoEditorCaptionsBurnedInHint;
+
+  /// Label of the time at which a caption appears.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get videoEditorCaptionsCueStart;
+
+  /// Label of the time at which a caption disappears.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get videoEditorCaptionsCueEnd;
+
+  /// Screen reader label of the timeline in the captions editor, which moves the playhead. Its value is the time in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in the video'**
+  String get videoEditorCaptionsTimelineSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsPresetCustom.
   ///
@@ -19521,29 +19833,59 @@ abstract class AppLocalizations {
   /// **'Turning your audio into caption suggestions.'**
   String get videoEditorCaptionsGeneratingSubtitle;
 
-  /// No description provided for @videoEditorCaptionsNoSpeechMessage.
+  /// Screen reader announcement once the automatic transcription in the captions editor has produced captions
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t hear any speech. You can still write captions yourself.'**
-  String get videoEditorCaptionsNoSpeechMessage;
+  /// **'Captions are ready'**
+  String get videoEditorCaptionsReadyAnnouncement;
 
-  /// No description provided for @videoEditorCaptionsUnavailableMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechTitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t available on this device. You can write captions yourself.'**
-  String get videoEditorCaptionsUnavailableMessage;
+  /// **'We couldn\'t hear any speech'**
+  String get videoEditorCaptionsNoSpeechTitle;
 
-  /// No description provided for @videoEditorCaptionsNotAuthorizedMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t allowed. Enable it in Settings or write captions yourself.'**
-  String get videoEditorCaptionsNotAuthorizedMessage;
+  /// **'You can still write captions yourself.'**
+  String get videoEditorCaptionsNoSpeechSubtitle;
 
-  /// No description provided for @videoEditorCaptionsFailedMessage.
+  /// No description provided for @videoEditorCaptionsUnavailableTitle.
   ///
   /// In en, this message translates to:
-  /// **'Transcription didn\'t work this time. You can write captions yourself.'**
-  String get videoEditorCaptionsFailedMessage;
+  /// **'Speech recognition isn\'t available on this device'**
+  String get videoEditorCaptionsUnavailableTitle;
+
+  /// No description provided for @videoEditorCaptionsUnavailableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsUnavailableSubtitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition isn\'t allowed'**
+  String get videoEditorCaptionsNotAuthorizedTitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable it in Settings or write captions yourself.'**
+  String get videoEditorCaptionsNotAuthorizedSubtitle;
+
+  /// No description provided for @videoEditorCaptionsFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription didn\'t work this time'**
+  String get videoEditorCaptionsFailedTitle;
+
+  /// No description provided for @videoEditorCaptionsFailedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsFailedSubtitle;
 
   /// No description provided for @videoEditorCaptionsStartEmptyButton.
   ///
@@ -19562,12 +19904,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Caption text'**
   String get videoEditorCaptionsCueTextHint;
-
-  /// No description provided for @videoEditorCaptionsCueDeleteSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete caption'**
-  String get videoEditorCaptionsCueDeleteSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsDeleteTrack.
   ///
@@ -19917,7 +20253,7 @@ abstract class AppLocalizations {
   /// **'Minimal'**
   String get videoEditorCaptionsPresetMinimal;
 
-  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name.
+  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name.
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
@@ -19952,6 +20288,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cinema'**
   String get videoEditorCaptionsPresetCinema;
+
+  /// Caption style preset name: a colored box jumps to the word being spoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Word box'**
+  String get videoEditorCaptionsPresetWordBox;
+
+  /// Caption style preset name: the word being spoken pops up larger than the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'Word pop'**
+  String get videoEditorCaptionsPresetWordPop;
+
+  /// Caption style preset name: words fill with color as they are spoken and stay colored, like the lyrics of a karaoke machine.
+  ///
+  /// In en, this message translates to:
+  /// **'Sing-along'**
+  String get videoEditorCaptionsPresetSingAlong;
+
+  /// Caption style preset name: words are pale until they are spoken, like on a teleprompter.
+  ///
+  /// In en, this message translates to:
+  /// **'Teleprompter'**
+  String get videoEditorCaptionsPresetTeleprompter;
+
+  /// Caption style preset name: shows only the word being spoken, large.
+  ///
+  /// In en, this message translates to:
+  /// **'One word'**
+  String get videoEditorCaptionsPresetOneWord;
+
+  /// Caption style preset name: the text types itself out letter by letter. Distinct from the Typewriter preset, which only uses a typewriter font.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing'**
+  String get videoEditorCaptionsPresetTyping;
+
+  /// Caption style preset name: yellow movie subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Cinema yellow'**
+  String get videoEditorCaptionsPresetCinemaYellow;
+
+  /// Caption style preset name: green computer terminal text on black.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get videoEditorCaptionsPresetTerminal;
 
   /// No description provided for @videoEditorOpenTextSemanticLabel.
   ///
@@ -20025,13 +20409,31 @@ abstract class AppLocalizations {
   /// **'Circle'**
   String get videoEditorAudioVisualizerStyleCircle;
 
+  /// Visualizer style: bars that show how loud the whole sound is over time, like the bars of a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get videoEditorAudioVisualizerStyleVoice;
+
+  /// Visualizer style: a stack of small blocks per frequency band, like the lights of a hi-fi equalizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks'**
+  String get videoEditorAudioVisualizerStyleBlocks;
+
+  /// Visualizer style: a soft round shape that swells and bulges with the sound. A word for a bubble works too.
+  ///
+  /// In en, this message translates to:
+  /// **'Blob'**
+  String get videoEditorAudioVisualizerStyleBlob;
+
   /// No description provided for @videoEditorAudioVisualizerAdd.
   ///
   /// In en, this message translates to:
   /// **'Add visualizer'**
   String get videoEditorAudioVisualizerAdd;
 
-  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows.
+  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows, or how many moments of the sound in the Voice style.
   ///
   /// In en, this message translates to:
   /// **'Density'**
@@ -20301,17 +20703,191 @@ abstract class AppLocalizations {
   /// **'Breathe'**
   String get videoEditorTextLookBreathe;
 
+  /// Name of a text effect: dark letters in front of a light that circles behind them.
+  ///
+  /// In en, this message translates to:
+  /// **'Eclipse'**
+  String get videoEditorTextLookEclipse;
+
+  /// Name of a text effect: flames licking up from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'On fire'**
+  String get videoEditorTextLookOnFire;
+
+  /// Name of a text effect: letters of polished gold with a glint wandering across them.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get videoEditorTextLookGold;
+
+  /// Name of a text effect: color rising in the empty letters like water and sinking again.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill up'**
+  String get videoEditorTextLookFillUp;
+
+  /// Name of a text effect: wet paint running down from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'Drip'**
+  String get videoEditorTextLookDrip;
+
+  /// Name of a text effect: letters in the coarse pixels of an old video game.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel'**
+  String get videoEditorTextLookPixel;
+
+  /// Name of a text effect: letters wobbling like jelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Jelly'**
+  String get videoEditorTextLookJelly;
+
+  /// Name of a text effect: outlines of the letters flying out towards the viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom trail'**
+  String get videoEditorTextLookZoomTrail;
+
+  /// Name of a text effect: snow lying on the letters while flakes fall.
+  ///
+  /// In en, this message translates to:
+  /// **'Snowed in'**
+  String get videoEditorTextLookSnowedIn;
+
+  /// Name of a text effect: every letter hopping and tilting on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Dancing'**
+  String get videoEditorTextLookDancing;
+
+  /// Name of a text effect: letters rattling through random ones until the right ones lock in.
+  ///
+  /// In en, this message translates to:
+  /// **'Scramble'**
+  String get videoEditorTextLookScramble;
+
+  /// Name of a text effect: dark rock with glowing cracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Lava'**
+  String get videoEditorTextLookLava;
+
+  /// Name of a text effect: columns of characters falling through the dark letters, as on an old computer terminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Code rain'**
+  String get videoEditorTextLookCodeRain;
+
+  /// Name of a text effect: each letter sits on a flap of an old station departure board and flips through others until the right one shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Split flap'**
+  String get videoEditorTextLookSplitFlap;
+
+  /// Name of a text effect: the letters shake as if the ground moved, then stand still.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake'**
+  String get videoEditorTextLookEarthquake;
+
+  /// Name of a text effect: the text bursts into shards that fly back together.
+  ///
+  /// In en, this message translates to:
+  /// **'Shatter'**
+  String get videoEditorTextLookShatter;
+
+  /// Name of a text effect: the letters spin around like a tossed coin, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin flip'**
+  String get videoEditorTextLookCoinFlip;
+
+  /// Name of a text effect: the letters knock each other over like dominoes and stand up again.
+  ///
+  /// In en, this message translates to:
+  /// **'Domino'**
+  String get videoEditorTextLookDomino;
+
+  /// Name of a text effect: every letter hangs from a string and swings.
+  ///
+  /// In en, this message translates to:
+  /// **'On strings'**
+  String get videoEditorTextLookOnStrings;
+
+  /// Name of a text effect: every letter is on its own scrap of paper, as if cut out of a magazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Ransom note'**
+  String get videoEditorTextLookRansomNote;
+
+  /// Name of a text effect: a magnifying glass wanders over the text and enlarges the letters under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnifier'**
+  String get videoEditorTextLookMagnifier;
+
+  /// Name of a text effect: letters filled with a leopard's spotted coat.
+  ///
+  /// In en, this message translates to:
+  /// **'Leopard'**
+  String get videoEditorTextLookLeopard;
+
+  /// Name of a text effect: letters covered in the small mirrors of a disco ball, which catch the light one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Disco ball'**
+  String get videoEditorTextLookDiscoBall;
+
+  /// Name of a text effect: the text is sprayed on with a can of spray paint, line by line, with droplets around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Spray paint'**
+  String get videoEditorTextLookSprayPaint;
+
+  /// Name of a text effect: the striped pink and orange sunset of an eighties poster, named after the music style.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthwave'**
+  String get videoEditorTextLookSynthwave;
+
+  /// Name of a text effect: the letters drop out of the line one by one and plop back into it from above.
+  ///
+  /// In en, this message translates to:
+  /// **'Tumble'**
+  String get videoEditorTextLookTumble;
+
+  /// Name of a text effect: the text crumbles into sand that the wind carries off, and then gathers again.
+  ///
+  /// In en, this message translates to:
+  /// **'Blown away'**
+  String get videoEditorTextLookBlownAway;
+
+  /// Name of a text effect: every letter has a pair of googly eyes, the wobbly plastic ones used in crafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Googly eyes'**
+  String get videoEditorTextLookGooglyEyes;
+
+  /// Name of a text effect: every letter walks on two little legs with shoes.
+  ///
+  /// In en, this message translates to:
+  /// **'Little legs'**
+  String get videoEditorTextLookLittleLegs;
+
+  /// Name of a text effect: black bars slide over the words, as over the secrets in an official file, and off again.
+  ///
+  /// In en, this message translates to:
+  /// **'Redacted'**
+  String get videoEditorTextLookRedacted;
+
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///
   /// In en, this message translates to:
   /// **'Effect strength'**
   String get videoEditorTextLookStrength;
-
-  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
-  ///
-  /// In en, this message translates to:
-  /// **'Effect color'**
-  String get videoEditorTextLookColor;
 
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
@@ -20337,7 +20913,7 @@ abstract class AppLocalizations {
   /// **'Italic'**
   String get videoEditorTextItalic;
 
-  /// Toggle in the video editor's text style panel that underlines a text.
+  /// Toggle in the video editor's text style panel that underlines a text. Also the name of a caption style that underlines the word being spoken.
   ///
   /// In en, this message translates to:
   /// **'Underline'**
@@ -21003,6 +21579,36 @@ abstract class AppLocalizations {
   /// **'None'**
   String get videoEditorShapeMaskNone;
 
+  /// Shape option on the shape mask screen: a shape of the user's own, which they draw by placing points around it. Keep it short: the tile fits about nine Latin characters. Shown under a 52dp tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get videoEditorShapeMaskCustom;
+
+  /// Line shown over the video on the shape mask screen while the user draws a shape of their own: each tap places a corner point, and lines connect the points into an outline.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place points around the area.'**
+  String get videoEditorShapeMaskDrawHint;
+
+  /// Line shown over the video on the shape mask screen once three or more points are placed: tapping the first point, which is drawn larger, connects the last one to it and finishes the shape.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the first point to close the shape.'**
+  String get videoEditorShapeMaskCloseHint;
+
+  /// Line shown over the video on the shape mask screen after the user finished drawing a shape of their own. The large points are its corners; a small dot in the middle of each edge adds another corner there when dragged.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag points to move them. Small dots add more.'**
+  String get videoEditorShapeMaskPointsHint;
+
+  /// Accessibility label of the trash button in the top bar of the shape mask screen that removes the selected corner point from a shape the user drew.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete point'**
+  String get videoEditorShapeMaskDeletePoint;
+
   /// Shape option on the shape mask screen: the item shows inside a circle, which can be stretched into an oval. Shown under a 52dp tile.
   ///
   /// In en, this message translates to:
@@ -21081,7 +21687,7 @@ abstract class AppLocalizations {
   /// **'Soft'**
   String get videoEditorShapeMaskSoftnessSoft;
 
-  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle shape are.
+  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle, or of a shape the user drew, are.
   ///
   /// In en, this message translates to:
   /// **'Corners'**
@@ -21969,7 +22575,7 @@ abstract class AppLocalizations {
   /// **'Megaphone'**
   String get videoEditorVoiceEffectMegaphone;
 
-  /// Voice effect option that muffles the voice, as if it was heard underwater.
+  /// Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising.
   ///
   /// In en, this message translates to:
   /// **'Underwater'**
@@ -22569,7 +23175,7 @@ abstract class AppLocalizations {
   /// **'Typewriter'**
   String get videoEditorLayerAnimationTypewriter;
 
-  /// Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave).
+  /// Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave). Also the name of a caption style whose words appear one by one as they are spoken.
   ///
   /// In en, this message translates to:
   /// **'Word by word'**
@@ -23463,7 +24069,7 @@ abstract class AppLocalizations {
   /// **'Analog'**
   String get videoEditorInfoStickerStyleAnalog;
 
-  /// Name of the info sticker style with a pale see-through background the video shows through.
+  /// Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass.
   ///
   /// In en, this message translates to:
   /// **'Glass'**
@@ -24424,6 +25030,18 @@ abstract class AppLocalizations {
   /// **'Stays on: your video flashes rapidly'**
   String get videoMetadataContentWarningRequiredByFlashing;
 
+  /// Note under the Flashing Lights content warning while Divine checks a published video for rapid flashing after the creator tries to turn the warning off.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your video for flashing…'**
+  String get videoMetadataContentWarningCheckingFlashing;
+
+  /// Note under the Flashing Lights content warning when the flash check could not run while editing a published post, for example offline, so the warning stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on: couldn\'t check your video for flashing'**
+  String get videoMetadataContentWarningCheckFailed;
+
   /// Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning.
   ///
   /// In en, this message translates to:
@@ -24993,6 +25611,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not publish the badge'**
   String get badgeEditorSaveError;
+
+  /// Shown above the Publish button when some of the user's relays stayed silent, so nothing was published. {relays} lists their addresses without wss://, separated by commas; {count} is how many there are and only picks the wording. A Manage relays button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove that relay.} other{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove those relays.}}'**
+  String badgeEditorRelaysUnanswered(int count, String relays);
+
+  /// Shown above the Publish button when Divine's own relay stayed silent, so nothing was published. The user cannot do without that relay, so the only advice is to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine\'s relay didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again in a moment.'**
+  String get badgeEditorDivineRelayUnanswered;
+
+  /// Shown above the Publish button when no relay answered at all, so nothing was published.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach any of your relays, so nothing went out. Check your connection and try again.'**
+  String get badgeEditorRelaysUnreachable;
+
+  /// Shown above the Publish button when every relay answered but none holds the badge being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.'**
+  String get badgeEditorDefinitionMissing;
+
+  /// Button under badgeEditorRelaysUnanswered that opens the Relays screen on top of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage relays'**
+  String get badgeEditorManageRelays;
 
   /// No description provided for @badgeEditorLoadError.
   ///
@@ -26152,6 +26800,48 @@ abstract class AppLocalizations {
   /// **'Seek through video to select cover frame'**
   String get videoMetadataEditCoverStripSemanticLabel;
 
+  /// Names one episode in the strip on the post details screen of a 60-second recording, which is posted as a series: the screen reader label of its thumbnail, and in bold under the strip for the open episode. For example 'Episode 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {number} of {count}'**
+  String videoMetadataSeriesEpisodeLabel(String number, String count);
+
+  /// Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut here'**
+  String get videoEditorSeriesAddCut;
+
+  /// Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cut'**
+  String get videoEditorSeriesRemoveCut;
+
+  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between episode 2 and episode 3'. The numbers are positions, not quantities, so they are passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut between episode {first} and episode {second}'**
+  String videoEditorSeriesCutSemanticLabel(String first, String second);
+
+  /// Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'60s Series'**
+  String get videoRecorderSixtySecondsMode;
+
+  /// Title of the sheet shown the first time the user opens the 60-second recording mode.
+  ///
+  /// In en, this message translates to:
+  /// **'A minute, in episodes'**
+  String get videoRecorderSixtySecondsTitle;
+
+  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into episodes of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into episodes that post in order as a series. Want different cuts? Move or add them in the editor.'**
+  String get videoRecorderSixtySecondsSubtitle;
+
   /// No description provided for @videoMetadataTagsPickerSearchHint.
   ///
   /// In en, this message translates to:
@@ -26421,6 +27111,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Write them yourself'**
   String get subtitleEditorWriteOwn;
+
+  /// Shown in the subtitle editor above the 'Write them yourself' button when the video already has subtitles but they could not be loaded. Warns that saving new ones replaces them.
+  ///
+  /// In en, this message translates to:
+  /// **'This video already has subtitles. If you write new ones, saving replaces the old ones.'**
+  String get subtitleEditorWriteOwnReplaces;
 
   /// No description provided for @subtitleEditorAddCue.
   ///
@@ -26865,6 +27561,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The video file is missing. Tap to remove.'**
   String get settingsStorageBrokenClipsSubtitle;
+
+  /// Title of the Storage row for the clips in the trash of every account on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} deleted clip} other{{count} deleted clips}}'**
+  String settingsStorageTrashTitle(int count);
+
+  /// Subtitle of that row: how much space the deleted clips still take up, and that tapping empties the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Still taking up {size}. Tap to empty the trash.'**
+  String settingsStorageTrashSubtitle(String size);
+
+  /// Shown when confirming to empty the trash and some of the deleted clips belong to another account that was used on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This includes clips from your other accounts on this device.'**
+  String get settingsStorageTrashOtherAccounts;
 
   /// Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.
   ///
@@ -27820,35 +28534,71 @@ abstract class AppLocalizations {
   /// **'Link accounts by signing in'**
   String get verifyConfirmationIncludedSignIn;
 
-  /// Label of the disabled buy button on the Divine Confirmation screen, shown because it cannot be bought yet. Placeholder until #8278.
+  /// Shown on the Divine Confirmation screen in place of the buy button when the store has no Divine Confirmation product to sell on this device or storefront.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get verifyConfirmationComingSoon;
+  /// **'Divine Confirmation isn\'t available to buy here yet.'**
+  String get verifyConfirmationUnavailable;
 
-  /// Small print at the bottom of the Divine Confirmation screen. Placeholder until #8278.
+  /// Status note on the Divine Confirmation screen after the store finishes a purchase, while Divine confirms it.
   ///
   /// In en, this message translates to:
-  /// **'Details will appear here when Divine Confirmation is ready.'**
-  String get verifyConfirmationSmallPrint;
+  /// **'Confirming your purchase…'**
+  String get verifyConfirmationPurchaseConfirming;
+
+  /// Shown on the Divine Confirmation screen in place of the buy button when the person already has Divine Confirmation. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have Divine Confirmation.'**
+  String get verifyConfirmationAlreadyHave;
+
+  /// Message shown briefly after Divine confirms a Divine Confirmation purchase, as the app returns to the screen the person came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase complete. Thanks for getting Divine Confirmation!'**
+  String get verifyConfirmationPurchased;
+
+  /// Error on the Divine Confirmation screen when the store completed a purchase but Divine could not be reached to accept it (a server error or a dropped connection). The person may have been charged, so it points them to the Restore purchases button rather than buying again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.'**
+  String get verifyConfirmationErrorNotConfirmed;
+
+  /// Error on the Divine Confirmation screen when Divine could not be reached before the store's checkout opened, so nothing was bought.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.'**
+  String get verifyConfirmationErrorServiceUnavailable;
+
+  /// Error on the Divine Confirmation screen when the App Store or Google Play fails a request to restore earlier purchases.
+  ///
+  /// In en, this message translates to:
+  /// **'The store couldn\'t restore your purchases. Try again in a bit.'**
+  String get verifyConfirmationErrorRestoreFailed;
+
+  /// Error on the Divine Confirmation screen when the store completed a purchase but Divine refused it, for example a product it does not sell yet. Trying again gives the same answer, so it points the person to support.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.'**
+  String get verifyConfirmationErrorRefused;
+
+  /// Shown on the Divine Confirmation screen after Divine accepted a purchase but the account does not show Divine Confirmation yet. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.'**
+  String get verifyConfirmationReceivedNotActive;
+
+  /// Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.'**
+  String get verifyConfirmationIncludedNotActive;
 
   /// Shown in place of a button that would buy Divine Confirmation when this build cannot be billed by a store: on the Divine Confirmation screen, on the link-an-account screen, in the sheet shown when a sign-in link is refused for Divine Confirmation, and under a linked account on the verify dashboard in place of the Renew Confirmation button. Placeholder until #8278.
   ///
   /// In en, this message translates to:
   /// **'Divine Confirmation is available in the App Store and Google Play versions of Divine.'**
   String get verifyConfirmationStoreOnly;
-
-  /// Screen reader label for the disabled buy button on the Divine Confirmation screen. Placeholder until #8278.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Confirmation, coming soon, unavailable'**
-  String get verifyConfirmationBuySemantic;
-
-  /// Screen reader label for the disabled restore link on the Divine Confirmation screen. Placeholder until #8278.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore purchases, unavailable'**
-  String get verifyConfirmationRestoreSemantic;
 
   /// Title of the card on the link-an-account screen that takes the place of the sign-in button when linking by signing in needs Divine Confirmation and the person doesn't have it. Placeholder until #8278.
   ///
@@ -29050,6 +29800,30 @@ abstract class AppLocalizations {
   /// **'You\'re missing important fixes'**
   String get updateUrgentTitle;
 
+  /// Heading of the full-screen notice that replaces the app when the installed version may no longer run. There is no way past it except updating.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to update Divine'**
+  String get requiredUpdateTitle;
+
+  /// Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.'**
+  String get requiredUpdateBody;
+
+  /// Replaces requiredUpdateTitle when the installed version may no longer run and there is no update for this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This version can\'t be used anymore'**
+  String get requiredUpdateUnavailableTitle;
+
+  /// Text below requiredUpdateUnavailableTitle. Uninstalling the app deletes the drafts and clips stored on the device, so it must warn against that. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'It has a problem we can\'t leave running, and we can\'t find an update for this device yet. Try again later or contact support. Don\'t delete the app, or you\'ll lose your drafts and clips.'**
+  String get requiredUpdateUnavailableBody;
+
   /// No description provided for @updateNotNow.
   ///
   /// In en, this message translates to:
@@ -30087,6 +30861,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cell {number}, empty'**
   String videoEditorLayoutCellEmptySemanticLabel(String number);
+
+  /// Screen reader label for the button over the selected cell of the split-screen layout that puts another clip into it.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace clip in cell'**
+  String get videoEditorLayoutReplaceClipLabel;
 
   /// Screen reader label for the button that empties the selected cell of the split-screen layout. The clip stays in the library.
   ///
@@ -32234,6 +33014,12 @@ abstract class AppLocalizations {
   /// **'Hold anywhere to shoot square 6s loops'**
   String get videoRecorderModeHintClassic;
 
+  /// Brief 1-line description shown above the camera mode wheel when switching to 60s Series mode, which records up to a minute and posts it as a series of parts.
+  ///
+  /// In en, this message translates to:
+  /// **'Film up to a minute, posted as a series'**
+  String get videoRecorderModeHintSixtySeconds;
+
   /// Brief 1-line description shown above the camera mode wheel when switching to Upload mode.
   ///
   /// In en, this message translates to:
@@ -32833,6 +33619,274 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete and lose funds'**
   String get walletDeleteAccountConfirmForfeitAction;
+
+  /// No description provided for @yearInReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2026 in Loops'**
+  String get yearInReviewTitle;
+
+  /// No description provided for @yearInReviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recap is unavailable.'**
+  String get yearInReviewUnavailable;
+
+  /// Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Through {date}'**
+  String yearInReviewThrough(String date);
+
+  /// No description provided for @yearInReviewIncludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my stats'**
+  String get yearInReviewIncludeStats;
+
+  /// First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}'**
+  String yearInReviewTopVideos(int count);
+
+  /// Friendly sign-off on the last card of the creator’s recap video.
+  ///
+  /// In en, this message translates to:
+  /// **'See you in the next loop.'**
+  String get yearInReviewTagline;
+
+  /// No description provided for @yearInReviewPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Make my recap'**
+  String get yearInReviewPreview;
+
+  /// No description provided for @yearInReviewSharePost.
+  ///
+  /// In en, this message translates to:
+  /// **'Share post'**
+  String get yearInReviewSharePost;
+
+  /// No description provided for @yearInReviewPublicPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can watch and share this post.'**
+  String get yearInReviewPublicPost;
+
+  /// No description provided for @yearInReviewPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post on Divine'**
+  String get yearInReviewPost;
+
+  /// No description provided for @yearInReviewCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine’s year in loops'**
+  String get yearInReviewCommunity;
+
+  /// No description provided for @yearInReviewPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos I posted'**
+  String get yearInReviewPosts;
+
+  /// Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.
+  ///
+  /// In en, this message translates to:
+  /// **'≈{count}'**
+  String yearInReviewApproximateValue(String count);
+
+  /// Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.
+  ///
+  /// In en, this message translates to:
+  /// **'People who watched since {date}'**
+  String yearInReviewViewersSince(String date);
+
+  /// No description provided for @yearInReviewClipsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some videos were unavailable and left out of this recap.'**
+  String get yearInReviewClipsUnavailable;
+
+  /// Title of the screen, and of its row in Settings, that lists the videos the viewer already watched, most recent first.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch history'**
+  String get watchHistoryTitle;
+
+  /// Subtitle of the watch history row in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watched on this device'**
+  String get watchHistorySettingsSubtitle;
+
+  /// Title shown on the watch history screen before any video was watched, or after the history was cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing watched yet'**
+  String get watchHistoryEmptyTitle;
+
+  /// Message below watchHistoryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watch show up here, so you can find them again.'**
+  String get watchHistoryEmptyMessage;
+
+  /// Tooltip and screen reader label of the button that deletes the whole watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear watch history'**
+  String get watchHistoryClearLabel;
+
+  /// Title of the sheet that asks before the watch history is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear your watch history?'**
+  String get watchHistoryClearConfirmTitle;
+
+  /// Explains what deleting the watch history does. Feeds skip videos in the history, so those can come back once it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes it from this device and can\'t be undone. Videos you already watched may show up in your feeds again.'**
+  String get watchHistoryClearConfirmMessage;
+
+  /// Button that confirms deleting the watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get watchHistoryClearConfirmButton;
+
+  /// Snackbar shown when deleting the watch history failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear your watch history. Try again.'**
+  String get watchHistoryClearFailed;
+
+  /// Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get desktopRailActivity;
+
+  /// Short label under the clapperboard icon in the desktop side rail. Opens your library of recorded clips and drafts. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get desktopRailLibrary;
+
+  /// Short label under the camera button in the desktop side rail. The button opens the camera to record a new video. A verb; one word where the language allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get desktopRailCreate;
+
+  /// Short label under the auto-advance toggle in the bar over the video on desktop. When on, the feed moves to the next video by itself after the current one loops. Keep it as short as the language allows; it sits under a 24px icon.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance'**
+  String get desktopToggleAutoAdvance;
+
+  /// Short label under the reactions toggle in the bar over the video on desktop. When on, each video shows its top comment over the video after its first loop. Use the same word as the 'Reactions on' / 'Reactions off' confirmations. One word where the language allows.
+  ///
+  /// In en, this message translates to:
+  /// **'Reactions'**
+  String get desktopToggleReactions;
+
+  /// Heading over the people who made a video together, in the panel beside the video on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Made with'**
+  String get desktopAboutMadeWith;
+
+  /// Pill beside "Human-Made" on the desktop provenance card: the video's proof was verified.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get desktopProvenanceVerified;
+
+  /// Explains the proof of a video recorded on a phone with Divine's own camera, on the desktop provenance card.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded in the Divine camera and signed on the device.'**
+  String get desktopProvenanceRecordedInDivine;
+
+  /// Link on the desktop provenance card that opens an explanation of the checks listed above it.
+  ///
+  /// In en, this message translates to:
+  /// **'How we verify'**
+  String get desktopProvenanceHowWeVerify;
+
+  /// Item of the video's right-click menu and tooltip on desktop: opens the comments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get desktopMenuComment;
+
+  /// Copies the link to a video. In the video's right-click menu and the share dialog on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get desktopCopyLink;
+
+  /// Title of the desktop dialog that shares a video. Divine calls a six-second video a loop.
+  ///
+  /// In en, this message translates to:
+  /// **'Share loop'**
+  String get desktopShareTitle;
+
+  /// Heading over the people a video can be sent to, in the desktop share dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to'**
+  String get desktopShareSendTo;
+
+  /// Tile of the desktop share dialog that saves the video as a clip in the viewer's library.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Library'**
+  String get desktopShareSaveToLibrary;
+
+  /// Hint at the foot of the desktop share dialog, before a drawing of the Esc key. "Esc" is the key's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Esc to close'**
+  String get desktopShareEscToClose;
+
+  /// Heading over the creator's latest videos, in the Creator tab beside the video on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest loops'**
+  String get desktopCreatorLatestLoops;
+
+  /// Link in the Creator tab beside the video on desktop: opens the creator's full profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open profile'**
+  String get desktopCreatorOpenProfile;
+
+  /// Names the one person the viewer follows who follows this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {name}'**
+  String desktopCreatorFollowedByOne(String name);
+
+  /// Names the two people the viewer follows who follow this creator.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {first} and {second}'**
+  String desktopCreatorFollowedByTwo(String first, String second);
+
+  /// Names two of the people the viewer follows who follow this creator, and how many others do.
+  ///
+  /// In en, this message translates to:
+  /// **'Followed by {first}, {second} and {count} more'**
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  );
 }
 
 class _AppLocalizationsDelegate

@@ -200,6 +200,19 @@ void main() {
       expect(recent[1].videoId, 'video2');
     });
 
+    test('lists every seen video, the latest view first', () async {
+      await service.recordVideoView('video1');
+      await service.recordVideoView('video2');
+      await service.recordVideoView('video3');
+      await service.recordVideoView('video1');
+
+      expect(service.getSeenVideoIdsByRecency(), [
+        'video1',
+        'video3',
+        'video2',
+      ]);
+    });
+
     test('provides statistics about seen videos', () async {
       await service.recordVideoView(
         'video1',
@@ -283,6 +296,97 @@ void main() {
       expect(newService.hasSeenVideo('dispose_video'), isTrue);
 
       await newService.dispose();
+    });
+  });
+
+  group('feed history during initialization', () {
+    test('a rolled-back switch finishes interrupted pages', () async {
+      SharedPreferences.setMockInitialValues({
+        SeenVideosService.seenVideosMigratedStorageKey: true,
+      });
+      final held = _HeldHistoryRead();
+      final db = AppDatabase.test(
+        NativeDatabase.memory().interceptWith(held),
+      );
+      final service = SeenVideosService(database: db);
+      final ids = List.generate(
+        2500,
+        (i) => i.toRadixString(16).padLeft(64, '0'),
+      );
+      await db.seenVideosDao.upsertBatch(
+        ids,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      final initializing = service.initialize();
+      addTearDown(() async {
+        if (!held.release.isCompleted) held.release.complete();
+        await initializing;
+        await service.dispose();
+        await db.close();
+      });
+      await held.entered.future;
+      service.suspend();
+      held.release.complete();
+      await initializing;
+      expect(service.hasSeenVideo(ids.first), isTrue);
+      expect(service.hasSeenVideo(ids.last), isFalse);
+      expect(service.isInitialized, isFalse);
+
+      service.resume();
+      await service.initialize();
+      expect(service.wasSeenRecently(ids.last), isTrue);
+      expect(service.seenVideoCount, ids.length);
+    });
+
+    test('a page can filter while the full read is outstanding', () async {
+      final prefsOnly = '4' * 64;
+      final now = DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        SeenVideosService.seenVideosMetricsStorageKey: jsonEncode([
+          SeenVideoMetrics(
+            videoId: prefsOnly,
+            firstSeenAt: now,
+            lastSeenAt: now,
+          ).toJson(),
+        ]),
+      });
+      final heldRead = _HeldHistoryRead();
+      final db = AppDatabase.test(
+        NativeDatabase.memory().interceptWith(heldRead),
+      );
+      final service = SeenVideosService(database: db);
+      final watched = '1' * 64;
+      final fresh = '2' * 64;
+      final unrelated = '3' * 64;
+      await db.seenVideosDao.upsertBatch(
+        [watched, unrelated],
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+      );
+      final initializing = service.initialize();
+      addTearDown(() async {
+        if (!heldRead.release.isCompleted) heldRead.release.complete();
+        await initializing;
+        await service.dispose();
+        await db.close();
+      });
+      await heldRead.entered.future;
+
+      var ready = false;
+      final page = service
+          .initializeForFeed([watched, fresh, prefsOnly])
+          .then((_) => ready = true);
+      await pumpEventQueue();
+      expect(ready, isTrue);
+      await page;
+      expect(service.isInitialized, isFalse);
+      expect(service.wasSeenRecently(watched), isTrue);
+      expect(service.wasSeenRecently(prefsOnly), isTrue);
+      expect(service.hasSeenVideo(fresh), isFalse);
+      expect(service.hasSeenVideo(unrelated), isFalse);
+
+      heldRead.release.complete();
+      await initializing;
+      expect(service.wasSeenRecently(unrelated), isTrue);
     });
   });
 

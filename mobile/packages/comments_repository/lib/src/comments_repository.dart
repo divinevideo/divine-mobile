@@ -80,6 +80,10 @@ class CommentsRepository {
   ///
   /// Parameters:
   /// - [nostrClient]: Client for Nostr relay communication (handles signing)
+  /// - [viewerPubkey]: Returns the signed-in user's hex pubkey from session
+  ///   state, or `null` when signed out. Prefer this over
+  ///   [NostrClient.publicKey] so own-profile reads stay off the public index
+  ///   even before signer initialization.
   /// - [clock]: Injectable time source for the recently-posted-comment
   ///   self-heal window (see [_recentlyPostedComments]). Defaults to
   ///   [DateTime.now]; override in tests for deterministic TTL behaviour.
@@ -88,17 +92,20 @@ class CommentsRepository {
   CommentsRepository({
     required NostrClient nostrClient,
     FunnelcakeApiClient? funnelcakeApiClient,
+    String? Function()? viewerPubkey,
     BlockedCommentFilter? blockFilter,
     DateTime Function()? clock,
     Duration videoRepliesBootstrapGrace = _defaultVideoRepliesBootstrapGrace,
   }) : _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
+       _viewerPubkey = viewerPubkey,
        _blockFilter = blockFilter,
        _now = clock ?? DateTime.now,
        _videoRepliesBootstrapGrace = videoRepliesBootstrapGrace;
 
   final NostrClient _nostrClient;
   final FunnelcakeApiClient? _funnelcakeApiClient;
+  final String? Function()? _viewerPubkey;
   final BlockedCommentFilter? _blockFilter;
   final DateTime Function() _now;
   final Duration _videoRepliesBootstrapGrace;
@@ -199,6 +206,18 @@ class CommentsRepository {
 
   /// Default page size for author comment queries.
   static const _authorCommentsLimit = 50;
+
+  /// The most a page of an author's comments may take, for relays that keep
+  /// sending.
+  static const _authorCommentsReadCap = Duration(seconds: 60);
+
+  /// [_authorCommentsReadCap] for the newest page, which a profile refresh
+  /// waits for on every tab.
+  static const _newestAuthorCommentsReadCap = Duration(seconds: 15);
+
+  /// How long a relay that still owes its answer may send nothing before a
+  /// page of an author's comments ends without it.
+  static const _authorCommentsSilenceBound = Duration(seconds: 5);
 
   /// The most stored events that [watchComments] backfills from a relay per
   /// root tag before it goes live. Older ones come with the pages.
@@ -1355,7 +1374,10 @@ class CommentsRepository {
   ///
   /// Returns a page of comments sorted newest first, without the ones their
   /// author deleted. Supports cursor-based pagination via [before]: pass the
-  /// page's [AuthorCommentsPage.nextCursor] to continue.
+  /// page's [AuthorCommentsPage.activityCursor] for exact index pagination,
+  /// and the page's [AuthorCommentsPage.nextCursor] minus one second as
+  /// [before] for relays. [before] is inclusive, so the list would otherwise
+  /// never end. Relay pages can overlap.
   ///
   /// By default this returns text comments only. Callers that render a
   /// dedicated video-replies surface should opt in with
@@ -1363,17 +1385,29 @@ class CommentsRepository {
   ///
   /// Throws:
   ///
-  /// * [LoadCommentsByAuthorFailedException] if the query fails.
+  /// * [LoadCommentsByAuthorFailedException] if the query fails, or if a relay
+  ///   did not finish its answer and there is nothing to show or go on from. A
+  ///   relay that refused the request does not count once another one answered.
   Future<AuthorCommentsPage> loadCommentsByAuthor({
     required String authorPubkey,
     int limit = _authorCommentsLimit,
     DateTime? before,
+    String? activityCursor,
     bool includeVideoReplies = false,
   }) async {
     try {
       final untilTimestamp = before != null
           ? before.millisecondsSinceEpoch ~/ 1000
           : null;
+
+      final indexPage = await _loadAuthorCommentsFromIndex(
+        authorPubkey: authorPubkey,
+        limit: limit,
+        untilTimestamp: untilTimestamp,
+        activityCursor: activityCursor,
+        includeVideoReplies: includeVideoReplies,
+      );
+      if (indexPage != null) return indexPage;
 
       final filter = Filter(
         kinds: _threadKinds(includeVideoReplies: includeVideoReplies),
@@ -1382,33 +1416,178 @@ class CommentsRepository {
         until: untilTimestamp,
       );
 
-      final events = await _nostrClient.queryEvents([filter]);
-      final comments = events
+      final read = await _nostrClient.readEvents(
+        [filter],
+        requireAllRelaysSettled: true,
+        timeout: before == null
+            ? _newestAuthorCommentsReadCap
+            : _authorCommentsReadCap,
+        silentRelayTimeout: _authorCommentsSilenceBound,
+      );
+      final comments = read.events
           .map(_eventToCommentFromRawEvent)
           .whereType<Comment>()
           .toList();
       await findAuthorDeletedComments(comments);
 
+      final deleted = {
+        for (final comment in comments)
+          if (_isDeleted(comment.id, comment.authorPubkey)) comment.id,
+      };
       final kept =
-          comments
-              .where(
-                (comment) => !_isDeleted(comment.id, comment.authorPubkey),
-              )
-              .toList()
+          comments.where((comment) => !deleted.contains(comment.id)).toList()
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-      // The relay's limit applies to the events it returned, not the ones
-      // kept, so page on those.
-      final nextCursor = events.isEmpty || events.length < limit
-          ? null
-          : events
-                .map((event) => event.createdAtDateTime)
-                .reduce((a, b) => a.isBefore(b) ? a : b);
+      final answered = read.answeredNetworkRelayCount > 0;
+      // An empty answer can still say there are more comments, or have spent
+      // its limit on events nobody asked for. Any answer can say that some need
+      // a login, which counts as a refusal: those can be newer than what the
+      // relay sent.
+      final withEvents = {for (final relay in read.relays) relay.url};
+      final needLogin = read.authRestrictedRelays.toSet();
+      final heldBack = {
+        ...read.moreRelays,
+        ...read.cappedWithoutEvents.where((url) => !needLogin.contains(url)),
+      }.difference(withEvents);
+      final withheld = {...heldBack, ...needLogin};
+      final finished =
+          answered &&
+          withheld.isEmpty &&
+          (read.isComplete || NostrClient.isSettledByRefusals(read));
+      final reasons = read.closedRelayReasons;
+      // A login that never completes holds the read until it is cut off. The
+      // relay can have refused with either reason before it.
+      final loginNeverCompleted =
+          read.endedBy == QueryEnd.deadline &&
+          read.unansweredRelayCount == 0 &&
+          (reasons.containsValue('auth-required') ||
+              reasons.containsValue('restricted'));
+      final answeredInFull = read.answeredRelays.any(
+        (url) => !withheld.contains(url),
+      );
+      // `error` is an answer that broke off, not a refusal: the relay may hold
+      // the comments the others don't have.
+      final refused =
+          answered &&
+          answeredInFull &&
+          heldBack.isEmpty &&
+          (read.isComplete ||
+              read.endedBy == QueryEnd.relayClosed ||
+              loginNeverCompleted) &&
+          !reasons.containsValue('error');
+      final nextCursor = _authorCommentsCursor(read, limit: limit);
+      if (!finished && !refused && nextCursor == null && kept.isEmpty) {
+        throw LoadCommentsByAuthorFailedException(
+          'A relay did not finish its answer (${read.endedBy.name})',
+          deleted,
+        );
+      }
 
-      return AuthorCommentsPage(comments: kept, nextCursor: nextCursor);
+      return AuthorCommentsPage(
+        comments: kept,
+        nextCursor: nextCursor,
+        relaysAnswered: finished && read.unsentNetworkRelayCount == 0,
+        answeringRelays: read.answeredRelays.toSet().difference(withheld),
+        deletedCommentIds: deleted,
+      );
+    } on LoadCommentsByAuthorFailedException {
+      rethrow;
     } on Exception catch (e) {
       throw LoadCommentsByAuthorFailedException(e.toString());
     }
+  }
+
+  /// Reads one page of [authorPubkey]'s comments from the activity index, or
+  /// returns null when the relays should be read instead: text-only reads,
+  /// no index client, the signed-in author's own comments, or an index error.
+  ///
+  /// The signed-in author stays on local cache and relays so newly posted
+  /// comments and video replies appear without index lag. Ownership comes
+  /// from the session callback when wired, because [NostrClient.publicKey] is
+  /// a cache that can be empty before the signer is ready.
+  Future<AuthorCommentsPage?> _loadAuthorCommentsFromIndex({
+    required String authorPubkey,
+    required int limit,
+    required int? untilTimestamp,
+    required String? activityCursor,
+    required bool includeVideoReplies,
+  }) async {
+    final client = _funnelcakeApiClient;
+    if (!includeVideoReplies || client == null) return null;
+    final signedInPubkey = _viewerPubkey != null
+        ? _viewerPubkey()
+        : _nostrClient.publicKey;
+    final isOwnAuthor =
+        signedInPubkey != null &&
+        signedInPubkey.isNotEmpty &&
+        signedInPubkey.toLowerCase() == authorPubkey.toLowerCase();
+    if (isOwnAuthor) return null;
+
+    final ProfileActivityPage page;
+    try {
+      page = await client.getProfileActivity(
+        authorPubkey,
+        ProfileActivity.comments,
+        limit: limit,
+        until: activityCursor == null ? untilTimestamp : null,
+        cursor: activityCursor,
+      );
+    } on FunnelcakeException {
+      // Keep the time bound when relays cannot use an index cursor.
+      return null;
+    }
+
+    final comments = page.events
+        .map(_eventToCommentFromRawEvent)
+        .whereType<Comment>()
+        .toList();
+    // The index applies author deletions. Locally observed tombstones still
+    // count while it catches up; the NIP-09 read runs after display instead.
+    final deleted = {
+      for (final comment in comments)
+        if (_isDeleted(comment.id, comment.authorPubkey)) comment.id,
+    };
+    final kept =
+        comments.where((comment) => !deleted.contains(comment.id)).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    // Advance over the raw page even if every entry was filtered out.
+    final nextCursor = page.events.isEmpty || page.nextCursor == null
+        ? null
+        : page.events
+              .map((event) => event.createdAtDateTime)
+              .reduce((a, b) => a.isBefore(b) ? a : b);
+
+    return AuthorCommentsPage(
+      comments: kept,
+      nextCursor: nextCursor,
+      activityCursor: page.nextCursor,
+      deletedCommentIds: deleted,
+      visibilityDenied: page.visibilityDenied,
+      requiresDeletionCheck: kept.isNotEmpty,
+    );
+  }
+
+  /// Where the page after [read] starts, or null when [read] found nothing
+  /// older to go on to.
+  ///
+  /// Each relay sends its newest events first and may stop before the limit,
+  /// so what they sent is complete only down to the latest of their oldest
+  /// events. Saved events alone lead on only from a full page of them.
+  static DateTime? _authorCommentsCursor(
+    QueryResult read, {
+    required int limit,
+  }) {
+    if (read.relays.isEmpty && read.events.length < limit) return null;
+    final reached = [
+      if (read.events.isNotEmpty)
+        read.events.map((event) => event.createdAt).reduce(min),
+      for (final relay in read.relays) relay.oldestCreatedAt,
+    ];
+    return DateTime.fromMillisecondsSinceEpoch(
+      reached.reduce(max) * 1000,
+      isUtc: true,
+    );
   }
 
   /// Removes comments authored by blocked/muted users from a thread.

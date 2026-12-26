@@ -26,6 +26,7 @@ class EmailConfirmationCubit extends Cubit<EmailConfirmationState>
 
   final EmailConfirmationRepository _repository;
   final AccountStateWriteBarrier? _accountWrites;
+  int _refreshGeneration = 0;
   Object? _accountSession = Object();
   Future<void> Function()? _closeAccountWrites;
 
@@ -73,8 +74,12 @@ class EmailConfirmationCubit extends Cubit<EmailConfirmationState>
     final account = state.account;
     final session = _accountSession;
     if (account == null || session == null) return;
+    final generation = ++_refreshGeneration;
     final confirmation = await _repository.fetchStatus(account);
-    if (!identical(_accountSession, session)) return;
+    if (!identical(_accountSession, session) ||
+        generation != _refreshGeneration) {
+      return;
+    }
     if (confirmation.kind == EmailConfirmationKind.unknown) return;
     final isStale =
         state.status == EmailConfirmationStatus.confirmed &&
@@ -106,6 +111,8 @@ class EmailConfirmationCubit extends Cubit<EmailConfirmationState>
     final session = _accountSession;
     if (account == null || session == null) return;
     if (refusedAccount == null || refusedAccount != account) return;
+    // Retire any pre-refusal answer before awaiting the local write.
+    _refreshGeneration++;
     if (!state.isUnconfirmed) {
       if (email != null) {
         final confirmation = EmailConfirmation.unconfirmed(email);

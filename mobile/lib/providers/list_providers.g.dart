@@ -92,13 +92,13 @@ final class CuratedListVideosFamily extends $Family
   String toString() => r'curatedListVideosProvider';
 }
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 @ProviderFor(userListMemberVideosByRoster)
 final userListMemberVideosByRosterProvider =
     UserListMemberVideosByRosterFamily._();
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterProvider
     extends
@@ -108,7 +108,7 @@ final class UserListMemberVideosByRosterProvider
           Stream<List<VideoEvent>>
         >
     with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
   UserListMemberVideosByRosterProvider._({
     required UserListMemberVideosByRosterFamily super.from,
     required String super.argument,
@@ -155,9 +155,9 @@ final class UserListMemberVideosByRosterProvider
 }
 
 String _$userListMemberVideosByRosterHash() =>
-    r'5e1e2ee8822c156866389999109f837165f253b5';
+    r'fb372058eb280110a5357b27c7ffba2d2fd8fca1';
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<VideoEvent>>, String> {
@@ -170,7 +170,7 @@ final class UserListMemberVideosByRosterFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
   UserListMemberVideosByRosterProvider call(String rosterKey) =>
       UserListMemberVideosByRosterProvider._(argument: rosterKey, from: this);
@@ -363,7 +363,7 @@ final class MyListsWithThumbnailsProvider
 }
 
 String _$myListsWithThumbnailsHash() =>
-    r'6e5be792fb9f7125ca0d9c7c70496a8116307ccf';
+    r'21b1f62203b6076b884f80ee1b4ef099afbefd99';
 
 /// Resolves a discovered public people list by author + d-tag from relays.
 ///
@@ -482,9 +482,8 @@ final class PublicPeopleListFamily extends $Family
 }
 
 /// The videos of a curated list held in local storage (the viewer's own lists
-/// and the ones they follow), as [_listVideos] reads them, from the relays
-/// alone: a private list's decrypted contents must not reach Funnelcake as
-/// one request.
+/// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+/// when that is from the relays alone.
 ///
 /// For a series it reads only the episodes
 /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -500,9 +499,8 @@ final class PublicPeopleListFamily extends $Family
 final curatedListVideoEventsProvider = CuratedListVideoEventsFamily._();
 
 /// The videos of a curated list held in local storage (the viewer's own lists
-/// and the ones they follow), as [_listVideos] reads them, from the relays
-/// alone: a private list's decrypted contents must not reach Funnelcake as
-/// one request.
+/// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+/// when that is from the relays alone.
 ///
 /// For a series it reads only the episodes
 /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -523,9 +521,8 @@ final class CuratedListVideoEventsProvider
         >
     with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
   /// The videos of a curated list held in local storage (the viewer's own lists
-  /// and the ones they follow), as [_listVideos] reads them, from the relays
-  /// alone: a private list's decrypted contents must not reach Funnelcake as
-  /// one request.
+  /// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+  /// when that is from the relays alone.
   ///
   /// For a series it reads only the episodes
   /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -582,12 +579,11 @@ final class CuratedListVideoEventsProvider
 }
 
 String _$curatedListVideoEventsHash() =>
-    r'7ac32ba0446b0410ea7e61de61c1885b27b7753f';
+    r'007b2f1b87a3e918114b662ffc6856430bffa427';
 
 /// The videos of a curated list held in local storage (the viewer's own lists
-/// and the ones they follow), as [_listVideos] reads them, from the relays
-/// alone: a private list's decrypted contents must not reach Funnelcake as
-/// one request.
+/// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+/// when that is from the relays alone.
 ///
 /// For a series it reads only the episodes
 /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -611,9 +607,8 @@ final class CuratedListVideoEventsFamily extends $Family
       );
 
   /// The videos of a curated list held in local storage (the viewer's own lists
-  /// and the ones they follow), as [_listVideos] reads them, from the relays
-  /// alone: a private list's decrypted contents must not reach Funnelcake as
-  /// one request.
+  /// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+  /// when that is from the relays alone.
   ///
   /// For a series it reads only the episodes
   /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -704,7 +699,7 @@ final class VideoEventsByIdsProvider
   }
 }
 
-String _$videoEventsByIdsHash() => r'7db4f698a5a5d636b09a24b371919e3a87302e1b';
+String _$videoEventsByIdsHash() => r'4bbafe27b2cec41ead36cfe9cfd79d334e171c65';
 
 /// The videos a list names, for a discovered list that is not in local
 /// storage, as [_listVideos] reads them.
@@ -736,9 +731,8 @@ final class VideoEventsByIdsFamily extends $Family
   String toString() => r'videoEventsByIdsProvider';
 }
 
-/// The videos of some of the items of a stored list, read from the relays
-/// alone as [curatedListVideoEvents] reads a whole one: a private list's
-/// decrypted contents must not reach Funnelcake as one request.
+/// The videos of some items of the stored list [listId], as [_listVideos]
+/// reads them. [_relaysOnly] says when that is from the relays alone.
 ///
 /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
 /// does for [videoEventsByIds].
@@ -746,9 +740,8 @@ final class VideoEventsByIdsFamily extends $Family
 @ProviderFor(storedListVideoEventsByIds)
 final storedListVideoEventsByIdsProvider = StoredListVideoEventsByIdsFamily._();
 
-/// The videos of some of the items of a stored list, read from the relays
-/// alone as [curatedListVideoEvents] reads a whole one: a private list's
-/// decrypted contents must not reach Funnelcake as one request.
+/// The videos of some items of the stored list [listId], as [_listVideos]
+/// reads them. [_relaysOnly] says when that is from the relays alone.
 ///
 /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
 /// does for [videoEventsByIds].
@@ -761,15 +754,14 @@ final class StoredListVideoEventsByIdsProvider
           Stream<List<VideoEvent>>
         >
     with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
-  /// The videos of some of the items of a stored list, read from the relays
-  /// alone as [curatedListVideoEvents] reads a whole one: a private list's
-  /// decrypted contents must not reach Funnelcake as one request.
+  /// The videos of some items of the stored list [listId], as [_listVideos]
+  /// reads them. [_relaysOnly] says when that is from the relays alone.
   ///
   /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
   /// does for [videoEventsByIds].
   StoredListVideoEventsByIdsProvider._({
     required StoredListVideoEventsByIdsFamily super.from,
-    required List<String> super.argument,
+    required (String, List<String>) super.argument,
   }) : super(
          retry: null,
          name: r'storedListVideoEventsByIdsProvider',
@@ -785,7 +777,7 @@ final class StoredListVideoEventsByIdsProvider
   String toString() {
     return r'storedListVideoEventsByIdsProvider'
         ''
-        '($argument)';
+        '$argument';
   }
 
   @$internal
@@ -796,8 +788,8 @@ final class StoredListVideoEventsByIdsProvider
 
   @override
   Stream<List<VideoEvent>> create(Ref ref) {
-    final argument = this.argument as List<String>;
-    return storedListVideoEventsByIds(ref, argument);
+    final argument = this.argument as (String, List<String>);
+    return storedListVideoEventsByIds(ref, argument.$1, argument.$2);
   }
 
   @override
@@ -813,17 +805,20 @@ final class StoredListVideoEventsByIdsProvider
 }
 
 String _$storedListVideoEventsByIdsHash() =>
-    r'fb3464e9d5f4ad00bac0024db35af1ba6dca1a14';
+    r'6cef30747873733de41bebffd7cde0853266a57c';
 
-/// The videos of some of the items of a stored list, read from the relays
-/// alone as [curatedListVideoEvents] reads a whole one: a private list's
-/// decrypted contents must not reach Funnelcake as one request.
+/// The videos of some items of the stored list [listId], as [_listVideos]
+/// reads them. [_relaysOnly] says when that is from the relays alone.
 ///
 /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
 /// does for [videoEventsByIds].
 
 final class StoredListVideoEventsByIdsFamily extends $Family
-    with $FunctionalFamilyOverride<Stream<List<VideoEvent>>, List<String>> {
+    with
+        $FunctionalFamilyOverride<
+          Stream<List<VideoEvent>>,
+          (String, List<String>)
+        > {
   StoredListVideoEventsByIdsFamily._()
     : super(
         retry: null,
@@ -833,15 +828,19 @@ final class StoredListVideoEventsByIdsFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// The videos of some of the items of a stored list, read from the relays
-  /// alone as [curatedListVideoEvents] reads a whole one: a private list's
-  /// decrypted contents must not reach Funnelcake as one request.
+  /// The videos of some items of the stored list [listId], as [_listVideos]
+  /// reads them. [_relaysOnly] says when that is from the relays alone.
   ///
   /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
   /// does for [videoEventsByIds].
 
-  StoredListVideoEventsByIdsProvider call(List<String> videoIds) =>
-      StoredListVideoEventsByIdsProvider._(argument: videoIds, from: this);
+  StoredListVideoEventsByIdsProvider call(
+    String listId,
+    List<String> videoIds,
+  ) => StoredListVideoEventsByIdsProvider._(
+    argument: (listId, videoIds),
+    from: this,
+  );
 
   @override
   String toString() => r'storedListVideoEventsByIdsProvider';
@@ -908,7 +907,7 @@ final class VideoEventsByIdsSettledProvider
 }
 
 String _$videoEventsByIdsSettledHash() =>
-    r'd85f739747af45387ab484792f17df6c15ecc9e2';
+    r'ac0b36d0980329e83c9bf2026acf8649077c57b1';
 
 /// Whether [videoEventsByIds] has finished reading these ids, so a video it
 /// has not shown is not coming. The stream itself cannot tell: a read that

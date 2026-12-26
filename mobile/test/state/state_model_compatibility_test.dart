@@ -3,7 +3,6 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
-import 'package:openvine/state/curation_state.dart';
 import 'package:openvine/state/user_profile_state.dart';
 import 'package:openvine/state/video_feed_state.dart';
 
@@ -77,19 +76,6 @@ void main() {
       );
     });
 
-    test('curation lists remain unmodifiable', () {
-      final state = CurationState(
-        editorsPicks: mutableList<VideoEvent>([]),
-        isLoading: false,
-        trending: mutableList<VideoEvent>([]),
-        curationSets: mutableList<CurationSet>([]),
-      );
-
-      expect(state.editorsPicks.clear, throwsUnsupportedError);
-      expect(state.trending.clear, throwsUnsupportedError);
-      expect(state.curationSets.clear, throwsUnsupportedError);
-    });
-
     test('profile cache collections remain unmodifiable', () {
       final state = UserProfileState(
         pendingRequests: mutableSet(['one']),
@@ -142,16 +128,14 @@ void main() {
     });
 
     test('survives a copyWith that does not touch the collection', () {
-      final state = CurationState(
-        editorsPicks: mutableList<VideoEvent>([]),
-        isLoading: false,
-        trending: mutableList<VideoEvent>([]),
+      final state = VideoFeedState(
+        videos: mutableList<VideoEvent>([]),
+        hasMoreContent: false,
       );
 
-      final copied = state.copyWith(isLoading: true);
+      final copied = state.copyWith(isRefreshing: true);
 
-      expect(copied.editorsPicks == state.editorsPicks, isTrue);
-      expect(copied.trending == state.trending, isTrue);
+      expect(copied.videos == state.videos, isTrue);
     });
 
     test('stays flat instead of nesting one view per copyWith', () {

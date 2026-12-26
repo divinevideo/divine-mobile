@@ -216,6 +216,152 @@ void main() {
           det.disposeAll();
         });
       });
+
+      test('does not resume heartbeats on a stopped detector', () {
+        fakeAsync((async) {
+          final seeks = <(int, int)>[];
+          const stalled = DivineVideoPlayerState(
+            status: PlaybackStatus.playing,
+            position: Duration(seconds: 1),
+          );
+          final controller = FakeController()..pushState(stalled);
+          final det = _makeDetector(seekEvents: seeks)
+            ..start(0, controller)
+            ..stop();
+          expect(async.periodicTimerCount, equals(0));
+
+          det.resetGrace();
+          controller.pushState(stalled);
+          async.flushMicrotasks();
+          expect(async.periodicTimerCount, equals(0));
+
+          _tick(
+            async,
+            StalePlaybackDetector.graceAfterPlay +
+                StalePlaybackDetector.heartbeatThreshold +
+                2,
+          );
+          expect(seeks, isEmpty);
+          det.disposeAll();
+        });
+      });
+    });
+
+    group('restart after stop or failover', () {
+      test(
+        'start recreates monitor and resets recovery budget after '
+        'onSourceFailover',
+        () {
+          fakeAsync((async) {
+            final seeks = <(int, int)>[];
+            final failovers = <int>[];
+            const stalled = DivineVideoPlayerState(
+              status: PlaybackStatus.playing,
+              position: Duration(seconds: 1),
+            );
+            final controller = FakeController()..pushState(stalled);
+            final det = _makeDetector(
+              seekEvents: seeks,
+              failoverEvents: failovers,
+            )..start(0, controller);
+
+            const cycleTicks =
+                StalePlaybackDetector.graceAfterPlay +
+                StalePlaybackDetector.heartbeatThreshold;
+            // Exhaust seek-recovery attempts and trigger source failover.
+            _tick(
+              async,
+              cycleTicks * (StalePlaybackDetector.maxRecoveryAttempts + 1) + 1,
+            );
+
+            expect(
+              seeks,
+              hasLength(StalePlaybackDetector.maxRecoveryAttempts),
+            );
+            expect(failovers, equals([0]));
+            expect(async.periodicTimerCount, equals(0));
+
+            // Rearm via start() for the new source (controller starts
+            // buffering before reporting playing).
+            controller.pushState(
+              const DivineVideoPlayerState(status: PlaybackStatus.buffering),
+            );
+            det.start(0, controller);
+            expect(async.periodicTimerCount, equals(0));
+
+            // New source starts playing and stalls again.
+            controller.pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(seconds: 2),
+              ),
+            );
+            async.flushMicrotasks();
+            expect(async.periodicTimerCount, equals(1));
+
+            // Grace period protects initial buffering/startup.
+            _tick(async, StalePlaybackDetector.graceAfterPlay);
+            expect(
+              seeks,
+              hasLength(StalePlaybackDetector.maxRecoveryAttempts),
+            );
+
+            // Subsequent stall gets a fresh seek-kick rather than immediate
+            // failover because recovery attempts were reset for the new source.
+            _tick(async, StalePlaybackDetector.heartbeatThreshold);
+            expect(
+              seeks,
+              hasLength(StalePlaybackDetector.maxRecoveryAttempts + 1),
+            );
+            expect(seeks.last, equals((0, 2000)));
+            expect(failovers, equals([0]));
+            det.disposeAll();
+          });
+        },
+      );
+
+      test(
+        'calling start while already running replaces monitor without '
+        'duplicate timers',
+        () {
+          fakeAsync((async) {
+            final seeks = <(int, int)>[];
+            const playing = DivineVideoPlayerState(
+              status: PlaybackStatus.playing,
+              position: Duration(seconds: 1),
+            );
+            const buffering = DivineVideoPlayerState(
+              status: PlaybackStatus.buffering,
+              position: Duration(seconds: 1),
+            );
+            final controller = FakeController()..pushState(playing);
+            final det = _makeDetector(
+              seekEvents: seeks,
+              watchesBuffering: true,
+            )..start(0, controller);
+
+            // Burn part of grace on the first source.
+            _tick(async, 4);
+            expect(async.periodicTimerCount, equals(1));
+
+            // Restart while already live (mirrors LoadWatchdog.onSlowLoad).
+            det.start(0, controller);
+            expect(async.periodicTimerCount, equals(1));
+
+            // Grace was reset, so remaining ticks from before don't trigger.
+            _tick(async, StalePlaybackDetector.graceAfterPlay);
+            expect(seeks, isEmpty);
+
+            // Restarting into buffering treats the new source as not yet
+            // played, so watchesBuffering leaves initial buffering to the
+            // slow-load watchdog.
+            controller.pushState(buffering);
+            det.start(0, controller);
+            expect(async.periodicTimerCount, equals(0));
+            det.disposeAll();
+          });
+        },
+      );
     });
 
     group('forget', () {

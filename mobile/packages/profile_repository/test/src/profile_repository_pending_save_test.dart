@@ -223,6 +223,52 @@ void main() {
         expect(captured[divineAllowVideoReuseKey], isFalse);
       });
 
+      test(
+        'replays a queued settings-only save over the newest relay fields',
+        () async {
+          final newer = Event(
+            pubkey,
+            0,
+            const [],
+            '{"display_name":"Newer name"}',
+            createdAt: 1790000100,
+          );
+          when(
+            () => nostrClient.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer(
+            (_) async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          await repository.enqueuePendingSave(
+            const PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Stale name',
+              about: 'Stale bio',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+            ),
+            claimConfirmed: true,
+          );
+
+          final outcome = await repository.drivePendingSave(pubkey);
+
+          expect(outcome, PendingSaveDriveOutcome.confirmed);
+          final captured =
+              verify(
+                    () => nostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured['display_name'], 'Newer name');
+          expect(captured.containsKey('about'), isFalse);
+          expect(captured['nip05'], 'alice@example.com');
+        },
+      );
+
       test('returns noPendingSave when the slot is empty', () async {
         expect(
           await repository.drivePendingSave(pubkey),
@@ -528,6 +574,86 @@ void main() {
       });
     });
 
+    group('retryFailedPendingSave', () {
+      test('re-queues a failed save with a fresh retry budget', () async {
+        final failedGeneration = await slotDao.upsert(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: payload(username: 'alice').encode(),
+            claimConfirmed: true,
+            status: PendingProfileSaveStatus.failed,
+            retryCount: 4,
+            lastAttemptAt: DateTime.utc(2026, 7, 13, 12),
+            lastError: 'Could not publish after 5 attempts',
+            queuedAt: DateTime.utc(2026, 7, 13),
+          ),
+        );
+
+        expect(await repository.retryFailedPendingSave(pubkey), isTrue);
+
+        final entry = await slotDao.get(pubkey);
+        expect(entry!.status, PendingProfileSaveStatus.pending);
+        expect(entry.retryCount, 0);
+        expect(entry.lastError, isNull);
+        expect(entry.lastAttemptAt, isNull);
+        expect(
+          entry.generation,
+          isNot(failedGeneration),
+          reason: 'a new generation wakes the retry service',
+        );
+        expect(entry.claimConfirmed, isTrue);
+        final decoded = PendingProfileSave.decode(entry.payloadJson);
+        expect(decoded.username, 'alice');
+        expect(decoded.displayName, 'Alice');
+      });
+
+      test('leaves a save that has not failed untouched', () async {
+        final generation = await slotDao.upsert(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: payload().encode(),
+            claimConfirmed: true,
+            retryCount: 2,
+            queuedAt: DateTime.utc(2026, 7, 13),
+          ),
+        );
+
+        expect(await repository.retryFailedPendingSave(pubkey), isFalse);
+
+        final entry = await slotDao.get(pubkey);
+        expect(entry!.generation, generation);
+        expect(entry.retryCount, 2);
+      });
+
+      test('does not overwrite a concurrent newer save', () async {
+        await slotDao.upsert(
+          PendingProfileSaveEntry(
+            userPubkey: pubkey,
+            payloadJson: payload(username: 'old').encode(),
+            status: PendingProfileSaveStatus.failed,
+            queuedAt: DateTime.utc(2026, 7, 13),
+          ),
+        );
+
+        final retry = repository.retryFailedPendingSave(pubkey);
+        final generation = await repository.enqueuePendingSave(
+          payload(username: 'new'),
+          claimConfirmed: true,
+        );
+        await retry;
+
+        final entry = (await slotDao.get(pubkey))!;
+        expect(entry.generation, generation);
+        expect(PendingProfileSave.decode(entry.payloadJson).username, 'new');
+        expect(entry.claimConfirmed, isTrue);
+      });
+
+      test('returns false when nothing is queued', () async {
+        expect(await repository.retryFailedPendingSave(pubkey), isFalse);
+        expect(await slotDao.get(pubkey), isNull);
+      });
+    });
+
     group('no pending-save dao wired (queue methods are safe no-ops)', () {
       late ProfileRepository repoNoSlot;
 
@@ -558,6 +684,10 @@ void main() {
           await repoNoSlot.drivePendingSave(pubkey),
           PendingSaveDriveOutcome.noPendingSave,
         );
+      });
+
+      test('retryFailedPendingSave returns false', () async {
+        expect(await repoNoSlot.retryFailedPendingSave(pubkey), isFalse);
       });
     });
   });

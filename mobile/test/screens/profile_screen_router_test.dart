@@ -11,6 +11,7 @@ import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
+import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_scope.dart';
 import 'package:openvine/blocs/profile_feed/profile_tab_retap_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
@@ -187,7 +189,7 @@ void main() {
       when(
         () => videosRepository.getAuthorFeed(
           authorPubkey: any(named: 'authorPubkey'),
-          offset: any(named: 'offset'),
+          before: any(named: 'before'),
           relaySeed: any(named: 'relaySeed'),
           skipCache: any(named: 'skipCache'),
         ),
@@ -653,7 +655,7 @@ void main() {
       void stubFeedThrows() => when(
         () => videosRepository.getAuthorFeed(
           authorPubkey: any(named: 'authorPubkey'),
-          offset: any(named: 'offset'),
+          before: any(named: 'before'),
           relaySeed: any(named: 'relaySeed'),
           skipCache: any(named: 'skipCache'),
         ),
@@ -723,7 +725,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),
@@ -745,7 +747,7 @@ void main() {
           when(
             () => videosRepository.getAuthorFeed(
               authorPubkey: any(named: 'authorPubkey'),
-              offset: any(named: 'offset'),
+              before: any(named: 'before'),
               relaySeed: any(named: 'relaySeed'),
               skipCache: any(named: 'skipCache'),
             ),
@@ -1030,5 +1032,79 @@ void main() {
       );
       expect(find.byType(DivineCircularProgressIndicator), findsNothing);
     });
+
+    testWidgets(
+      're-creates MyProfileBloc when the signed-in pubkey changes on the '
+      'same repository',
+      (tester) async {
+        final mockAuth = createMockAuthService(
+          authState: AuthState.authenticated,
+          currentPublicKeyHex: _authorPubkeyHex,
+        );
+        final mockProfileRepo = createMockProfileRepository();
+        final firstLocation = ProfileScreenRouter.pathForNpub(_npub);
+        final secondLocation = ProfileScreenRouter.pathForNpub(_otherNpub);
+        final locationStream = StreamController<String>.broadcast();
+        addTearDown(locationStream.close);
+
+        final router = GoRouter(
+          initialLocation: firstLocation,
+          routes: [
+            GoRoute(
+              path: ProfileScreenRouter.pathWithNpub,
+              builder: (_, _) => const ProfileScreenRouter(),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            ...getStandardTestOverrides(
+              mockAuthService: mockAuth,
+              mockProfileRepository: mockProfileRepo,
+            ),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
+            routerLocationStreamProvider.overrideWithValue(
+              locationStream.stream,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final firstBloc = BlocProvider.of<MyProfileBloc>(
+          tester.element(find.byType(ProfileScaffold)),
+        );
+        expect(firstBloc.pubkey, equals(_authorPubkeyHex));
+
+        // Switch active account while keeping the same repository instances.
+        when(
+          () => mockAuth.currentPublicKeyHex,
+        ).thenReturn(syntheticOtherTestPubkey);
+        router.go(secondLocation);
+        locationStream.add(secondLocation);
+        await tester.pumpAndSettle();
+
+        final secondBloc = BlocProvider.of<MyProfileBloc>(
+          tester.element(find.byType(ProfileScaffold)),
+        );
+        expect(secondBloc, isNot(same(firstBloc)));
+        expect(secondBloc.pubkey, equals(syntheticOtherTestPubkey));
+      },
+    );
   });
 }

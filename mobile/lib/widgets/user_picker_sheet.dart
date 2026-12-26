@@ -618,7 +618,7 @@ class _UserPickerSheetState extends ConsumerState<_UserPickerSheetView> {
                     bloc: _localCubit,
                     builder: (context, state) => _LocalResults(
                       scrollController: widget.configuration.scrollController,
-                      followListLoaded: state.loaded,
+                      status: state.status,
                       rankingSignals: state.rankingSignals,
                       followProfiles: state.profiles,
                       filteredFollowProfiles: state.visibleProfiles,
@@ -886,10 +886,14 @@ class _ErrorState extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
-        child: Text(
-          context.l10n.userPickerSearchFailedTryAgain,
-          style: VineTheme.bodyMediumFont(
-            color: context.vineColors.onSurfaceMuted,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            context.l10n.userPickerSearchFailedTryAgain,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
           ),
         ),
       ),
@@ -1088,7 +1092,7 @@ class _NetworkResults extends StatelessWidget {
 class _LocalResults extends StatelessWidget {
   const _LocalResults({
     required this.scrollController,
-    required this.followListLoaded,
+    required this.status,
     required this.followProfiles,
     required this.filteredFollowProfiles,
     required this.onUserSelected,
@@ -1099,7 +1103,7 @@ class _LocalResults extends StatelessWidget {
   });
 
   final ScrollController? scrollController;
-  final bool followListLoaded;
+  final LocalUserPickerStatus status;
   final List<UserProfile> followProfiles;
   final List<UserProfile> filteredFollowProfiles;
   final ValueChanged<UserProfile> onUserSelected;
@@ -1110,21 +1114,23 @@ class _LocalResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!followListLoaded) {
+    final visible = filteredFollowProfiles
+        .where((p) => !hidePubkeys.contains(p.pubkey))
+        .toList(growable: false);
+
+    if (visible.isEmpty && status == LocalUserPickerStatus.loading) {
       return const Center(child: BrandedLoadingIndicator());
     }
 
     if (followProfiles.isEmpty) {
-      return const _EmptyFollowList();
+      return status == LocalUserPickerStatus.failure
+          ? const _ErrorState()
+          : const _EmptyFollowList();
     }
 
     if (filteredFollowProfiles.isEmpty) {
       return const _NoResults();
     }
-
-    final visible = filteredFollowProfiles
-        .where((p) => !hidePubkeys.contains(p.pubkey))
-        .toList(growable: false);
 
     return ListView.separated(
       controller: scrollController,

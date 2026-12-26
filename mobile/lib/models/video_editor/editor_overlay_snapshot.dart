@@ -165,6 +165,18 @@ class EditorOverlaySnapshot {
       // The loop of a text effect starts over with the clip, like a loop
       // animation does.
       effectFrames: item.effectFrames,
+      glass: switch (item.glass) {
+        null => null,
+        final glass => ExportedLayerGlass(
+          glass: glass.glass,
+          map: _windowedCapture(
+            glass.map,
+            layer: layer,
+            start: start,
+            end: end,
+          ),
+        ),
+      },
     );
     if (item.drawOnBytes.isEmpty) return captured;
 

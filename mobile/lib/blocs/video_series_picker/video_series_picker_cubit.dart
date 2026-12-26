@@ -78,7 +78,7 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
     final result = await service.createSeries(
       request.name,
       description: request.description,
-      continuous: request.continuous,
+      tags: request.tags,
     );
     if (isClosed || !service.isCurrentSession) return null;
     return result is SeriesCreated && result.series.pubkey == _owner
@@ -87,14 +87,16 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
   }
 
   /// Starts the sheet on its list of series, with the pick at [current],
-  /// what the post goes out in now.
-  void sheetOpened(VideoSeriesSelection? current) => emit(
-    state.copyWith(
-      pick: current,
-      clearPick: current == null,
-      page: VideoSeriesPickerPage.series,
-    ),
-  );
+  /// what the post goes out in now. [isScheduled] says it has a post time.
+  void sheetOpened(VideoSeriesSelection? current, {bool isScheduled = false}) =>
+      emit(
+        state.copyWith(
+          pick: current,
+          clearPick: current == null,
+          page: VideoSeriesPickerPage.series,
+          isScheduled: isScheduled,
+        ),
+      );
 
   /// Turns the sheet to the form that names a new series.
   void newSeriesOpened() =>

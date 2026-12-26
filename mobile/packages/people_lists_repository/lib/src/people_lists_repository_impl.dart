@@ -739,7 +739,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     int? relayLimit,
     String? cursor,
     String? excludeAuthor,
+    bool onlyMadeInDivine = false,
   }) async {
+    final client = onlyMadeInDivine ? PublicListClientFilter.divine : null;
     if (cursor != null && cursor.isNotEmpty) {
       final api = _funnelcakeApiClient;
       if (api == null || !api.isAvailable) {
@@ -750,6 +752,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
           kind: PublicListKind.people,
           limit: _indexPageLimit(limit),
           cursor: cursor,
+          client: client,
         ),
         excludeAuthor: excludeAuthor,
       );
@@ -758,6 +761,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     final indexed = await _discoverListIndex(
       limit: limit,
       excludeAuthor: excludeAuthor,
+      client: client,
     );
     if (indexed != null) return indexed;
 
@@ -766,13 +770,15 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
       logContext: 'for discovery',
       discovery: true,
       excludeAuthor: excludeAuthor,
+      onlyMadeInDivine: onlyMadeInDivine,
     );
     results.sort((a, b) => b.list.updatedAt.compareTo(a.list.updatedAt));
     return PeopleListDiscoveryPage(lists: List.unmodifiable(results));
   }
 
-  /// FunnelCake's first page of people lists without [excludeAuthor]'s,
-  /// filtered as [_resultsFromCards] filters them, or `null` when the index
+  /// FunnelCake's first page of people lists without [excludeAuthor]'s, from
+  /// [client] alone when given, filtered as [_resultsFromCards] filters them,
+  /// or `null` when the index
   /// is unconfigured, fails or takes longer than
   /// [kPeopleListSearchIndexTimeout].
   ///
@@ -781,6 +787,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   Future<PeopleListDiscoveryPage?> _discoverListIndex({
     required int limit,
     required String? excludeAuthor,
+    required PublicListClientFilter? client,
   }) async {
     final api = _funnelcakeApiClient;
     if (api == null || !api.isAvailable) return null;
@@ -790,6 +797,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
           .discoverLists(
             kind: PublicListKind.people,
             limit: _indexPageLimit(limit),
+            client: client,
           )
           .timeout(kPeopleListSearchIndexTimeout);
     } on Exception catch (error, stackTrace) {
@@ -857,7 +865,11 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   ///
   /// A [discovery] read is an open one — no author, no `d` tag — so it goes
   /// to the discovery relays alone, without the client's local cache, and
-  /// its results pass the Divine author check ([_keepDivineAuthors]).
+  /// its results pass the Divine author check ([_keepDivineAuthors]). With
+  /// [onlyMadeInDivine], it also keeps only the lists whose newest revision
+  /// names Divine in its `client` tag, and throws
+  /// [PublicPeopleListReadUnavailableException] when none does, before the
+  /// author check.
   Future<List<PeopleListSearchResult>> _queryPublicLists({
     required int limit,
     required String logContext,
@@ -867,6 +879,7 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     String? keepAuthor,
     String? author,
     String? dTag,
+    bool onlyMadeInDivine = false,
   }) async {
     final scoped = discovery && _discoveryRelayUrls.isNotEmpty;
     final List<Event> events;
@@ -904,6 +917,8 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     }
 
     final seen = <String, PeopleListSearchResult>{};
+    // Whether the revision kept in [seen] names Divine, by coordinate.
+    final madeInDivine = <String, bool>{};
     for (final event in events) {
       if (excludeAuthor != null && event.pubkey == excludeAuthor) continue;
       final blockFilter = _blockFilter;
@@ -922,6 +937,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
         continue;
       }
       seen[result.addressableId] = result;
+      madeInDivine[result.addressableId] = Nip89ClientTag.namesDivine(
+        event.tags,
+      );
     }
 
     // Select the latest revision before filtering. An empty or renamed
@@ -930,10 +948,17 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
     final results = seen.values.where((result) {
       final list = result.list;
       return list.pubkeys.isNotEmpty &&
+          (!onlyMadeInDivine || madeInDivine[result.addressableId]!) &&
           !Nip51PeopleListCodec.machineryDTags.contains(list.id) &&
           !_additionalExcludedPublicDTags.contains(list.id) &&
           (where == null || where(list));
     }).toList();
+    // Divine's relay can miss the read's deadline while others answer with
+    // other apps' lists alone. No Divine list then means it was not reached,
+    // not that there is none, so the gallery shows an error, not "no lists".
+    if (onlyMadeInDivine && results.isEmpty) {
+      throw const PublicPeopleListReadUnavailableException();
+    }
     return _keepDivineAuthors(results, keepAuthor: keepAuthor);
   }
 

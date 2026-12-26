@@ -645,6 +645,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Försöker igen';
 
   @override
+  String get profileSaveFailedTitle => 'Dina profiländringar skickades inte';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Vi har sparat dem. Försök igen för att skicka dem nu.';
+
+  @override
+  String get profileSaveRetryAction => 'Försök igen';
+
+  @override
+  String get profileSaveRetryingAction => 'Försöker igen';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Det går inte att skicka samarbetsinbjudan igen just nu.';
 
@@ -855,6 +868,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'Inga videor än';
+
+  @override
+  String get profileVideoSearchLabel => 'Sök videor';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Sök bland dina videor';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Sök bland videor från $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Hitta vilken video som helst via titel, beskrivning eller hashtaggar.';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1114,7 +1142,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Använd bokstäver, siffror eller bindestreck. Ditt användarnamn blir en divine.video-adress. Använd visningsnamnet för mellanslag eller symboler.';
+      'Håll dig till a-z, siffror och bindestreck: det här blir din webbadress, dittnamn.divine.video. Mellanslag och symboler går bra i ”Visningsnamn”.';
 
   @override
   String get profileSetupSaveButton => 'Spara';
@@ -1250,7 +1278,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Endast bokstäver, siffror och bindestreck är tillåtna';
+      'Endast a-z, siffror och bindestreck är tillåtna';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1302,6 +1330,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Använd din egen NIP-05-adress';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Ett namn i stil med du@dindoman.se som pekar på ditt Nostr-konto. Ingen egen domän? Hoppa över det här: ditt användarnamn på divine.video gör redan jobbet.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05-adress';
@@ -1387,7 +1419,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get nostrInfoNsecWarning => 'håll den alltid hemlig!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr-användarnamn:';
+  String get nostrInfoUsernameLabel => 'Nostr-användarnamn (NIP-05-adress):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1485,17 +1517,6 @@ class AppLocalizationsSv extends AppLocalizations {
       one: '1 ny video',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'nya videor',
-      one: 'ny video',
-    );
-    return 'Ladda $count $_temp0';
   }
 
   @override
@@ -1727,9 +1748,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get communitySuggestAlready => 'Du har föreslagit det här';
-
-  @override
-  String get communitySuggestActionLabel => 'Klassificera';
 
   @override
   String get videoErrorNotFound => 'Videon hittades inte';
@@ -1970,9 +1988,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoActionLikeLabel => 'Gilla';
 
   @override
-  String get videoActionReplyLabel => 'Svara';
-
-  @override
   String get videoActionRepostLabel => 'Dela vidare';
 
   @override
@@ -1986,9 +2001,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Spara video';
-
-  @override
-  String get videoActionEditLabel => 'Redigera';
 
   @override
   String get videoActionEdit => 'Redigera video';
@@ -2356,6 +2368,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Vi säger till när nya avsnitt kommer.';
+
+  @override
   String get seriesShelfTitle => 'Serier';
 
   @override
@@ -2406,8 +2422,12 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Se till att varje avsnitt är minst en halv sekund långt innan du publicerar.';
+
+  @override
   String get videoSeriesScheduled =>
-      'Avsnitt publiceras direkt, så det här kan inte ha en publiceringstid. Publicera det nu eller ta bort det från serien.';
+      'En 60s-serie publiceras direkt, så den kan inte ha en publiceringstid. Ställ in publiceringstiden på ”Nu”.';
 
   @override
   String get videoMetadataSeriesLabel => 'Serie';
@@ -2569,15 +2589,11 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoSeriesNameLabel => 'Seriens namn';
 
   @override
-  String get videoSeriesContinuousLabel => 'Spela som en video';
+  String get videoSeriesEpisodeTagsLabel => 'Avsnittstaggar';
 
   @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Avsnitten går rakt in i varandra utan glapp';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Ett avsnitt i taget, svep för nästa';
+  String get videoSeriesEpisodeTagsHelper =>
+      'Nya avsnitt börjar med de här taggarna. Du kan fortfarande ändra dem i varje inlägg.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2749,15 +2765,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Signalerna kommer från kameran och från själva videofilen. Ju fler en video bär med sig, desto mer kan vi bevisa om var den kommer ifrån.';
+      'Bockarna visar vilka bevis som finns tillgängliga. En bock i sig betyder inte att beviset har verifierats.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonens operativsystem gick i god för appen som spelade in. Starkt stöd för att det kommer från en kamera och inte från en uppladdad fil.';
+      'En giltig enhetsattestering kan visa att den riktiga Divine-appen hanterade filen. Det visar inte hur materialet filmades.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Videon signerades kryptografiskt i samma stund den spelades in. Ändras en enda bildruta efteråt bryts signaturen.';
+      'En giltig PGP-signatur hjälper till att fastställa att den färdiga videon är oförändrad sedan den signerades.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2765,11 +2781,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Hela ProofMode-posten: filens fingeravtryck, tidsstämpel och inspelningskontext, tillsammans med videon.';
+      'ProofMode-posten som publicerades med videon: filens fingeravtryck och bevisen som hör till.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'En kontroll som saknas gör inte videon falsk. Äldre klipp och uppladdningar fick aldrig någon – det betyder bara att vi inte kan bevisa den delen.';
+      'En saknad kontroll gör inte en video falsk. Det betyder att det beviset saknas.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -3286,7 +3302,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem.';
+      'Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem. Listor du sparar utan den visas inte i Upptäck.';
 
   @override
   String get nostrSettingsMoveAccount => 'Flytta ditt konto';
@@ -3721,6 +3737,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'Visningsdata';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'Bara dina nyaste videor räknas här. De äldre laddades inte.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -4673,6 +4693,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'Kunde inte starta remixen. Försök igen.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Kamerabevis saknas';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Vi hittade inget C2PA-bevis på att den här videon är filmad med Divine-kameran. Utan det beviset kan du inte remixa videon eller lägga till den i dina klipp.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att det här klippet är filmat med Divine-kameran. Utan det beviset kan du inte använda klippet. Det finns kvar i ditt bibliotek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att några av de här klippen är filmade med Divine-kameran. Vi tog bort dem från ditt urval. De finns kvar i ditt bibliotek.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -6444,9 +6479,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get soundCloseTooltip => 'Stäng';
 
   @override
-  String get exploreNotExploreRoute => 'Inte en upptäcktsrutt';
-
-  @override
   String get legalTitle => 'Juridik';
 
   @override
@@ -7327,21 +7359,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxConversationTileLongPressHint => 'Visa konversationsåtgärder';
 
   @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Titel: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
-
-  @override
   String get exploreSearchHint => 'Sök...';
 
   @override
@@ -7552,7 +7569,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.';
+      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det.';
 
   @override
   String get librarySeriesManageHelp =>
@@ -8761,7 +8778,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där.';
+      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där. Utkast och klipp som sparats på den här enheten för det här kontot raderas.';
 
   @override
   String get findPeopleNoContacts =>
@@ -8894,6 +8911,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Något gick fel. Försök igen.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Det här avsnittet är uppe men finns inte i din serie än. Försök igen för att lägga till det.';
 
   @override
   String get publishErrorRateLimited =>
@@ -10491,6 +10512,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tidsdelning';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Tidsspegel';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lång exponering';
 
   @override
@@ -10572,6 +10596,66 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Svartljus';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Direktbild';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webbkamera 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Trasig skärm';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Digitalt regn';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Svart tavla';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Under vatten';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Svart hål';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Insektsöga';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Stjärnglans';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D-lutning';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'Hängt fönster';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Pixeldamm';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robotsyn';
+
+  @override
+  String get videoEditorEffectKnitted => 'Stickat';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Linjerelief';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Skrattspegel';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Spegelsjö';
+
+  @override
+  String get videoEditorEffectFrost => 'Isrosor';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neonram';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Förbipasserande bil';
+
+  @override
   String get videoEditorEffectSnow => 'Snö';
 
   @override
@@ -10636,6 +10720,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Pappersflygplan';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentiner';
+
+  @override
+  String get videoEditorEffectDandelions => 'Maskrosor';
+
+  @override
+  String get videoEditorEffectBats => 'Fladdermöss';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Stjärnfärd';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Färgpulver';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10806,6 +10905,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectSilver => 'Silver';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrarött';
+
+  @override
+  String get videoEditorEffectHorror => 'Skräck';
+
+  @override
   String get videoEditorEffectColorSplash => 'Färgaccent';
 
   @override
@@ -10915,6 +11020,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Antal lameller';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Antal bläckdroppar';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'Tändernas storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10976,6 +11087,30 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Persiennen stängs';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Ögonen öppnas';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Ögonen stängs';
+
+  @override
+  String get videoEditorEffectInkIn => 'Bläck in';
+
+  @override
+  String get videoEditorEffectInkOut => 'Bläck ut';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Dragkedjan öppnas';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Dragkedjan stängs';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Bränns fram';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Bränns bort';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -11478,7 +11613,27 @@ class AppLocalizationsSv extends AppLocalizations {
       'Öppna undertextredigeraren';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Bränn in i videon';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Bara CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Tittare kan slå på och av undertexterna.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Undertexterna är en del av videon och syns alltid.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Start';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Slut';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Position i videon';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Egen';
@@ -11533,20 +11688,38 @@ class AppLocalizationsSv extends AppLocalizations {
       'Vi gör undertextförslag av ditt ljud.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Vi hörde inget tal. Du kan ändå skriva undertexterna själv.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Undertexterna är klara';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Taligenkänning är inte tillgängligt på den här enheten. Du kan skriva undertexterna själv.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Vi hörde inget tal';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Taligenkänning är inte tillåtet. Aktivera det i Inställningar eller skriv undertexterna själv.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Du kan ändå skriva undertexterna själv.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkriberingen fungerade inte den här gången. Du kan skriva undertexterna själv.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Taligenkänning är inte tillgängligt på den här enheten';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Du kan skriva undertexterna själv.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Taligenkänning är inte tillåtet';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Aktivera det i Inställningar eller skriv undertexterna själv.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transkriberingen fungerade inte den här gången';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Du kan skriva undertexterna själv.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Skriv undertexterna själv';
@@ -11556,9 +11729,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Undertextens text';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Ta bort undertext';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Ta bort alla undertexter';
@@ -11779,6 +11949,30 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Bio';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Ordruta';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Ord-pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Allsång';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Ett ord';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Skriver';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Biogul';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Öppna textredigerare';
 
   @override
@@ -11816,6 +12010,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Cirkel';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Röst';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Block';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Blobb';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Lägg till visualiserare';
@@ -11959,10 +12162,97 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Andas';
 
   @override
-  String get videoEditorTextLookStrength => 'Effektstyrka';
+  String get videoEditorTextLookEclipse => 'Förmörkelse';
 
   @override
-  String get videoEditorTextLookColor => 'Effektfärg';
+  String get videoEditorTextLookOnFire => 'I lågor';
+
+  @override
+  String get videoEditorTextLookGold => 'Guld';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Fyllning';
+
+  @override
+  String get videoEditorTextLookDrip => 'Droppande';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelé';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoomspår';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Insnöad';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dansande';
+
+  @override
+  String get videoEditorTextLookScramble => 'Omkastad';
+
+  @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kodregn';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Klapptavla';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Jordbävning';
+
+  @override
+  String get videoEditorTextLookShatter => 'Skärvor';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Slant';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'På trådar';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Hotbrev';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupp';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Discokula';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Sprejfärg';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Tumlande';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Bortblåst';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Rullögon';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Små ben';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Censurerat';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override
   String get videoEditorTextLineHeight => 'Radhöjd';
@@ -12351,6 +12641,24 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Ingen';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Egen';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Tryck för att sätta ut punkter runt området.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Tryck på den första punkten för att stänga formen.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Dra i en punkt för att flytta den. Dra i en liten cirkel för att lägga till en punkt.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Ta bort punkt';
 
   @override
   String get videoEditorShapeMaskCircle => 'Cirkel';
@@ -14414,6 +14722,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Förblir på: din video blinkar snabbt';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Kontrollerar om din video blinkar…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Förblir på: kunde inte kontrollera om din video blinkar';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Vi har lagt till en varning för blinkande ljus';
 
@@ -14744,6 +15060,34 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Badgen kunde inte publiceras';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort de relerna.',
+      one:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort den relen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divines rel svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen om en stund.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Vi kunde inte nå någon av dina reler, så inget har publicerats. Kolla anslutningen och försök igen.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Den här badgen finns inte längre på dina reler, så det finns inget att uppdatera. Den kan ha tagits bort i en annan app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Hantera reler';
 
   @override
   String get badgeEditorLoadError => 'Den här badgen kunde inte laddas';
@@ -15493,6 +15837,32 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sök igenom videon för att välja omslagsbild';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Avsnitt $number av $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Klipp här';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Ta bort klipp';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Klipp mellan avsnitt $first och avsnitt $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s-serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'En minut, i avsnitt';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-videor är högst 6,3 sekunder, så din minut klipps i avsnitt som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Sök eller lägg till taggar';
 
   @override
@@ -15688,6 +16058,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Skriv dem själv';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Den här videon har redan undertexter. Om du skriver nya ersätts de gamla när du sparar.';
 
   @override
   String get subtitleEditorAddCue => 'Lägg till en rad';
@@ -15962,6 +16336,26 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsStorageBrokenClipsSubtitle =>
       'Videofilen saknas. Tryck för att ta bort.';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count borttagna klipp',
+      one: '$count borttaget klipp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Tar fortfarande upp $size. Tryck för att tömma papperskorgen.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Här ingår klipp från dina andra konton på den här enheten.';
 
   @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
@@ -16551,23 +16945,48 @@ class AppLocalizationsSv extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get verifyConfirmationComingSoon => 'Coming soon';
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
 
   @override
-  String get verifyConfirmationSmallPrint =>
-      'Details will appear here when Divine Confirmation is ready.';
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
-
-  @override
-  String get verifyConfirmationBuySemantic =>
-      'Divine Confirmation, coming soon, unavailable';
-
-  @override
-  String get verifyConfirmationRestoreSemantic =>
-      'Restore purchases, unavailable';
 
   @override
   String get verifyConfirmationCardTitle => 'Link by signing in';
@@ -17365,6 +17784,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get updateUrgentTitle => 'Du saknar viktiga korrigeringar';
 
   @override
+  String get requiredUpdateTitle => 'Dags att uppdatera Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Den här versionen har ett problem som gör att vi inte kan låta den vara igång. Uppdatera för att fortsätta. Dina utkast och klipp finns kvar på den här enheten.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Den här versionen går inte att använda längre';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Den har ett problem som gör att vi inte kan låta den vara igång, och vi hittar ingen uppdatering för den här enheten än. Försök igen senare eller kontakta supporten. Ta inte bort appen, då förlorar du dina utkast och klipp.';
+
+  @override
   String get updateNotNow => 'Inte nu';
 
   @override
@@ -18012,6 +18446,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Ruta $number, tom';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Byt ut klippet i rutan';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Ta bort klippet från rutan';
@@ -19288,6 +19725,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Håll var som helst för kvadratiska 6s-loopar';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Filma upp till en minut, publiceras som serie';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Varför Divine-videor filmas i appen';
 
@@ -19694,4 +20135,172 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Radera och förlora medel';
+
+  @override
+  String get yearInReviewTitle => '2026 i loopar';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Din årssammanfattning är inte tillgänglig.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Till och med $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Visa min statistik';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mina $countString mest gillade videor',
+      one: 'Min mest gillade video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Vi ses i nästa loop.';
+
+  @override
+  String get yearInReviewPreview => 'Skapa min årssammanfattning';
+
+  @override
+  String get yearInReviewSharePost => 'Dela inlägget';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Alla kan titta på och dela det här inlägget.';
+
+  @override
+  String get yearInReviewPost => 'Publicera på Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divines år i loopar';
+
+  @override
+  String get yearInReviewPosts => 'Videor jag la upp';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personer som tittat sedan $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Några videor var inte tillgängliga och utelämnades ur sammanfattningen.';
+
+  @override
+  String get watchHistoryTitle => 'Visningshistorik';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videor du har tittat på på den här enheten';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Inget tittat på än';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videor du tittar på dyker upp här, så att du hittar dem igen.';
+
+  @override
+  String get watchHistoryClearLabel => 'Rensa visningshistorik';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Rensa din visningshistorik?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Den tas bort från den här enheten och det går inte att ångra. Videor du redan har sett kan dyka upp i dina flöden igen.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Rensa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Det gick inte att rensa din visningshistorik. Försök igen.';
+
+  @override
+  String get desktopRailActivity => 'Aktivitet';
+
+  @override
+  String get desktopRailLibrary => 'Bibliotek';
+
+  @override
+  String get desktopRailCreate => 'Skapa';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Automatisk fortsättning';
+
+  @override
+  String get desktopToggleReactions => 'Reaktioner';
+
+  @override
+  String get desktopAboutMadeWith => 'Gjord med';
+
+  @override
+  String get desktopProvenanceVerified => 'Verifierad';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Inspelad med Divines kamera och signerad på enheten.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Så verifierar vi';
+
+  @override
+  String get desktopMenuComment => 'Kommentera';
+
+  @override
+  String get desktopCopyLink => 'Kopiera länk';
+
+  @override
+  String get desktopShareTitle => 'Dela loopen';
+
+  @override
+  String get desktopShareSendTo => 'Skicka till';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Spara i biblioteket';
+
+  @override
+  String get desktopShareEscToClose => 'Esc för att stänga';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Senaste looparna';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Öppna profilen';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Följs av $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Följs av $first och $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Följs av $first, $second och $count till';
+  }
 }

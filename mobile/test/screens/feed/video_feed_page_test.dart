@@ -21,8 +21,13 @@ import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart' show CountResult;
+import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
+import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/features/consumption_analytics/consumption_analytics_tracker.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -31,27 +36,37 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/find_people_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/router.dart';
+import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/services/og_viner_cache_service.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/recording_consumption_analytics.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../test_data/video_test_data.dart';
+
+class _MockBackgroundPublishBloc
+    extends MockBloc<BackgroundPublishEvent, BackgroundPublishState>
+    implements BackgroundPublishBloc {}
 
 class _MockGoRouter extends Mock implements GoRouter {}
 
@@ -410,6 +425,299 @@ void main() {
   });
 
   group(VideoFeedView, () {
+    group('desktop draft across a narrow window', () {
+      const draft = 'half a thought';
+      Finder comments() =>
+          find.bySemanticsIdentifier('desktop_stage_tab_comments');
+
+      Future<StreamController<VideoFeedBlocState>> pumpFeed(
+        WidgetTester tester, {
+        Size size = const Size(1440, 900),
+        bool auto = false,
+      }) async {
+        final states = StreamController<VideoFeedBlocState>.broadcast();
+        addTearDown(states.close);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        InfiniteVideoFeed.debugIsSupportedOverride = false;
+        addTearDown(() => InfiniteVideoFeed.debugIsSupportedOverride = true);
+        final publish = _MockBackgroundPublishBloc();
+        whenListen(
+          publish,
+          const Stream<BackgroundPublishState>.empty(),
+          initialState: const BackgroundPublishState(),
+        );
+        registerFallbackValue(Duration.zero);
+        final nostr = createMockNostrService();
+        when(
+          () =>
+              nostr.queryEventsDetailed(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer(
+          (_) async =>
+              (events: const <Never>[], noRelays: false, timedOut: false),
+        );
+        when(() => nostr.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => nostr.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+          ),
+        ).thenAnswer((_) => const Stream<Never>.empty());
+        when(() => nostr.countEvents(any())).thenAnswer(
+          (_) async => const CountResult(count: 0, isComplete: true),
+        );
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+        when(nostr.resolvePublicKey).thenAnswer((_) async => _testPeopleOwnerA);
+        whenListen(
+          videoFeedBloc,
+          states.stream,
+          initialState: VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            videos: [
+              createTestVideoEvent(id: 'a' * 64, pubkey: _testPeopleCreator),
+              if (auto)
+                createTestVideoEvent(id: 'b' * 64, pubkey: _testPeopleCreator),
+            ],
+          ),
+        );
+        await tester.pumpWidget(
+          testMaterialApp(
+            mockNostrService: nostr,
+            nostrSession: const NostrSessionReadiness.identityKnown(
+              pubkey: _testPeopleOwnerA,
+            ),
+            mockAuthService: createMockAuthService(
+              currentPublicKeyHex: _testPeopleOwnerA,
+            ),
+            additionalOverrides: [
+              isFeatureEnabledProvider(FeatureFlag.desktopLayout)
+                  .overrideWithValue(true),
+            ],
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<BackgroundPublishBloc>.value(value: publish),
+                BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                BlocProvider<VideoPlaybackStatusCubit>(
+                  create: (_) => VideoPlaybackStatusCubit(),
+                ),
+                BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+              ],
+              child: Builder(
+                builder: (context) => DesktopLayoutScope(
+                  isActive: desktopLayoutFits(MediaQuery.sizeOf(context)),
+                  child: const AdaptiveLayoutScope(
+                    child: Scaffold(body: VideoFeedView()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        if (auto) {
+          tester
+              .element(find.byType(FeedVideos))
+              .read<FeedAutoAdvanceCubit>()
+              .setEnabled(enabled: true);
+          await tester.pump();
+        }
+        return states;
+      }
+
+      Future<StreamController<VideoFeedBlocState>> typeAndNarrow(
+        WidgetTester tester, {
+        bool auto = false,
+      }) async {
+        final states = await pumpFeed(tester, auto: auto);
+        await tester.tap(comments());
+        await tester.pump();
+        await tester.pump();
+        await tester.enterText(find.byType(EditableText), draft);
+        await tester.pump();
+        expect(find.text(draft), findsOneWidget);
+        tester.view.physicalSize = const Size(1099, 900);
+        await tester.pump();
+        await tester.pump();
+        expect(comments(), findsNothing);
+        expect(find.text(draft), findsNothing);
+        expect(
+          tester
+              .widget<EditableText>(
+                find.byType(EditableText, skipOffstage: false),
+              )
+              .focusNode
+              .hasFocus,
+          isFalse,
+        );
+        if (auto) {
+          final cubit = tester
+              .element(find.byType(FeedVideos))
+              .read<FeedAutoAdvanceCubit>();
+          expect(cubit.state.isEffectivelyActive, isTrue);
+        }
+        return states;
+      }
+
+      Future<void> widenAndCheck(
+        WidgetTester tester, {
+        required bool hasDraft,
+      }) async {
+        tester.view.physicalSize = const Size(1100, 900);
+        await tester.pump();
+        await tester.pump();
+        await tester.tap(comments());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(EditableText), findsOneWidget);
+        expect(find.text(draft), hasDraft ? findsOneWidget : findsNothing);
+
+        // Drift closes cancelled query streams on zero-duration timers.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      }
+
+      final desktop = TargetPlatformVariant.only(TargetPlatform.macOS);
+
+      testWidgets('keeps the draft on the same video', (tester) async {
+        await typeAndNarrow(tester);
+        await widenAndCheck(tester, hasDraft: true);
+      }, variant: desktop);
+
+      Future<void> settlePageChange(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      final windows = TargetPlatformVariant.only(TargetPlatform.windows);
+
+      testWidgets('keeps compact edits when widening until dismissal', (
+        tester,
+      ) async {
+        await pumpFeed(tester, size: const Size(1099, 700));
+        final panel = CommentsPanelScope.maybeOf(
+          tester.element(find.byType(FeedVideos)),
+        )!;
+        unawaited(
+          panel.open(
+            CommentsPanelRequest(
+              video: videoFeedBloc.state.videos.first,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.enterText(find.byType(EditableText), draft);
+        await tester.pump();
+
+        Future<void> resize(double width, String text) async {
+          tester.view.physicalSize = Size(width, 700);
+          await tester.pump();
+          await tester.pump();
+          expect(find.text(text), findsOneWidget);
+          expect(comments(), findsNothing);
+        }
+
+        await resize(1100, draft);
+        await resize(1099, draft);
+        const edited = 'the rest of the thought';
+        await tester.enterText(find.byType(EditableText), edited);
+        await resize(1100, edited);
+        panel.dismiss();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(comments(), findsOneWidget);
+        expect(find.text(edited, skipOffstage: false), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
+      }, variant: windows);
+
+      testWidgets('Auto holds the hidden draft when the video loops', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        tester.widget<InfiniteVideoFeed>(feed).onVideoLoopCompleted!(0);
+        await settlePageChange(tester);
+        expect(tester.state<InfiniteVideoFeedState>(feed).currentIndex, 0);
+        await widenAndCheck(tester, hasDraft: true);
+      }, variant: windows);
+
+      testWidgets('Auto holds the hidden draft on a transient error', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        tester
+            .element(feed)
+            .read<VideoPlaybackStatusCubit>()
+            .report('a' * 64, PlaybackStatus.generic);
+        await settlePageChange(tester);
+        expect(tester.state<InfiniteVideoFeedState>(feed).currentIndex, 0);
+        await widenAndCheck(tester, hasDraft: true);
+      }, variant: windows);
+
+      testWidgets('moving on manually releases Auto even after coming back', (
+        tester,
+      ) async {
+        await typeAndNarrow(tester, auto: true);
+        final feed = find.byType(InfiniteVideoFeed);
+        final state = tester.state<InfiniteVideoFeedState>(feed);
+        unawaited(state.nextPage());
+        await settlePageChange(tester);
+        expect(state.currentIndex, 1);
+        unawaited(state.previousPage());
+        await settlePageChange(tester);
+        expect(state.currentIndex, 0);
+        tester.widget<InfiniteVideoFeed>(feed).onVideoLoopCompleted!(0);
+        await settlePageChange(tester);
+        expect(state.currentIndex, 1);
+        await widenAndCheck(tester, hasDraft: false);
+      }, variant: windows);
+
+      testWidgets('clears the draft on account change', (tester) async {
+        await typeAndNarrow(tester);
+        ProviderScope.containerOf(
+              tester.element(find.byType(VideoFeedView)),
+              listen: false,
+            )
+            .read(nostrSessionProvider.notifier)
+            .update(
+              const NostrSessionReadiness.identityKnown(
+                pubkey: _testPeopleOwnerB,
+              ),
+            );
+        await tester.pump();
+        await tester.pump();
+        await widenAndCheck(tester, hasDraft: false);
+      }, variant: desktop);
+
+      testWidgets('clears the draft on video change', (tester) async {
+        final states = await typeAndNarrow(tester);
+        states.add(
+          videoFeedBloc.state.copyWith(
+            videos: [
+              createTestVideoEvent(id: 'b' * 64, pubkey: _testPeopleCreator),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await widenAndCheck(tester, hasDraft: false);
+      }, variant: desktop);
+    });
+
     testWidgets(
       'teaches OgVinerCacheService from verified archive videos on load and '
       'subsequent updates',
@@ -2209,6 +2517,76 @@ void main() {
         },
       );
     });
+
+    testWidgets(
+      'turning reactions on from an empty feed turns Auto off for the next one',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        SharedPreferences.setMockInitialValues({});
+        final reactions = FeedReactionsCubit(
+          sharedPreferences: await SharedPreferences.getInstance(),
+        );
+        addTearDown(reactions.close);
+        final feedStates = StreamController<VideoFeedBlocState>();
+        addTearDown(feedStates.close);
+        final forYou = VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          videos: [createTestVideoEvent()],
+        );
+        whenListen(videoFeedBloc, feedStates.stream, initialState: forYou);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Scaffold(
+              body: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                  BlocProvider<FeedReactionsCubit>.value(value: reactions),
+                ],
+                child: const VideoFeedView(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final auto = tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>();
+        auto.toggle();
+        expect(auto.state.enabled, isTrue);
+
+        feedStates.add(
+          VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: _sourceFor(VideoFeedSourceType.following),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(FeedVideos), findsNothing);
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoSettingsReactionsEnable),
+        );
+        await tester.pump();
+        expect(reactions.state, isTrue);
+
+        feedStates.add(forYou);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(FeedVideos), findsOneWidget);
+        expect(auto.state.enabled, isFalse);
+
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+      },
+    );
 
     group('subscribed hashtag failure snackbar', () {
       Future<void> pumpHashtagFeed(

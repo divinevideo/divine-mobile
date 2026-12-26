@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
@@ -37,8 +38,11 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/user_ranking_providers.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/services/video_sharing_service.dart';
+import 'package:openvine/ui/desktop/desktop_key_cap.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/utils/proofmode_helpers.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/utils/watermark_text_resolver.dart';
 import 'package:openvine/widgets/crosspost_sheet.dart';
@@ -61,7 +65,9 @@ import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
+part 'share_dialog.dart';
 part 'share_sheet_header.dart';
 part 'share_sheet_message_input.dart';
 part 'share_sheet_more_actions.dart';
@@ -94,7 +100,8 @@ class ShareActionButton extends StatelessWidget {
   final VideoEvent video;
   final VoidCallback? onInteracted;
 
-  /// Opens the unified share sheet for the given [video].
+  /// Opens the unified share sheet for the given [video], or the same
+  /// actions in a dialog in the desktop layout.
   ///
   /// This is exposed as a static method so share entry points can reuse the
   /// same bottom-sheet wiring without duplicating setup logic.
@@ -106,6 +113,22 @@ class ShareActionButton extends StatelessWidget {
     final profileRepository = container.read(profileReadRepositoryProvider);
     final videoSharingService = container.read(videoSharingServiceProvider);
     if (profileRepository == null || videoSharingService == null) return;
+
+    if (DesktopLayoutScope.isActiveOf(context)) {
+      _runShareDetached(
+        context.showVideoPausingDialog<void>(
+          barrierColor: VineTheme.scrim65,
+          builder: (dialogContext) => _UnifiedShareSheet(
+            video: video,
+            profileRepository: profileRepository,
+            videoSharingService: videoSharingService,
+            asDialog: true,
+          ),
+        ),
+        'present share dialog',
+      );
+      return;
+    }
 
     _runShareDetached(
       context.showVideoPausingVineBottomSheet<void>(
@@ -125,7 +148,6 @@ class ShareActionButton extends StatelessWidget {
       icon: .shareFatDuo,
       semanticIdentifier: SemanticIds.shareButton,
       semanticLabel: context.l10n.shareVideoLabel,
-      labelWhenZero: context.l10n.videoActionShareLabel,
       onPressed: () {
         onInteracted?.call();
         ShareActionButton.showShareSheet(context, video);
@@ -143,11 +165,15 @@ class _UnifiedShareSheet extends ConsumerStatefulWidget {
     required this.video,
     required this.profileRepository,
     required this.videoSharingService,
+    this.asDialog = false,
   });
 
   final VideoEvent video;
   final ProfileReader profileRepository;
   final VideoSharingService videoSharingService;
+
+  /// Whether this is the desktop layout's dialog rather than a sheet.
+  final bool asDialog;
 
   @override
   ConsumerState<_UnifiedShareSheet> createState() => _UnifiedShareSheetState();
@@ -247,6 +273,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
 
     final sheetView = _UnifiedShareSheetView(
       video: widget.video,
+      dialogLink: widget.asDialog ? _shareLink() : null,
       messageController: _messageController,
       isOwnContent: isOwnContent,
       onFindPeople: _handleFindPeople,
@@ -336,6 +363,13 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
         ),
       ),
     );
+  }
+
+  /// The link Copy puts on the clipboard: the short one when it is known.
+  String _shareLink() {
+    final service = widget.videoSharingService;
+    final link = service.generateShareUrl(widget.video);
+    return service.cachedShortUrl(link) ?? link;
   }
 
   void _announceFailure(BuildContext context, String text) {
@@ -583,6 +617,7 @@ class _UnifiedShareSheetView extends StatelessWidget {
     this.onSaveOriginal,
     this.onShareToInstagramStories,
     this.onCrosspost,
+    this.dialogLink,
   });
 
   final VideoEvent video;
@@ -602,6 +637,10 @@ class _UnifiedShareSheetView extends StatelessWidget {
   final Future<void> Function()? onCrosspost;
   final VoidCallback onCrosspostShown;
 
+  /// The video's link, shown in the desktop layout's dialog. Null in the
+  /// sheet, which has no room for it.
+  final String? dialogLink;
+
   @override
   Widget build(BuildContext context) {
     final emailConfirmationRequired = context
@@ -617,159 +656,137 @@ class _UnifiedShareSheetView extends StatelessWidget {
         });
     final textScaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: 1.5);
+    final dialogLink = this.dialogLink;
+    final body = BlocBuilder<ShareSheetBloc, ShareSheetState>(
+      builder: (context, state) {
+        final bloc = context.read<ShareSheetBloc>();
+        final tapSends =
+            !emailConfirmationRequired &&
+            state.attemptedRecipients.isEmpty &&
+            messageController.text.isEmpty;
+        // A tap sends to that person straight away. A long-press starts a
+        // selection for a message or more recipients; while one is open, taps
+        // toggle ticks and nothing sends until the composer's send button.
+        // The draft is dropped only when the last recipient is deselected.
+        void onContactTapped(ShareableUser user) => tapSends
+            ? bloc.add(ShareSheetSendRequested(only: user))
+            : onRecipientToggled(user);
+        void copyLink() => bloc.add(const ShareSheetCopyLinkRequested());
+        final actions = _MoreActionsSection(
+          video: video,
+          isOwnContent: isOwnContent,
+          isDeletePending: isDeletePending,
+          asTiles: dialogLink != null,
+          onCrosspost: onCrosspost,
+          onCrosspostShown: onCrosspostShown,
+          onSaveOriginal: onSaveOriginal,
+          onSaveWithWatermark: onSaveWithWatermark,
+          onShareToInstagramStories: onShareToInstagramStories,
+          onEditVideo: onEditVideo,
+          onDeleteVideo: onDeleteVideo,
+          onAddToList: onAddToList,
+          onCopyLink: copyLink,
+          onShareVia: () => bloc.add(const ShareSheetShareViaRequested()),
+        );
+
+        final content = dialogLink != null
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 20,
+                children: [
+                  const _ShareDialogHeader(),
+                  _ShareDialogVideo(video: video),
+                  _ShareDialogPeople(
+                    state: state,
+                    tapSends: tapSends,
+                    onFindPeople: onFindPeople,
+                    onContactTapped: onContactTapped,
+                    onContactLongPressed: onRecipientToggled,
+                  ),
+                  if (_ShareRecipients.hasContent(
+                    state,
+                    emailConfirmationRequired: emailConfirmationRequired,
+                  ))
+                    _ShareRecipients(
+                      state: state,
+                      messageController: messageController,
+                      emailConfirmationRequired: emailConfirmationRequired,
+                      onRecipientToggled: onRecipientToggled,
+                      sideMargin: 0,
+                      messagePadding: const EdgeInsets.only(top: 8),
+                    ),
+                  if (state.attemptedRecipients.isEmpty) ...[
+                    Divider(color: context.vineColors.outlineMuted, height: 1),
+                    actions,
+                    _ShareLinkField(url: dialogLink, onCopy: copyLink),
+                  ],
+                  const _ShareDialogFooter(),
+                ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _DragIndicator(),
+                  _ShareSheetHeader(video: video),
+                  Divider(color: context.vineColors.card, height: 1),
+                  _ShareWithSection(
+                    contacts: state.contacts,
+                    contactsLoaded:
+                        state.contactsLoaded || state.contacts.isNotEmpty,
+                    disabledPubkeys: state.disabledPubkeys,
+                    isSending: state.isSending,
+                    tapSends: tapSends,
+                    selectedPubkeys: {
+                      for (final r in state.selectedRecipients) r.pubkey,
+                    },
+                    onFindPeople: onFindPeople,
+                    onContactTapped: onContactTapped,
+                    onContactLongPressed: onRecipientToggled,
+                  ),
+                  _ShareRecipients(
+                    state: state,
+                    messageController: messageController,
+                    emailConfirmationRequired: emailConfirmationRequired,
+                    onRecipientToggled: onRecipientToggled,
+                  ),
+                  if (state.attemptedRecipients.isEmpty) ...[
+                    Divider(color: context.vineColors.card, height: 1),
+                    actions,
+                  ],
+                  const SizedBox(height: 8),
+                ],
+              );
+        return ExcludeFocus(
+          excluding: state.isSending,
+          child: IgnorePointer(ignoring: state.isSending, child: content),
+        );
+      },
+    );
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: Material(
-        color: context.vineColors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            // Lift the content above the keyboard so the message TextField
-            // stays visible when a recipient is selected. Without this the
-            // sheet is anchored at the screen bottom and the field hides
-            // behind the keyboard, as ClipTitleSheet does.
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: BlocBuilder<ShareSheetBloc, ShareSheetState>(
-              builder: (context, state) {
-                final bloc = context.read<ShareSheetBloc>();
-                final tapSends =
-                    !emailConfirmationRequired &&
-                    state.attemptedRecipients.isEmpty &&
-                    messageController.text.isEmpty;
-
-                // Read from lasting fields, not the one-off actionResult that
-                // a background contact refresh clears.
-                final error = state.sendFailed
-                    ? context.l10n.shareFailedToSend
-                    : state.refusedRecipients.isEmpty
-                    ? null
-                    : state.refusedRecipients
-                          .map((r) => context.l10n.shareCouldNotSendTo(r.name))
-                          .join('\n');
-                final content = Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const _DragIndicator(),
-                    _ShareSheetHeader(video: video),
-                    Divider(color: context.vineColors.card, height: 1),
-                    _ShareWithSection(
-                      contacts: state.contacts,
-                      contactsLoaded:
-                          state.contactsLoaded || state.contacts.isNotEmpty,
-                      disabledPubkeys: state.disabledPubkeys,
-                      isSending: state.isSending,
-                      tapSends: tapSends,
-                      selectedPubkeys: {
-                        for (final r in state.selectedRecipients) r.pubkey,
-                      },
-                      onFindPeople: onFindPeople,
-                      // A tap sends to that person straight away. A
-                      // long-press starts a selection for a message or more
-                      // recipients; while one is open, taps toggle ticks and
-                      // nothing sends until the composer's send button. The
-                      // draft is dropped only when the last recipient is
-                      // deselected.
-                      onContactTapped: (user) => tapSends
-                          ? bloc.add(ShareSheetSendRequested(only: user))
-                          : onRecipientToggled(user),
-                      onContactLongPressed: onRecipientToggled,
-                    ),
-                    if (error != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ColoredBox(
-                          color: context.vineColors.errorContainer,
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                error,
-                                style: VineTheme.bodyMediumFont(
-                                  color: context.vineColors.onErrorContainer,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (state.attemptedRecipients.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Wrap(
-                          spacing: 8,
-                          children: [
-                            for (final user in state.attemptedRecipients)
-                              InputChip(
-                                selected: !state.disabledPubkeys.contains(
-                                  user.pubkey,
-                                ),
-                                label: Text(
-                                  user.displayName ??
-                                      UserProfile.defaultDisplayNameFor(
-                                        user.pubkey,
-                                      ),
-                                ),
-                                onDeleted: state.isSending
-                                    ? null
-                                    : () => onRecipientToggled(user),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (emailConfirmationRequired)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: EmailConfirmationSharePrompt(),
-                      )
-                    else if (state.attemptedRecipients.isNotEmpty)
-                      _MessageInput(
-                        controller: messageController,
-                        isSending: state.isSending,
-                        onSend: () => bloc.add(
-                          ShareSheetSendRequested(
-                            message: messageController.text,
-                          ),
-                        ),
-                      ),
-                    if (state.attemptedRecipients.isEmpty) ...[
-                      Divider(color: context.vineColors.card, height: 1),
-                      _MoreActionsSection(
-                        video: video,
-                        isOwnContent: isOwnContent,
-                        isDeletePending: isDeletePending,
-                        onCrosspost: onCrosspost,
-                        onCrosspostShown: onCrosspostShown,
-                        onSaveOriginal: onSaveOriginal,
-                        onSaveWithWatermark: onSaveWithWatermark,
-                        onShareToInstagramStories: onShareToInstagramStories,
-                        onEditVideo: onEditVideo,
-                        onDeleteVideo: onDeleteVideo,
-                        onAddToList: onAddToList,
-                        onCopyLink: () =>
-                            bloc.add(const ShareSheetCopyLinkRequested()),
-                        onShareVia: () =>
-                            bloc.add(const ShareSheetShareViaRequested()),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                  ],
-                );
-                return ExcludeFocus(
-                  excluding: state.isSending,
-                  child: IgnorePointer(
-                    ignoring: state.isSending,
-                    child: content,
+      child: dialogLink != null
+          ? _ShareDialogFrame(child: body)
+          : Material(
+              color: context.vineColors.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  // Lift the content above the keyboard so the message
+                  // TextField stays visible when a recipient is selected.
+                  // Without this the sheet is anchored at the screen bottom
+                  // and the field hides behind the keyboard, as
+                  // ClipTitleSheet does.
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom,
                   ),
-                );
-              },
+                  child: body,
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }

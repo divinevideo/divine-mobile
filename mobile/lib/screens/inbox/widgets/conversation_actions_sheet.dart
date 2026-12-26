@@ -40,21 +40,27 @@ class ConversationActionsSheet {
   /// though it dealt with the thread, so a group gets neither. An individual
   /// is still blockable from their profile in the thread. A note to yourself
   /// gets neither either: the account they would act on is the viewer's own.
+  /// The support chat gets only Unblock, for a viewer who blocked it before
+  /// (#7381).
   ///
   /// Remove is withheld for a removal-protected thread: removal is permanent
   /// and a Divine Moderation notice is the user's only copy of why they were
   /// actioned (#8391). The repository refuses it either way; not offering it
-  /// beats a dead-end refusal.
+  /// beats a dead-end refusal. Dismiss keeps the thread, so it is separate.
   static List<ConversationAction> _actionsFor({
     required bool isGroup,
     required bool isNoteToSelf,
+    required bool isSupport,
+    required bool isBlocked,
+    required bool canMarkRead,
+    required bool canDismiss,
     required bool canRemove,
   }) => [
-    ConversationAction.markRead,
-    if (canRemove) ConversationAction.dismiss,
+    if (canMarkRead) ConversationAction.markRead,
+    if (canDismiss) ConversationAction.dismiss,
     if (!isGroup && !isNoteToSelf) ...[
-      ConversationAction.report,
-      ConversationAction.block,
+      if (!isSupport) ConversationAction.report,
+      if (!isSupport || isBlocked) ConversationAction.block,
     ],
     if (canRemove) ConversationAction.remove,
   ];
@@ -66,12 +72,19 @@ class ConversationActionsSheet {
     required bool isBlocked,
     required bool isGroup,
     bool isNoteToSelf = false,
+    bool isSupport = false,
+    bool canMarkRead = true,
+    bool canDismiss = true,
     bool canRemove = true,
     bool isDismissed = false,
   }) {
     final actions = _actionsFor(
       isGroup: isGroup,
       isNoteToSelf: isNoteToSelf,
+      isSupport: isSupport,
+      isBlocked: isBlocked,
+      canMarkRead: canMarkRead,
+      canDismiss: canDismiss,
       canRemove: canRemove,
     );
 
@@ -84,6 +97,8 @@ class ConversationActionsSheet {
       isScrollControlled: true,
       expanded: false,
       body: Semantics(
+        // A lone action would otherwise take the sheet's label into its own.
+        explicitChildNodes: true,
         label: context.l10n.inboxConversationActionsSheetLabel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -94,6 +109,7 @@ class ConversationActionsSheet {
                   ConversationActionTile<ConversationAction>(
                     icon: DivineIconName.checks,
                     label: context.l10n.inboxThreadMarkRead,
+                    showDivider: action != actions.last,
                     result: action,
                   ),
                 ConversationAction.dismiss =>
@@ -102,6 +118,7 @@ class ConversationActionsSheet {
                     label: isDismissed
                         ? context.l10n.inboxRequestRestore
                         : context.l10n.inboxRequestDismiss,
+                    showDivider: action != actions.last,
                     result: action,
                   ),
                 ConversationAction.report =>

@@ -3,6 +3,10 @@ appId: co.openvine.app.staging
 - assertVisible: Edit Profile
 - assertVisible: Display Name
 - assertVisible: Username (Optional)
-- assertVisible: Bio (Optional)
 - assertVisible: Cancel
 - assertVisible: Save
+# Bio can start below the visible part of the form.
+- scrollUntilVisible:
+    element: Bio (Optional)
+    direction: DOWN
+- assertVisible: Bio (Optional)

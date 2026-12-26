@@ -50,6 +50,8 @@ class ClipManagerState {
     this.pendingDeletion,
     this.libraryRevision = 0,
     this.durationLimit = VideoEditorConstants.maxDuration,
+    this.maxOutputDuration = VideoEditorConstants.maxDuration,
+    this.seriesCuts = const [],
   });
 
   /// List of all recorded clips in order.
@@ -85,6 +87,24 @@ class ClipManagerState {
   /// [VideoEditorConstants.maxDuration], or the length of a room part filmed
   /// in series.
   final Duration durationLimit;
+
+  /// The longest video the editor renders from these clips.
+  ///
+  /// [VideoEditorConstants.maxDuration] for a single post. A 60s recording
+  /// raises it to [VideoEditorConstants.seriesMaxDuration], and the post
+  /// then goes out as a series of parts. Unlike [durationLimit], a room part
+  /// filmed in series does not shorten it.
+  final Duration maxOutputDuration;
+
+  /// Whether the clips are posted as a series of parts rather than one
+  /// video, because they may run longer than one video plays.
+  bool get postsAsSeries =>
+      maxOutputDuration > VideoEditorConstants.maxDuration;
+
+  /// Where the user cut a series into its parts, as positions in the
+  /// rendered video. Empty cuts it every [VideoEditorConstants.seriesPartDuration];
+  /// see `videoSeriesPartWindows` for how they are read.
+  final List<Duration> seriesCuts;
 
   /// Cached merge-render output path.
   ///
@@ -166,6 +186,8 @@ class ClipManagerState {
     bool clearPendingDeletion = false,
     int? libraryRevision,
     Duration? durationLimit,
+    Duration? maxOutputDuration,
+    List<Duration>? seriesCuts,
   }) {
     return ClipManagerState(
       clips: clips ?? this.clips,
@@ -189,6 +211,8 @@ class ClipManagerState {
           : (pendingDeletion ?? this.pendingDeletion),
       libraryRevision: libraryRevision ?? this.libraryRevision,
       durationLimit: durationLimit ?? this.durationLimit,
+      maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+      seriesCuts: seriesCuts ?? this.seriesCuts,
     );
   }
 }

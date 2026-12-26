@@ -67,6 +67,7 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
   void _moveToFrame(BuildContext context, VideoEditorDrawState state) {
     final timeline = DrawFrameTimeline.fromClips(
       context.read<ClipEditorBloc>().state.clips,
+      maxOutputDuration: context.read<ClipEditorBloc>().state.maxOutputDuration,
     );
     final playhead = timeline.playheadOf(state.frameIndex);
     final mainBloc = context.read<VideoEditorMainBloc>();
@@ -83,7 +84,10 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
   @override
   Widget build(BuildContext context) {
     final timeline = context.select(
-      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(b.state.clips),
+      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(
+        b.state.clips,
+        maxOutputDuration: b.state.maxOutputDuration,
+      ),
     );
     final setup = context.select<VideoEditorDrawBloc, _FrameSetup>((b) {
       final state = b.state;

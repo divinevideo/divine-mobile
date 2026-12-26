@@ -28,7 +28,10 @@ class VideoEditorColorRow extends StatelessWidget {
   /// Height of the row, which is the height of one tile.
   static const double height = 44;
 
-  /// The color in use. A color outside the palette shows on the picker tile.
+  /// Space between two tiles, each of which keeps room for its ring.
+  static const double spacing = 4;
+
+  /// The color in use. A color outside the palette selects the picker tile.
   final Color selected;
 
   /// Called with the palette color the user tapped.
@@ -62,7 +65,7 @@ class VideoEditorColorRow extends StatelessWidget {
             onTap: onCustom,
           ),
           for (final color in VideoEditorConstants.colors) ...[
-            const SizedBox(width: 12),
+            const SizedBox(width: spacing),
             VideoEditorColorTile(
               color: color,
               selected: color.toARGB32() == selected.toARGB32(),
@@ -77,9 +80,8 @@ class VideoEditorColorRow extends StatelessWidget {
   }
 }
 
-/// A color tile: a rounded surface tile framing the color circle, outlined
-/// in the accent color when selected — the same treatment as the text
-/// editor's color control.
+/// A color tile: a round swatch of the color, with a ring around it while it
+/// is the one in use.
 ///
 /// The custom tile shows only a paint brush, never the picked color, so the
 /// brush stays visible whatever color was picked; [color] then only feeds
@@ -124,39 +126,79 @@ class VideoEditorColorTile extends StatelessWidget {
         excludeFromSemantics: true,
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Container(
+        child: VideoEditorSwatch(
+          color: isCustom ? null : color,
+          selected: selected,
+          child: isCustom
+              ? DivineIcon(
+                  icon: DivineIconName.paintBrush,
+                  color: context.vineColors.accentPositive,
+                  size: 20,
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// A round swatch filled with a color, a gradient or, without either, the
+/// surface behind an icon, with a ring around it while it is [selected].
+class VideoEditorSwatch extends StatelessWidget {
+  /// Creates a swatch.
+  const VideoEditorSwatch({
+    this.color,
+    this.gradient,
+    this.selected = false,
+    this.child,
+    super.key,
+  });
+
+  /// Side of the swatch with the room for its ring.
+  static const double dimension = VideoEditorColorRow.height;
+
+  static const double _ringWidth = 2;
+  static const double _ringGap = 3;
+
+  /// The color it is filled with.
+  final Color? color;
+
+  /// The gradient it is filled with, over [color].
+  final Gradient? gradient;
+
+  /// Whether it stands for what is in use.
+  final bool selected;
+
+  /// Shown in the middle of the swatch.
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    return Container(
+      width: dimension,
+      height: dimension,
+      padding: const EdgeInsets.all(_ringGap),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          width: _ringWidth,
+          color: selected ? colors.primaryText : VineTheme.transparent,
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color ?? colors.surfaceContainer,
+          gradient: gradient,
+        ),
+        // Outlined on top, so a color close to the surface keeps an edge.
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: context.vineColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected
-                  ? context.vineColors.accentPositive
-                  : context.vineColors.outlineMuted,
-              width: 2,
-            ),
+            shape: BoxShape.circle,
+            border: Border.all(color: colors.outline, width: 1.5),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: isCustom
-                ? SizedBox.square(
-                    dimension: 24,
-                    child: Center(
-                      child: DivineIcon(
-                        icon: DivineIconName.paintBrush,
-                        color: context.vineColors.accentPositive,
-                        size: 20,
-                      ),
-                    ),
-                  )
-                : Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-          ),
+          child: Center(child: child),
         ),
       ),
     );

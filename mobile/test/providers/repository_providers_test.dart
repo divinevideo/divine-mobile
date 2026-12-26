@@ -23,6 +23,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
+import 'package:http/http.dart' show Client;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -61,6 +62,7 @@ import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_responses_repository/video_responses_repository.dart'
     show RepliesCuration;
+import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
 import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
@@ -110,7 +112,18 @@ class _MockIdentityEventsDao extends Mock implements IdentityEventsDao {}
 
 class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
 
+class _MockHttpClient extends Mock implements Client {}
+
 class _MockProfileReader extends Mock implements ProfileReader {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _Counter extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void increment() => state++;
+}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
@@ -937,6 +950,7 @@ void main() {
     // every descendant test (#8399).
     Future<(ProviderContainer, _MockVanishedProfilesDao)> buildContainer({
       required List<String> vanished,
+      ProfileVanishState? vanishState,
     }) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -977,6 +991,8 @@ void main() {
           funnelcakeApiClientProvider.overrideWithValue(
             FunnelcakeApiClient(baseUrl: 'https://api.divine.video'),
           ),
+          if (vanishState != null)
+            profileVanishStateProvider.overrideWithValue(vanishState),
         ],
       );
       addTearDown(container.dispose);
@@ -1032,6 +1048,33 @@ void main() {
         expect(container.read(profileVanishedProvider(pubkey)), isTrue);
       },
     );
+
+    test(
+      'the read repository answers from the database erasure state',
+      () async {
+        // Another repository on the same database already loaded the erasure.
+        // This one's own DAO reports nothing, so only the shared state says it.
+        final state = ProfileVanishState();
+        final durable = _MockVanishedProfilesDao();
+        when(durable.getAllPubkeys).thenAnswer((_) async => [pubkey]);
+        await ProfileRepository(
+          nostrClient: _MockNostrClient(),
+          userProfilesDao: _MockUserProfilesDao(),
+          httpClient: _MockHttpClient(),
+          vanishedProfilesDao: durable,
+          vanishState: state,
+        ).loadVanishedPubkeys();
+        final (container, _) = await buildContainer(
+          vanished: const [],
+          vanishState: state,
+        );
+
+        expect(
+          container.read(profileReadRepositoryProvider)!.isVanished(pubkey),
+          isTrue,
+        );
+      },
+    );
   });
 
   group('remixConsentRepositoryProvider', () {
@@ -1039,6 +1082,7 @@ void main() {
       required ProfileReader? reader,
       required String relayUrl,
       List<String> connectedRelays = const [],
+      VideosRepository Function(Ref ref)? videosRepository,
     }) {
       final client = _MockNostrClient();
       when(() => client.defaultRelayUrl).thenReturn(relayUrl);
@@ -1047,6 +1091,8 @@ void main() {
         overrides: [
           profileReadRepositoryProvider.overrideWithValue(reader),
           nostrServiceProvider.overrideWithValue(client),
+          if (videosRepository != null)
+            videosRepositoryProvider.overrideWith(videosRepository),
         ],
       );
       addTearDown(container.dispose);
@@ -1112,6 +1158,54 @@ void main() {
         );
       },
     );
+
+    test('asks the video repository of the moment about a video, without '
+        'being replaced along with it', () async {
+      final reader = _MockProfileReader();
+      when(
+        () => reader.readRawProfileFromRelays(
+          pubkey: any(named: 'pubkey'),
+          onlyRelayUrl: any(named: 'onlyRelayUrl'),
+        ),
+      ).thenAnswer((_) async => (profile: null, conclusive: true));
+      final video = VideoEvent(
+        id: 'd' * 64,
+        pubkey: pubkey,
+        createdAt: 1778120201,
+        content: '',
+        timestamp: DateTime.utc(2026),
+      );
+      _MockVideosRepository answering({required bool allowVideoReuse}) {
+        final repository = _MockVideosRepository();
+        when(() => repository.refreshAudioReusePolicy(video)).thenAnswer(
+          (_) async => AudioReusePolicy(
+            allowAudioReuse: true,
+            allowVideoReuse: allowVideoReuse,
+          ),
+        );
+        return repository;
+      }
+
+      final filterVersion = NotifierProvider<_Counter, int>(_Counter.new);
+      final original = answering(allowVideoReuse: true);
+      final replacement = answering(allowVideoReuse: false);
+      final container = buildContainer(
+        reader: reader,
+        relayUrl: 'wss://relay.example.com',
+        videosRepository: (ref) =>
+            ref.watch(filterVersion) == 0 ? original : replacement,
+      );
+      final repository = container.read(remixConsentRepositoryProvider)!;
+      expect(await repository.consentForVideo(video), RemixConsent.allowed);
+
+      container.read(filterVersion.notifier).increment();
+
+      expect(
+        container.read(remixConsentRepositoryProvider),
+        same(repository),
+      );
+      expect(await repository.consentForVideo(video), RemixConsent.blocked);
+    });
   });
 
   group('contactListDirtyBroadcastBridgeProvider reconnect flush (#8331)', () {

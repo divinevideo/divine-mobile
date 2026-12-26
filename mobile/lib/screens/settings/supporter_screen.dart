@@ -2,7 +2,6 @@
 // ABOUTME: content and cubit scope the profile's supporter sheet reuses.
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -21,10 +20,9 @@ import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/widgets/profile/supporter_halo_wings.dart';
 import 'package:openvine/widgets/rounded_content_panel.dart';
 import 'package:openvine/widgets/settings/settings_card.dart';
+import 'package:openvine/widgets/subscription_terms.dart';
 import 'package:openvine/widgets/supporter_benefits.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:unified_logger/unified_logger.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class SupporterScreen extends ConsumerWidget {
   static const routeName = 'supporter';
@@ -166,7 +164,7 @@ class _SupporterContentState extends State<SupporterContent> {
               _UnavailableNote(loading: state.isBusy),
             if (!state.isSupporter && widget.storeBillingAvailable) ...[
               const SizedBox(height: 16),
-              if (state.hasTiers) const _RenewalNotice(),
+              if (state.hasTiers) const SubscriptionRenewalNotice(),
               _MembershipLinks(state: state),
             ],
             if (state.failure != null)
@@ -418,7 +416,7 @@ class _PlanCard extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       enabled: onTap != null,
       label: [
-        _tierLabel(context, tier),
+        subscriptionTierLabel(l10n, tier),
         ?savings,
       ].join(', '),
       onTap: onTap,
@@ -545,25 +543,6 @@ class _SavingsChip extends StatelessWidget {
   }
 }
 
-/// What screen readers say for a plan.
-///
-/// Names the billing period only when the tier carries one, so a plan is
-/// never announced as monthly when it renews yearly.
-String _tierLabel(BuildContext context, SupporterTier tier) {
-  final l10n = context.l10n;
-  return switch (tier.billingPeriod) {
-    SupporterBillingPeriod.monthly => l10n.supporterTierMonthlyLabel(
-      tier.title,
-      tier.price,
-    ),
-    SupporterBillingPeriod.annual => l10n.supporterTierAnnualLabel(
-      tier.title,
-      tier.price,
-    ),
-    null => l10n.supporterTierLabel(tier.title, tier.price),
-  };
-}
-
 class _UnavailableNote extends StatelessWidget {
   const _UnavailableNote({required this.loading});
 
@@ -598,43 +577,6 @@ class _NonStoreBuildNote extends StatelessWidget {
   }
 }
 
-/// Whether plans on this platform are sold through Apple's App Store rather
-/// than Google Play.
-bool get _sellsThroughAppStore =>
-    !kIsWeb &&
-    (defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS);
-
-/// Links App Store Review requires beside auto-renewing subscription offers.
-abstract class SupporterLegalLinks {
-  /// Apple's standard EULA, which covers the App Store subscriptions.
-  static const appleStandardEula =
-      'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-  static const divineTerms = 'https://divine.video/terms';
-  static const privacyPolicy = 'https://divine.video/privacy';
-
-  /// The Terms of Use that govern a purchase on the current platform.
-  static String get termsOfUse =>
-      _sellsThroughAppStore ? appleStandardEula : divineTerms;
-}
-
-class _RenewalNotice extends StatelessWidget {
-  const _RenewalNotice();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Text(
-      // App Review rejects in-app text naming another store (2.3.10).
-      _sellsThroughAppStore
-          ? l10n.supporterAutoRenewNoticeAppStore
-          : l10n.supporterAutoRenewNoticeGooglePlay,
-      style: VineTheme.bodySmallFont(color: context.vineColors.mutedText),
-      textAlign: TextAlign.center,
-    );
-  }
-}
-
 /// Restoring a purchase, and beside the plans the terms that govern one.
 class _MembershipLinks extends StatelessWidget {
   const _MembershipLinks({required this.state});
@@ -643,122 +585,21 @@ class _MembershipLinks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     return Wrap(
       alignment: WrapAlignment.center,
       children: [
-        _MembershipLink(
+        SubscriptionLink(
           isLoading: state.status == SupporterStatus.restoring,
           onPressed: state.isBusy
               ? null
               : () => context.read<SupporterCubit>().restore(),
-          label: l10n.supporterRestorePurchases,
+          label: context.l10n.supporterRestorePurchases,
         ),
-        if (state.hasTiers) ...[
-          _MembershipLink(
-            label: l10n.supporterTermsOfUse,
-            onPressed: () => _openLegalPage(
-              context,
-              SupporterLegalLinks.termsOfUse,
-              l10n.supporterTermsOfUse,
-            ),
-          ),
-          _MembershipLink(
-            label: l10n.legalPrivacyPolicy,
-            onPressed: () => _openLegalPage(
-              context,
-              SupporterLegalLinks.privacyPolicy,
-              l10n.legalPrivacyPolicy,
-            ),
-          ),
+        if (state.hasTiers) ...const [
+          SubscriptionTermsOfUseLink(),
+          SubscriptionPrivacyPolicyLink(),
         ],
       ],
-    );
-  }
-}
-
-class _MembershipLink extends StatelessWidget {
-  const _MembershipLink({
-    required this.label,
-    required this.onPressed,
-    this.isLoading = false,
-  });
-
-  final String label;
-
-  /// What a tap does. Null holds the link, such as during a purchase.
-  final VoidCallback? onPressed;
-  final bool isLoading;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.vineColors.accentPositive;
-    return Semantics(
-      button: true,
-      enabled: onPressed != null,
-      child: InkWell(
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(12),
-        child: Opacity(
-          opacity: onPressed == null ? 0.5 : 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  if (isLoading)
-                    SizedBox.square(
-                      dimension: 14,
-                      child: DivineCircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(color),
-                      ),
-                    ),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: VineTheme.labelMediumFont(color: color),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Future<void> _openLegalPage(
-  BuildContext context,
-  String url,
-  String pageName,
-) async {
-  var opened = false;
-  try {
-    opened = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-  } catch (e, stackTrace) {
-    Log.error(
-      'Failed to open $url',
-      name: 'SupporterScreen',
-      category: LogCategory.ui,
-      error: e,
-      stackTrace: stackTrace,
-    );
-  }
-  if (!opened && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        context.l10n.legalCouldNotOpenPage(pageName),
-        error: true,
-      ),
     );
   }
 }

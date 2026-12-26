@@ -296,6 +296,10 @@ void main() {
           expect(result.endedBy, QueryEnd.complete);
           expect(result.isComplete, isTrue);
           expect(
+            result.answeredRelays,
+            unorderedEquals([answering.url, empty.url]),
+          );
+          expect(
             result.possiblyCapped,
             isFalse,
             reason: 'two events stay under a limit of ten',

@@ -1,5 +1,6 @@
 // ABOUTME: Overlay controls for the video editor filter selection: the
-// ABOUTME: toolbar, the opacity slider and the button to the filter's settings.
+// ABOUTME: toolbar, the opacity slider, the button to the filter's settings
+// ABOUTME: and the star that makes the filter a favourite.
 
 import 'dart:math';
 
@@ -8,10 +9,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_tips_button.dart';
@@ -22,7 +25,9 @@ import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart'
 ///
 /// Shows a vertical opacity slider on the right side of the video preview,
 /// below the toolbar, when a filter is selected, with a button above the
-/// bottom bar that shows the filter's settings there in place of the picker.
+/// bottom bar that shows the filter's settings there in place of the picker,
+/// and a star on the left that adds the filter to the favourites the picker
+/// leads with, or takes it out of them.
 class VideoEditorFilterOverlayControls extends StatefulWidget {
   const VideoEditorFilterOverlayControls({super.key});
 
@@ -97,7 +102,9 @@ class _VideoEditorFilterOverlayControlsState
 
 /// Lays out the controls under the toolbar: the opacity slider centred on
 /// the right above the bar under the preview, and the button to the
-/// filter's settings on the right just above that bar.
+/// filter's settings on the right just above that bar, with the star across
+/// from it on the left, where it keeps its place whether the filter has
+/// settings or not.
 class _ControlsLayout extends StatelessWidget {
   const _ControlsLayout();
 
@@ -146,6 +153,11 @@ class _ControlsLayout extends StatelessWidget {
               right: 0,
               bottom: _gap,
               child: _SettingsButton(),
+            ),
+            const Positioned(
+              left: 16,
+              bottom: _gap,
+              child: _FilterFavoriteButton(),
             ),
           ],
         );
@@ -206,6 +218,27 @@ class _SettingsButton extends StatelessWidget {
           VideoEditorFilterSettingsToggled(open: !isOpen),
         ),
       ),
+    );
+  }
+}
+
+/// The [FavoriteButton] of the picked filter; only while a filter is picked.
+class _FilterFavoriteButton extends StatelessWidget {
+  const _FilterFavoriteButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final name = context.select(
+      (VideoEditorFilterBloc b) => b.state.selectedFilter?.name,
+    );
+    if (name == null) return const SizedBox.shrink();
+    final isFavorite = context.select(
+      (FilterFavoritesCubit c) => c.state.isFavorite(name),
+    );
+    return FavoriteButton(
+      label: name,
+      isFavorite: isFavorite,
+      toggle: () => context.read<FilterFavoritesCubit>().toggleFavorite(name),
     );
   }
 }

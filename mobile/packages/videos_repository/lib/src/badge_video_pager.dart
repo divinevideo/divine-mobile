@@ -11,6 +11,7 @@ class BadgeVideoPager {
   /// [beforePage] is awaited before each page, so [isVisible] and [isSeen]
   /// read settled state. [isSeen] is asked only about videos [isVisible]
   /// accepts; one it matches is left out and sets [seenVideosHidden].
+  /// [prepareSeen] loads history for each batch before it enters the buffer.
   /// [maxHiddenPerPage] bounds how many videos may be left out while filling
   /// one page; reaching it with nothing to show ends the pager.
   BadgeVideoPager({
@@ -20,6 +21,7 @@ class BadgeVideoPager {
     bool Function(VideoEvent)? isVisible,
     bool Function(VideoEvent)? isSeen,
     Future<void> Function()? beforePage,
+    Future<void> Function(Iterable<String>)? prepareSeen,
     int? maxHiddenPerPage,
     int? before,
   }) : _client = client,
@@ -27,6 +29,7 @@ class BadgeVideoPager {
        _isVisible = isVisible,
        _isSeen = isSeen,
        _beforePage = beforePage,
+       _prepareSeen = prepareSeen,
        _maxHiddenPerPage = maxHiddenPerPage,
        _before =
            before ?? DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 + 1,
@@ -44,6 +47,7 @@ class BadgeVideoPager {
   final bool Function(VideoEvent)? _isVisible;
   final bool Function(VideoEvent)? _isSeen;
   final Future<void> Function()? _beforePage;
+  final Future<void> Function(Iterable<String>)? _prepareSeen;
   final int? _maxHiddenPerPage;
   final int _before;
   final List<_AuthorChunk> _chunks;
@@ -144,6 +148,7 @@ class BadgeVideoPager {
         offset: chunk.offset,
         before: _before,
       );
+      await _prepareSeen?.call(response.videos.map((video) => video.id));
       chunk.offset += response.serverItemCount;
       chunk.buffer.addAll(_transform(response.videos));
       if (response.hasMore != true || response.serverItemCount == 0) {

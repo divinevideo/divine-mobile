@@ -48,7 +48,9 @@ void main() {
   });
 
   group(MoreActionButton, () {
-    testWidgets('renders info icon with About caption', (tester) async {
+    testWidgets('renders the text-lines icon with no text under it', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         testMaterialApp(
           additionalOverrides: [
@@ -65,9 +67,15 @@ void main() {
 
       expect(
         tester.widget<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon)).icon,
-        equals(DivineIconName.info),
+        equals(DivineIconName.textAlignLeft),
       );
-      expect(find.text('About'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MoreActionButton),
+          matching: find.byType(Text),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('has correct accessibility semantics', (tester) async {

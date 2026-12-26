@@ -8,6 +8,7 @@ part of 'lists_routes.dart';
 
 List<RouteBase> get $appRoutes => [
   $savedVideosRouteData,
+  $watchHistoryRouteData,
   $curatedListFeedRouteData,
   $curatedListByAuthorRouteData,
   $creatorSeriesRouteData,
@@ -34,6 +35,34 @@ mixin $SavedVideosRouteData on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/saved-videos');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $watchHistoryRouteData => GoRouteData.$route(
+  path: '/watch-history',
+  name: 'watchHistory',
+  hasOverriddenOnExit: false,
+  factory: $WatchHistoryRouteData._fromState,
+);
+
+mixin $WatchHistoryRouteData on GoRouteData {
+  static WatchHistoryRouteData _fromState(GoRouterState state) =>
+      const WatchHistoryRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/watch-history');
 
   @override
   void go(BuildContext context) => context.go(location);

@@ -64,6 +64,23 @@ void main() {
     });
 
     group('fromJson', () {
+      test('preserves unavailable counters through VideoEvent conversion', () {
+        for (final value in [null, -1, 'unknown', '18446744073709551615']) {
+          final video = VideoStats.fromJson({
+            'reactions': value,
+            'comments': value,
+          }).toVideoEvent();
+          expect(video.nostrLikeCount, isNull, reason: '$value');
+          expect(video.nostrCommentCount, isNull, reason: '$value');
+        }
+        final measured = VideoStats.fromJson(const {
+          'reactions': 0,
+          'comments': '0',
+        }).toVideoEvent();
+        expect(measured.nostrLikeCount, 0);
+        expect(measured.nostrCommentCount, 0);
+      });
+
       test('parses basic flat JSON', () {
         final json = {
           'id': 'abc123',
@@ -277,6 +294,24 @@ void main() {
 
         expect(stats.dTag, equals('real-d-tag'));
         expect(stats.toVideoEvent().addressableDTag, equals('real-d-tag'));
+      });
+
+      test('keeps significant whitespace in the server d-tag', () {
+        final stats = VideoStats.fromJson(const {'d_tag': ' clip '});
+        expect(stats.toVideoEvent().addressableDTag, ' clip ');
+      });
+
+      test('uses the server date when a publication tag is nonpositive', () {
+        for (final value in ['0', '-1']) {
+          final stats = VideoStats.fromJson({
+            'created_at': 1788200570,
+            'published_at': 1784431685,
+            'tags': [
+              ['published_at', value],
+            ],
+          });
+          expect(stats.toVideoEvent().createdAt, 1784431685);
+        }
       });
 
       test('parses published_at from tags instead of REST fields', () {
@@ -916,6 +951,7 @@ void main() {
         });
 
         expect(stats.loops, isNull);
+        expect(stats.liveLoops, equals(68));
         expect(stats.views, equals(56));
       });
 
@@ -942,6 +978,7 @@ void main() {
         });
 
         expect(stats.loops, equals(8443388));
+        expect(stats.liveLoops, isNull);
       });
 
       test(
@@ -1816,6 +1853,32 @@ void main() {
     });
 
     group('toVideoEvent', () {
+      test('preserves third-party audio references without text credit', () {
+        final audioId = '3' * 64;
+        const relay = 'wss://audio.example';
+        final event = Event(
+          '2' * 64,
+          34236,
+          [
+            ['d', 'clip-with-sound'],
+            ['e', '4' * 64, '', 'mention'],
+            ['e', audioId, relay, 'audio'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'A clip with no textual sound credit',
+          createdAt: 1700000100,
+        );
+
+        final video = VideoStats.fromJson({
+          'event': event.toJson(),
+        }).toVideoEvent();
+
+        expect(video.soundCredits, isEmpty);
+        expect(video.hasAudioReference, isTrue);
+        expect(video.audioEventId, audioId);
+        expect(video.audioEventRelay, relay);
+      });
+
       test('preserves the first relay r-tag through REST conversion', () {
         final stats = VideoStats.fromJson({
           'event': {
@@ -2583,12 +2646,13 @@ void main() {
           // Without a loops tag or embedded_loops the row carries no archival
           // loop count: `loops` is Funnelcake's live figure, never the archive.
           expect(videoEvent.originalLoops, isNull);
+          expect(videoEvent.liveLoops, isNull);
           expect(videoEvent.totalLoops, equals(3020));
           expect(videoEvent.totalLikes, equals(459878 + 387));
         },
       );
 
-      test("counts only a native video's views as its total loops", () {
+      test("counts the higher of a native video's loops and views", () {
         final videoEvent = VideoStats.fromJson(const {
           'id': 'test-id',
           'pubkey': 'test-pubkey',
@@ -2607,7 +2671,7 @@ void main() {
 
         expect(videoEvent.hasLoopMetadata, isTrue);
         expect(videoEvent.originalLoops, isNull);
-        expect(videoEvent.totalLoops, equals(56));
+        expect(videoEvent.totalLoops, equals(68));
       });
 
       test('prefers embedded_* fields over archival event tags', () {

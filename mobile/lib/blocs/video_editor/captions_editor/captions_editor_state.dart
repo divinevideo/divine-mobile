@@ -1,5 +1,5 @@
 // ABOUTME: State for the captions editor screen.
-// ABOUTME: Holds status, burn-in flag, preset, language, and the cue list.
+// ABOUTME: Holds status, style, language, the cue list and what is open.
 
 part of 'captions_editor_cubit.dart';
 
@@ -18,6 +18,15 @@ enum CaptionsEditorStatus {
   failed,
 }
 
+/// What the captions editor's panel shows below the video.
+enum CaptionsEditorTab {
+  /// The caption list, to edit wording and timing.
+  text,
+
+  /// The looks captions can be burned into the video with.
+  style,
+}
+
 /// State of the captions editor screen.
 class CaptionsEditorState extends Equatable {
   /// Creates the state.
@@ -29,6 +38,9 @@ class CaptionsEditorState extends Equatable {
     this.status = CaptionsEditorStatus.generating,
     this.failure,
     this.cues = const [],
+    this.tab = CaptionsEditorTab.text,
+    this.selectedCueId,
+    this.splitOrigins = const {},
   });
 
   /// Current lifecycle status.
@@ -53,6 +65,24 @@ class CaptionsEditorState extends Equatable {
   /// The editable cues, in edit order (free timing edits can reorder them; see
   /// [committedCues] for the start-sorted commit view).
   final List<CaptionCue> cues;
+
+  /// The part of the panel that is open.
+  final CaptionsEditorTab tab;
+
+  /// The id of the cue open for editing, or `null` when none is.
+  final String? selectedCueId;
+
+  /// For each cue split off another, the id of the cue this session opened
+  /// with that it came from, so its layer starts where that one's sat.
+  final Map<String, String> splitOrigins;
+
+  /// The cue open for editing, or `null` when none is.
+  CaptionCue? get selectedCue {
+    for (final cue in cues) {
+      if (cue.id == selectedCueId) return cue;
+    }
+    return null;
+  }
 
   /// Whether a custom style is active (vs a built-in preset).
   bool get hasCustomStyle => customStyle != null;
@@ -86,8 +116,8 @@ class CaptionsEditorState extends Equatable {
       CaptionPreviewCues.fromCues(committedCues);
 
   /// Copy with the given fields replaced. Pass [clearCustomStyle] to drop a
-  /// custom style (selecting a built-in preset again), and [clearFailure] when
-  /// leaving a failed state.
+  /// custom style (selecting a built-in preset again), [clearFailure] when
+  /// leaving a failed state, and [clearSelectedCue] to close the open cue.
   CaptionsEditorState copyWith({
     CaptionsEditorStatus? status,
     CaptionGenerationFailure? failure,
@@ -97,6 +127,10 @@ class CaptionsEditorState extends Equatable {
     bool clearCustomStyle = false,
     bool clearFailure = false,
     List<CaptionCue>? cues,
+    CaptionsEditorTab? tab,
+    String? selectedCueId,
+    bool clearSelectedCue = false,
+    Map<String, String>? splitOrigins,
   }) => CaptionsEditorState(
     status: status ?? this.status,
     failure: clearFailure ? null : (failure ?? this.failure),
@@ -105,6 +139,11 @@ class CaptionsEditorState extends Equatable {
     customStyle: clearCustomStyle ? null : (customStyle ?? this.customStyle),
     languageTag: languageTag,
     cues: cues ?? this.cues,
+    tab: tab ?? this.tab,
+    selectedCueId: clearSelectedCue
+        ? null
+        : (selectedCueId ?? this.selectedCueId),
+    splitOrigins: splitOrigins ?? this.splitOrigins,
   );
 
   @override
@@ -116,5 +155,8 @@ class CaptionsEditorState extends Equatable {
     customStyle,
     languageTag,
     cues,
+    tab,
+    selectedCueId,
+    splitOrigins,
   ];
 }

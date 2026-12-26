@@ -19,7 +19,8 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 /// Loops two sample [cues] through [style]'s enter and leave animations, so
 /// the preview shows the whole transition — one cue animates in, holds,
 /// animates out, the next takes over, then it restarts. A word-highlighting
-/// style lights up the words of each cue in turn instead.
+/// style lights up the words of each cue in turn instead, and one that types
+/// its text writes each cue letter by letter.
 ///
 /// Composes fade (opacity) and scale the same way the export renderer and
 /// `LayerTimelineVisibility` combine per-layer animations, so the preview
@@ -78,6 +79,41 @@ class CaptionStylePreview extends StatelessWidget {
           VideoEditorConstants.baseFontSize * style.fontScale * fontSizeFactor,
       color: style.color,
     );
+    final litWord = _litWord(text, local);
+    final caption = Transform.scale(
+      scale: scale,
+      child: Opacity(
+        opacity: opacity.clamp(0.0, 1.0),
+        child: Container(
+          padding: hasPill
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 4)
+              : EdgeInsets.zero,
+          decoration: hasPill
+              ? BoxDecoration(
+                  color: style.background,
+                  borderRadius: BorderRadius.circular(8),
+                )
+              : null,
+          child: _drawsAsLayer
+              ? _LayerText(
+                  text,
+                  style: style,
+                  textStyle: textStyle,
+                  lineWidth: width - 2 * _inset,
+                  litWord: litWord,
+                  typedLength: _typedLength(text, local, windowMs),
+                )
+              : TextEffectsPreviewText(
+                  text,
+                  textAlign: TextAlign.center,
+                  effects: style.effects,
+                  style: textStyle,
+                  highlightRange: litWord,
+                  highlightColor: style.highlightColor,
+                ),
+        ),
+      ),
+    );
     return ClipRRect(
       child: DecoratedBox(
         decoration: const BoxDecoration(
@@ -98,37 +134,12 @@ class CaptionStylePreview extends StatelessWidget {
             // editor shows it.
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: _WrapBetweenWords(
-                lineWidth: width - 2 * _inset,
-                child: Transform.scale(
-                  scale: scale,
-                  child: Opacity(
-                    opacity: opacity.clamp(0.0, 1.0),
-                    child: Container(
-                      padding: hasPill
-                          ? const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            )
-                          : EdgeInsets.zero,
-                      decoration: hasPill
-                          ? BoxDecoration(
-                              color: style.background,
-                              borderRadius: BorderRadius.circular(8),
-                            )
-                          : null,
-                      child: TextEffectsPreviewText(
-                        text,
-                        textAlign: TextAlign.center,
-                        effects: style.effects,
-                        style: textStyle,
-                        highlightRange: _litWord(text, local),
-                        highlightColor: style.highlightColor,
-                      ),
+              child: _drawsAsLayer
+                  ? caption
+                  : _WrapBetweenWords(
+                      lineWidth: width - 2 * _inset,
+                      child: caption,
                     ),
-                  ),
-                ),
-              ),
             ),
           ),
         ),
@@ -136,16 +147,38 @@ class CaptionStylePreview extends StatelessWidget {
     );
   }
 
-  /// The word of [text] lit at [local] (0..1 within its cue window) by a
+  /// Whether the caption does more than change the color of its words, which
+  /// only the text of an editor layer draws.
+  bool get _drawsAsLayer =>
+      style.typesText || style.highlightStyle != const TextHighlightStyle();
+
+  /// How much of [text] has typed itself out at [local] (0..1 within its cue
+  /// window of [windowMs]), or `null` once all of it has.
+  int? _typedLength(String text, double local, double windowMs) {
+    if (!style.typesText) return null;
+    final window = Duration(milliseconds: windowMs.round());
+    final typing = CaptionStyle.typingDuration(text, window);
+    final elapsed = window * local;
+    if (elapsed >= typing) return null;
+    final letters = text.characters;
+    final share = elapsed.inMicroseconds / typing.inMicroseconds;
+    return letters.take((share * letters.length).ceil()).string.length;
+  }
+
+  /// The part of [text] lit at [local] (0..1 within its cue window) by a
   /// word-highlighting style: the words take turns across the window, the
-  /// way evenly spoken words would. `null` for a style without highlights.
+  /// way evenly spoken words would, and those before the current one stay lit
+  /// if the style keeps them. `null` for a style without highlights.
   TextRange? _litWord(String text, double local) {
     if (style.highlightColor == null) return null;
     final words = _wordPattern.allMatches(text).toList();
     if (words.isEmpty) return null;
     final lit =
         words[(local * words.length).floor().clamp(0, words.length - 1)];
-    return TextRange(start: lit.start, end: lit.end);
+    return TextRange(
+      start: style.keepsSpokenWordsLit ? 0 : lit.start,
+      end: lit.end,
+    );
   }
 
   static final _wordPattern = RegExp(r'\S+');
@@ -193,6 +226,79 @@ class CaptionStylePreview extends StatelessWidget {
     }
 
     return (opacity: opacity, scale: scale);
+  }
+}
+
+/// A caption drawn by the widget that draws the text layers of the editor, so
+/// the marks around a word and the letters typed so far look the way they are
+/// burned in.
+class _LayerText extends StatelessWidget {
+  const _LayerText(
+    this.text, {
+    required this.style,
+    required this.textStyle,
+    required this.lineWidth,
+    required this.litWord,
+    required this.typedLength,
+  });
+
+  final String text;
+  final CaptionStyle style;
+
+  /// The font, size and color of [style] at the size of the preview.
+  final TextStyle textStyle;
+
+  /// The width the text wraps at while its longest word fits.
+  final double lineWidth;
+
+  /// The part of [text] that is lit, if any.
+  final TextRange? litWord;
+
+  /// How many UTF-16 code units of [text] show, or `null` for all of them.
+  final int? typedLength;
+
+  @override
+  Widget build(BuildContext context) {
+    final effects = style.effects;
+    final scale =
+        (textStyle.fontSize ?? VideoEditorConstants.baseFontSize) /
+        VideoEditorConstants.baseFontSize;
+    final lit = litWord;
+    return RoundedBackgroundText.rich(
+      text: TextSpan(
+        style: textStyle.copyWith(
+          shadows: [
+            for (final shadow in effects.shadows) shadow.scale(scale),
+          ],
+        ),
+        children: [
+          if (lit == null)
+            TextSpan(text: text)
+          else ...[
+            TextSpan(text: lit.textBefore(text)),
+            TextSpan(
+              text: lit.textInside(text),
+              style: textStyle.copyWith(color: style.highlightColor),
+            ),
+            TextSpan(text: lit.textAfter(text)),
+          ],
+        ],
+      ),
+      textAlign: TextAlign.center,
+      maxTextWidth: double.infinity,
+      softMaxWidth: lineWidth,
+      outlineWidth: effects.outlineWidth * scale,
+      outlineColor: effects.outlineColor,
+      reserveEffectSpace: true,
+      visibleLength: typedLength,
+      // Every word, so the text keeps its size as they take turns.
+      highlights: [
+        for (final word in CaptionStylePreview._wordPattern.allMatches(text))
+          TextRange(start: word.start, end: word.end),
+      ],
+      activeHighlight: lit,
+      highlightStyle: style.highlightStyle,
+    );
   }
 }
 

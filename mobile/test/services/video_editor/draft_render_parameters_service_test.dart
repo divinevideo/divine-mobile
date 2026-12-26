@@ -114,7 +114,34 @@ void main() {
     tearDown(() {
       rasterizer.dispose();
       VideoEditorRenderService.renderVideoToClipOverride = null;
+      VideoEditorRenderService.renderVideoOverride = null;
     });
+
+    for (final limit in [null, VideoEditorConstants.seriesMaxDuration]) {
+      test(
+        'passes the persisted output limit $limit through background rendering',
+        () async {
+          Duration? received;
+          VideoEditorRenderService.renderVideoOverride =
+              ({
+                required clips,
+                required usePersistentStorage,
+                aspectRatio,
+                parameters,
+                taskId,
+                maxOutputDuration,
+              }) async {
+                received = maxOutputDuration;
+                return null; // Stop at the native encoder boundary.
+              };
+          await expectLater(
+            service.renderDraft(_draft().copyWith(maxOutputDuration: limit)),
+            throwsA(isA<Exception>()),
+          );
+          expect(received, limit ?? VideoEditorConstants.maxDuration);
+        },
+      );
+    }
 
     for (final freshProof in [null, '{"fresh":"proof"}']) {
       test(
@@ -141,6 +168,7 @@ void main() {
                 required editorStateHistory,
                 parameters,
                 taskId,
+                maxOutputDuration,
               }) async {
                 expect(parameters!.capturedLayers, hasLength(1));
                 expect(
@@ -178,6 +206,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = clips;
             return (_clip(), null);
@@ -206,6 +235,7 @@ void main() {
             required editorStateHistory,
             parameters,
             taskId,
+            maxOutputDuration,
           }) async {
             rendered = true;
             return (_clip(), null);
@@ -553,6 +583,29 @@ void main() {
             'the render scales the captured layers against this, so it has '
             'to match the size they were captured at',
       );
+    });
+
+    test('sizes the layers by the canvas they were saved on, not the one at '
+        'Done', () async {
+      final stub = _StubLayerRasterizer();
+      addTearDown(stub.dispose);
+
+      // Captions confirmed above their panel, on a smaller canvas than Done.
+      final parameters = await DraftRenderParametersService(rasterizer: stub)
+          .buildForDraft(
+            _draft(
+              editorEditingParameters: _persistedParameters(
+                bodySize: const Size(390, 694),
+              ),
+              editorStateHistory: {
+                ..._historyWithTextLayer(),
+                'lastRenderedImgSize': {'width': 195.0, 'height': 347.0},
+              },
+            ),
+          );
+
+      expect(stub.editorBodySize, equals(const Size(195, 347)));
+      expect(parameters!.bodySize, equals(const Size(195, 347)));
     });
 
     // The four cases below all mean "this draft has overlays we cannot

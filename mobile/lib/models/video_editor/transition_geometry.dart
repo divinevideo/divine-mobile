@@ -154,12 +154,16 @@ Map<String, ClipTransition?> _clamp(
 
 /// Whether the exported video of [clips] shows a flash transition (see
 /// [ClipTransitionType.flashes]): one [clampTransitions] keeps, whose blend
-/// starts before the export loops.
+/// starts before the export loops at [maxOutputDuration], one video's
+/// [VideoEditorConstants.maxDuration] or a 60s recording's minute.
 ///
 /// Such a flash is authored, so until the flash check on the render decides,
 /// it needs the Flashing Lights warning as a flashing effect does. One with no
 /// room, or past where the export stops, never shows and does not count.
-bool showsFlashTransition(List<DivineVideoClip> clips) {
+bool showsFlashTransition(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) {
   if (clips.isEmpty) return false;
   final transitions = _clamp(clips, logClamps: false);
   if (!transitions.values.any((t) => t?.type.flashes ?? false)) return false;
@@ -187,26 +191,36 @@ bool showsFlashTransition(List<DivineVideoClip> clips) {
   if (wrap != null && wrap.type.flashes) {
     blendStarts.add(outputDuration - wrap.duration);
   }
-  final loopPoint = _loopPoint(outputDuration);
+  final loopPoint = _loopPoint(outputDuration, maxOutputDuration);
   return blendStarts.any((start) => start < loopPoint);
 }
 
 /// The clips of [clips] whose footage the exported video shows: the first,
 /// and each later one that starts playing before the export stops at
-/// [VideoEditorConstants.maxDuration], in their order.
+/// [maxOutputDuration], one video's [VideoEditorConstants.maxDuration] or a
+/// 60s recording's minute, in their order.
 ///
 /// A clip that an overlap transition blends in counts from where the blend
 /// starts. As in [showsFlashTransition], the loop-restart wrap pulls every
 /// later clip earlier by its blend, and is only rendered when it starts
 /// before the export stops, so a last clip that starts later is not shown.
-List<DivineVideoClip> clipsShownInExport(List<DivineVideoClip> clips) {
+/// When given, [start] and [end] restrict this to the half-open interval
+/// on the rendered clock, including both contributors to an overlap.
+List<DivineVideoClip> clipsShownInExport(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  Duration start = Duration.zero,
+  Duration? end,
+}) {
   if (clips.isEmpty) return const [];
   final transitions = _clamp(clips, logClamps: false);
   final wrap = transitions[clips.last.id];
   var removed = wrap != null && _shortensTimeline(wrap.type)
       ? wrap.duration
       : Duration.zero;
+  final wrapBlend = removed;
   final starts = <Duration>[Duration.zero];
+  final ends = <Duration>[];
   var boundary = Duration.zero;
   for (var i = 0; i < clips.length - 1; i++) {
     boundary += clips[i].playbackDuration;
@@ -214,24 +228,37 @@ List<DivineVideoClip> clipsShownInExport(List<DivineVideoClip> clips) {
     final blend = transition != null && _shortensTimeline(transition.type)
         ? transition.duration
         : Duration.zero;
+    ends.add(boundary - removed);
     starts.add(boundary - removed - blend);
     removed += blend;
   }
-  final exportEnd = _loopPoint(
-    boundary + clips.last.playbackDuration - removed,
-  );
+  final total = boundary + clips.last.playbackDuration - removed;
+  final exportEnd = _loopPoint(total, maxOutputDuration);
+  if (start == Duration.zero && end == null) {
+    return [
+      for (var i = 0; i < clips.length; i++)
+        if (i == 0 || starts[i] < exportEnd) clips[i],
+    ];
+  }
+  ends.add(total);
+  final stop = end == null || end > exportEnd ? exportEnd : end;
+  if (stop <= start) return const [];
+
+  // During an overlap the incoming clip has started and the outgoing
+  // clip is still visible. The wrap blends the first clip back in at
+  // the actual end of the timeline, never at a truncated export cap.
   return [
     for (var i = 0; i < clips.length; i++)
-      if (i == 0 || starts[i] < exportEnd) clips[i],
+      if ((starts[i] < stop && ends[i] > start && starts[i] < ends[i]) ||
+          (i == 0 && wrapBlend > Duration.zero && total - wrapBlend < stop))
+        clips[i],
   ];
 }
 
 /// Where an exported video [outputDuration] long ends and starts over: capped
-/// at [VideoEditorConstants.maxDuration].
-Duration _loopPoint(Duration outputDuration) =>
-    outputDuration < VideoEditorConstants.maxDuration
-    ? outputDuration
-    : VideoEditorConstants.maxDuration;
+/// at [maxOutputDuration], where the export stops.
+Duration _loopPoint(Duration outputDuration, Duration maxOutputDuration) =>
+    outputDuration < maxOutputDuration ? outputDuration : maxOutputDuration;
 
 /// Clamps [transition]'s duration to the room its boundary keeps after [scale]
 /// is applied to the requested per-side [demand], logging when it shrinks
@@ -483,15 +510,19 @@ class TransitionTimelineMap {
     this._blends, {
     required this.editorDuration,
     required this.outputDuration,
+    required this.maxOutputDuration,
     bool stopsWhereExportStops = true,
   }) : _stopsWhereExportStops = stopsWhereExportStops;
 
-  /// The map for [clips], their transitions clamped to the room they have.
+  /// The map of [clips] on a video that stops at [maxOutputDuration]: one
+  /// video's [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+  /// Their transitions are clamped to the room they have.
   ///
   /// [logClamps] off keeps transitions shrunk to fit out of the log, for
   /// callers that build many trial maps in one gesture.
   factory TransitionTimelineMap.fromClips(
     List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
     bool logClamps = true,
   }) {
     final clamped = _clamp(clips, logClamps: logClamps);
@@ -525,6 +556,7 @@ class TransitionTimelineMap {
       blends,
       editorDuration: editorTotal,
       outputDuration: editorTotal - removed,
+      maxOutputDuration: maxOutputDuration,
     );
   }
 
@@ -536,26 +568,30 @@ class TransitionTimelineMap {
   /// lasts.
   final Duration outputDuration;
 
+  /// Where the export stops, longer footage cut off.
+  final Duration maxOutputDuration;
+
   /// Where the posted video ends and starts over: [outputDuration], capped
-  /// where the export stops at [VideoEditorConstants.maxDuration]; on a map
+  /// where the export stops at [maxOutputDuration]; on a map
   /// [throughAllClips], where the clips end.
-  Duration get loopPoint =>
-      _stopsWhereExportStops ? _loopPoint(outputDuration) : outputDuration;
+  Duration get loopPoint => _stopsWhereExportStops
+      ? _loopPoint(outputDuration, maxOutputDuration)
+      : outputDuration;
 
   /// Where the exported video ends and starts over, also on a map
-  /// [throughAllClips]: [outputDuration], capped at
-  /// [VideoEditorConstants.maxDuration].
-  Duration get exportEnd => _loopPoint(outputDuration);
+  /// [throughAllClips]: [outputDuration], capped at [maxOutputDuration].
+  Duration get exportEnd => _loopPoint(outputDuration, maxOutputDuration);
 
   /// This map, looping where the clips end instead of where the export stops.
   ///
-  /// The editor's player plays every clip, also past
-  /// [VideoEditorConstants.maxDuration], so effects previewed on it run there
-  /// too, and the creator sees them over footage they have yet to trim.
+  /// The editor's player plays every clip, also past [maxOutputDuration], so
+  /// effects previewed on it run there too, and the creator sees them over
+  /// footage they have yet to trim.
   TransitionTimelineMap get throughAllClips => TransitionTimelineMap._(
     _blends,
     editorDuration: editorDuration,
     outputDuration: outputDuration,
+    maxOutputDuration: maxOutputDuration,
     stopsWhereExportStops: false,
   );
 
@@ -569,6 +605,7 @@ class TransitionTimelineMap {
         other.editorDuration != editorDuration ||
         other.outputDuration != outputDuration ||
         other._stopsWhereExportStops != _stopsWhereExportStops ||
+        other.maxOutputDuration != maxOutputDuration ||
         other._blends.length != _blends.length) {
       return false;
     }
@@ -583,6 +620,7 @@ class TransitionTimelineMap {
     editorDuration,
     outputDuration,
     _stopsWhereExportStops,
+    maxOutputDuration,
     Object.hashAll(_blends),
   );
 

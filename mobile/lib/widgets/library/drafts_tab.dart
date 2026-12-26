@@ -185,15 +185,17 @@ class _DraftsList extends ConsumerWidget {
                 SliverList.builder(
                   itemCount: drafts.length,
                   // The actions get the list's context, not the item
-                  // builder's: that one belongs to this sliver, which the
-                  // next reload replaces even while a draft's options sheet
+                  // builder's: that one belongs to this sliver, which a
+                  // failed reload removes even while a draft's options sheet
                   // is still open.
                   itemBuilder: (_, index) {
                     final draft = drafts[index];
                     return DraftListTile(
                       draft: draft,
                       showSeries: showSeries,
-                      onTap: () => _openDraft(context, ref, draft),
+                      onTap: () => draft.hasUnresolvedSeriesPart
+                          ? _openDraftOptions(context, ref, draft)
+                          : _openDraft(context, ref, draft),
                       onOpenMore: () => _openDraftOptions(context, ref, draft),
                     );
                   },
@@ -243,11 +245,12 @@ class _DraftsList extends ConsumerWidget {
             label: context.l10n.videoSeriesPickerTitle,
             onTap: () => chosen = .addToSeries,
           ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.pencilSimple.assetPath,
-          label: context.l10n.libraryDraftActionEdit,
-          onTap: () => chosen = .edit,
-        ),
+        if (!draft.hasUnresolvedSeriesPart)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.pencilSimple.assetPath,
+            label: context.l10n.libraryDraftActionEdit,
+            onTap: () => chosen = .edit,
+          ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.copySimple.assetPath,
           label: context.l10n.libraryDraftActionDuplicate,

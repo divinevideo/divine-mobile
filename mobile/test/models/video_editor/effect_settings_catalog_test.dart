@@ -422,8 +422,9 @@ void main() {
 
   group('particles', () {
     test('give the fireworks, the fog, the butterflies, the flames, the '
-        "shooting stars and the paper planes the particles' size, speed and "
-        'wind', () {
+        'shooting stars, the paper planes, the streamers, the dandelions, the '
+        "bats, the star flight and the colour powder the particles' size, speed "
+        'and wind', () {
       for (final type in [
         EditorEffectType.fireworks,
         EditorEffectType.fog,
@@ -431,6 +432,11 @@ void main() {
         EditorEffectType.flames,
         EditorEffectType.shootingStars,
         EditorEffectType.paperPlanes,
+        EditorEffectType.streamers,
+        EditorEffectType.dandelions,
+        EditorEffectType.bats,
+        EditorEffectType.starFlight,
+        EditorEffectType.colorPowder,
       ]) {
         expect(
           effectSettingsOf(type),
@@ -689,6 +695,120 @@ void main() {
 
       expect(starts[EffectSettingKeys.tint], 0.35);
       expect(starts[EffectSettingKeys.grain], 1.0);
+    });
+  });
+
+  group('instant photo, webcam, broken screen and scene settings', () {
+    // Each slider's default, smallest and largest value; the native renderers
+    // clamp to the same range.
+    final sliders = {
+      EditorEffectType.instantPhoto: {
+        EffectSettingKeys.develop: (2.0, 0.0, 5.0),
+      },
+      EditorEffectType.webcam: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.grain: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.brokenScreen: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.density: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.digitalRain: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.5),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.chalkboard: {
+        EffectSettingKeys.outline: (1.0, 0.0, 2.0),
+      },
+      EditorEffectType.underwater: {
+        EffectSettingKeys.depth: (1.0, 0.0, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.blackHole: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.insectEye: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.starGlint: {
+        EffectSettingKeys.length: (1.0, 0.3, 2.0),
+        EffectSettingKeys.sensitivity: (0.5, 0.0, 1.0),
+        EffectSettingKeys.angle: (20.0, -45.0, 45.0),
+      },
+      EditorEffectType.tilt3d: {
+        EffectSettingKeys.angle: (16.0, 5.0, 30.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.frozenWindow: {
+        EffectSettingKeys.length: (1.0, 0.3, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.pixelDust: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.robotVision: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.knitted: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.lineRelief: {
+        EffectSettingKeys.spacing: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.funhouseMirror: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.mirrorLake: {
+        EffectSettingKeys.position: (0.42, 0.15, 0.8),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.frost: {
+        EffectSettingKeys.develop: (2.0, 0.0, 5.0),
+      },
+      EditorEffectType.neonFrame: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.passingCar: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.timeMirror: {
+        EffectSettingKeys.delay: (1.0, 0.34, 3.0),
+      },
+    };
+
+    test('start at their defaults, in the ranges the native renderers clamp '
+        'them to', () {
+      for (final MapEntry(key: type, value: expected) in sliders.entries) {
+        final settings = effectSettingsOf(
+          type,
+        ).whereType<EffectSliderSetting>();
+        expect(
+          {
+            for (final setting in settings)
+              if (setting.key != EffectSettingKeys.centerX &&
+                  setting.key != EffectSettingKeys.centerY)
+                setting.key: (setting.defaultValue, setting.min, setting.max),
+          },
+          expected,
+          reason: type.name,
+        );
+      }
+    });
+
+    test('place the broken screen, the black hole and the robot vision in the '
+        'middle', () {
+      for (final type in [
+        EditorEffectType.brokenScreen,
+        EditorEffectType.blackHole,
+        EditorEffectType.robotVision,
+      ]) {
+        final values = effectSettingValuesOf(type, const {});
+        expect(values[EffectSettingKeys.centerX], 0.5, reason: type.name);
+        expect(values[EffectSettingKeys.centerY], 0.5, reason: type.name);
+      }
     });
   });
 

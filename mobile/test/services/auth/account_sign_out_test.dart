@@ -26,7 +26,9 @@ import 'package:openvine/services/curated_lists/curated_list_session_coordinator
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../../helpers/shared_channel_override.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -54,6 +56,22 @@ class _CaptureProbeStorage extends SecureKeyStorage {
       requireOwnedKeysAbsent: requireOwnedKeysAbsent,
       ensureCurrent: ensureCurrent,
     );
+  }
+}
+
+class _RefusingPreferences extends InMemorySharedPreferencesStore {
+  _RefusingPreferences() : super.empty();
+
+  bool refusesNextActivation = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (refusesNextActivation &&
+        key.endsWith(AccountActivationCoordinator.storageKey)) {
+      refusesNextActivation = false;
+      return false;
+    }
+    return super.setValue(valueType, key, value);
   }
 }
 
@@ -267,6 +285,18 @@ void main() {
     expect(incoming.takeFreshAccountListCreationPermit(), isNull);
   }
 
+  void expectActivated(AuthService auth, String owner) {
+    expect(auth.authState, AuthState.authenticated);
+    expect(auth.committedAccountOwnerPubkey, owner);
+    expect(
+      CuratedListAccountAuthority(
+        authService: auth,
+        preferences: prefs,
+      ).isCurrent,
+      isTrue,
+    );
+  }
+
   group('ownerless sign out ownership', () {
     test(
       'local account rollback permits fresh sign-in after an expired switch',
@@ -413,11 +443,7 @@ void main() {
             throwsA(isA<PlatformSecureStorageException>()),
           );
           expect(native[archive], isNotNull);
-          expect(
-            AccountActivationCoordinator.forPreferences(prefs)
-                .hasUnresolvedActivation,
-            isTrue,
-          );
+          expectActivated(auth, owner);
           ignoredDelete = null;
         }
         await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
@@ -1169,18 +1195,24 @@ void main() {
         },
       );
 
-      test('sign out still refuses a session of an unknown account', () async {
-        final auth = subject();
-        expect((await auth.importFromHex('3' * 64)).success, isTrue);
-        await seedLeftoverSession(ownerIsKnownOAuthAccount: false);
-        final beforeNative = Map<String, String>.of(native);
+      test(
+        'sign out returns a session whose owner this device does not know',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final raw = await seedLeftoverSession(
+            ownerIsKnownOAuthAccount: false,
+          );
 
-        await expectLater(
-          auth.signOut(deleteKeys: true),
-          throwsA(isA<UserDataCleanupException>()),
-        );
-        expect(native, beforeNative);
-      });
+          await auth.signOut(deleteKeys: true);
+
+          expect(auth.authState, AuthState.unauthenticated);
+          expect(native['keycast_session_$keycastOwner'], raw);
+          expect(native['keycast_session'], isNull);
+          expect(native['keycast_refresh_token'], isNull);
+          expect(native['keycast_auth_handle'], isNull);
+        },
+      );
 
       test(
         'switching away from a local-key account returns the session to its '
@@ -1228,6 +1260,7 @@ void main() {
         final auth = subject();
         await seedOwnedOAuth(auth);
         final retainedRefresh = native['keycast_refresh_token'];
+        final retainedSession = native['keycast_session'];
         cleanupAttempted = false;
         if (fault == 'permanent-delete-refusal') {
           refusedDelete = 'keycast_refresh_token';
@@ -1245,6 +1278,7 @@ void main() {
         if (fault != 'post-cleanup-read-error') {
           expect(native['keycast_refresh_token'], retainedRefresh);
         }
+        expect(native['keycast_session'], retainedSession);
         expect(auth.authState, AuthState.unauthenticated);
         expect(auth.committedAccountActivationReceipt, isNull);
         expect(auth.takeFreshAccountListCreationPermit(), isNull);
@@ -1258,6 +1292,7 @@ void main() {
 
     for (final evidence in [
       'foreign-session',
+      'unowned-session',
       'mismatched-refresh',
       'malformed-session',
     ]) {
@@ -1266,11 +1301,20 @@ void main() {
         () async {
           final auth = subject();
           await seedOwnedOAuth(auth);
+          final owner = auth.currentPublicKeyHex!;
           if (evidence == 'foreign-session') {
             final session = KeycastSession(
               bunkerUrl: 'https://keycast.example.invalid',
               accessToken: 'foreign-token',
               userPubkey: 'b' * 64,
+            );
+            await session.save(secure);
+          } else if (evidence == 'unowned-session') {
+            const session = KeycastSession(
+              bunkerUrl: 'https://keycast.example.invalid',
+              accessToken: 'unowned-token',
+              refreshToken: 'owned-refresh',
+              authorizationHandle: 'owned-handle',
             );
             await session.save(secure);
           } else if (evidence == 'mismatched-refresh') {
@@ -1289,12 +1333,7 @@ void main() {
           );
           expect(native, beforeNative);
           expect(nativeMutations, beforeMutations);
-          expect(auth.committedAccountActivationReceipt, isNull);
-          expect(
-            AccountActivationCoordinator.forPreferences(prefs)
-                .hasUnresolvedActivation,
-            isTrue,
-          );
+          expectActivated(auth, owner);
         },
       );
     }
@@ -1362,29 +1401,152 @@ void main() {
       });
     }
 
+    test("known logout files another account's Amber login", () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final foreignOwner = testPubkeyFromSeed(7);
+      await secure.write(key: 'amber_pubkey', value: foreignOwner);
+      await secure.write(key: 'amber_package', value: 'example.amber');
+
+      await auth.signOut(deleteKeys: true);
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native, {
+        'amber_pubkey_$foreignOwner': foreignOwner,
+        'amber_package_$foreignOwner': 'example.amber',
+      });
+    });
+
+    test('an account signs out after an earlier account lost its Amber '
+        'app', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const signerChannel = MethodChannel('nostrmoPlugin');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(signerChannel, (_) async => false);
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(signerChannel, null),
+      );
+      final amberOwner = testPubkeyFromSeed(7);
+      native['amber_pubkey'] = amberOwner;
+      native['amber_package'] = 'example.amber';
+      await prefs.setString(
+        'authentication_source',
+        AuthenticationSource.amber.code,
+      );
+      final auth = subject();
+      await auth.initialize();
+      expect(auth.authState, AuthState.unauthenticated);
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+
+      await auth.signOut();
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native['amber_pubkey'], isNull);
+      expect(native['amber_package'], isNull);
+      expect(native['amber_pubkey_$amberOwner'], amberOwner);
+      expect(native['amber_package_$amberOwner'], 'example.amber');
+    });
+
+    for (final archived in [false, true]) {
+      test(
+        'known logout keeps the owner of ${archived ? 'an archived' : 'a '
+                  'shared'} Amber login while its package remains after a deletion acknowledgement',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final owner = auth.currentPublicKeyHex!;
+          final suffix = archived ? '_$owner' : '';
+          await secure.write(key: 'amber_pubkey$suffix', value: owner);
+          await secure.write(
+            key: 'amber_package$suffix',
+            value: 'example.amber',
+          );
+          ignoredDelete = 'amber_package$suffix';
+
+          await expectLater(auth.signOut(deleteKeys: true), throwsException);
+
+          expect(native['amber_pubkey$suffix'], owner);
+        },
+      );
+    }
+
+    final foreignOwner = testPubkeyFromSeed(7);
+    for (final (slot, raw) in [
+      (
+        'bunker_info',
+        NostrRemoteSignerInfo(
+          remoteSignerPubkey: testPubkeyFromSeed(8),
+          relays: ['wss://relay.example.invalid'],
+          userPubkey: foreignOwner,
+        ).toString(),
+      ),
+      ('amber_pubkey', foreignOwner),
+    ]) {
+      test("known logout files another account's $slot from its own "
+          'archive', () async {
+        final auth = subject();
+        expect((await auth.importFromHex('3' * 64)).success, isTrue);
+        final owner = auth.currentPublicKeyHex!;
+        await secure.write(key: '${slot}_$owner', value: raw);
+
+        await auth.signOut(deleteKeys: true);
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(native, {'${slot}_$foreignOwner': raw});
+      });
+
+      test("known logout refuses another account's $slot in its own archive "
+          "while that account's archive holds an unowned login", () async {
+        final auth = subject();
+        expect((await auth.importFromHex('3' * 64)).success, isTrue);
+        final owner = auth.currentPublicKeyHex!;
+        await secure.write(key: '${slot}_$owner', value: raw);
+        await secure.write(key: '${slot}_$foreignOwner', value: 'unowned');
+        final before = Map<String, String>.of(native);
+
+        await expectLater(
+          auth.signOut(deleteKeys: true),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+
+        expect(native, before);
+        expectActivated(auth, owner);
+      });
+    }
+
     for (final mismatch in [
-      'foreign-amber',
+      'malformed-amber',
       'orphan-amber-package',
-      'foreign-bunker',
       'unbound-bunker',
+      'ambiguous-bunker',
       'malformed-bunker',
     ]) {
       test('known logout preserves $mismatch credentials', () async {
         final auth = subject();
         expect((await auth.importFromHex('3' * 64)).success, isTrue);
         final owner = auth.currentPublicKeyHex!;
-        if (mismatch == 'foreign-amber') {
-          await secure.write(key: 'amber_pubkey', value: 'b' * 64);
-          await secure.write(key: 'amber_package', value: 'example.amber');
+        if (mismatch == 'malformed-amber') {
+          await secure.write(key: 'amber_pubkey', value: 'not-a-pubkey');
         } else if (mismatch == 'orphan-amber-package') {
           await secure.write(key: 'amber_package', value: 'example.amber');
         } else if (mismatch == 'malformed-bunker') {
           await secure.write(key: 'bunker_info', value: 'not-a-bunker-url');
+        } else if (mismatch == 'ambiguous-bunker') {
+          final login = Uri(
+            scheme: 'bunker',
+            host: testPubkeyFromSeed(8),
+            queryParameters: {
+              'relay': 'wss://relay.example.invalid',
+              'userPubkey': [owner, testPubkeyFromSeed(7)],
+            },
+          );
+          await secure.write(key: 'bunker_info', value: login.toString());
         } else {
           final info = NostrRemoteSignerInfo(
             remoteSignerPubkey: 'b' * 64,
             relays: ['wss://relay.example.invalid'],
-            userPubkey: mismatch == 'foreign-bunker' ? 'b' * 64 : null,
           );
           await secure.write(key: 'bunker_info', value: info.toString());
           await secure.write(key: 'bunker_info_$owner', value: info.toString());
@@ -1397,11 +1559,7 @@ void main() {
         );
         expect(native, beforeNative);
         expect(nativeMutations, beforeMutations);
-        expect(
-          AccountActivationCoordinator.forPreferences(prefs)
-              .hasUnresolvedActivation,
-          isTrue,
-        );
+        expectActivated(auth, owner);
       });
     }
 
@@ -1474,6 +1632,43 @@ void main() {
         );
       }
     }
+
+    test('a bunker account signs out when its saved logins name it in '
+        'capitals', () async {
+      final owner = testPubkeyFromSeed(5);
+      String loginWith(String clientKey) => NostrRemoteSignerInfo(
+        remoteSignerPubkey: testPubkeyFromSeed(9),
+        relays: ['wss://relay.example.invalid'],
+        userPubkey: owner.toUpperCase(),
+        nsec: clientKey,
+      ).toString();
+      final login = loginWith('synthetic-client-key');
+      native['bunker_info'] = login;
+      native['bunker_info_$owner'] = loginWith('synthetic-older-key');
+      await prefs.setString(
+        'authentication_source',
+        AuthenticationSource.bunker.code,
+      );
+      final signer = _RemoteSigner();
+      when(
+        () => signer.connect(sendConnectRequest: false),
+      ).thenAnswer((_) async => 'ack');
+      when(signer.close).thenReturn(null);
+      final auth = subject(
+        remoteSignerFactory: (_, info) {
+          when(() => signer.info).thenReturn(info);
+          return signer;
+        },
+      );
+      await auth.initialize();
+      expect(auth.currentPublicKeyHex, owner);
+
+      await auth.signOut();
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native['bunker_info'], isNull);
+      expect(native['bunker_info_$owner'], login);
+    });
 
     for (final (kind, deleteKeys) in [
       ('bunker', false),
@@ -1847,6 +2042,178 @@ void main() {
         );
       },
     );
+  });
+
+  group('activation after a failed sign out', () {
+    const unreadableLogin = 'not-a-bunker-url';
+
+    Future<AuthService> signedIn() async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      await secure.write(key: 'bunker_info', value: unreadableLogin);
+      return auth;
+    }
+
+    void holdFirstCredentialRead() {
+      heldRead = 'keycast_session';
+      readEntered = Completer<void>();
+      resumeRead = Completer<void>();
+    }
+
+    test('returns when the login in the way cannot be verified', () async {
+      final auth = await signedIn();
+      final owner = auth.currentPublicKeyHex!;
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          auth.signOut(),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+        expectActivated(auth, owner);
+      }
+
+      await secure.delete(key: 'bunker_info');
+      await auth.signOut();
+      expect(auth.authState, AuthState.unauthenticated);
+
+      expect((await auth.importFromHex('4' * 64)).success, isTrue);
+      expect(auth.currentPublicKeyHex, isNot(owner));
+      expectActivated(auth, auth.currentPublicKeyHex!);
+    });
+
+    test('returns when the keys cannot be removed', () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+
+      refusedDelete = primaryKey;
+      await expectLater(
+        auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(native[primaryKey], isNotNull);
+      expectActivated(auth, owner);
+
+      refusedDelete = null;
+      await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+      expect(native[primaryKey], isNull);
+      expect(auth.authState, AuthState.unauthenticated);
+    });
+
+    test('returns when the start of the sign-out cannot be saved', () async {
+      final originalPreferences = SharedPreferencesStorePlatform.instance;
+      final preferences = _RefusingPreferences();
+      SharedPreferencesStorePlatform.instance = preferences;
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = originalPreferences;
+      });
+      prefs = await SharedPreferences.getInstance();
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+
+      preferences.refusesNextActivation = true;
+      await expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountStorageException>()),
+      );
+      expectActivated(auth, owner);
+
+      await auth.signOut();
+      expect(auth.authState, AuthState.unauthenticated);
+    });
+
+    test('stays away from a session whose record changed', () async {
+      final auth = await signedIn();
+      final owner = auth.currentPublicKeyHex!;
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<UserDataCleanupException>()),
+      );
+      await readEntered!.future;
+      await prefs.setString(
+        'last_used_npub',
+        NostrKeyUtils.encodePubKey(testPubkeyFromSeed(9)),
+      );
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.currentPublicKeyHex, owner);
+      expect(auth.committedAccountActivationReceipt, isNull);
+
+      expect((await auth.importFromHex('4' * 64)).success, isTrue);
+      expectActivated(auth, auth.currentPublicKeyHex!);
+    });
+
+    test('stays away once cleanup has begun', () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+      when(
+        () => discovery.clearCache(any()),
+      ).thenThrow(StateError('controlled cleanup failure'));
+
+      await expectLater(auth.signOut(), throwsStateError);
+
+      expect(auth.currentPublicKeyHex, owner);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
+
+    test('stays away from an account that had none', () async {
+      final auth = await signedIn();
+      auth.retireAccountSwitchActivation();
+
+      await expectLater(
+        auth.signOut(),
+        throwsA(isA<UserDataCleanupException>()),
+      );
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
+
+    test('stays away once a newer frame owns the device', () async {
+      final auth = await signedIn();
+      var ownsDevice = true;
+      auth.bindAccountActivationHost(() => ownsDevice);
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+      await readEntered!.future;
+      ownsDevice = false;
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(
+        AccountActivationCoordinator.forPreferences(prefs).committedOwnerPubkey,
+        isNull,
+      );
+    });
+
+    test('stays away when something newer retired it meanwhile', () async {
+      final auth = await signedIn();
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+      await readEntered!.future;
+      auth.retireAccountSwitchActivation();
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
   });
 
   group('overlapping sign out', () {

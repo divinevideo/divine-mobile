@@ -1,44 +1,68 @@
-// ABOUTME: The live preview at the top of the visualizer sheet: the visualizer
-// ABOUTME: as picked, moving with the video's sound or a sample beat.
+// ABOUTME: The live preview of a visualizer in its sheet: the visualizer as
+// ABOUTME: picked, moving with the video's sound or a sample beat.
 
 import 'dart:async';
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
-import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:openvine/utils/audio_visualizer_sample_beat.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show AudioVisualizerPainter, LayerAudioVisualizer;
 
-/// Plays [data] in a loop, so the creator sees how a style, a number of
-/// bands, a reaction and a bar width move before picking them.
+/// The sound the previews of a visualizer sheet move with, and where in it
+/// they are.
+class AudioVisualizerPreviewSound {
+  const AudioVisualizerPreviewSound._({
+    required this.energies,
+    required this.loudestWithin,
+    required this.isSampleBeat,
+    required this.time,
+  });
+
+  /// The band energies of the sound, laid out by `bandEnergies`.
+  final Float32List energies;
+
+  /// See [AudioVisualizerLayerData.visualizerFor].
+  final int? loudestWithin;
+
+  /// Whether this is the sample beat rather than the sound of the video.
+  final bool isSampleBeat;
+
+  /// Where in [energies] the loop is, or `null` to hold still at the loudest
+  /// moment, with reduced motion.
+  final ValueListenable<Duration>? time;
+}
+
+/// Plays the sound for the previews [builder] builds in one loop, so they all
+/// show the same moment of it. With reduced motion each holds still at its own
+/// loudest moment instead.
 ///
-/// It follows the sound of the video once [soundLevels] has read it, and a
-/// sample beat until then, or when the video has no sound to follow. With
-/// reduced motion it holds still at the loudest moment.
-class AudioVisualizerPreview extends StatefulWidget {
-  const AudioVisualizerPreview({
-    required this.data,
+/// It plays the sound of the video once [soundLevels] has read it, and a
+/// sample beat until then, or when the video has no sound to follow.
+class AudioVisualizerPreviewPlayer extends StatefulWidget {
+  const AudioVisualizerPreviewPlayer({
+    required this.builder,
     this.soundLevels,
     super.key,
   });
 
-  /// The visualizer as picked so far.
-  final AudioVisualizerLayerData data;
-
-  /// Reads the sound of the edited video; `null` previews the sample beat.
+  /// Reads the sound of the edited video; `null` plays the sample beat.
   final VideoEditorAudioVisualizerCubit? soundLevels;
 
+  final Widget Function(BuildContext context, AudioVisualizerPreviewSound sound)
+  builder;
+
   @override
-  State<AudioVisualizerPreview> createState() => _AudioVisualizerPreviewState();
+  State<AudioVisualizerPreviewPlayer> createState() =>
+      _AudioVisualizerPreviewPlayerState();
 }
 
-class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
+class _AudioVisualizerPreviewPlayerState
+    extends State<AudioVisualizerPreviewPlayer>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final ValueNotifier<Duration> _time = ValueNotifier(Duration.zero);
@@ -46,15 +70,28 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
 
   /// The video's band energies once read, or `null` for the sample beat.
   Float32List? _videoEnergies;
-  late LayerAudioVisualizer _visualizer;
-  bool _reduceMotion = false;
+  late AudioVisualizerPreviewSound _sound;
 
-  Float32List get _energies => _videoEnergies ?? audioVisualizerSampleBeat;
+  /// The sample beat three times in a row. Its middle one plays, so a
+  /// visualizer that shows the sound before and after the playhead finds some
+  /// on either side, and the loop has no seam.
+  static final Float32List _repeatedSampleBeat = Float32List.fromList([
+    ...audioVisualizerSampleBeat,
+    ...audioVisualizerSampleBeat,
+    ...audioVisualizerSampleBeat,
+  ]);
 
-  Duration get _loopLength => Duration(
+  /// How long [energies] last.
+  static Duration _lengthOf(Float32List energies) => Duration(
     microseconds:
-        _energies.length ~/ audioBandCount * 1000000 ~/ audioBandFrameRate,
+        energies.length ~/ audioBandCount * 1000000 ~/ audioBandFrameRate,
   );
+
+  /// How long the loop is, and where in the energies it starts.
+  Duration get _loopLength =>
+      _lengthOf(_videoEnergies ?? audioVisualizerSampleBeat);
+  Duration get _loopStart =>
+      _videoEnergies == null ? _loopLength : Duration.zero;
 
   @override
   void initState() {
@@ -65,25 +102,18 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
       _videoEnergies = _readyEnergies(soundLevels.state);
       soundLevels.setPreviewing(isPreviewing: true);
     }
-    _visualizer = _visualizerFor(widget.data);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _syncMotion();
-  }
-
-  @override
-  void didUpdateWidget(AudioVisualizerPreview oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Style, color and bar width only change how the levels are drawn.
-    if (oldWidget.data.bandCount != widget.data.bandCount ||
-        oldWidget.data.reaction != widget.data.reaction) {
-      _visualizer = _visualizerFor(widget.data);
-      _syncMotion();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion) {
+      _ticker.stop();
+    } else if (!_ticker.isActive) {
+      _ticker.start();
     }
+    _sound = _soundNow(reduceMotion: reduceMotion);
   }
 
   @override
@@ -104,33 +134,80 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
     if (identical(energies, _videoEnergies)) return;
     setState(() {
       _videoEnergies = energies;
-      _visualizer = _visualizerFor(widget.data);
+      _sound = _soundNow(reduceMotion: _sound.time == null);
     });
-    _syncMotion();
   }
 
-  LayerAudioVisualizer _visualizerFor(AudioVisualizerLayerData data) =>
-      data.visualizerFor(
-        _energies,
-        loudestWithin: _videoEnergies == null
-            ? null
-            : widget.soundLevels?.state.loudestWithin,
-      );
-
-  /// Runs the loop, or holds the loudest moment with reduced motion.
-  void _syncMotion() {
-    if (_reduceMotion) {
-      if (_ticker.isActive) _ticker.stop();
-      _time.value = _loudestMoment();
-    } else if (!_ticker.isActive) {
-      _ticker.start();
-    }
+  AudioVisualizerPreviewSound _soundNow({required bool reduceMotion}) {
+    final videoEnergies = _videoEnergies;
+    return AudioVisualizerPreviewSound._(
+      energies: videoEnergies ?? _repeatedSampleBeat,
+      loudestWithin: videoEnergies == null
+          ? null
+          : widget.soundLevels?.state.loudestWithin,
+      isSampleBeat: videoEnergies == null,
+      time: reduceMotion ? null : _time,
+    );
   }
 
   void _onTick(Duration elapsed) {
     final loop = _loopLength.inMicroseconds;
     if (loop <= 0) return;
-    _time.value = Duration(microseconds: elapsed.inMicroseconds % loop);
+    _time.value =
+        _loopStart + Duration(microseconds: elapsed.inMicroseconds % loop);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _sound);
+}
+
+/// Shows [data] moving with [sound], so the creator sees how a style, a number
+/// of bands, a reaction and a bar width move before picking them.
+class AudioVisualizerPreview extends StatefulWidget {
+  const AudioVisualizerPreview({
+    required this.data,
+    required this.sound,
+    super.key,
+  });
+
+  /// The visualizer as picked so far.
+  final AudioVisualizerLayerData data;
+
+  final AudioVisualizerPreviewSound sound;
+
+  @override
+  State<AudioVisualizerPreview> createState() => _AudioVisualizerPreviewState();
+}
+
+class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview> {
+  late LayerAudioVisualizer _visualizer;
+  late ValueListenable<Duration> _time;
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+  }
+
+  @override
+  void didUpdateWidget(AudioVisualizerPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Color and bar width only change how the levels are drawn.
+    if (oldWidget.sound != widget.sound ||
+        oldWidget.data.style != widget.data.style ||
+        oldWidget.data.bandCount != widget.data.bandCount ||
+        oldWidget.data.reaction != widget.data.reaction) {
+      _measure();
+    }
+  }
+
+  void _measure() {
+    final sound = widget.sound;
+    _visualizer = widget.data.visualizerFor(
+      sound.energies,
+      loudestWithin: sound.loudestWithin,
+    );
+    _time = sound.time ?? AlwaysStoppedAnimation(_loudestMoment());
   }
 
   /// The time of the row whose levels add up highest.
@@ -154,52 +231,14 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.data;
-    // A picture of how it moves, which a screen reader cannot convey; the
-    // controls below announce what they set.
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        // The visualizer is drawn over the video, so the preview shows it on
-        // the dark of the editor canvas in either appearance.
-        decoration: BoxDecoration(
-          color: VineTheme.backgroundCamera,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: SizedBox(
-          height: 128,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: const .all(20),
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: data.aspectRatio,
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          painter: _PreviewPainter(
-                            data: data,
-                            visualizer: _visualizer,
-                            time: _time,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (_videoEnergies == null)
-                Positioned(
-                  left: 12,
-                  top: 8,
-                  child: Text(
-                    context.l10n.videoEditorAudioVisualizerPreviewSampleBeat,
-                    style: VineTheme.labelSmallFont(
-                      color: VineTheme.secondaryText,
-                    ),
-                  ),
-                ),
-            ],
+    return AspectRatio(
+      aspectRatio: widget.data.aspectRatio,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _PreviewPainter(
+            data: widget.data,
+            visualizer: _visualizer,
+            time: _time,
           ),
         ),
       ),
@@ -222,7 +261,7 @@ class _PreviewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     AudioVisualizerPainter(
-      style: data.style,
+      style: data.style.painted,
       color: data.color,
       levels: visualizer.levelsAt(time.value),
       barFill: data.effectiveBarFill,

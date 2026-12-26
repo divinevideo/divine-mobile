@@ -29,6 +29,10 @@ const _videoEventId2 =
     '2222222222222222222222222222222222222222222222222222222222222222';
 const _videoEventId3 =
     '3333333333333333333333333333333333333333333333333333333333333333';
+
+/// The event a published test list was read from.
+const _listEventId =
+    '5555555555555555555555555555555555555555555555555555555555555555';
 const _lowerTieEventId =
     '4444444444444444444444444444444444444444444444444444444444444441';
 const _higherTieEventId =
@@ -145,6 +149,7 @@ void main() {
       List<String> videoEventIds = const ['fixture-video'],
       String? description,
       String? pubkey,
+      String? nostrEventId = _listEventId,
       bool isPublic = true,
       List<String> tags = const [],
       PlayOrder playOrder = PlayOrder.chronological,
@@ -156,6 +161,7 @@ void main() {
         createdAt: now,
         updatedAt: now,
         pubkey: pubkey,
+        nostrEventId: nostrEventId,
         description: description,
         isPublic: isPublic,
         tags: tags,
@@ -675,6 +681,137 @@ void main() {
     });
 
     group('resolveListThumbnails', () {
+      for (final verdict in [false, null]) {
+        test('handles a warning check result of $verdict', () async {
+          const nextImage = 'https://example.com/next.jpg';
+          final checked = <String?>[];
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            checkThumbnail: (video) async {
+              final image = video.effectiveThumbnailUrl;
+              checked.add(image);
+              return image == nextImage ? true : verdict;
+            },
+          );
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId2),
+          ).thenAnswer((_) async => _previewStats(thumbnail: nextImage));
+
+          final [result] = await repository.resolveListThumbnails(
+            [
+              createList(
+                id: 'list',
+                videoEventIds: [_videoEventId, _videoEventId2],
+              ),
+            ],
+            maxThumbnails: 1,
+          );
+
+          expect(
+            result.thumbnailUrls,
+            verdict == false ? [nextImage] : isEmpty,
+          );
+          expect(checked, [
+            'https://example.com/preview.jpg',
+            if (verdict == false) nextImage,
+          ]);
+        });
+      }
+
+      test('publishes one snapshot after pending warnings settle', () {
+        fakeAsync((async) {
+          const pendingImage = 'https://example.com/waiting.jpg';
+          const allowedImage = 'https://example.com/allowed.jpg';
+          final pending = Completer<bool?>();
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            checkThumbnail: (video) =>
+                video.effectiveThumbnailUrl == pendingImage
+                ? pending.future
+                : Future.value(true),
+          );
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats(thumbnail: pendingImage));
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId2),
+          ).thenAnswer((_) async => _previewStats(thumbnail: allowedImage));
+          List<CuratedList>? result;
+          unawaited(
+            repository
+                .resolveListThumbnails([
+                  createList(id: 'waiting', videoEventIds: [_videoEventId]),
+                  createList(id: 'allowed', videoEventIds: [_videoEventId2]),
+                ])
+                .then((lists) => result = lists),
+          );
+
+          async.elapse(const Duration(seconds: 3));
+          expect(result, isNull);
+          pending.complete(false);
+          async.flushMicrotasks();
+
+          expect(result, hasLength(2));
+          final [waiting, allowed] = result!;
+          expect(waiting.thumbnailUrls, isEmpty);
+          expect(allowed.thumbnailUrls, [allowedImage]);
+        });
+      });
+
+      test('checks approval again after another list backfills', () async {
+        var isCurrent = true;
+        final backfillRequested = Completer<void>();
+        final backfillResponse = Completer<VideoStats?>();
+        const expiredImage = 'https://example.com/expired.jpg';
+        const nextImage = 'https://example.com/next.jpg';
+        repository = CuratedListRepository(
+          nostrClient: nostrClient,
+          funnelcakeApiClient: funnelcakeApiClient,
+          checkThumbnail: (video) async =>
+              video.effectiveThumbnailUrl != 'https://example.com/hidden.jpg',
+          thumbnailStillAllowed: (video) =>
+              video.effectiveThumbnailUrl != expiredImage || isCurrent,
+        );
+        when(
+          () => funnelcakeApiClient.getVideoStats(_videoEventId),
+        ).thenAnswer((_) async => _previewStats(thumbnail: expiredImage));
+        when(
+          () => funnelcakeApiClient.getVideoStats(_videoEventId2),
+        ).thenAnswer(
+          (_) async => _previewStats(
+            thumbnail: 'https://example.com/hidden.jpg',
+          ),
+        );
+        when(
+          () => funnelcakeApiClient.getVideoStats(_videoEventId3),
+        ).thenAnswer((_) {
+          backfillRequested.complete();
+          return backfillResponse.future;
+        });
+        final resolving = repository.resolveListThumbnails(
+          [
+            createList(id: 'expired', videoEventIds: [_videoEventId]),
+            createList(
+              id: 'backfilled',
+              videoEventIds: [_videoEventId2, _videoEventId3],
+            ),
+          ],
+          maxThumbnails: 1,
+        );
+        await backfillRequested.future;
+        isCurrent = false;
+        backfillResponse.complete(_previewStats(thumbnail: nextImage));
+
+        final [expired, backfilled] = await resolving;
+        expect(expired.thumbnailUrls, isEmpty);
+        expect(backfilled.thumbnailUrls, [nextImage]);
+      });
+
       test('filters REST metadata before exposing a thumbnail', () async {
         repository = CuratedListRepository(
           nostrClient: nostrClient,
@@ -800,6 +937,155 @@ void main() {
         },
       );
 
+      test(
+        'keeps an archived Vine when only camera-verified videos show',
+        () async {
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            videoFilter: (video) =>
+                !video.hasAcceptedProof && !video.countsAsArchiveVine,
+          );
+          Event taggedVine(String dTag, {required int createdAt}) => Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', dTag],
+              ['url', 'https://example.com/video.mp4'],
+              ['thumb', 'https://example.com/$dTag.jpg'],
+              ['platform', 'vine'],
+            ],
+            '',
+            createdAt: createdAt,
+          );
+          answerThumbnailRead([
+            taggedVine('later', createdAt: 1704067200),
+            taggedVine('archived', createdAt: 1451606400),
+          ]);
+          final list = createList(
+            id: 'list',
+            videoEventIds: [
+              '34236:$_testPubkey:later',
+              '34236:$_testPubkey:archived',
+            ],
+          );
+
+          final [preview] = await repository.resolveListThumbnails([list]);
+          expect(preview.thumbnailUrls, ['https://example.com/archived.jpg']);
+
+          // A row checks its cover again while it is on screen.
+          final row = await repository.resolveListCovers([list]);
+          expect(row.covers.values.single.countsAsArchiveVine, isTrue);
+        },
+      );
+
+      test(
+        'checks no hidden video and keeps an unchecked one out of its slot',
+        () async {
+          var hidden = true;
+          final checked = <String?>[];
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            videoFilter: (video) => hidden && video.addressableDTag == 'hidden',
+            checkThumbnail: (video) async {
+              checked.add(video.addressableDTag);
+              // The policy changes while the batch is being checked.
+              hidden = false;
+              return true;
+            },
+          );
+          Event video(String dTag) => Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', dTag],
+              ['url', 'https://example.com/video.mp4'],
+              ['thumb', 'https://example.com/$dTag.jpg'],
+            ],
+            '',
+          );
+          answerThumbnailRead([video('hidden'), video('allowed')]);
+
+          final [result] = await repository.resolveListThumbnails(
+            [
+              createList(
+                id: 'list',
+                videoEventIds: [
+                  '34236:$_testPubkey:hidden',
+                  '34236:$_testPubkey:allowed',
+                ],
+              ),
+            ],
+            maxThumbnails: 2,
+          );
+
+          expect(checked, ['allowed']);
+          expect(result.thumbnailUrls, ['https://example.com/allowed.jpg']);
+        },
+      );
+
+      test(
+        'a displayed row receives its video before warnings settle',
+        () async {
+          var checked = false;
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            checkThumbnail: (_) async {
+              checked = true;
+              return null;
+            },
+          );
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+          final list = createList(id: 'list', videoEventIds: [_videoEventId]);
+
+          final result = await repository.resolveListCovers([list]);
+
+          expect(checked, isFalse);
+          expect(result.lists.single.thumbnailUrls, isEmpty);
+          expect(
+            result.covers[curatedListCoverKey(list)]?.effectiveThumbnailUrl,
+            'https://example.com/preview.jpg',
+          );
+        },
+      );
+
+      test('saved series artwork uses the first episode as its gate', () async {
+        const first = '34236:$_testPubkey:first';
+        const next = '34236:$_testPubkey:next';
+        final list =
+            createList(
+              id: 'saved-series',
+              pubkey: _testPubkey,
+              videoEventIds: [first, next],
+            ).copyWith(
+              imageUrl: 'https://example.com/first.jpg',
+              preservedTags: const [
+                ['series', 'true'],
+              ],
+            );
+        answerThumbnailRead([
+          Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', 'next'],
+              ['url', 'https://example.com/next.mp4'],
+              ['thumb', 'https://example.com/next.jpg'],
+            ],
+            '',
+          ),
+        ]);
+
+        final result = await repository.resolveListCovers([list]);
+
+        expect(curatedListCoverKey(list), first);
+        expect(result.covers[curatedListCoverKey(list)], isNull);
+      });
+
       for (final chosenHidden in [false, true]) {
         test(
           'keeps URL-only previews in list order and '
@@ -853,8 +1139,14 @@ void main() {
             expect(result.lists.last.thumbnailUrls, [
               'https://example.com/one.jpg',
             ]);
+            final fallback =
+                result.covers[curatedListCoverKey(result.lists.last)];
+            expect(
+              fallback?.effectiveThumbnailUrl,
+              'https://example.com/one.jpg',
+            );
             if (chosenHidden) {
-              expect(result.covers, isEmpty);
+              expect(result.covers, hasLength(1));
             } else {
               final episode = result.covers[series.coverEpisode]!;
               expect(episode.addressableId, series.coverEpisode);
@@ -1379,6 +1671,140 @@ void main() {
         ).called(1);
       });
 
+      for (final (state, isPublic, nostrEventId) in [
+        ('private', false, _listEventId),
+        ('never published', true, null),
+      ]) {
+        test(
+          'reads the videos of a $state list from the relays alone',
+          () async {
+            when(
+              nostrClient.resolvePublicKey,
+            ).thenAnswer((_) async => _testPubkey);
+            when(
+              () => funnelcakeApiClient.getVideoStats(any()),
+            ).thenAnswer((_) async => _previewStats());
+            // The first video is gone, so the second is looked up as well.
+            answerThumbnailRead([
+              _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+            ]);
+
+            final [result] = await repository.resolveListThumbnails(
+              [
+                createList(
+                  id: 'list',
+                  pubkey: _testPubkey,
+                  isPublic: isPublic,
+                  nostrEventId: nostrEventId,
+                  videoEventIds: [_videoEventId, _videoEventId2],
+                ),
+              ],
+              maxThumbnails: 1,
+            );
+
+            expect(result.thumbnailUrls, [thumb('relay')]);
+            verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+          },
+        );
+      }
+
+      test(
+        'asks FunnelCake for a followed list that was stored without its event',
+        () async {
+          when(
+            nostrClient.resolvePublicKey,
+          ).thenAnswer((_) async => _testPubkey);
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+
+          final [result] = await repository.resolveListThumbnails([
+            createList(
+              id: 'followed',
+              pubkey: _otherPubkey,
+              nostrEventId: null,
+              videoEventIds: [_videoEventId],
+            ),
+          ]);
+
+          expect(result.thumbnailUrls, ['https://example.com/preview.jpg']);
+        },
+      );
+
+      test(
+        'asks the relays alone for a video whose addition to a public list '
+        'waits to sync',
+        () async {
+          when(
+            () => funnelcakeApiClient.getVideoStats(any()),
+          ).thenAnswer((_) async => _previewStats());
+          answerThumbnailRead([
+            _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+          ]);
+          final published = createList(
+            id: 'list',
+            videoEventIds: [_videoEventId],
+          );
+          final extended = published.copyWith(
+            videoEventIds: [_videoEventId, _videoEventId2],
+          );
+
+          final [result] = await repository.resolveListThumbnails([
+            extended.copyWith(
+              pendingRepublish: true,
+              localEditDraft: CuratedListEditDraft(
+                baseline: published,
+                desired: extended,
+              ),
+            ),
+          ]);
+
+          expect(result.thumbnailUrls, [
+            'https://example.com/preview.jpg',
+            thumb('relay'),
+          ]);
+          expect(
+            verify(
+              () => funnelcakeApiClient.getVideoStats(captureAny()),
+            ).captured,
+            [_videoEventId],
+          );
+        },
+      );
+
+      test(
+        'asks FunnelCake for a video of a private list when a public list '
+        'names it too',
+        () async {
+          when(
+            () => funnelcakeApiClient.getVideoStats(any()),
+          ).thenAnswer((_) async => _previewStats());
+          answerThumbnailRead([
+            _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+          ]);
+
+          final resolved = await repository.resolveListThumbnails([
+            createList(
+              id: 'private',
+              isPublic: false,
+              videoEventIds: [_videoEventId, _videoEventId2],
+            ),
+            createList(id: 'public', videoEventIds: [_videoEventId]),
+          ]);
+
+          expect(resolved.map((list) => list.thumbnailUrls), [
+            ['https://example.com/preview.jpg', thumb('relay')],
+            ['https://example.com/preview.jpg'],
+          ]);
+          expect(
+            verify(
+              () => funnelcakeApiClient.getVideoStats(captureAny()),
+            ).captured,
+            [_videoEventId],
+          );
+        },
+      );
+
       test(
         'asks again on new connections for the videos the shared '
         'connections did not answer',
@@ -1888,6 +2314,48 @@ void main() {
           equals('https://example.com/thumb.jpg'),
         );
       });
+
+      test(
+        'hands gallery previews over as videos when a warning check is set',
+        () async {
+          var checks = 0;
+          repository =
+              CuratedListRepository(
+                nostrClient: nostrClient,
+                funnelcakeApiClient: funnelcakeApiClient,
+                checkThumbnail: (_) async {
+                  checks++;
+                  return true;
+                },
+              )..setSubscribedLists([
+                createList(
+                  id: 'local-1',
+                  name: 'Dance Local',
+                  videoEventIds: [_videoEventId],
+                ),
+              ]);
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+          when(
+            () =>
+                nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async => []);
+
+          final emissions = await _lists(repository.searchAllLists('dance'));
+
+          // The card checks each video while it is mounted.
+          final resolved = emissions[1].single;
+          expect(resolved.thumbnailUrls, isEmpty);
+          expect(
+            resolved.thumbnailVideos.map(
+              (video) => video.effectiveThumbnailUrl,
+            ),
+            ['https://example.com/preview.jpg'],
+          );
+          expect(checks, isZero);
+        },
+      );
 
       test('falls back to relay when FunnelCake fails', () async {
         repository.setSubscribedLists([
@@ -2981,6 +3449,201 @@ void main() {
             limit: 30,
           ),
         ).called(1);
+      });
+
+      group('onlyMadeInDivine', () {
+        Event clientEvent(
+          String dTag, {
+          String? client,
+          int createdAt = 1718400000,
+        }) => _makeEvent(
+          tags: [
+            ['d', dTag],
+            ['title', 'Dance'],
+            ['e', _videoEventId],
+            if (client != null) ['client', client],
+          ],
+          createdAt: createdAt,
+        );
+
+        test(
+          'asks the index for lists made in Divine, page after page',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                cursor: any(named: 'cursor'),
+                client: any(named: 'client'),
+              ),
+            ).thenAnswer(
+              (_) async => ListSearchResponse(
+                cards: [card('divine')],
+                nextCursor: 'o:30',
+              ),
+            );
+            when(
+              () => nostrClient.queryEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer((_) => Completer<List<Event>>().future);
+
+            final first = await repository
+                .discoverLists(limit: 30, onlyMadeInDivine: true)
+                .first;
+            final second = await repository
+                .discoverLists(
+                  limit: 30,
+                  cursor: 'o:30',
+                  onlyMadeInDivine: true,
+                )
+                .first;
+
+            expect(first.lists.single.list.id, 'divine');
+            expect(first.nextCursor, 'o:30');
+            expect(second.lists.single.list.id, 'divine');
+            verify(
+              () => funnelcakeApiClient.discoverLists(
+                kind: PublicListKind.videos,
+                limit: 30,
+                client: PublicListClientFilter.divine,
+              ),
+            ).called(1);
+            verify(
+              () => funnelcakeApiClient.discoverLists(
+                kind: PublicListKind.videos,
+                limit: 30,
+                cursor: 'o:30',
+                client: PublicListClientFilter.divine,
+              ),
+            ).called(1);
+          },
+        );
+
+        test(
+          'drops an index list whose newer relay revision names another app',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                client: any(named: 'client'),
+              ),
+            ).thenAnswer(
+              (_) async => ListSearchResponse(
+                cards: [card('stays'), card('left'), card('older-elsewhere')],
+              ),
+            );
+            when(
+              () => nostrClient.queryEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('stays', client: 'Divine', createdAt: 1900000000),
+                clientEvent('left', client: 'amethyst', createdAt: 1900000000),
+                clientEvent(
+                  'older-elsewhere',
+                  client: 'amethyst',
+                  createdAt: 1,
+                ),
+              ],
+            );
+
+            Future<List<String>> completedIds({required bool filtered}) async =>
+                (await repository
+                        .discoverLists(limit: 30, onlyMadeInDivine: filtered)
+                        .take(2)
+                        .last)
+                    .lists
+                    .map((result) => result.list.id)
+                    .toList();
+
+            expect(await completedIds(filtered: true), [
+              'stays',
+              'older-elsewhere',
+            ]);
+            expect(await completedIds(filtered: false), [
+              'stays',
+              'left',
+              'older-elsewhere',
+            ]);
+          },
+        );
+
+        test(
+          'keeps the relay lists whose newest revision names Divine',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                client: any(named: 'client'),
+              ),
+            ).thenThrow(
+              const FunnelcakeApiException(message: 'down', statusCode: 503),
+            );
+            answerRelayWindow([
+              clientEvent('app', client: 'Divine', createdAt: 1718400500),
+              clientEvent('web', client: 'creator.divine.video'),
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+              clientEvent('came-back', client: 'amethyst'),
+              clientEvent(
+                'came-back',
+                client: 'Divine',
+                createdAt: 1718400100,
+              ),
+            ]);
+
+            final emissions = await repository
+                .discoverLists(limit: 30, onlyMadeInDivine: true)
+                .map((page) => page.lists.map((result) => result.list.id))
+                .toList();
+
+            expect(emissions, hasLength(2));
+            expect(emissions.first, ['app', 'came-back', 'web']);
+            expect(emissions.last, ['app', 'came-back', 'web']);
+          },
+        );
+
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+            answerRelayWindow([
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+            ]);
+
+            await expectLater(
+              repository.discoverLists(limit: 30, onlyMadeInDivine: true),
+              emitsError(isA<PublicCuratedListReadUnavailableException>()),
+            );
+          },
+        );
+
+        test("keeps every app's relay lists without the filter", () async {
+          when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+          answerRelayWindow([
+            clientEvent('app', client: 'Divine', createdAt: 1718400100),
+            clientEvent('other-app', client: 'amethyst'),
+          ]);
+
+          final first = await repository
+              .discoverLists(limit: 30)
+              .map((page) => page.lists.map((result) => result.list.id))
+              .first;
+
+          expect(first, ['app', 'other-app']);
+        });
       });
 
       test('has no next page when the relays stand in', () async {

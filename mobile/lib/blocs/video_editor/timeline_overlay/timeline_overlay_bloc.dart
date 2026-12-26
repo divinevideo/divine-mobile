@@ -128,18 +128,19 @@ class TimelineOverlayBloc
     // totalVideoDuration of zero. Clamping every item's end to zero would
     // collapse the whole timeline — sounds, layers, filters and markers — and
     // _onTotalDurationChanged would then drop the zero-length items. Fall back
-    // to maxDuration (the editor's hard duration ceiling, so nothing real is
-    // truncated) until a valid total arrives via
+    // to the session's maxOutputDuration (its hard duration ceiling, so
+    // nothing real is truncated) until a valid total arrives via
     // TimelineOverlayTotalDurationChanged, which re-clamps every item.
     final total = event.totalVideoDuration > Duration.zero
         ? event.totalVideoDuration
-        : VideoEditorConstants.maxDuration;
+        : event.maxOutputDuration;
 
     final sounds = <TimelineOverlayItem>[
       for (final track in event.audioTracks)
         _soundItem(
           track,
           total: total,
+          maxOutputDuration: event.maxOutputDuration,
           leftChannel: leftCache[track.id],
           rightChannel: rightCache[track.id],
           measuredSourceDuration: sourceDurationCache[track.id],
@@ -329,6 +330,7 @@ class TimelineOverlayBloc
   static TimelineOverlayItem _soundItem(
     AudioEvent track, {
     required Duration total,
+    required Duration maxOutputDuration,
     Float32List? leftChannel,
     Float32List? rightChannel,
     Duration? measuredSourceDuration,
@@ -359,12 +361,13 @@ class TimelineOverlayBloc
       type: .sound,
       startTime: hasWindow ? track.startTime : .zero,
       // No valid window → span the whole video. [total] is guaranteed > 0 by
-      // _onUpdateItems (transient-zero is substituted with maxDuration there).
+      // _onUpdateItems (transient-zero is substituted with the session's
+      // maxOutputDuration there).
       endTime: _clampEnd(_soundWindowEnd(track, total), total),
       label: track.title ?? track.pubkey,
       maxDuration: sourceDuration != null
           ? track.timelineSpanOf(sourceDuration - track.startOffset)
-          : VideoEditorConstants.maxDuration,
+          : maxOutputDuration,
       sourceDuration: sourceDuration,
       startOffset: track.startOffset,
       waveformLeftChannel: leftChannel,

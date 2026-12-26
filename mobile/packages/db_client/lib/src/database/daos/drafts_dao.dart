@@ -5,7 +5,9 @@
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
+import 'package:db_client/src/database/draft_library_index.dart';
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 
 part 'drafts_dao.g.dart';
 
@@ -50,7 +52,11 @@ class DraftSummaryRow {
     required this.renderedThumbnailPath,
     required this.finalRenderVersion,
     required this.canAddToSeries,
+    required this.hasPostTime,
     required this.seriesName,
+    this.maxOutputDurationMs,
+    this.seriesPartsPublished = 0,
+    this.sourceDraftId,
   });
 
   final String id;
@@ -62,7 +68,11 @@ class DraftSummaryRow {
   final String? renderedThumbnailPath;
   final int finalRenderVersion;
   final bool canAddToSeries;
+  final bool hasPostTime;
   final String? seriesName;
+  final int? maxOutputDurationMs;
+  final int seriesPartsPublished;
+  final String? sourceDraftId;
 }
 
 @DriftAccessor(tables: [Drafts, Clips])
@@ -72,7 +82,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// Build a filter expression that returns rows owned by [ownerPubkey]
   /// **or** legacy rows with no owner (NULL).
   Expression<bool> _ownedOrLegacy(
-    GeneratedColumn<String> column,
+    Expression<String> column,
     String? ownerPubkey,
   ) {
     if (ownerPubkey == null) return const Constant(true);
@@ -131,32 +141,46 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   }
 
   // A publish keeps the source draft until its separate upload finishes.
-  // Exclude both rows, and never replace an existing choice or post time.
+  // Exclude both rows, and never replace an existing choice.
   // A failed upload keeps its copy, and a retry publishes the copy and then
   // deletes the source, so the source stays excluded until that resolves.
-  static const _seriesCandidate = r'''
+  // The plus is there for the same reason as in [getDraftSummaries].
+  static const _seriesCandidate =
+      '''
     publish_status = 'draft'
-    AND json_extract(data, '$.scheduledAt') IS NULL
-    AND json_extract(data, '$.series') IS NULL
-    AND json_extract(data, '$.videoReplyContext') IS NULL
-    AND json_extract(data, '$.collabRoomId') IS NULL
-    AND json_extract(data, '$.sourceDraftId') IS NULL
-    AND json_extract(data, '$.publishedVideoEvent') IS NULL
+    AND $draftPayloadAllowsSeriesSql
     AND id NOT IN (
-      SELECT json_extract(data, '$.sourceDraftId') FROM drafts
-      WHERE publish_status IN ('publishing', 'scheduled', 'failed')
-        AND json_valid(data) AND json_extract(data, '$.sourceDraftId') IS NOT NULL
+      SELECT $draftSourceIdSql FROM drafts
+      WHERE +publish_status IN ('publishing', 'scheduled', 'failed')
+        AND json_valid(data) AND $draftSourceIdSql IS NOT NULL
     )
   ''';
 
   /// Adds a series to the current payloads, without rewriting clips or
   /// restoring stale editor data. A stale pick cancels the entire batch.
+  ///
+  /// Each tag calculation in [edits] is valid only for its source payload.
+  /// A null tag list keeps the current tags.
   Future<bool> addToSeries({
     required Set<String> ids,
     required String ownerPubkey,
     required Map<String, dynamic> series,
-  }) async {
+    Map<String, ({String source, List<String>? tags})> edits = const {},
+  }) => transaction(() async {
     if (ids.isEmpty) return false;
+    final hashtags = <String, List<String>>{};
+    for (final entry in edits.entries) {
+      // Compare inside the write transaction. Two saves can share a
+      // timestamp. Bind each payload separately to avoid encoding the
+      // entire batch of editor histories into a single JSON parameter.
+      final draft = selectOnly(drafts)
+        ..addColumns([drafts.id])
+        ..where(
+          drafts.id.equals(entry.key) & drafts.data.equals(entry.value.source),
+        );
+      if (await draft.getSingleOrNull() == null) return false;
+      if (entry.value.tags case final tags?) hashtags[entry.key] = tags;
+    }
     final now = DateTime.now();
     final changed = await customUpdate(
       '''
@@ -168,7 +192,15 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
           AND EXISTS (SELECT 1 FROM clips WHERE draft_id = drafts.id)
       )
       UPDATE drafts
-      SET data = json_set(data, '\$.series', json(?3), '\$.lastModified', ?4),
+      SET data = CASE
+            WHEN EXISTS (SELECT 1 FROM json_each(?7) WHERE key = drafts.id)
+            THEN json_set(
+              data, '\$.series', json(?3), '\$.lastModified', ?4,
+              '\$.hashtags',
+              json((SELECT value FROM json_each(?7) WHERE key = drafts.id))
+            )
+            ELSE json_set(data, '\$.series', json(?3), '\$.lastModified', ?4)
+          END,
           last_modified = ?5, owner_pubkey = ?2
       WHERE id IN (SELECT id FROM eligible)
         AND (SELECT count(*) FROM eligible) = ?6
@@ -180,26 +212,31 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         Variable.withString(now.toIso8601String()),
         Variable.withDateTime(now),
         Variable.withInt(ids.length),
+        Variable.withString(jsonEncode(hashtags)),
       ],
       updates: {drafts},
       updateKind: UpdateKind.update,
     );
     return changed == ids.length;
-  }
+  });
 
   /// Library projection: transfer scalar metadata, never the draft payload.
-  /// The render version predates a dedicated column; extract only that scalar
-  /// in SQLite so checking cover freshness cannot expand an editor history.
+  /// What only the payload holds comes from the index
+  /// [createDraftLibraryIndexSql] creates, so listing the drafts reads no
+  /// editor history either.
   Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
+    // The plus hides the column from its own index. SQLite prefers that one
+    // otherwise, and then opens every payload it leads to.
+    const owner = CustomExpression<String>('+owner_pubkey');
     const canAdd = CustomExpression<bool>(_seriesCandidate);
-    const seriesName = CustomExpression<String>(
-      r"CAST(coalesce(json_extract(data, '$.series.name'), "
-      r"json_extract(data, '$.series.newName')) AS TEXT)",
+    const hasPostTime = CustomExpression<bool>(draftHasPostTimeSql);
+    const seriesName = CustomExpression<String>(draftSeriesNameSql);
+    const version = CustomExpression<int>(draftRenderVersionSql);
+    const sourceId = CustomExpression<String>(
+      'CAST($draftSourceIdSql AS TEXT)',
     );
-    const version = CustomExpression<int>(
-      r"CASE WHEN json_type(data, '$.finalRenderVersion') = 'integer' "
-      r"THEN json_extract(data, '$.finalRenderVersion') ELSE 0 END",
-    );
+    const duration = CustomExpression<int>(draftMaxOutputDurationSql);
+    const partsPublished = CustomExpression<int>(draftSeriesPartsPublishedSql);
     final query = selectOnly(drafts)
       ..addColumns([
         drafts.id,
@@ -211,10 +248,14 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         drafts.renderedThumbnailPath,
         version,
         canAdd,
+        duration,
+        partsPublished,
+        sourceId,
+        hasPostTime,
         seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
-      ..where(_ownedOrLegacy(drafts.ownerPubkey, ownerPubkey))
+      ..where(_ownedOrLegacy(owner, ownerPubkey))
       ..orderBy([OrderingTerm.desc(drafts.lastModified)]);
     return query
         .map(
@@ -228,6 +269,10 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
             finalRenderVersion: row.read(version)!,
             canAddToSeries: row.read(canAdd)!,
+            maxOutputDurationMs: row.read(duration),
+            seriesPartsPublished: row.read(partsPublished)!,
+            sourceDraftId: row.read(sourceId),
+            hasPostTime: row.read(hasPostTime)!,
             seriesName: row.read(seriesName),
           ),
         )
@@ -478,12 +523,22 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// files (including detached videos) live in the serialized editor state
   /// rather than an indexed clip row; DraftStorageService writes their
   /// explicit ownership manifest into `data`, which is scanned as the fallback
-  /// instead of guessing ownership from arbitrary JSON string values.
+  /// instead of guessing ownership from arbitrary JSON string values. The
+  /// video behind a layer's green screen is another clip's file, so the
+  /// manifest leaves it out and it is looked up under its own key.
   ///
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and an orphan sweep of the documents directory asks
   /// about every unreferenced-looking file at once.
-  Future<Set<String>> referencedDraftFilenames(Set<String> filenames) async {
+  ///
+  /// [exceptOwnerPubkey] leaves out the drafts of an account that is being
+  /// deleted: its files go before its rows, so those rows must not keep them.
+  /// Drafts without an owner still count, since they belong to no known
+  /// account.
+  Future<Set<String>> referencedDraftFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
@@ -491,14 +546,18 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     // limit when a cleanup sweep checks thousands of filenames at once.
     final indexedRows = await customSelect(
       '''
-WITH filenames AS (SELECT value FROM json_each(?))
+WITH filenames AS (SELECT value FROM json_each(?1))
 SELECT rendered_file_path, rendered_thumbnail_path, custom_thumbnail_path
 FROM drafts
-WHERE rendered_file_path IN filenames
-  OR rendered_thumbnail_path IN filenames
-  OR custom_thumbnail_path IN filenames
+WHERE (rendered_file_path IN filenames
+    OR rendered_thumbnail_path IN filenames
+    OR custom_thumbnail_path IN filenames)
+  AND (?2 IS NULL OR owner_pubkey IS NOT ?2)
 ''',
-      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      variables: [
+        Variable<String>(jsonEncode(filenames.toList())),
+        Variable<String>(exceptOwnerPubkey),
+      ],
       readsFrom: {drafts},
     ).get();
     for (final row in indexedRows) {
@@ -521,18 +580,21 @@ WHERE rendered_file_path IN filenames
     // and the cleanup sweeps used to do it once per file.
     final manifestEntries = await customSelect(
       _ownedFileBasenamesQuery,
+      variables: [Variable<String>(exceptOwnerPubkey)],
       readsFrom: {drafts},
     ).get();
     for (final row in manifestEntries) {
-      final entry = row.read<String>('entry');
+      final entry = p.basename(row.read<String>('entry'));
       if (unresolved.contains(entry)) referenced.add(entry);
     }
     return referenced;
   }
 
-  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest. A draft
-  /// whose `data` is not valid JSON, or whose manifest is not an array, adds
-  /// nothing rather than failing the whole query.
+  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest, and every
+  /// video behind a green screen anywhere in its `data`. A draft whose `data`
+  /// is not valid JSON, or whose manifest is not an array, adds nothing rather
+  /// than failing the whole query. The parameter is the account to leave out,
+  /// or null.
   static const _ownedFileBasenamesQuery =
       '''
 SELECT DISTINCT m.value AS entry
@@ -544,7 +606,20 @@ FROM drafts AS d,
       THEN json_extract(d.data, '\$.$draftOwnedFileBasenamesKey')
     END
   ) AS m
-WHERE m.type = 'text'
+WHERE (?1 IS NULL OR d.owner_pubkey IS NOT ?1)
+  AND m.type = 'text'
+UNION
+SELECT t.atom
+FROM drafts AS d,
+  json_tree(
+    CASE
+      WHEN instr(d.data, '"backgroundVideo"') > 0 AND json_valid(d.data)
+      THEN d.data
+    END
+  ) AS t
+WHERE (?1 IS NULL OR d.owner_pubkey IS NOT ?1)
+  AND t.key = 'backgroundVideo'
+  AND t.type = 'text'
 ''';
 
   /// Atomically save a draft and its clips in a single transaction.

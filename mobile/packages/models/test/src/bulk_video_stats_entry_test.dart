@@ -211,6 +211,32 @@ void main() {
         expect(entry.comments, equals(0));
       });
 
+      test('reads the proof answer beside or inside the stats', () {
+        const proof = {'status': 'invalid', 'version': 1};
+
+        for (final json in const [
+          {'event_id': 'abc', 'proof': proof},
+          {
+            'event_id': 'abc',
+            'stats': {'proof': proof},
+          },
+        ]) {
+          expect(
+            BulkVideoStatsEntry.fromJson(json).proofSummary,
+            equals(
+              const ProofVerificationSummary(status: 'invalid', version: 1),
+            ),
+          );
+        }
+      });
+
+      test('has no proof answer when the response carries none', () {
+        expect(
+          BulkVideoStatsEntry.fromJson(const {'event_id': 'abc'}).proofSummary,
+          isNull,
+        );
+      });
+
       test('defaults to 0 when no matching key found', () {
         final entry = BulkVideoStatsEntry.fromJson(const {'event_id': 'test'});
 

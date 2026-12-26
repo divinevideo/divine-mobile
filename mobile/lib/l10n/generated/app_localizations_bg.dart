@@ -665,6 +665,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Опитване';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Промените в профила ти не бяха изпратени';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Запазихме ги. Опитай пак, за да ги изпратиш сега.';
+
+  @override
+  String get profileSaveRetryAction => 'Опитай пак';
+
+  @override
+  String get profileSaveRetryingAction => 'Опитване';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Повторното изпращане на покани за сътрудници не е налично в момента.';
 
@@ -884,6 +898,21 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => 'Още няма видеа';
+
+  @override
+  String get profileVideoSearchLabel => 'Търсене на видеа';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Търсене в твоите видеа';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Търсене във видеата на $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Намери всяко видео по заглавие, описание или хаштагове.';
 
   @override
   String get profileNoVideosOwnSubtitle =>
@@ -1143,7 +1172,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Използвай букви, цифри или тирета. Потребителското ти име става divine.video адрес. За интервали или символи използвай показваното име.';
+      'Използвай само латински букви (a-z), цифри и тирета: това става твоят уеб адрес, tvoetoime.divine.video. Интервали и символи може да има в „Име за показване“.';
 
   @override
   String get profileSetupSaveButton => 'Запази';
@@ -1279,7 +1308,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Разрешени са само букви, цифри и тирета';
+      'Разрешени са само латински букви (a-z), цифри и тирета';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1331,6 +1360,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Използвай свой NIP-05 адрес';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Име като ti@tvoyatdomain.com, което сочи към твоя Nostr акаунт. Нямаш собствен домейн? Пропусни това: потребителското ти име в divine.video вече върши работа.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Адрес';
@@ -1416,7 +1449,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get nostrInfoNsecWarning => 'Пази го в тайна!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr потребителско име:';
+  String get nostrInfoUsernameLabel =>
+      'Nostr потребителско име (NIP-05 адрес):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1514,17 +1548,6 @@ class AppLocalizationsBg extends AppLocalizations {
       one: '1 ново видео',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'и видеа',
-      one: 'о видео',
-    );
-    return 'Зареди $count нов$_temp0';
   }
 
   @override
@@ -1760,9 +1783,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get communitySuggestAlready => 'Вече предложи това';
-
-  @override
-  String get communitySuggestActionLabel => 'Класирай';
 
   @override
   String get videoErrorNotFound => 'Видеото не е намерено';
@@ -2002,9 +2022,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoActionLikeLabel => 'Харесай';
 
   @override
-  String get videoActionReplyLabel => 'Отговор';
-
-  @override
   String get videoActionRepostLabel => 'Сподели пак';
 
   @override
@@ -2018,9 +2035,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Запази видеото';
-
-  @override
-  String get videoActionEditLabel => 'Редактирай';
 
   @override
   String get videoActionEdit => 'Редактирай видеото';
@@ -2391,6 +2405,10 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Ще ти кажем, когато излязат нови епизоди.';
+
+  @override
   String get seriesShelfTitle => 'Поредици';
 
   @override
@@ -2441,8 +2459,12 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Преди публикуване направи всеки епизод дълъг поне половин секунда.';
+
+  @override
   String get videoSeriesScheduled =>
-      'Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.';
+      'Поредица от 60s излиза веднага, затова не може да има час на публикуване. Задай часа на „Сега“.';
 
   @override
   String get videoMetadataSeriesLabel => 'Поредица';
@@ -2604,15 +2626,11 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoSeriesNameLabel => 'Име на поредицата';
 
   @override
-  String get videoSeriesContinuousLabel => 'Пускане като едно видео';
+  String get videoSeriesEpisodeTagsLabel => 'Етикети на епизодите';
 
   @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Епизодите преминават един в друг без пауза';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'По един епизод, плъзни за следващия';
+  String get videoSeriesEpisodeTagsHelper =>
+      'Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2786,15 +2804,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Тези сигнали идват от камерата и от самия видеофайл. Колкото повече от тях носи едно видео, толкова повече можем да докажем за произхода му.';
+      'Отметките показват кои сигнали за доказателство са налични. Самата отметка не означава, че доказателството е проверено.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Операционната система на телефона гарантира за приложението, което е записало това. Силно доказателство, че идва от камера, а не от качен от някого файл.';
+      'Валидна атестация на устройството може да покаже, че истинското приложение Divine е обработило този файл. Това не показва как е заснет материалът.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Видеото е подписано криптографски в момента на заснемане. Ако после се промени дори един кадър, подписът се чупи.';
+      'Валидният PGP подпис помага да се установи, че готовото видео не е променяно след подписването му.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2802,11 +2820,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Пълният запис на ProofMode: отпечатък на файла, времеви печат и контекст на заснемане, заедно с видеото.';
+      'Записът на ProofMode, публикуван с видеото: отпечатъкът на файла и доказателствата към него.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Липсваща проверка не прави видеото фалшиво. По-старите клипове и качванията никога не са имали такава — означава само, че не можем да докажем тази част.';
+      'Липсваща проверка не прави видеото фалшиво. Това означава, че съответното доказателство липсва.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -3338,7 +3356,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Добавяй клиентски таг на Divine към събитията, които публикуваш, за да могат другите Nostr приложения да ги приписват правилно. Без него сигналите, които подаваш, тежат по-малко, когато модераторите ни ги преглеждат.';
+      'Добавяй клиентски таг на Divine към събитията, които публикуваш, за да могат другите Nostr приложения да ги приписват правилно. Без него сигналите, които подаваш, тежат по-малко, когато модераторите ни ги преглеждат. Списъците, които запазваш без него, не се показват в Разгледай.';
 
   @override
   String get nostrSettingsMoveAccount => 'Премести акаунта си';
@@ -3775,6 +3793,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => 'Преглед на данни';
+
+  @override
+  String get analyticsOlderVideosMissing =>
+      'Тук са включени само най-новите ти видеа. По-старите не се заредиха.';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -4730,6 +4752,21 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'Не успяхме да започнем ремикса. Опитай отново.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Липсва доказателство от камерата';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Не намерихме C2PA доказателство, че това видео е заснето с камерата на Divine. Без него видеото не може да се ремиксира или да се добави към клиповете ти.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Не намерихме C2PA доказателство, че този клип е заснет с камерата на Divine. Без него не можеш да го използваш. Клипът остава в библиотеката ти.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Не намерихме C2PA доказателство, че някои от тези клипове са заснети с камерата на Divine. Премахнахме ги от избора ти. Те остават в библиотеката ти.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -6509,9 +6546,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get soundCloseTooltip => 'Затвори';
 
   @override
-  String get exploreNotExploreRoute => 'Не е маршрут за изследване';
-
-  @override
   String get legalTitle => 'Законни';
 
   @override
@@ -7393,21 +7427,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Покажи действията за разговора';
 
   @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Заглавие: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Видео $current/$total';
-  }
-
-  @override
   String get exploreSearchHint => 'Търсене...';
 
   @override
@@ -7618,7 +7637,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.';
+      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш.';
 
   @override
   String get librarySeriesManageHelp =>
@@ -8844,7 +8863,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Това изпраща заявки за изтриване на акаунта и съдържанието ти, изтрива акаунта ти в Divine, когато е възможно, и те отписва на това устройство. Някои релета, клиенти и индекси за търсене може да запазят копия. Другите устройства с вход остават активни, докато не премахнеш ключовете там.';
+      'Това изпраща заявки за изтриване на акаунта и съдържанието ти, изтрива акаунта ти в Divine, когато е възможно, и те отписва на това устройство. Някои релета, клиенти и индекси за търсене може да запазят копия. Другите устройства с вход остават активни, докато не премахнеш ключовете там. Черновите и клиповете, запазени на това устройство за този акаунт, се изтриват.';
 
   @override
   String get findPeopleNoContacts =>
@@ -8978,6 +8997,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => 'Нещо се обърка. Опитай пак.';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Този епизод е публикуван, но още не е в поредицата ти. Опитай пак, за да го добавиш.';
 
   @override
   String get publishErrorRateLimited =>
@@ -10577,6 +10600,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Разделено време';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Огледало на времето';
+
+  @override
   String get videoEditorEffectLongExposure => 'Дълга експозиция';
 
   @override
@@ -10658,6 +10684,66 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Черна светлина';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Моментална снимка';
+
+  @override
+  String get videoEditorEffectWebcam => 'Уебкамера 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Счупен екран';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Дигитален дъжд';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Черна дъска';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Под вода';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Черна дупка';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Око на насекомо';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Звезден блясък';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D наклон';
+
+  @override
+  String get videoEditorEffectFrozenWindow => 'Блокирал прозорец';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Пикселен прах';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Поглед на робот';
+
+  @override
+  String get videoEditorEffectKnitted => 'Плетиво';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Релеф от линии';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Криво огледало';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Огледално езеро';
+
+  @override
+  String get videoEditorEffectFrost => 'Ледени цветя';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Неонова рамка';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Минаваща кола';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
@@ -10722,6 +10808,21 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Хартиени самолетчета';
+
+  @override
+  String get videoEditorEffectStreamers => 'Серпентини';
+
+  @override
+  String get videoEditorEffectDandelions => 'Глухарчета';
+
+  @override
+  String get videoEditorEffectBats => 'Прилепи';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Звезден полет';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Цветен прах';
 
   @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
@@ -10892,6 +10993,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSilver => 'Сребро';
 
   @override
+  String get videoEditorEffectInfrared => 'Инфрачервено';
+
+  @override
+  String get videoEditorEffectHorror => 'Ужас';
+
+  @override
   String get videoEditorEffectColorSplash => 'Цветен акцент';
 
   @override
@@ -11002,6 +11109,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Брой капки мастило';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => 'Размер на зъбците';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11063,6 +11176,30 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Отваряне на очите';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Затваряне на очите';
+
+  @override
+  String get videoEditorEffectInkIn => 'Мастило в началото';
+
+  @override
+  String get videoEditorEffectInkOut => 'Мастило в края';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Отваряне на ципа';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Затваряне на ципа';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Изгаряне в началото';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Изгаряне в края';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -11566,7 +11703,27 @@ class AppLocalizationsBg extends AppLocalizations {
       'Отвори редактора на субтитри';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Вграждане във видеото';
+  String get videoEditorCaptionsStyleTab => 'Стил';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Само CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Зрителите могат да включват и изключват субтитрите.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Субтитрите са част от видеото и винаги се виждат.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Начало';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Край';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Позиция във видеото';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Собствен';
@@ -11621,20 +11778,38 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превръщаме аудиото ти в предложения за субтитри.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Не чухме реч. Все пак можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Субтитрите са готови';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Разпознаването на реч не е налично на това устройство. Можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Не чухме реч';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Разпознаването на реч не е разрешено. Включи го в Настройки или напиши субтитрите сам.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Все пак можеш да напишеш субтитрите сам.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Транскрипцията не се получи този път. Можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Разпознаването на реч не е налично на това устройство';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Можеш да напишеш субтитрите сам.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Разпознаването на реч не е разрешено';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Включи го в Настройки или напиши субтитрите сам.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Транскрипцията не се получи този път';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Можеш да напишеш субтитрите сам.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Ще напиша субтитрите сам';
@@ -11644,9 +11819,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Текст на субтитъра';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Изтрий субтитъра';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Премахни всички субтитри';
@@ -11867,6 +12039,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Кино';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Дума в каре';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Изскачаща дума';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Пеене заедно';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Телепромптер';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Една дума';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Писане';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Кино жълто';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Терминал';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Отвори текстовия редактор';
 
   @override
@@ -11905,6 +12101,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Кръг';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Глас';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Блокчета';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Балон';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Добави визуализатор';
@@ -12049,10 +12254,97 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Дишане';
 
   @override
-  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+  String get videoEditorTextLookEclipse => 'Затъмнение';
 
   @override
-  String get videoEditorTextLookColor => 'Цвят на ефекта';
+  String get videoEditorTextLookOnFire => 'В пламъци';
+
+  @override
+  String get videoEditorTextLookGold => 'Злато';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Запълване';
+
+  @override
+  String get videoEditorTextLookDrip => 'Стичане';
+
+  @override
+  String get videoEditorTextLookPixel => 'Пиксели';
+
+  @override
+  String get videoEditorTextLookJelly => 'Желе';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Следа';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Заснежено';
+
+  @override
+  String get videoEditorTextLookDancing => 'Танц';
+
+  @override
+  String get videoEditorTextLookScramble => 'Разбъркано';
+
+  @override
+  String get videoEditorTextLookLava => 'Лава';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Код';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Табло';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Трус';
+
+  @override
+  String get videoEditorTextLookShatter => 'Отломки';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Ези-тура';
+
+  @override
+  String get videoEditorTextLookDomino => 'Домино';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'На конци';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Изрезки';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Лупа';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Леопард';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Диско топка';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Спрей';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Синтуейв';
+
+  @override
+  String get videoEditorTextLookTumble => 'Падане';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Отвяно';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Очички';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Крачета';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Цензура';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override
   String get videoEditorTextLineHeight => 'Височина на реда';
@@ -12442,6 +12734,24 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Без';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Собствена';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Докосни, за да поставиш точки около областта.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Докосни първата точка, за да затвориш формата.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Плъзни точка, за да я преместиш. Плъзни малко кръгче, за да добавиш точка.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Изтрий точката';
 
   @override
   String get videoEditorShapeMaskCircle => 'Кръг';
@@ -14518,6 +14828,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Остава включено: видеото ти мига бързо';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Проверяваме видеото ти за мигащи светлини…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Остава включено: не успяхме да проверим видеото ти за мигащи светлини';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Добавихме предупреждение за мигащи светлини';
 
@@ -14850,6 +15168,34 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Знакът не можа да се публикува';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays не отговориха, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни тези релета.',
+      one:
+          '$relays не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни това реле.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Релето на Divine не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак след малко.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Не успяхме да се свържем с нито едно от релетата ти, затова нищо не е публикувано. Провери връзката си и опитай пак.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Този знак вече го няма на релетата ти, така че няма какво да се обнови. Може да е изтрит в друго приложение.';
+
+  @override
+  String get badgeEditorManageRelays => 'Управление на релетата';
 
   @override
   String get badgeEditorLoadError => 'Този знак не можа да се зареди';
@@ -15603,6 +15949,32 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превърти видеото, за да избереш кадър за корица';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return 'Епизод $number от $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Срежи тук';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Премахни среза';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Срез между епизод $first и епизод $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s поредица';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Една минута, на епизоди';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на епизоди, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Търсене или добавяне на тагове';
 
@@ -15802,6 +16174,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Напиши ги сам';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Това видео вече има субтитри. Ако напишеш нови, запазването ще замени старите.';
 
   @override
   String get subtitleEditorAddCue => 'Добави ред';
@@ -16079,6 +16455,26 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsStorageBrokenClipsSubtitle =>
       'Видеофайлът липсва. Докосни, за да го премахнеш.';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count изтрити клипа',
+      one: '$count изтрит клип',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Все още заемат $size. Докосни, за да изпразниш кошчето.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Това включва клипове от другите ти акаунти на това устройство.';
 
   @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
@@ -16673,23 +17069,48 @@ class AppLocalizationsBg extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get verifyConfirmationComingSoon => 'Coming soon';
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
 
   @override
-  String get verifyConfirmationSmallPrint =>
-      'Details will appear here when Divine Confirmation is ready.';
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
-
-  @override
-  String get verifyConfirmationBuySemantic =>
-      'Divine Confirmation, coming soon, unavailable';
-
-  @override
-  String get verifyConfirmationRestoreSemantic =>
-      'Restore purchases, unavailable';
 
   @override
   String get verifyConfirmationCardTitle => 'Link by signing in';
@@ -17486,6 +17907,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get updateUrgentTitle => 'Пропускаш важни поправки';
 
   @override
+  String get requiredUpdateTitle => 'Време е да обновиш Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Тази версия има проблем и не можем да я оставим да работи. Обнови, за да продължиш. Черновите и клиповете ти остават на това устройство.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Тази версия вече не може да се използва';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Тя има проблем и не можем да я оставим да работи, а още не намираме актуализация за това устройство. Опитай отново по-късно или се свържи с поддръжката. Не изтривай приложението, иначе ще загубиш черновите и клиповете си.';
+
+  @override
   String get updateNotNow => 'Не сега';
 
   @override
@@ -18139,6 +18575,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Клетка $number, празна';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Замени клипа в клетката';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Махни клипа от клетката';
@@ -19413,6 +19852,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задръж някъде за квадратни 6-сек. цикли';
 
   @override
+  String get videoRecorderModeHintSixtySeconds =>
+      'Снимай до минута, публикува се като поредица';
+
+  @override
   String get videoRecorderModeHintUpload =>
       'Защо видеата в Divine се снимат в приложението';
 
@@ -19816,4 +20259,172 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Изтрий и загуби средствата';
+
+  @override
+  String get yearInReviewTitle => '2026 в цикъл';
+
+  @override
+  String get yearInReviewUnavailable => 'Обобщението ти не е налично.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Покажи статистиката ми';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Моите $countString най-харесвани видеа',
+      one: 'Най-харесваното ми видео',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'До следващия клип!';
+
+  @override
+  String get yearInReviewPreview => 'Създай обобщението ми';
+
+  @override
+  String get yearInReviewSharePost => 'Сподели публикацията';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Всеки може да гледа и споделя тази публикация.';
+
+  @override
+  String get yearInReviewPost => 'Публикувай в Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Годината на Divine в клипове';
+
+  @override
+  String get yearInReviewPosts => 'Видеа, които публикувах';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Хора, които са гледали от $date насам';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Някои видеа бяха недостъпни и не са включени в обобщението.';
+
+  @override
+  String get watchHistoryTitle => 'История на гледане';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Видеата, гледани на това устройство';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Още нищо не е гледано';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Видеата, които гледаш, се появяват тук, за да ги намериш отново.';
+
+  @override
+  String get watchHistoryClearLabel => 'Изчисти историята на гледане';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Да се изчисти ли историята на гледане?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Тя ще бъде изтрита от това устройство и това не може да се отмени. Вече гледани видеа може отново да се появят в емисиите ти.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Изчисти';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Историята на гледане не можа да бъде изчистена. Опитай отново.';
+
+  @override
+  String get desktopRailActivity => 'Активност';
+
+  @override
+  String get desktopRailLibrary => 'Библиотека';
+
+  @override
+  String get desktopRailCreate => 'Създай';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Автоматично продължаване';
+
+  @override
+  String get desktopToggleReactions => 'Реакции';
+
+  @override
+  String get desktopAboutMadeWith => 'Направено с';
+
+  @override
+  String get desktopProvenanceVerified => 'Потвърдено';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Заснето с камерата на Divine и подписано на устройството.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Как проверяваме';
+
+  @override
+  String get desktopMenuComment => 'Коментирай';
+
+  @override
+  String get desktopCopyLink => 'Копирай връзката';
+
+  @override
+  String get desktopShareTitle => 'Сподели лупа';
+
+  @override
+  String get desktopShareSendTo => 'Изпрати до';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Запази в библиотеката';
+
+  @override
+  String get desktopShareEscToClose => 'Esc за затваряне';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Последни лупове';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Отвори профила';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Следван от $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Следван от $first и $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Следван от $first, $second и още $count';
+  }
 }

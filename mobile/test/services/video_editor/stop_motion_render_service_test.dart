@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +6,36 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+
+/// Looks up the temporary directory when the test says so.
+class _BlockedPathProvider extends PathProviderPlatform {
+  final temporaryPath = Completer<String?>();
+
+  @override
+  Future<String?> getTemporaryPath() => temporaryPath.future;
+}
+
+/// Records what reaches the encoder.
+class _RecordingEncoder extends ProVideoEditor {
+  final outputs = <String>[];
+
+  @override
+  Stream<dynamic> initializeStream() => const Stream.empty();
+
+  @override
+  Future<String> renderStopMotionToFile(
+    String filePath,
+    StopMotionRenderData value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    outputs.add(filePath);
+    return filePath;
+  }
+}
 
 void main() {
   List<StopMotionClipFrame> framesOf(
@@ -22,6 +51,33 @@ void main() {
       StopMotionRenderService.assembleOverride = null;
       StopMotionRenderService.probeDurationOverride = null;
     });
+
+    test(
+      'sends ordered file paths and bounded output dimensions to the encoder',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('stop_motion_render');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final frames = framesOf([
+          for (var i = 0; i < 60; i++)
+            (File('${dir.path}/frame-$i.jpg')..writeAsBytesSync([i])).path,
+        ]);
+        final data = StopMotionRenderService.buildRenderData(
+          frames: frames,
+          aspectRatio: model.AspectRatio.vertical,
+          frameRate: StopMotionRenderService.defaultFrameRate,
+        );
+        final request = await data.toAsyncMap();
+        expect(request['width'], 1080);
+        expect(request['height'], 1920);
+        expect(request['frames'], [
+          for (final frame in frames)
+            {
+              'imagePath': frame.path,
+              'durationUs': frame.duration.inMicroseconds,
+            },
+        ]);
+      },
+    );
 
     test('returns null for an empty frame list', () async {
       final result = await StopMotionRenderService.assemble(
@@ -64,6 +120,62 @@ void main() {
       expect(capturedRatio, model.AspectRatio.square);
       expect(capturedFrameRate, StopMotionRenderService.defaultFrameRate);
       expect(capturedTaskId, 'assembly-task');
+    });
+
+    group('assemblePreview', () {
+      test('stops before the encoder when cancelled during setup', () async {
+        final original = PathProviderPlatform.instance;
+        addTearDown(() => PathProviderPlatform.instance = original);
+        final paths = _BlockedPathProvider();
+        PathProviderPlatform.instance = paths;
+
+        final assembly = StopMotionRenderService.assemblePreview(
+          frames: framesOf(const ['/a.jpg']),
+          aspectRatio: model.AspectRatio.vertical,
+          taskId: 'preview-task',
+        );
+        final cancelled = expectLater(
+          assembly,
+          throwsA(isA<RenderCanceledException>()),
+        );
+        RenderCancellationRegistry.cancel('preview-task');
+        paths.temporaryPath.complete(Directory.systemTemp.path);
+
+        await cancelled;
+        expect(
+          RenderCancellationRegistry.isCancellationRequested('preview-task'),
+          isFalse,
+        );
+      });
+
+      test('stays cancelled once the next assembly has its id', () async {
+        final original = PathProviderPlatform.instance;
+        addTearDown(() => PathProviderPlatform.instance = original);
+        final paths = _BlockedPathProvider();
+        PathProviderPlatform.instance = paths;
+        final originalEncoder = ProVideoEditor.instance;
+        addTearDown(() => ProVideoEditor.instance = originalEncoder);
+        final encoder = _RecordingEncoder();
+        ProVideoEditor.instance = encoder;
+        Future<String?> assemble() => StopMotionRenderService.assemblePreview(
+          frames: framesOf(const ['/a.jpg']),
+          aspectRatio: model.AspectRatio.vertical,
+          taskId: 'preview-task',
+        );
+
+        final cancelled = expectLater(
+          assemble(),
+          throwsA(isA<RenderCanceledException>()),
+        );
+        RenderCancellationRegistry.cancel('preview-task');
+        final next = assemble();
+        paths.temporaryPath.complete(Directory.systemTemp.path);
+
+        await cancelled;
+        final output = await next;
+        expect(output, isNotNull);
+        expect(encoder.outputs, [output]);
+      });
     });
 
     group('framesForMinOutputDuration', () {

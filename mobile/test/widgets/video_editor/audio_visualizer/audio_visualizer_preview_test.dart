@@ -1,5 +1,5 @@
-// ABOUTME: Tests the live preview of the visualizer sheet: it moves, holds
-// ABOUTME: still with reduced motion, and follows the video's sound once read.
+// ABOUTME: Tests the live preview of a visualizer: it moves, holds still with
+// ABOUTME: reduced motion, and follows the video's sound once read.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -14,6 +14,7 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
@@ -22,12 +23,17 @@ import '../../../helpers/audio_samples.dart';
 
 void main() {
   group(AudioVisualizerPreview, () {
-    final l10n = lookupAppLocalizations(const Locale('en'));
     const boundaryKey = Key('preview');
+
+    /// The sound the preview was last built with.
+    late AudioVisualizerPreviewSound played;
 
     Widget preview({
       VideoEditorAudioVisualizerCubit? soundLevels,
       bool reduceMotion = false,
+      AudioVisualizerLayerData data = const AudioVisualizerLayerData(
+        color: VineTheme.whiteText,
+      ),
     }) => MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -42,11 +48,12 @@ void main() {
           width: 300,
           child: RepaintBoundary(
             key: boundaryKey,
-            child: AudioVisualizerPreview(
-              data: const AudioVisualizerLayerData(
-                color: VineTheme.whiteText,
-              ),
+            child: AudioVisualizerPreviewPlayer(
               soundLevels: soundLevels,
+              builder: (_, sound) {
+                played = sound;
+                return AudioVisualizerPreview(data: data, sound: sound);
+              },
             ),
           ),
         ),
@@ -76,18 +83,16 @@ void main() {
     }
 
     group('renders', () {
-      testWidgets("a sample beat that moves, saying so, without the video's "
-          'sound', (tester) async {
+      testWidgets("a sample beat that moves without the video's sound", (
+        tester,
+      ) async {
         await tester.pumpWidget(preview());
         await tester.pump(const Duration(milliseconds: 50));
         final onBeat = await pixels(tester);
         await tester.pump(const Duration(milliseconds: 200));
         final offBeat = await pixels(tester);
 
-        expect(
-          find.text(l10n.videoEditorAudioVisualizerPreviewSampleBeat),
-          findsOneWidget,
-        );
+        expect(played.isSampleBeat, isTrue);
         expect(whitePixels(onBeat), isNot(whitePixels(offBeat)));
       });
 
@@ -103,6 +108,28 @@ void main() {
         expect(later, first);
         expect(tester.binding.hasScheduledFrame, isFalse);
       });
+    });
+
+    testWidgets('shows the sound over time once a style that does is picked, '
+        'also with as many bars', (tester) async {
+      const mirrored = AudioVisualizerLayerData(
+        style: AudioVisualizerLook.mirroredBars,
+        color: VineTheme.whiteText,
+        bands: 32,
+        barFill: 0.5,
+      );
+      final voice = mirrored.copyWith(style: AudioVisualizerLook.voice);
+      await tester.pumpWidget(preview(reduceMotion: true, data: voice));
+      final opened = await pixels(tester);
+      await tester.pumpWidget(const SizedBox());
+
+      await tester.pumpWidget(preview(reduceMotion: true, data: mirrored));
+      final before = await pixels(tester);
+      await tester.pumpWidget(preview(reduceMotion: true, data: voice));
+      final after = await pixels(tester);
+
+      expect(after, isNot(before));
+      expect(after, opened);
     });
 
     testWidgets("follows the video's sound once read, and asks for it only "
@@ -145,10 +172,7 @@ void main() {
       await tester.pump();
 
       expect(soundLevels.state.isPreviewing, isTrue);
-      expect(
-        find.text(l10n.videoEditorAudioVisualizerPreviewSampleBeat),
-        findsNothing,
-      );
+      expect(played.isSampleBeat, isFalse);
 
       await tester.pumpWidget(const SizedBox());
       expect(soundLevels.state.isPreviewing, isFalse);

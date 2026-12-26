@@ -562,7 +562,7 @@ final class UserDataCleanupServiceProvider
 }
 
 String _$userDataCleanupServiceHash() =>
-    r'8fb0279c93cbed2dbfb77bb3e2aa45f98bc63fe7';
+    r'39635fa6e4d8d5fb269fbb728271fffe1874d585';
 
 /// Hashtag service depends on Video event service
 
@@ -708,7 +708,7 @@ final class ReportRetryServiceProvider
 }
 
 String _$reportRetryServiceHash() =>
-    r'580e5f54ac229632f4b5712952c1a2126660befb';
+    r'8d511185630e1208239ae2b7f159a7f87e75fd81';
 
 /// Content deletion service for NIP-09 delete events
 ///

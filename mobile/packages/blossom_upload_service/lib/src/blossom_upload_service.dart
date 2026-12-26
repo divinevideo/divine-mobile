@@ -14,6 +14,7 @@ import 'package:blossom_upload_service/src/blossom_performance_monitor.dart';
 import 'package:blossom_upload_service/src/blossom_resumable_upload_session.dart';
 import 'package:blossom_upload_service/src/hash_util.dart';
 import 'package:blossom_upload_service/src/upload_constants.dart';
+import 'package:blossom_upload_service/src/upload_watchdog.dart';
 import 'package:dio/dio.dart';
 import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -597,14 +598,13 @@ class BlossomUploadService {
   /// stay under 128 KiB over HTTP/1.1 (past it the edge answers 502) and
   /// under 64 KiB over HTTP/2 (past it the connection is closed mid-request).
   ///
-  /// An Android device attestation is the `X509Certificate.toString()` dump
-  /// of the whole cert chain, so its size varies per device, and it used to
-  /// travel twice — base64 inside `X-ProofMode-Manifest` and again in
-  /// `X-ProofMode-Attestation`. Past roughly 47.5 KB of raw attestation the
-  /// request crosses 128 KiB and every publish from that device fails, which
-  /// is why the failure looked sporadic rather than universal: a Pixel 8 Pro
-  /// produced 53,826 bytes and always failed, while shorter chains stayed
-  /// under the line and uploaded fine.
+  /// The device attestation decides whether a proof fits. It counts twice,
+  /// base64 inside `X-ProofMode-Manifest` and again in
+  /// `X-ProofMode-Attestation`, and its size depends on the device and on the
+  /// app version that recorded the clip: a chain of Android certificates in
+  /// PEM is about 5 KB, while clips and drafts from earlier versions hold up
+  /// to 54 KB. Past roughly 47.5 KB of raw attestation, uncapped headers cross
+  /// 128 KiB and the upload fails.
   ///
   /// 8 KiB leaves headroom for the auth header and keeps the request inside
   /// the stricter 8 KB-per-header budget common to nginx-fronted Blossom
@@ -2104,6 +2104,8 @@ class BlossomUploadService {
     BlossomResumableUploadSession? resumableSession,
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
     void Function(double)? onProgress,
+    CancelToken? cancelToken,
+    void Function()? onTransferStart,
   }) async {
     // Check authentication before attempting any uploads. Deliberately ahead
     // of the trace: a signed-out attempt is rejected without a single await,
@@ -2176,6 +2178,8 @@ class BlossomUploadService {
 
       // Try each server in order until one succeeds
       for (final serverUrl in serverUrls) {
+        if (cancelToken?.isCancelled ?? false) break;
+        onTransferStart?.call();
         try {
           Log.info(
             'Attempting video upload to: $serverUrl',
@@ -2208,6 +2212,7 @@ class BlossomUploadService {
               uploadResumable: () => _uploadToServerResumable(
                 serverUrl: serverUrl,
                 source: videoSource,
+                cancelToken: cancelToken,
                 fileHash: fileHash,
                 fileSize: fileSize,
                 contentType: 'video/mp4',
@@ -2216,22 +2221,26 @@ class BlossomUploadService {
                 onProgress: onProgress,
                 onResumableSessionUpdated: onResumableSessionUpdated,
               ),
-              uploadLegacyFallback: (fallbackReason) =>
-                  _uploadToServerLegacyFallback(
-                    serverUrl: serverUrl,
-                    source: videoSource,
-                    fileHash: fileHash,
-                    fileSize: fileSize,
-                    contentType: 'video/mp4',
-                    proofManifestJson: proofManifestJson,
-                    onProgress: onProgress,
-                    fallbackReason: fallbackReason,
-                  ),
+              uploadLegacyFallback: (fallbackReason) {
+                onTransferStart?.call();
+                return _uploadToServerLegacyFallback(
+                  serverUrl: serverUrl,
+                  source: videoSource,
+                  cancelToken: cancelToken,
+                  fileHash: fileHash,
+                  fileSize: fileSize,
+                  contentType: 'video/mp4',
+                  proofManifestJson: proofManifestJson,
+                  onProgress: onProgress,
+                  fallbackReason: fallbackReason,
+                );
+              },
             );
           } else {
             result = await _uploadToServer(
               serverUrl: serverUrl,
               source: videoSource,
+              cancelToken: cancelToken,
               fileHash: fileHash,
               fileSize: fileSize,
               contentType: 'video/mp4',
@@ -2666,7 +2675,11 @@ class BlossomUploadService {
     //
     // Only this in-process leg is bounded by resumableTimeout — the OS leg
     // above already completed (success or failure) under its own timeout.
-    Future<BlossomUploadResult> runResumable() => uploadVideo(
+    Future<BlossomUploadResult> runResumable([
+      CancelToken? token,
+      void Function(double)? advance,
+      void Function()? restart,
+    ]) => uploadVideo(
       videoFile: videoFile,
       nostrPubkey: nostrPubkey,
       title: title,
@@ -2674,14 +2687,32 @@ class BlossomUploadService {
       description: description,
       hashtags: hashtags,
       resumableSession: resumableSession,
-      onResumableSessionUpdated: onResumableSessionUpdated,
-      onProgress: onProgress,
+      cancelToken: token,
+      onTransferStart: restart,
+      onResumableSessionUpdated: (session) {
+        if (token?.isCancelled ?? false) return;
+        onResumableSessionUpdated?.call(session);
+      },
+      onProgress: (progress) {
+        if (token?.isCancelled ?? false) return;
+        advance?.call(progress);
+        onProgress?.call(progress);
+      },
     );
 
-    if (resumableTimeout == null) {
-      return runResumable();
-    }
-    return runResumable().timeout(resumableTimeout);
+    if (resumableTimeout == null) return runResumable();
+    // Return a network failure to the existing retry policy so the next
+    // attempt resumes from the last offset the server acknowledged.
+    return watchUpload(
+      deadline: resumableTimeout,
+      transfer: runResumable,
+      stalled: () => const BlossomUploadResult(
+        success: false,
+        errorMessage: 'Video upload stopped making progress',
+        failureReason: BlossomUploadFailureReason.network,
+        isTransientNetworkFailure: true,
+      ),
+    );
   }
 
   /// Maps a terminal [BlossomBackgroundTransferEvent] to a
@@ -3130,9 +3161,9 @@ class BlossomUploadService {
 
   /// Add ProofMode headers to upload request.
   ///
-  /// Generates X-ProofMode-Manifest, X-ProofMode-Signature,
-  /// X-ProofMode-PublicKey, X-ProofMode-Attestation and X-ProofMode-C2PA
-  /// headers from the provided ProofManifest JSON.
+  /// Generates X-ProofMode-Manifest, X-ProofMode-Attestation and
+  /// X-ProofMode-C2PA headers from the provided ProofManifest JSON. Its PGP
+  /// signature and public key stay on the device, as in the video event.
   ///
   /// Headers are attached best-effort within [maxProofModeHeaderBytes]. Large
   /// Android attestations can exceed that budget, so bulk proof fields are
@@ -3142,23 +3173,20 @@ class BlossomUploadService {
     String proofManifestJson,
   ) {
     try {
-      final manifestMap = jsonDecode(proofManifestJson) as Map<String, dynamic>;
+      final manifestMap =
+          (jsonDecode(proofManifestJson) as Map<String, dynamic>)
+            ..remove('pgpSignature')
+            ..remove('publicKey');
 
-      // Ordered cheapest-and-most-identifying first, so a proof that busts the
-      // budget still carries the C2PA id and a verifiable signature/key pair.
+      // Ordered cheapest first, so a proof that busts the budget still carries
+      // the C2PA id.
       final candidates = <String, String>{
         if (manifestMap['c2paManifestId'] ?? manifestMap['c2pa_manifest_id']
             case final c2paManifestId?)
           'X-ProofMode-C2PA': _encodeHeaderValue(c2paManifestId),
-        if (manifestMap['pgpSignature'] case final pgpSignature?)
-          'X-ProofMode-Signature': _encodeHeaderValue(pgpSignature),
-        // Paired with the signature: without the key the signature cannot be
-        // verified from headers alone.
-        if (manifestMap['publicKey'] case final publicKey?)
-          'X-ProofMode-PublicKey': _encodeHeaderValue(publicKey),
         if (manifestMap['deviceAttestation'] case final deviceAttestation?)
           'X-ProofMode-Attestation': _encodeHeaderValue(deviceAttestation),
-        'X-ProofMode-Manifest': base64.encode(utf8.encode(proofManifestJson)),
+        'X-ProofMode-Manifest': _encodeHeaderValue(manifestMap),
       };
 
       var usedBytes = 0;

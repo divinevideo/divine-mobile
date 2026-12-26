@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,8 +22,10 @@ import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
+import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../helpers/divine_video_player_channel.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -36,6 +40,7 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
 List<MethodCall> installSeriesPlayerChannels(
   WidgetTester tester, {
   bool failCreate = false,
+  bool requiresExplicitPlayback = false,
   MockStreamHandler? events,
   Future<Object?> Function(MethodCall call)? answer,
 }) {
@@ -57,7 +62,10 @@ List<MethodCall> installSeriesPlayerChannels(
       },
       streamHandler: events,
     );
-    return {'textureId': 7};
+    return {
+      'textureId': 7,
+      'requiresExplicitPlayback': requiresExplicitPlayback,
+    };
   });
   addTearDown(() => messenger.setMockMethodCallHandler(global, null));
   return calls;
@@ -150,6 +158,12 @@ List<Object?> _jumps(List<MethodCall> calls) => [
 
 void main() {
   group(SeriesContinuousPlayer, () {
+    // Other player suites share the registry in the optimized test isolate.
+    setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+    // Looking up a poster in the real cache can leave a 10s timer pending.
+    setUp(() => debugImageCacheOverride = createMockMediaCacheManager());
+    tearDown(() => debugImageCacheOverride = null);
+
     Widget buildSubject({
       required ValueChanged<int> onUnavailable,
       int startIndex = 0,
@@ -189,8 +203,46 @@ void main() {
 
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox.shrink());
+      // The cubit cancels its subscriptions before disposing the player.
+      // Cancellation crosses the real event loop, which pump alone misses.
+      await tester.runAsync(pumpEventQueue);
       await tester.pump();
+      expect(DivineVideoPlayerController.liveControllerCount, 0);
     }
+
+    testWidgets(
+      'autoplays foregrounded on Mac, pauses on interruption, and ignores '
+      'a delayed tap across it',
+      (tester) async {
+        final calls = installSeriesPlayerChannels(
+          tester,
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+        await tester.pump();
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
+
+        // Pause via interruption; refocusing must not auto-resume.
+        await interruptHostPlayback(tester);
+        await tester.pump();
+        calls.clear();
+
+        final surface = find.byType(PlayerGestureSurface);
+        final touch = await tester.startGesture(tester.getCenter(surface));
+        await interruptHostPlayback(tester);
+        await touch.up();
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), isEmpty);
+
+        await tester.tap(surface);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
+        await unmount(tester);
+      },
+    );
 
     testWidgets('loads every episode into one looping player, from the '
         'episode tapped', (tester) async {
@@ -302,6 +354,118 @@ void main() {
       expect(_overlayEpisode(tester), 'part-2');
 
       await unmount(tester);
+    });
+
+    group('moves between episodes', () {
+      Future<List<MethodCall>> openAt(
+        WidgetTester tester,
+        int index, {
+        List<VideoEvent>? episodes,
+      }) async {
+        final events = _PlayerEvents();
+        final calls = installSeriesPlayerChannels(tester, events: events);
+        await tester.pumpWidget(
+          buildSubject(
+            startIndex: index,
+            episodes: episodes,
+            onUnavailable: (_) {},
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        events.playing(index);
+        await tester.pump();
+        calls.clear();
+        return calls;
+      }
+
+      Future<void> swipe(WidgetTester tester, double dy) async {
+        await tester.fling(
+          find.byType(PlayerGestureSurface),
+          Offset(0, dy),
+          1000,
+        );
+        await tester.pump();
+      }
+
+      testWidgets('to the next one on a swipe up', (tester) async {
+        final calls = await openAt(tester, 0);
+        await swipe(tester, -200);
+        expect(_jumps(calls), [
+          {'index': 1},
+        ]);
+        expect(_overlayEpisode(tester), 'part-2');
+        await unmount(tester);
+      });
+
+      testWidgets('from the last one to the first on a swipe up', (
+        tester,
+      ) async {
+        final calls = await openAt(tester, 2);
+        await swipe(tester, -200);
+        expect(_jumps(calls), [
+          {'index': 0},
+        ]);
+        await unmount(tester);
+      });
+
+      testWidgets('to the one before on a swipe down, but not before the '
+          'first', (tester) async {
+        final calls = await openAt(tester, 1);
+        await swipe(tester, 200);
+        expect(_jumps(calls), [
+          {'index': 0},
+        ]);
+        await swipe(tester, 200);
+        expect(_jumps(calls), hasLength(1));
+        await unmount(tester);
+      });
+
+      testWidgets('on a slow drag only once it covers enough of the player', (
+        tester,
+      ) async {
+        final calls = await openAt(tester, 0);
+        final surface = find.byType(PlayerGestureSurface);
+        final height = tester.getSize(surface).height;
+        await tester.timedDrag(
+          surface,
+          Offset(0, -height * 0.1),
+          const Duration(seconds: 2),
+        );
+        await tester.pump();
+        expect(_jumps(calls), isEmpty);
+
+        await tester.timedDrag(
+          surface,
+          Offset(0, -height * 0.4),
+          const Duration(seconds: 2),
+        );
+        await tester.pump();
+        expect(_jumps(calls), [
+          {'index': 1},
+        ]);
+        await unmount(tester);
+      });
+
+      testWidgets('with the arrow keys', (tester) async {
+        final calls = await openAt(tester, 1);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pump();
+        expect(_jumps(calls), [
+          {'index': 2},
+          {'index': 1},
+        ]);
+        await unmount(tester);
+      });
+
+      testWidgets('not at all with a single episode', (tester) async {
+        final calls = await openAt(tester, 0, episodes: [_episodes.first]);
+        await swipe(tester, -200);
+        expect(_jumps(calls), isEmpty);
+        await unmount(tester);
+      });
     });
 
     testWidgets('starts at the first episode without jumping', (tester) async {
@@ -542,6 +706,9 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(playing(), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_overlayEpisode(tester), 'part-1');
 
       // The popover's backdrop covers the button that opened it.
       await tester.tapAt(const Offset(10, 300));
@@ -606,6 +773,36 @@ void main() {
           {'index': 2},
         ]);
 
+        await unmount(tester);
+      });
+
+      testWidgets('replaces the poster when its episode leaves before the '
+          'first frame', (tester) async {
+        installSeriesPlayerChannels(tester);
+        final first = _episodes.first.copyWith(
+          thumbnailUrl: 'https://example.com/first-poster.jpg',
+        );
+        final next = _episodes[1].copyWith(
+          thumbnailUrl: 'https://example.com/next-poster.jpg',
+        );
+
+        Finder posterFor(VideoEvent video) => find.byWidgetPredicate(
+          (widget) =>
+              widget is VineCachedImage &&
+              widget.imageUrl == video.thumbnailUrl,
+        );
+        await tester.pumpWidget(
+          buildSubject(episodes: [first, next], onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        expect(posterFor(first), findsOneWidget);
+
+        await tester.pumpWidget(
+          buildSubject(episodes: [next], onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        expect(posterFor(first), findsNothing);
+        expect(posterFor(next), findsOneWidget);
         await unmount(tester);
       });
 

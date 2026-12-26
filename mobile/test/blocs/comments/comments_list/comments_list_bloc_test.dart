@@ -2239,6 +2239,86 @@ void main() {
           ).called(2);
         },
       );
+
+      group('asked for after the list opened', () {
+        CommentsListBloc opened() => CommentsListBloc(
+          commentsRepository: mockCommentsRepository,
+          rootEventId: validId('root'),
+          rootEventKind: 34236,
+          rootAuthorPubkey: validId('author'),
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'scrolls to a loaded comment and keeps what is loaded',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(newer.id));
+          },
+          verify: (b) {
+            expect(b.state.scrollToCommentId, equals(newer.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+            expect(b.state.commentsById.keys, equals([newer.id]));
+            verify(
+              () => mockCommentsRepository.loadComments(
+                rootEventId: any(named: 'rootEventId'),
+                rootEventKind: any(named: 'rootEventKind'),
+                rootAddressableId: any(named: 'rootAddressableId'),
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                includeVideoReplies: any(named: 'includeVideoReplies'),
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'loads older comments until the comment is there',
+          setUp: () => pages(olderPage: [older], totalCount: 2),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(older.id));
+          },
+          verify: (b) {
+            expect(b.state.commentsById.keys, contains(older.id));
+            expect(b.state.scrollToCommentId, equals(older.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'stays where it is when the comment is gone',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) async {
+            b.add(const CommentsLoadRequested());
+            await pumpEventQueue();
+            b.add(CommentsFocusRequested(validId('deleted')));
+          },
+          verify: (b) {
+            expect(b.state.commentsById.keys, equals([newer.id]));
+            expect(b.state.scrollToCommentId, isNull);
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+
+        blocTest<CommentsListBloc, CommentsListState>(
+          'waits for the first load when asked before it ends',
+          setUp: () => pages(olderPage: const [], totalCount: 1),
+          build: opened,
+          act: (b) => b
+            ..add(const CommentsLoadRequested())
+            ..add(CommentsFocusRequested(newer.id)),
+          verify: (b) {
+            expect(b.state.scrollToCommentId, equals(newer.id));
+            expect(b.state.pendingFocusCommentId, isNull);
+          },
+        );
+      });
     });
   });
 }

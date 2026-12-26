@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show AudioEvent, EqualizerSettings;
@@ -398,6 +399,105 @@ void main() {
             throwsUnsupportedError,
           );
         },
+      );
+    });
+
+    group(ClipEditorSeriesCutsChanged, () {
+      test(
+        'continuing a restored minute does not autosave or echo empty cuts',
+        () async {
+          const saved = [Duration(seconds: 4)];
+          var session = saved;
+          final autosaves = <List<Duration>>[];
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          // Mirror the two immediate session listeners and the write back in
+          // VideoEditorScreen, including ClipManager.setSeriesCuts' guard.
+          bloc
+            ..add(
+              const ClipEditorMaxOutputDurationChanged(
+                VideoEditorConstants.seriesMaxDuration,
+              ),
+            )
+            ..add(ClipEditorSeriesCutsChanged(session));
+          final subscription = bloc.seriesCutsChanges.listen((cuts) {
+            if (listEquals(session, cuts)) return;
+            session = cuts;
+            autosaves.add(cuts);
+            // Bound the feedback if an old value starts bouncing back.
+            if (autosaves.length < 4) {
+              bloc.add(ClipEditorSeriesCutsChanged(session));
+            }
+          });
+          addTearDown(subscription.cancel);
+          bloc.add(ClipEditorInitialized(twoClips));
+          await pumpEventQueue();
+          expect(autosaves, isEmpty);
+          expect(bloc.state.seriesCuts, saved);
+
+          // A real edit and its undo must still reach the draft once each.
+          bloc.add(const ClipEditorSeriesCutsEdited([]));
+          await pumpEventQueue();
+          bloc.add(const ClipEditorSeriesCutsChanged(saved));
+          await pumpEventQueue();
+          expect(autosaves, [<Duration>[], saved]);
+        },
+      );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts without counting them as an edit',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorSeriesCutsChanged([Duration(seconds: 4)]),
+        ),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 0),
+        ],
+      );
+    });
+
+    group(ClipEditorSeriesCutsEdited, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts and counts each edit, so it goes into the history',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 4)]))
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 5)])),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 1),
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 5),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 2),
+        ],
+      );
+    });
+
+    group('ClipEditorMaxOutputDurationChanged', () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps where the export of a 60s recording stops',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<ClipEditorState>().having(
+            (s) => s.maxOutputDuration,
+            'maxOutputDuration',
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ],
       );
     });
 

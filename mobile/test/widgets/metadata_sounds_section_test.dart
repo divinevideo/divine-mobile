@@ -330,6 +330,44 @@ void main() {
     });
 
     group('Content credit', () {
+      for (final license in [null, 'Custom terms, personal use']) {
+        testWidgets(
+          'keeps comma-bearing creator and licence metadata: $license',
+          (tester) async {
+            final l10n = lookupAppLocalizations(const Locale('en'));
+            final sound = AudioEvent(
+              id: 'e' * 64,
+              pubkey: 'a' * 64,
+              createdAt: 1,
+              title: 'Track, live',
+              creatorName: 'Doe, Jane',
+              licenseName: license,
+            );
+            final line = soundCreditLine(
+              sound,
+              includeOptionalAttribution: true,
+            )!;
+            final video = createVideoWithoutAudio(
+              content: withSoundCreditLines('Hi', [line]),
+            );
+
+            await tester.pumpWidget(buildTestWidget(video: video));
+            await tester.pumpAndSettle();
+
+            expect(find.text('Track, live – Doe, Jane'), findsOneWidget);
+            expect(
+              find.text(
+                license == null
+                    ? l10n.soundCreditEdited
+                    : '$license · ${l10n.soundCreditEdited}',
+              ),
+              findsOneWidget,
+            );
+            expect(find.textContaining('Work:'), findsNothing);
+          },
+        );
+      }
+
       testWidgets('credits a sound without an event instead of calling it '
           'the original sound', (tester) async {
         final l10n = lookupAppLocalizations(const Locale('en'));

@@ -5046,65 +5046,6 @@
     },
     {
       "id": 48,
-      "references": [],
-      "type": "table",
-      "data": {
-        "name": "author_video_watches",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "owner_pubkey",
-            "getter_name": "ownerPubkey",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "author_pubkey",
-            "getter_name": "authorPubkey",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "video_key",
-            "getter_name": "videoKey",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "watched_at",
-            "getter_name": "watchedAt",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "owner_pubkey",
-          "author_pubkey",
-          "video_key"
-        ]
-      }
-    },
-    {
-      "id": 49,
       "references": [
         0
       ],
@@ -5118,7 +5059,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 49,
       "references": [
         2
       ],
@@ -5132,7 +5073,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 50,
       "references": [
         2
       ],
@@ -5146,7 +5087,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 51,
       "references": [
         2
       ],
@@ -5160,7 +5101,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 52,
       "references": [
         4
       ],
@@ -5174,7 +5115,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 53,
       "references": [
         4
       ],
@@ -5188,7 +5129,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 54,
       "references": [
         4
       ],
@@ -5202,7 +5143,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 55,
       "references": [
         5
       ],
@@ -5216,7 +5157,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 56,
       "references": [
         5
       ],
@@ -5230,7 +5171,7 @@
       }
     },
     {
-      "id": 58,
+      "id": 57,
       "references": [
         6
       ],
@@ -5244,7 +5185,7 @@
       }
     },
     {
-      "id": 59,
+      "id": 58,
       "references": [
         6
       ],
@@ -5258,7 +5199,7 @@
       }
     },
     {
-      "id": 60,
+      "id": 59,
       "references": [
         6
       ],
@@ -5272,7 +5213,7 @@
       }
     },
     {
-      "id": 61,
+      "id": 60,
       "references": [
         7
       ],
@@ -5286,7 +5227,7 @@
       }
     },
     {
-      "id": 62,
+      "id": 61,
       "references": [
         7
       ],
@@ -5300,7 +5241,7 @@
       }
     },
     {
-      "id": 63,
+      "id": 62,
       "references": [
         7
       ],
@@ -5314,7 +5255,7 @@
       }
     },
     {
-      "id": 64,
+      "id": 63,
       "references": [
         8
       ],
@@ -5328,7 +5269,7 @@
       }
     },
     {
-      "id": 65,
+      "id": 64,
       "references": [
         8
       ],
@@ -5342,7 +5283,7 @@
       }
     },
     {
-      "id": 66,
+      "id": 65,
       "references": [
         32
       ],
@@ -5356,7 +5297,7 @@
       }
     },
     {
-      "id": 67,
+      "id": 66,
       "references": [
         33
       ],
@@ -5370,7 +5311,7 @@
       }
     },
     {
-      "id": 68,
+      "id": 67,
       "references": [
         34
       ],
@@ -5384,7 +5325,7 @@
       }
     },
     {
-      "id": 69,
+      "id": 68,
       "references": [
         35
       ],
@@ -5828,15 +5769,6 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"profile_visits\" (\"owner_pubkey\" TEXT NOT NULL, \"profile_pubkey\" TEXT NOT NULL, \"visited_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"profile_pubkey\"));"
-        }
-      ]
-    },
-    {
-      "name": "author_video_watches",
-      "sql": [
-        {
-          "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"author_video_watches\" (\"owner_pubkey\" TEXT NOT NULL, \"author_pubkey\" TEXT NOT NULL, \"video_key\" TEXT NOT NULL, \"watched_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"author_pubkey\", \"video_key\"));"
         }
       ]
     },

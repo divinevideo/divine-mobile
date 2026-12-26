@@ -5,6 +5,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/video_event.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
@@ -102,6 +103,7 @@ class CuratedList extends Equatable {
     this.allowedCollaborators = const [],
     this.thumbnailEventId,
     this.thumbnailUrls = const [],
+    this.thumbnailVideos = const [],
     this.playOrder = PlayOrder.chronological,
     this.preservedTags = const [],
     this.preservedPrivateTags = const [],
@@ -280,6 +282,28 @@ class CuratedList extends Equatable {
       CuratedListVisibility.fromList(this) !=
           CuratedListVisibility.fromList(localEditDraft!.desired);
 
+  /// Whether the published version of this public list already names all
+  /// [videoRefs], so one request for them tells a server nothing new.
+  ///
+  /// [isPublic] alone does not say so: it stays true while an edit, or a
+  /// version from another device, waits. A followed list can be stored without
+  /// its event, so one by someone other than [viewer], the signed-in account,
+  /// needs none.
+  bool publiclyNames(Iterable<String> videoRefs, {required String? viewer}) {
+    final published = localEditDraft?.baseline ?? this;
+    final author = published.pubkey;
+    final isBySomeoneElse =
+        viewer != null && author != null && author != viewer;
+    return isPublic &&
+        published.isPublic &&
+        !hasRelayConflict &&
+        pendingVisibility?.isPublic != false &&
+        localEditDraft?.desired.isPublic != false &&
+        !published.pendingRepublish &&
+        (published.nostrEventId != null || isBySomeoneElse) &&
+        videoRefs.every(published.videoEventIds.toSet().contains);
+  }
+
   /// Includes deletion delivery, which does not require republishing the list.
   bool get needsSync =>
       hasRelayConflict ||
@@ -304,8 +328,13 @@ class CuratedList extends Equatable {
   /// Resolved thumbnail URLs for the first videos in the list.
   ///
   /// Populated by the repository layer after resolving video event IDs
-  /// to their thumbnail images. Used by search cards for stacked previews.
+  /// to their thumbnail images, for surfaces that render plain URLs such as
+  /// My Lists. Search and discovery cards read [thumbnailVideos] instead.
   final List<String> thumbnailUrls;
+
+  /// Live preview candidates for a gallery that can check video warnings.
+  /// These are resolved from the list's references and are never persisted.
+  final List<VideoEvent> thumbnailVideos;
 
   /// How videos should be ordered during playback.
   final PlayOrder playOrder;
@@ -332,48 +361,6 @@ class CuratedList extends Equatable {
 
   static bool _isSeriesMarker(List<String> tag) =>
       tag.length >= 2 && tag[0] == 'series' && tag[1] == 'true';
-
-  /// The tag that makes a series play as one video.
-  static const continuousPlaybackTag = ['playback', 'continuous'];
-
-  /// Whether this series plays as one video: its episodes run on into each
-  /// other without a break (`["playback", "continuous"]`), instead of one at
-  /// a time.
-  bool get playsContinuously =>
-      isSeries &&
-      [
-        ...preservedTags,
-        ...preservedPrivateTags,
-      ].any(_isContinuousPlaybackMarker);
-
-  /// A copy of this list that plays as one video when [continuous], or one
-  /// episode at a time when not.
-  ///
-  /// Every other preserved tag keeps its place.
-  CuratedList withContinuousPlayback({required bool continuous}) {
-    final kept = [
-      for (final tag in preservedTags)
-        if (!_isPlaybackTag(tag)) tag,
-    ];
-    return copyWith(
-      preservedTags: [...kept, if (continuous) continuousPlaybackTag],
-    );
-  }
-
-  /// The preserved tags with [continuous] playback set, for a series and a
-  /// non-null [continuous]; otherwise the preserved tags as they are.
-  List<List<String>> tagsWithPlayback({required bool? continuous}) =>
-      continuous == null || !isSeries
-      ? preservedTags
-      : withContinuousPlayback(continuous: continuous).preservedTags;
-
-  static bool _isPlaybackTag(List<String> tag) =>
-      tag.isNotEmpty && tag[0] == continuousPlaybackTag[0];
-
-  static bool _isContinuousPlaybackMarker(List<String> tag) =>
-      tag.length >= 2 &&
-      tag[0] == continuousPlaybackTag[0] &&
-      tag[1] == continuousPlaybackTag[1];
 
   /// The episodes of a series in its creator's order: the list's kind-34236
   /// addresses by the list's own author.
@@ -433,7 +420,8 @@ class CuratedList extends Equatable {
   /// Creates a copy of this list with the given fields replaced.
   ///
   /// Passing `null` leaves a nullable field unchanged. To null one out, set
-  /// its `clear*` flag to `true`.
+  /// its `clear*` flag to `true`. Replacing [thumbnailUrls] or
+  /// [videoEventIds] also drops [thumbnailVideos] unless new ones are given.
   CuratedList copyWith({
     String? id,
     String? name,
@@ -461,6 +449,7 @@ class CuratedList extends Equatable {
     String? thumbnailEventId,
     bool clearThumbnailEventId = false,
     List<String>? thumbnailUrls,
+    List<VideoEvent>? thumbnailVideos,
     PlayOrder? playOrder,
     List<List<String>>? preservedTags,
     List<List<String>>? preservedPrivateTags,
@@ -495,6 +484,11 @@ class CuratedList extends Equatable {
         ? null
         : thumbnailEventId ?? this.thumbnailEventId,
     thumbnailUrls: thumbnailUrls ?? this.thumbnailUrls,
+    thumbnailVideos:
+        thumbnailVideos ??
+        (thumbnailUrls != null || videoEventIds != null
+            ? const []
+            : this.thumbnailVideos),
     playOrder: playOrder ?? this.playOrder,
     preservedTags: preservedTags ?? this.preservedTags,
     preservedPrivateTags: preservedPrivateTags ?? this.preservedPrivateTags,
@@ -596,6 +590,7 @@ class CuratedList extends Equatable {
     allowedCollaborators,
     thumbnailEventId,
     thumbnailUrls,
+    thumbnailVideos,
     playOrder,
     preservedTags,
     preservedPrivateTags,

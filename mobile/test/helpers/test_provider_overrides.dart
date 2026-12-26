@@ -376,6 +376,11 @@ MockProfileRepository createMockProfileRepository() {
     () => mockRepo.fetchFreshProfile(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) async => null);
   when(() => mockRepo.isConfirmedMissing(any())).thenReturn(false);
+  // The own-profile editors load through the editor read; an unsettled empty
+  // answer keeps the cached-or-error fallback the display read had here.
+  when(
+    () => mockRepo.readProfileForEditing(pubkey: any(named: 'pubkey')),
+  ).thenAnswer((_) async => (profile: null, conclusive: false));
   when(
     () => mockRepo.watchProfile(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));
@@ -385,6 +390,11 @@ MockProfileRepository createMockProfileRepository() {
   when(
     () => mockRepo.watchProfileStats(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));
+  // The own-profile header watches for a profile save that never went out
+  // (#8389); with nothing queued the banner stays hidden.
+  when(
+    () => mockRepo.watchPendingSave(any()),
+  ).thenAnswer((_) => const Stream.empty());
 
   return mockRepo;
 }
@@ -419,6 +429,9 @@ MockFollowRepository createMockFollowRepository({
   when(
     () => mock.followingStream,
   ).thenAnswer((_) => Stream.value(followingPubkeys));
+  when(
+    () => mock.localFollowEditStream,
+  ).thenAnswer((_) => const Stream<String>.empty());
   when(() => mock.isFollowing(any())).thenReturn(false);
   when(
     mock.watchMyFollowingCached,

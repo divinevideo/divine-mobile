@@ -1,33 +1,21 @@
 // ABOUTME: Pins prefs_key_classification_detector's classification rules
 // ABOUTME: so the #8314 guard cannot silently stop detecting a leak
-//
-// The detector is exercised through its CLI rather than imported, so these
-// tests pin the contract CI actually invokes, argument handling included.
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Runs the detector over a throwaway package tree and returns the keys it
-/// reports as unclassified.
-Future<List<String>> runDetector(Directory root) async {
-  final detector = File(
-    'scripts/lib/prefs_key_classification_detector.dart',
-  ).absolute.path;
-  final result = await Process.run('dart', [
-    'run',
-    detector,
-    root.path,
-  ], workingDirectory: Directory.current.path);
-  if (result.exitCode != 0) {
-    fail('detector failed: ${result.stderr}');
-  }
-  return (result.stdout as String)
-      .split('\n')
-      .map((line) => line.trim())
-      .where((line) => line.isNotEmpty)
-      .toList();
-}
+// ignore: avoid_relative_lib_imports, scripts are outside lib/ and not importable through package:openvine.
+import '../../scripts/lib/prefs_key_classification_detector.dart';
+
+/// Returns the keys the detector reports as unclassified in a throwaway
+/// package tree.
+///
+/// Runs in-process: a `dart` process compiles `package:analyzer` first, which
+/// costs about six seconds per call on the CI runner.
+List<String> runDetector(Directory root) => [
+  for (final key in findUnclassifiedPrefsKeys([root.path])) key.value,
+];
 
 void main() {
   group('prefs key classification detector', () {
@@ -59,7 +47,7 @@ class UserDataCleanupService {
 ''');
     }
 
-    test('reports a stored key that no cleanup path clears', () async {
+    test('reports a stored key that no cleanup path clears', () {
       writeCleanupService();
       write('leaky_service.dart', '''
 class LeakyService {
@@ -68,12 +56,12 @@ class LeakyService {
 }
 ''');
 
-      expect(await runDetector(root), contains('leaky_key'));
+      expect(runDetector(root), contains('leaky_key'));
     });
 
     test(
       'a key the sweep references through its constant is classified',
-      () async {
+      () {
         writeCleanupService(entries: 'SweptService.key');
         write('swept_service.dart', '''
 class SweptService {
@@ -82,11 +70,11 @@ class SweptService {
 }
 ''');
 
-        expect(await runDetector(root), isNot(contains('swept_key')));
+        expect(runDetector(root), isNot(contains('swept_key')));
       },
     );
 
-    test('a deviceScopedPrefsKeys declaration classifies a key', () async {
+    test('a deviceScopedPrefsKeys declaration classifies a key', () {
       writeCleanupService();
       write('device_service.dart', '''
 class DeviceService {
@@ -96,10 +84,10 @@ class DeviceService {
 }
 ''');
 
-      expect(await runDetector(root), isNot(contains('device_key')));
+      expect(runDetector(root), isNot(contains('device_key')));
     });
 
-    test('same-named constants resolve within their declaring class', () async {
+    test('same-named constants resolve within their declaring class', () {
       writeCleanupService();
       write('a_device_service.dart', '''
 class DeviceService {
@@ -114,10 +102,10 @@ class SweptService {
 }
 ''');
 
-      expect(await runDetector(root), containsAll(['device_key', 'swept_key']));
+      expect(runDetector(root), containsAll(['device_key', 'swept_key']));
     });
 
-    test('multiple device-scoped declarations are additive', () async {
+    test('multiple device-scoped declarations are additive', () {
       writeCleanupService();
       write('a_device_service.dart', '''
 class FirstDeviceService {
@@ -134,12 +122,12 @@ class SecondDeviceService {
 }
 ''');
 
-      expect(await runDetector(root), isEmpty);
+      expect(runDetector(root), isEmpty);
     });
 
     test(
       'an interpolated key is not reported, because it embeds its owner',
-      () async {
+      () {
         writeCleanupService();
         write('scoped_service.dart', r'''
 class ScopedService {
@@ -148,11 +136,11 @@ class ScopedService {
 }
 ''');
 
-        expect(await runDetector(root), isEmpty);
+        expect(runDetector(root), isEmpty);
       },
     );
 
-    test('a prefix-swept key is not reported', () async {
+    test('a prefix-swept key is not reported', () {
       writeCleanupService(prefixes: "'following_list_'");
       write('follow_service.dart', '''
 class FollowService {
@@ -161,12 +149,12 @@ class FollowService {
 }
 ''');
 
-      expect(await runDetector(root), isNot(contains('following_list_abc')));
+      expect(runDetector(root), isNot(contains('following_list_abc')));
     });
 
     test(
       'a key named only in a comment, dartdoc or log string is not a store',
-      () async {
+      () {
         // This is why the detector is an AST and not a grep. All three of these
         // match a text search for the key and none of them stores anything.
         writeCleanupService();
@@ -178,11 +166,11 @@ class MentionsOnly {
 }
 ''');
 
-        expect(await runDetector(root), isEmpty);
+        expect(runDetector(root), isEmpty);
       },
     );
 
-    test('a spread of a list constant contributes its entries', () async {
+    test('a spread of a list constant contributes its entries', () {
       // `...TermsAcceptanceKeys.all` is how the real sweep clears the two
       // acceptance keys; dropping the spread would report both as unswept.
       writeCleanupService(entries: '...AcceptanceKeys.all');
@@ -202,10 +190,10 @@ class AcceptanceWriter {
 }
 ''');
 
-      expect(await runDetector(root), isEmpty);
+      expect(runDetector(root), isEmpty);
     });
 
-    test('a read-only key is reported, not just a written one', () async {
+    test('a read-only key is reported, not just a written one', () {
       // The #6985 leak surfaced through a read: the value was applied to the
       // incoming account's feed by a getStringList in a different method from
       // the write.
@@ -217,7 +205,41 @@ class ReaderService {
 }
 ''');
 
-      expect(await runDetector(root), contains('read_only_key'));
+      expect(runDetector(root), contains('read_only_key'));
+    });
+
+    test('the command CI runs prints the keys of every root, sorted', () async {
+      write('lib/user_data_cleanup_service.dart', '''
+class UserDataCleanupService {
+  static const List<String> userSpecificKeys = [AppService.sweptKey];
+}
+''');
+      write('lib/app_service.dart', '''
+class AppService {
+  static const String leakyKey = 'z_leaky_key';
+  static const String sweptKey = 'swept_key';
+  Future<void> save(dynamic prefs) async {
+    await prefs.setString(leakyKey, 'v');
+    await prefs.setString(sweptKey, 'v');
+  }
+}
+''');
+      write('packages/example/lib/package_service.dart', '''
+class PackageService {
+  static const String key = 'a_leaky_key';
+  Future<void> save(dynamic prefs) => prefs.setString(key, 'v');
+}
+''');
+
+      // Mirrors emit_current in scripts/check_prefs_key_classification.sh.
+      final result = await Process.run('dart', [
+        'scripts/lib/prefs_key_classification_detector.dart',
+        '${root.path}/lib',
+        '${root.path}/packages',
+      ]);
+
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(result.stdout, 'a_leaky_key\nz_leaky_key\n');
     });
   });
 }

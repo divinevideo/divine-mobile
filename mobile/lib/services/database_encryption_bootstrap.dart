@@ -183,7 +183,7 @@ class DatabaseEncryptionBootstrap {
   final Future<void> Function(DatabaseRecoveryOutcome outcome)?
   _persistRecoveryOutcome;
 
-  /// Invoked after the key-loss recreate wipes the Drift DB, so callers can
+  /// When recovery or Android restore leaves Drift empty, callers can
   /// clear local state that lives OUTSIDE the database (e.g. the DM sync
   /// cursors / `historyDrainComplete` flag in SharedPreferences). Without this
   /// the next inbox open would skip the full DM re-drain ("already complete")
@@ -261,6 +261,12 @@ class DatabaseEncryptionBootstrap {
 
     switch (outcome) {
       case CipherMigrationOutcome.noDatabase:
+        // Android can restore ordinary preferences without the database.
+        // Its DM and follower checkpoints then describe rows we never got.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await _runPostDatabaseReset(_onDatabaseReset);
+        }
+        return (key, true);
       case CipherMigrationOutcome.removedEmptyPlaintext:
       case CipherMigrationOutcome.migrated:
         return (key, true);
@@ -359,10 +365,17 @@ class DatabaseEncryptionBootstrap {
   }
 
   Future<(String, bool)> _readOrCreateKey() async {
-    final existing = await _readCipherKey(
+    var existing = await _readCipherKey(
       _secureStorage,
       dbCipherKeyStorageKey,
     );
+    if (existing == null) {
+      // A locked read can return null just before the device unlocks. A
+      // successful availability check says nothing about that earlier read.
+      // Confirm absence before adopting any other key, including a backup.
+      await _requireReadableKeystore();
+      existing = await _readCipherKey(_secureStorage, dbCipherKeyStorageKey);
+    }
     if (existing != null) {
       if (_isValidCipherKey(existing)) {
         await _upgradeKeyAccessibility(existing);
@@ -649,6 +662,15 @@ class DatabaseEncryptionBootstrap {
         value: key,
         mOptions: hasIPadKey ? iPadOptions : null,
       );
+      // Migration and terminal recovery must never proceed with a key that
+      // the next launch cannot retrieve.
+      if (await _readCipherKey(_secureStorage, dbCipherKeyStorageKey) != key) {
+        throw StateError('The new database key did not persist');
+      }
+    } on DatabaseCipherStorageUnavailableException {
+      rethrow;
+    } on DatabaseCipherKeyUnrecoverableException {
+      rethrow;
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(
         DatabaseCipherStorageUnavailableException(error),

@@ -66,25 +66,33 @@ class SubtitleRepository {
   final http.Client _httpClient;
   final SubtitlePollDelay _pollDelay;
 
-  /// Loads the current cues for [video] using the shared fallback chain.
+  /// Loads the current cues for [video] for the subtitle editor.
   ///
   /// The returned [SubtitleFetchResult.status] distinguishes a track that is
   /// still being generated from one that finished with nothing to transcribe,
-  /// so the editor can say which.
+  /// so the editor can say which. When [video] already carries explicit
+  /// `text-track` refs, disables falling back to the automatic transcript so a
+  /// transient load failure cannot cause Save to overwrite an edited track
+  /// (#9003).
   Future<SubtitleFetchResult> loadCues(VideoEvent video) {
+    final nonEmptyRefs = [
+      for (final ref in video.textTrackRefs)
+        if (ref.isNotEmpty) ref,
+    ];
     return fetchSubtitleCues(
       httpClient: _httpClient,
       nostrClient: _nostrClient,
       delay: _pollDelay,
       textTrackContent: video.textTrackContent,
-      textTrackRefs: video.textTrackRefs.isNotEmpty
-          ? video.textTrackRefs
+      textTrackRefs: nonEmptyRefs.isNotEmpty
+          ? nonEmptyRefs
           : [
               if (video.textTrackRef != null && video.textTrackRef!.isNotEmpty)
                 video.textTrackRef!,
             ],
       sha256: video.sha256,
       sourcePreference: SubtitleSourcePreference.refsFirst,
+      allowAutoTranscriptFallback: false,
     );
   }
 
@@ -97,6 +105,10 @@ class SubtitleRepository {
   /// [loadedRef] is the track the editor loaded, as [loadCues] reported it:
   /// when the first track was missing it can be another language's, and
   /// that track is the one the edit replaces.
+  /// [burnedIn] keeps the mark of a track whose captions the video's picture
+  /// shows as well, which [loadCues] reports. Pass `null` when the track could
+  /// not be read: a save needs the network anyway, so the mark is read once
+  /// more here. A track that still cannot be read counts as not burned in.
   ///
   /// The 39307 address serves the captions of every revision of [video], so
   /// it is replaced only after the video republish succeeds: a republish that
@@ -134,6 +146,7 @@ class SubtitleRepository {
     required List<SubtitleCue> cues,
     String? lang,
     String? loadedRef,
+    bool? burnedIn = false,
   }) async {
     final signedIn = _authService.currentPublicKeyHex;
     if (signedIn == null) {
@@ -163,7 +176,10 @@ class SubtitleRepository {
         lang ??
         _editedTrackLanguage(video, newest.tags, loadedRef: loadedRef) ??
         'en';
-    final vtt = SubtitleService.generateVtt(cues);
+    final vtt = SubtitleService.generateVtt(
+      cues,
+      burnedIn: burnedIn ?? (await loadCues(video)).isBurnedIn,
+    );
     final bytes = Uint8List.fromList(utf8.encode(vtt));
 
     if (_authService.currentPublicKeyHex != signedIn) {

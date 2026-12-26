@@ -1,5 +1,6 @@
 // ABOUTME: Pick a series from one Library draft, or pick several drafts from
-// ABOUTME: a series. Both paths save the choice locally until each post goes out.
+// ABOUTME: a series. Both paths save the choice, and the series' episode tags,
+// ABOUTME: locally until each post goes out.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +10,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -80,6 +83,7 @@ Future<void> _pickAndSave(
         context,
         cubit: picker,
         current: null,
+        isScheduled: draft.hasPostTime,
       );
       final chosen = result?.selection;
       if (chosen == null) return;
@@ -107,15 +111,25 @@ Future<void> _pickAndSave(
     }
 
     if (!active()) return;
-    final available = switch (selection) {
+    // The tags the series gives its new episodes, or null when the series
+    // picked is gone.
+    final episodeTags = switch (selection) {
       ExistingVideoSeries(:final coordinate) =>
-        picker.state.seriesAt(coordinate) != null,
-      NewVideoSeries() => true,
+        picker.state.seriesAt(coordinate)?.tags,
+      NewVideoSeries(:final tags) => tags,
     };
     final saved =
-        available &&
+        episodeTags != null &&
         ref.read(videoPublishProvider).publishState != .preparing &&
-        await library.addToSeries(owner: owner, ids: ids, series: selection);
+        await library.addToSeries(
+          owner: owner,
+          ids: ids,
+          series: selection,
+          episodeTags:
+              ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))
+              ? episodeTags
+              : const [],
+        );
     report(
       saved
           ? l10n.uploadFailureSheetSavedToDraftsSnackbar

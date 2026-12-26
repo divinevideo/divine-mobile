@@ -96,7 +96,6 @@ class _ActionButton extends StatelessWidget {
           : context.l10n.videoActionLike,
       iconColor: isLiked ? VineTheme.likeRed : VineTheme.whiteText,
       count: totalLikes,
-      labelWhenZero: context.l10n.videoActionLikeLabel,
       onPressed: () {
         onInteracted?.call();
         final video = this.video;

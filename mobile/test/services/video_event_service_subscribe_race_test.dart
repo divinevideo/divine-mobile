@@ -13,6 +13,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAppDatabase extends Mock implements AppDatabase {}
@@ -120,6 +122,127 @@ void main() {
       },
     );
 
+    test(
+      'a feed closed while its cache is read asks for nothing until reopened',
+      () async {
+        final author = testPubkeyFromSeed(1);
+        Future<void> openProfile() => service.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.profile,
+          authors: [author],
+        );
+
+        final opening = openProfile();
+        await service.unsubscribeFromUserVideos(author);
+        cacheReadGate.complete([]);
+        await opening;
+
+        verifyNever(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        );
+        expect(service.isSubscribed(SubscriptionType.profile), isFalse);
+
+        await openProfile();
+
+        verify(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        ).called(1);
+      },
+    );
+
+    test('a profile left while its cache is read stays closed when another one '
+        'opens', () async {
+      final asked = <List<String>?>[];
+      when(
+        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+      ).thenAnswer((invocation) {
+        final filters = invocation.positionalArguments.first as List<Filter>;
+        asked.add(filters.first.authors);
+        return const Stream<Event>.empty();
+      });
+      final [left, opened] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+
+      final leaving = service.subscribeToUserVideos(left);
+      await service.unsubscribeFromUserVideos(left);
+      final opening = service.subscribeToUserVideos(opened);
+      cacheReadGate.complete([]);
+      await Future.wait([leaving, opening]);
+
+      expect(asked, [
+        [opened],
+      ]);
+    });
+
+    test(
+      'a home feed replaced while its cache is read asks for nothing',
+      () async {
+        final asked = <List<String>?>[];
+        when(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        ).thenAnswer((invocation) {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          asked.add(filters.first.authors);
+          return StreamController<Event>.broadcast().stream;
+        });
+        final [first, second] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+
+        final openings = [
+          service.subscribeToHomeFeed([first]),
+          service.subscribeToHomeFeed([second]),
+        ];
+        cacheReadGate.complete([]);
+        await Future.wait(openings);
+
+        expect(asked, [
+          [second],
+        ]);
+      },
+    );
+
+    test(
+      'a profile opened while the cache of another is read replaces nothing',
+      () async {
+        final asked = <List<String>?>[];
+        when(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        ).thenAnswer((invocation) {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          asked.add(filters.first.authors);
+          return StreamController<Event>.broadcast().stream;
+        });
+        final [first, second] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+
+        final openings = [
+          service.subscribeToUserVideos(first),
+          service.subscribeToUserVideos(second),
+        ];
+        cacheReadGate.complete([]);
+        await Future.wait(openings);
+
+        expect(asked, [
+          [first],
+          [second],
+        ]);
+      },
+    );
+
+    test(
+      'a profile reopened while its cache is read is asked for once',
+      () async {
+        final author = testPubkeyFromSeed(1);
+
+        final first = service.subscribeToUserVideos(author);
+        await service.unsubscribeFromUserVideos(author);
+        final second = service.subscribeToUserVideos(author);
+        cacheReadGate.complete([]);
+        await Future.wait([first, second]);
+
+        verify(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        ).called(1);
+        expect(service.isSubscribed(SubscriptionType.profile), isTrue);
+      },
+    );
+
     test('pending reuse does not block retry if first setup fails', () async {
       // The first call's relay subscribe throws, so its `catch` must release
       // the pending claim; otherwise the id stays claimed forever and every
@@ -158,6 +281,31 @@ void main() {
       // Twice: the throwing first attempt plus the successful retry. The
       // racing second call contributed none.
       expect(subscribeCalls, 2);
+    });
+
+    test('a profile whose setup failed can be asked for again while another '
+        'one is open', () async {
+      final [open, failing] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+      final asked = <String>[];
+      when(
+        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+      ).thenAnswer((invocation) {
+        final filters = invocation.positionalArguments.first as List<Filter>;
+        final author = filters.first.authors!.single;
+        asked.add(author);
+        if (asked.where((other) => other == failing).length == 1) {
+          throw StateError('relay subscribe failed');
+        }
+        return StreamController<Event>.broadcast().stream;
+      });
+      cacheReadGate.complete([]);
+      await service.subscribeToUserVideos(open);
+      await service.subscribeToUserVideos(failing);
+      expect(asked, [open, failing]);
+
+      await service.subscribeToUserVideos(failing);
+
+      expect(asked, [open, failing, failing]);
     });
   });
 }

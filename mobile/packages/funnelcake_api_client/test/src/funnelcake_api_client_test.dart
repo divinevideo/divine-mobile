@@ -1688,6 +1688,78 @@ void main() {
         },
       );
 
+      test(
+        'counts the rows of a page, with those dropped for no media URL',
+        () async {
+          final row =
+              (jsonDecode(validResponseBody) as List).first
+                  as Map<String, dynamic>;
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(
+              jsonEncode([
+                row,
+                {...row, 'id': 'no-media', 'video_url': ''},
+              ]),
+              200,
+            ),
+          );
+
+          final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+          expect(result.videos, hasLength(1));
+          expect(result.rowCount, equals(2));
+        },
+      );
+
+      test(
+        'names the oldest signed time of a page, also on a row dropped for '
+        'no media URL',
+        () async {
+          final row =
+              (jsonDecode(validResponseBody) as List).first
+                  as Map<String, dynamic>;
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(
+              jsonEncode([
+                {...row, 'created_at': 1700000300},
+                {...row, 'created_at': 1700000100, 'video_url': ''},
+                {...row, 'created_at': 1700000200},
+              ]),
+              200,
+            ),
+          );
+
+          final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+          expect(result.oldestCreatedAt, equals(1700000100));
+        },
+      );
+
+      test('names no oldest signed time when no row carries one', () async {
+        final row =
+            (jsonDecode(validResponseBody) as List).first
+                as Map<String, dynamic>;
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode([
+              {...row}..remove('created_at'),
+            ]),
+            200,
+          ),
+        );
+
+        final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+        expect(result.videos, hasLength(1));
+        expect(result.oldestCreatedAt, isNull);
+      });
+
       test('returns videos on successful response', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
@@ -1972,6 +2044,17 @@ void main() {
         );
 
         emptyClient.dispose();
+      });
+
+      test('throws FunnelcakeException on an answer without a list', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('{"error": "busy"}', 200));
+
+        await expectLater(
+          client.getVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
       });
 
       test('throws FunnelcakeException when pubkey is empty', () {
@@ -2379,7 +2462,9 @@ void main() {
             () => mockHttpClient.get(any(), headers: any(named: 'headers')),
           ).thenAnswer((_) async => http.Response(validCollabResponse, 200));
 
-          final videos = await client.getCollabVideos(pubkey: testPubkey);
+          final (:videos, nextOffset: _) = await client.getCollabVideos(
+            pubkey: testPubkey,
+          );
 
           expect(videos, hasLength(1));
           expect(videos.first.id, equals('collab123def456'));
@@ -2406,12 +2491,12 @@ void main() {
         expect(uri.queryParameters['limit'], equals('50'));
       });
 
-      test('includes before parameter when provided', () async {
+      test('asks for the rows after the offset', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
         ).thenAnswer((_) async => http.Response('[]', 200));
 
-        await client.getCollabVideos(pubkey: testPubkey, before: 1700000000);
+        await client.getCollabVideos(pubkey: testPubkey, offset: 100);
 
         final captured = verify(
           () =>
@@ -2419,7 +2504,60 @@ void main() {
         ).captured;
 
         final uri = captured.first as Uri;
-        expect(uri.queryParameters['before'], equals('1700000000'));
+        expect(uri.queryParameters['offset'], equals('100'));
+      });
+
+      group('nextOffset', () {
+        void answerWith(Object body) => when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(jsonEncode(body), 200));
+
+        Map<String, Object> row({String videoUrl = 'https://a.example/v'}) => {
+          'id': 'collab',
+          'pubkey': collabAuthorPubkey,
+          'created_at': 1700000000,
+          'kind': 34236,
+          'video_url': videoUrl,
+        };
+
+        test('counts the rows of a full page, dropped ones too', () async {
+          answerWith([row(), row(videoUrl: '')]);
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+            offset: 4,
+          );
+
+          expect(page.videos, hasLength(1));
+          expect(page.nextOffset, equals(6));
+        });
+
+        test('is null after a short page', () async {
+          answerWith([row()]);
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+          );
+
+          expect(page.nextOffset, isNull);
+        });
+
+        test('follows the server when it says whether there is more', () async {
+          answerWith({
+            'data': [row(), row()],
+            'pagination': {'has_more': false},
+          });
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+          );
+
+          expect(page.videos, hasLength(2));
+          expect(page.nextOffset, isNull);
+        });
       });
 
       test('throws FunnelcakeNotConfiguredException when not available', () {
@@ -2517,7 +2655,9 @@ void main() {
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
         ).thenAnswer((_) async => http.Response(responseWithEmptyId, 200));
 
-        final videos = await client.getCollabVideos(pubkey: testPubkey);
+        final (:videos, nextOffset: _) = await client.getCollabVideos(
+          pubkey: testPubkey,
+        );
 
         expect(videos, isEmpty);
       });
@@ -4788,6 +4928,186 @@ void main() {
       });
     });
 
+    group('getEvent', () {
+      const eventId =
+          'e46ff7d0d71d6c8114b58728afa43f08d6286fd9a704683af799fd8f855586c2';
+
+      void answer(String body, int status) => when(
+        () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      String eventJson(String id) =>
+          '{"id": "$id", "pubkey": "$testPubkey", "created_at": 1700000000, '
+          '"kind": 1063, "tags": [["title", "Kazoo"]], "content": "", '
+          '"sig": "sig"}';
+
+      test('returns the event and asks for it by id', () async {
+        answer(eventJson(eventId), 200);
+
+        final event = await client.getEvent(eventId);
+
+        expect(event?.id, equals(eventId));
+        expect(event?.kind, equals(1063));
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.single
+                as Uri;
+        expect(uri.path, equals('/api/event/$eventId'));
+      });
+
+      test('returns null on 404', () async {
+        answer('{"error": "Event not found"}', 404);
+
+        expect(await client.getEvent(eventId), isNull);
+      });
+
+      test('throws on any other status', () async {
+        answer('{"error": "Bad request"}', 400);
+
+        await expectLater(
+          client.getEvent(eventId),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              400,
+            ),
+          ),
+        );
+      });
+
+      for (final (name, body) in [
+        ('another event', eventJson('0' * 64)),
+        ('no event', '[]'),
+        ('no JSON', '<html>'),
+      ]) {
+        test('throws when a 200 carries $name', () async {
+          answer(body, 200);
+
+          await expectLater(
+            client.getEvent(eventId),
+            throwsA(isA<FunnelcakeException>()),
+          );
+        });
+      }
+
+      test('throws for an empty id without asking', () async {
+        await expectLater(
+          client.getEvent(''),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        verifyNever(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        );
+      });
+
+      test('throws when the request times out', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenThrow(TimeoutException('slow'));
+
+        await expectLater(
+          client.getEvent(eventId),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+    });
+
+    group('getVideoRevisions', () {
+      final oldId = 'a' * 64;
+      final newId = 'b' * 64;
+
+      void answer(String body, int status) => when(
+        () => mockHttpClient.post(
+          any(),
+          headers: any(named: 'headers'),
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      test('returns the versions in the order the server lists them', () async {
+        answer(
+          '{"revisions": {"$oldId": ["$oldId", "$newId"]}, "missing": []}',
+          200,
+        );
+
+        expect(
+          await client.getVideoRevisions(oldId),
+          equals([oldId, newId]),
+        );
+        final sent = verify(
+          () => mockHttpClient.post(
+            captureAny(),
+            headers: any(named: 'headers'),
+            body: captureAny(named: 'body'),
+          ),
+        ).captured;
+        expect((sent[0] as Uri).path, equals('/api/videos/revisions/bulk'));
+        expect(
+          jsonDecode(sent[1] as String),
+          equals({
+            'event_ids': [oldId],
+          }),
+        );
+      });
+
+      test('returns nothing for an id that is not a video', () async {
+        answer('{"revisions": {}, "missing": ["$oldId"]}', 200);
+
+        expect(await client.getVideoRevisions(oldId), isEmpty);
+      });
+
+      for (final (name, body, status) in [
+        ('a server error', '{"error": "Internal server error"}', 500),
+        ('no revisions', '{"missing": []}', 200),
+        ('a revision list of another shape', '{"revisions": {"ID": 1}}', 200),
+        ('ids that are not text', '{"revisions": {"ID": [1]}}', 200),
+        ('no JSON', '<html>', 200),
+      ]) {
+        test('throws when the answer is $name', () async {
+          answer(body.replaceFirst('ID', oldId), status);
+
+          await expectLater(
+            client.getVideoRevisions(oldId),
+            throwsA(isA<FunnelcakeException>()),
+          );
+        });
+      }
+
+      test('throws for an empty id without asking', () async {
+        await expectLater(
+          client.getVideoRevisions(''),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        verifyNever(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        );
+      });
+
+      test('throws when the request times out', () async {
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenThrow(TimeoutException('slow'));
+
+        await expectLater(
+          client.getVideoRevisions(oldId),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+    });
+
     group('getVideoComments', () {
       const testVideoId =
           'feedfeedfeedfeedfeedfeedfeedfeed'
@@ -5951,6 +6271,30 @@ void main() {
         }
       });
 
+      test(
+        'asks for lists made in Divine, of either kind, on every page',
+        () async {
+          for (final kind in PublicListKind.values) {
+            for (final cursor in [null, 'o:30']) {
+              answer('{"data": [], "pagination": {"has_more": false}}');
+
+              await client.discoverLists(
+                kind: kind,
+                cursor: cursor,
+                client: PublicListClientFilter.divine,
+              );
+
+              expect(requestedUri().queryParameters, {
+                'kind': kind.value.toString(),
+                'limit': '25',
+                'cursor': ?cursor,
+                'client': 'divine',
+              }, reason: '${kind.name} at $cursor');
+            }
+          }
+        },
+      );
+
       test('refuses a series filter on people lists', () {
         expect(
           () => client.discoverLists(
@@ -6312,6 +6656,87 @@ void main() {
             reason: body,
           );
         }
+      });
+    });
+
+    group('getUserVideoStats', () {
+      void stubResponse(String body, int status) => when(
+        () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      test('parses every video with its counters', () async {
+        stubResponse('''
+{"videos": [
+  {"id": "newest", "title": "Newest", "published_at": 1780000000,
+   "views": 20, "unique_viewers": 9, "reactions": 3, "comments": 2,
+   "reposts": 1, "embedded_likes": 40, "embedded_comments": 5, "embedded_reposts": 0},
+  {"id": "oldest", "title": "", "published_at": 1770000000}
+], "has_more": true}
+''', 200);
+
+        final stats = await client.getUserVideoStats(pubkey: testPubkey);
+
+        final newest = stats.videos.first;
+        expect(newest.id, equals('newest'));
+        expect(newest.title, equals('Newest'));
+        expect(newest.publishedAt, equals(1780000000));
+        expect(newest.views, equals(20));
+        expect(newest.uniqueViewers, equals(9));
+        expect(newest.reactions, equals(3));
+        expect(newest.comments, equals(2));
+        expect(newest.reposts, equals(1));
+        expect(newest.hasArchiveCounts, isTrue);
+        expect(newest.embeddedLikes, 40);
+        expect(newest.embeddedComments, 5);
+        expect(newest.embeddedReposts, 0);
+        final oldest = stats.videos.last;
+        expect(oldest.hasArchiveCounts, isFalse);
+        expect(oldest.id, equals('oldest'));
+        expect(oldest.title, isEmpty);
+        expect(oldest.views, equals(0));
+        expect(stats.hasMore, isTrue);
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.single
+                as Uri;
+        expect(uri.path, equals('/api/users/$testPubkey/video-stats'));
+      });
+
+      test('throws $FunnelcakeNotFoundException on 404', () async {
+        stubResponse('Not found', 404);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeNotFoundException>()),
+        );
+      });
+
+      test('throws $FunnelcakeApiException on other error codes', () async {
+        stubResponse('Forbidden', 403);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              equals(403),
+            ),
+          ),
+        );
+      });
+
+      test('throws $FunnelcakeException on an unexpected body', () async {
+        stubResponse('[]', 200);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
       });
     });
 
@@ -7596,6 +8021,365 @@ void main() {
               contains('Failed to fetch bulk profiles'),
             ),
           ),
+        );
+      });
+
+      test(
+        'sends a single POST request at maxProfilesPerBulkRequest',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestSizes = <int>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final decoded =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (decoded['pubkeys'] as List).cast<String>();
+            requestSizes.add(batch.length);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'User $pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestSizes, [FunnelcakeApiClient.maxProfilesPerBulkRequest]);
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
+        'splits pubkeys at maxProfilesPerBulkRequest + 1 into two requests',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest + 1,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestSizes = <int>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final body =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (body['pubkeys'] as List<dynamic>).cast<String>();
+            requestSizes.add(batch.length);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'user_$pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestSizes, [
+            FunnelcakeApiClient.maxProfilesPerBulkRequest,
+            1,
+          ]);
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
+        'keeps a later chunk from overwriting a pubkey it did not request',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest + 1,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final erased = pubkeys.first;
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final body =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (body['pubkeys'] as List<dynamic>).cast<String>();
+            final firstChunk = batch.contains(erased);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    if (pk == erased)
+                      {
+                        'pubkey': pk,
+                        'profile': null,
+                        'has_vanish_request': true,
+                      }
+                    else
+                      {
+                        'pubkey': pk,
+                        'profile': {'name': 'user_$pk'},
+                      },
+                  // The second chunk also answers for a pubkey that only the
+                  // first chunk asked about.
+                  if (!firstChunk)
+                    {
+                      'pubkey': erased,
+                      'profile': {'name': 'stale'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(result.profiles[erased], isA<UserProfileVanished>());
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
+        'chunks pubkeys exceeding maxProfilesPerBulkRequest and merges '
+        'responses',
+        () async {
+          final pubkeys = List.generate(
+            250,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestBatches = <List<String>>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final decoded =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (decoded['pubkeys'] as List).cast<String>();
+            requestBatches.add(batch);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'User $pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestBatches.map((b) => b.length).toList(), [100, 100, 50]);
+          expect(result.profiles, hasLength(250));
+          for (final pk in pubkeys) {
+            expect(result.profiles[pk], isA<UserProfileFound>());
+          }
+        },
+      );
+
+      test('deduplicates pubkeys before chunking', () async {
+        final unique = List.generate(
+          75,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        final duplicated = [...unique, ...unique];
+        final requestBatches = <List<String>>[];
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          requestBatches.add(batch);
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles(duplicated);
+
+        expect(requestBatches, hasLength(1));
+        expect(requestBatches.single, equals(unique));
+        expect(result.profiles, hasLength(75));
+      });
+
+      test('accepts canonical rows for mixed-case duplicate pubkeys', () async {
+        final canonical = 'a' * 64;
+        final requests = <List<String>>[];
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          final body =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          requests.add((body['pubkeys'] as List).cast<String>());
+          return http.Response(
+            jsonEncode({
+              'users': [
+                {
+                  'pubkey': canonical,
+                  'profile': {'name': 'Creator'},
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles([
+          canonical.toUpperCase(),
+          canonical,
+        ]);
+
+        expect(
+          requests,
+          equals([
+            [canonical],
+          ]),
+        );
+        expect(result.profiles[canonical], isA<UserProfileFound>());
+      });
+
+      test('bounds concurrent chunk requests for large batches', () async {
+        final pubkeys = List.generate(
+          500,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        var inFlight = 0;
+        var peakInFlight = 0;
+        final requestSizes = <int>[];
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          inFlight++;
+          if (inFlight > peakInFlight) peakInFlight = inFlight;
+          await Future<void>.microtask(() {});
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          requestSizes.add(batch.length);
+          inFlight--;
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles(pubkeys);
+
+        expect(requestSizes, [100, 100, 100, 100, 100]);
+        expect(peakInFlight, equals(4));
+        expect(result.profiles, hasLength(500));
+      });
+
+      test('propagates exception when any chunk fails', () async {
+        final pubkeys = List.generate(
+          250,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        var callCount = 0;
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          callCount++;
+          if (callCount == 2) {
+            return http.Response('Internal Server Error', 500);
+          }
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        await expectLater(
+          () => client.getBulkProfiles(pubkeys),
+          throwsA(isA<FunnelcakeApiException>()),
         );
       });
     });

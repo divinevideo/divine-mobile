@@ -5,7 +5,8 @@ import pro_video_editor
 
 /// The Time effects besides the echo trail, and the datamosh listed with the
 /// glitches: each builds the picture from earlier source frames of the same
-/// clip as well as the current one, so it only shows where something moves.
+/// clip as well as the current one, so all but the time mirror, which mirrors a
+/// still picture too, only show where something moves.
 /// Mirrors the Android `TimeVideoEffects`.
 ///
 /// The earlier frames come as ``EchoVideoEffect``'s do: pro_video_editor hands
@@ -17,6 +18,7 @@ enum TimeVideoEffects {
   /// compiles the shaders of new effects ahead of their first frame.
   static func register() {
     register(TimeSplitVideoEffect.id) { TimeSplitVideoEffect(params: $0) }
+    register(TimeMirrorVideoEffect.id) { TimeMirrorVideoEffect(params: $0) }
     register(LongExposureVideoEffect.id) { LongExposureVideoEffect(params: $0) }
     register(MotionOnlyVideoEffect.id) { MotionOnlyVideoEffect(params: $0) }
     register(StutterVideoEffect.id) { StutterVideoEffect(params: $0) }
@@ -31,6 +33,7 @@ enum TimeVideoEffects {
     ].map { (function: $0, source: DatamoshVideoEffect.source) }
     let kernels: [(function: String, source: String)] = [
       (TimeSplitVideoEffect.function, TimeSplitVideoEffect.source),
+      (TimeMirrorVideoEffect.function, TimeMirrorVideoEffect.source),
       (MotionOnlyVideoEffect.function, MotionOnlyVideoEffect.source),
       LongExposureVideoEffect.kernel(copies: LongExposureVideoEffect.copies(intensity)),
       TimeWarpVideoEffect.kernel(copies: TimeWarpVideoEffect.copies(intensity)),
@@ -133,6 +136,84 @@ final class TimeSplitVideoEffect: ShaderVideoEffect {
       float3 split = float3(
           now.r, earlierAt(earlier0, f, p).g, earlierAt(earlier1, f, p).b);
       target.write(float4(mix(now, split, strength), 1.0), gid);
+    }
+    """
+}
+
+/// Time mirror: the right half of the picture is the left half mirrored, as it
+/// was a moment ago, so whoever moves on the left does it again on the right a
+/// little later. Mirrors the Android `TimeMirrorVideoEffect`.
+///
+/// The two halves meet in the middle. A still part looks the same in every
+/// frame, so there it is a plain mirror.
+///
+/// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
+/// the mirrored half shows over the picture's own) and `delay` (0.34–3: how far
+/// back it lags, as a share of the default 0.4 seconds; see ``frames(_:)``).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade it in and out; see
+/// ``EffectFade``. The earlier frame is kept whole, as half the picture is
+/// drawn from it.
+final class TimeMirrorVideoEffect: ShaderVideoEffect {
+  /// The id the Dart `CustomVideoEffect` names.
+  static let id = "divine.timeMirror"
+
+  private let intensity: Double
+  private let fade: EffectFade
+  private let offsets: [Int64]
+  private let kept: Double
+
+  override var historyOffsetsUs: [Int64] { offsets }
+  override var historyScale: Double { kept }
+
+  init(params: [String: Any]) {
+    intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
+    let frames = Self.frames(params)
+    offsets = [TimeVideoEffects.frameOffsetUs(frames)]
+    kept = Self.scale(frames: frames)
+    super.init(function: Self.function, source: Self.source)
+  }
+
+  /// How many frames back the mirrored half lags: twelve times the `delay` in
+  /// `params`. Mirrors the Android `TimeMirrorVideoEffect.framesOf`.
+  static func frames(_ params: [String: Any]) -> Int {
+    Int((12 * readNumber(params, "delay", fallback: 1, in: 0.34...3)).rounded())
+  }
+
+  /// The most frames back the mirrored half lags at full size: 0.6 s.
+  private static let wholeFrames = 18
+
+  /// The size the earlier frames are kept at for a lag of `frames`. The preview
+  /// keeps every frame in between, so past ``wholeFrames``, as far back as the
+  /// time split reaches, they shrink to take no more memory. Mirrors the
+  /// Android `TimeMirrorVideoEffect.historyScaleOf`.
+  static func scale(frames: Int) -> Double {
+    frames <= wholeFrames ? 1 : (Double(wholeFrames) / Double(frames)).squareRoot()
+  }
+
+  override func values(effectTimeUs: Int64) -> [Double]? {
+    let strength = intensity * fade.at(effectTimeUs)
+    return strength > 0 ? [strength] : nil
+  }
+
+  static let function = "divineTimeMirror"
+
+  static let source = """
+    kernel void divineTimeMirror(
+      texture2d<float, access::sample> frame [[texture(0)]],
+      texture2d<float, access::write> target [[texture(1)]],
+      texture2d<float, access::sample> earlier0 [[texture(2)]],
+      constant float4 *u [[buffer(0)]],
+      uint2 gid [[thread_position_in_grid]]
+    ) {
+      if (gid.x >= target.get_width() || gid.y >= target.get_height()) return;
+      Frame f = frameOf(u);
+      float strength = u[3].x;
+      float2 p = pixelOf(u, gid, target.get_height());
+      float3 now = tap(frame, f, p);
+      float3 late = earlierAt(earlier0, f, float2(f.size.x - p.x, p.y));
+      float right = clamp(p.x - 0.5 * f.size.x + 0.5, 0.0, 1.0);
+      target.write(float4(mix(now, late, right * strength), 1.0), gid);
     }
     """
 }

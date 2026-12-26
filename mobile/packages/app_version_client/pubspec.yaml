@@ -1,5 +1,5 @@
 name: app_version_client
-description: Fetches latest app version info from the GitHub Releases and App Store lookup APIs
+description: Fetches which app versions the stores offer and which one Divine requires
 version: 0.1.0+1
 publish_to: none
 
@@ -12,6 +12,7 @@ dependencies:
   equatable: ^2.0.7
   http: ^1.4.0
   meta: ^1.17.0
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   mocktail: ^1.0.4

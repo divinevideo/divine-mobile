@@ -146,6 +146,7 @@ extension LayerMaskExport on LayerMask {
       rotation: own.rotation,
       feather: own.feather,
       cornerRadius: cornerRadius,
+      points: points,
       invert: invert,
       mirrored: placement.mirrors,
       keyframes: [

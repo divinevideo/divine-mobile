@@ -49,6 +49,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
          CuratedListInfoState(
            name: _initialName(existingList),
            description: _initialDescription(existingList),
+           episodeTags: _initialEpisodeTags(existingList),
+           episodeTagsBaseline: existingList?.tags ?? const [],
            isPublic:
                (existingList?.localEditDraft?.desired ??
                        existingList?.publicationTarget)
@@ -72,10 +74,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            savedCoverEpisode: _coverOf(existingList),
            hasSavedChosenCover: _hasChosenCover(existingList),
            isSeries: existingList?.isSeries ?? false,
-           playsContinuously:
-               (existingList?.localEditDraft?.desired ?? existingList)
-                   ?.playsContinuously ??
-               false,
          ),
        );
 
@@ -105,6 +103,17 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
             draft.desired.description != draft.baseline.description
         ? draft.desired.description ?? ''
         : list?.description ?? '';
+  }
+
+  static List<String> _initialEpisodeTags(CuratedList? list) {
+    final draft = list?.localEditDraft;
+    return draft != null &&
+            !const ListEquality<String>().equals(
+              draft.desired.tags,
+              draft.baseline.tags,
+            )
+        ? draft.desired.tags
+        : list?.tags ?? const [];
   }
 
   final CuratedListService? Function() _resolveService;
@@ -207,9 +216,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
       isSeries: list.isSeries,
-      playsContinuously: state.continuousPlaybackEdited
-          ? state.playsContinuously
-          : (list.localEditDraft?.desired ?? list).playsContinuously,
     );
   }
 
@@ -235,16 +241,12 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     );
   }
 
-  /// Records whether the series should play as one video.
-  void continuousPlaybackChanged({required bool continuous}) {
+  /// Records the tags a series' new episodes start with.
+  void episodeTagsChanged(List<String> tags) {
     _refreshRecoveryHold();
     if (!state.canEdit || !state.isSeries) return;
     emitIfOpen(
-      state.copyWith(
-        playsContinuously: continuous,
-        continuousPlaybackEdited: true,
-        status: CuratedListInfoStatus.editing,
-      ),
+      state.copyWith(episodeTags: tags, status: CuratedListInfoStatus.editing),
     );
   }
 
@@ -370,12 +372,12 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       ).copyWith(
         name: list.name,
         description: list.description ?? '',
+        episodeTags: list.tags,
+        episodeTagsBaseline: list.tags,
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
-        playsContinuously: list.playsContinuously,
         visibilityEdited: false,
         collaboratorsEdited: false,
-        continuousPlaybackEdited: false,
         confirmDiscardDraft: false,
         clearPickedCover: true,
       ),
@@ -451,13 +453,11 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
     final name = state.name.trim();
     final description = state.description.trim();
+    final episodeTags = state.episodeTags;
     final isPublic = state.isPublic;
     final collaborators = state.savedCollaboratorPubkeys;
     final visibilityWillChange = state.visibilityWillChange;
     final cover = state.coverToSave;
-    final continuousPlayback = state.continuousPlaybackEdited
-        ? state.playsContinuously
-        : null;
     final service = _resolveService();
     final listId = _listId;
 
@@ -553,13 +553,20 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         // empty one clears any image the series published before.
         imageUrl: cover == null ? null : '',
         thumbnailEventId: cover,
+        tags:
+            state.isSeries &&
+                !const ListEquality<String>().equals(
+                  episodeTags,
+                  state.episodeTagsBaseline,
+                )
+            ? episodeTags
+            : null,
         isPublic: visibilityWillChange ? isPublic : null,
         isCollaborative: writesCollaborators ? collaborators.isNotEmpty : null,
         allowedCollaborators: writesCollaborators ? collaborators : null,
         previousAllowedCollaborators: writesCollaborators
             ? collaboratorBaseline
             : null,
-        continuousPlayback: continuousPlayback,
         onPublicationUnconfirmed: permissionsWillChange
             ? () => publicationUnconfirmed = true
             : null,

@@ -2290,6 +2290,36 @@ void main() {
         },
       );
 
+      test('keeps the lower event ID for tied limited profile reads', () async {
+        final events = [
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"First"}',
+            createdAt: 1797940800,
+          ),
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"Second"}',
+            createdAt: 1797940800,
+          ),
+        ]..sort((first, second) => second.id.compareTo(first.id));
+        stubWebSocketEvents(events);
+
+        final result = await client.queryEventsDetailed(
+          [
+            Filter(
+              kinds: [EventKind.metadata],
+              authors: [testPublicKey],
+              limit: 1,
+            ),
+          ],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+        expect(result.events, [events.last]);
+        expect(result.timedOut, isFalse);
+      });
+
       test('does not demand full relay settlement by default', () async {
         stubWebSocketEvents([]);
 
@@ -2777,6 +2807,88 @@ void main() {
           verifyNever(() => mockNostrEventsDao.upsertEvent(edited));
         },
       );
+
+      test('a one-shot read does not re-cache an event a Kind 5 already '
+          'removed, and still caches the one beside it', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deleted = videoEvent(id: 'a' * 64);
+        final other = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        subscribeAndCaptureRelayCallback()(
+          deletionEvent([
+            ['e', deleted.id],
+          ]),
+        );
+        await pumpEventQueue();
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => [deleted, other]);
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(() => mockNostrEventsDao.upsertEventsBatch([other])).called(1);
+      });
+
+      test('a one-shot read does not cache an event deleted by a Kind 5 it '
+          'also returned', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deletedById = videoEvent(id: 'a' * 64);
+        final deletedByCoordinate = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        final other = videoEvent(
+          id: 'e' * 64,
+          tags: [
+            ['d', 'clip-3'],
+          ],
+        );
+        final deletion = deletionEvent([
+          ['e', deletedById.id],
+          ['a', '$addressableShortVideoKind:$testPublicKey:clip-2'],
+        ]);
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => [deletedById, deletedByCoordinate, other, deletion],
+        );
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind, EventKind.eventDeletion]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(
+          () => mockNostrEventsDao.upsertEventsBatch([other, deletion]),
+        ).called(1);
+      });
 
       test('still caches events that were never tombstoned', () async {
         final onEvent = subscribeAndCaptureRelayCallback();
@@ -4531,6 +4643,18 @@ void main() {
         ).called(1);
       });
 
+      test('stamps the Kind 0 event with createdAt', () async {
+        final createdAt = DateTime(2030).millisecondsSinceEpoch ~/ 1000;
+        stubAwaitOk(accepted());
+
+        final result = await client.sendProfileAwaitOk(
+          profileContent: {'display_name': 'Alice'},
+          createdAt: createdAt,
+        );
+
+        expect((result as PublishSuccess).event.createdAt, equals(createdAt));
+      });
+
       test('returns PublishSuccess when at least one relay confirms even if '
           'another rejects', () async {
         stubAwaitOk(
@@ -6219,6 +6343,39 @@ void main() {
 
         expect(events, hasLength(1));
         expect(events.first.kind, equals(34236));
+      });
+
+      test('ends once the relays have sent their stored results', () async {
+        void Function()? onEose;
+        when(
+          () => mockNostr.subscribe(
+            any(),
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            onEose: any(named: 'onEose'),
+            onClosed: any(named: 'onClosed'),
+          ),
+        ).thenAnswer((invocation) {
+          onEose = invocation.namedArguments[#onEose] as void Function()?;
+          return invocation.namedArguments[#id] as String;
+        });
+        when(() => mockNostr.unsubscribe(any())).thenReturn(null);
+        var done = false;
+        client
+            .searchVideos('no match')
+            .listen((_) {}, onDone: () => done = true);
+        await pumpEventQueue();
+        expect(done, isFalse);
+
+        onEose!();
+        await pumpEventQueue();
+
+        expect(done, isTrue);
+        verify(() => mockNostr.unsubscribe(any())).called(1);
       });
 
       test('passes correct filter parameters', () async {

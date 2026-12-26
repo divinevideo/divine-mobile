@@ -294,6 +294,24 @@ void main() {
       expect(find.byType(FeedRefreshControl), findsOneWidget);
     });
 
+    testWidgets('a pull asks the relays again', (tester) async {
+      Future<void> refresh() =>
+          hashtagService.subscribeToHashtagVideos(['bitcoin'], refresh: true);
+      when(refresh).thenAnswer((_) async {});
+      await pumpScreen(tester, 'bitcoin');
+      verifyNever(refresh);
+
+      await tester.fling(
+        find.byType(ComposableVideoGrid),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      verify(refresh).called(1);
+    });
+
     testWidgets('cuts an over-long hashtag off in the empty state', (
       tester,
     ) async {

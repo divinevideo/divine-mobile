@@ -131,6 +131,41 @@ void main() {
       );
     });
 
+    test('sixtySecondSeries is internal and off by default', () {
+      // Turned on once a 60s series has been posted end to end and its run of
+      // posts checked in followers' feeds.
+      expect(
+        FeatureFlag.sixtySecondSeries.audience,
+        FeatureFlagAudience.internal,
+      );
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.sixtySecondSeries),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.sixtySecondSeries,
+        ),
+        'FF_SIXTY_SECOND_SERIES',
+      );
+    });
+
+    test('desktopLayout is internal and off by default', () {
+      // The desktop layout covers a few screens only, so nobody gets it
+      // until every screen has one.
+      expect(FeatureFlag.desktopLayout.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.desktopLayout),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.desktopLayout,
+        ),
+        'FF_DESKTOP_LAYOUT',
+      );
+    });
+
     test('dmPushNotify is internal and off by default', () {
       // The relay endpoint that sends the alert is not live yet, so asking
       // for one would only spend a request the relay cannot serve.
@@ -220,7 +255,7 @@ void main() {
       );
     });
 
-    test('seriesContinuousPlayback is internal and off by default', () {
+    test('seriesContinuousPlayback is internal and on by default', () {
       expect(
         FeatureFlag.seriesContinuousPlayback.audience,
         FeatureFlagAudience.internal,
@@ -229,7 +264,7 @@ void main() {
         const BuildConfiguration().getDefault(
           FeatureFlag.seriesContinuousPlayback,
         ),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(

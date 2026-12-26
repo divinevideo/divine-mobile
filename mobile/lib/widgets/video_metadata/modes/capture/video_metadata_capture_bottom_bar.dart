@@ -4,9 +4,9 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/routes/library_routes.dart';
@@ -23,7 +23,13 @@ import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar
 /// Handles shared gallery-save logic for both actions (DRY).
 class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   /// Creates a video metadata bottom bar.
-  const VideoMetadataCaptureBottomBar({super.key});
+  const VideoMetadataCaptureBottomBar({
+    this.retrySeriesMembership = false,
+    super.key,
+  });
+
+  /// The video is already posted. Only adding the episode to its list failed.
+  final bool retrySeriesMembership;
 
   void _showStatusSnackBar(
     BuildContext context, {
@@ -56,16 +62,11 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   }
 
   Future<void> _onSaveForLater(BuildContext context, WidgetRef ref) async {
-    final isCollabRoomPost = ref.read(collabRoomPostProvider) != null;
-    // Gallery save runs first, before the alreadyInProgress guard below: the
-    // Save-for-later button is disabled while a draft save is in flight, so a
-    // concurrent tap landing here is a narrow race, not the common path.
-    await saveToGallery(context, ref);
-    if (!context.mounted) return;
-
     final notifier = ref.read(videoEditorProvider.notifier);
-
-    final outcome = await notifier.saveAsDraft(enforceCreateNewDraft: true);
+    final outcome = await notifier.saveDraftForLater(() async {
+      await saveToGallery(context, ref);
+      return context.mounted;
+    });
 
     // A save was already in flight (the button is normally disabled
     // meanwhile); there's nothing to report or navigate.
@@ -102,13 +103,14 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       // removed; awaiting it would mean waiting for the very render the user is
       // walking away from.
       unawaited(notifier.cancelRenderVideo());
-      router.go(VideoFeedPage.pathForIndex(0));
-      // Clear editor state after navigation animation completes (~600ms)
+      // The save already handled its own autosave. A different recording
+      // may own the slot, or the entire editor, by the end of navigation.
+      final current = notifier.currentDraftGuard();
       final publish = ref.read(videoPublishProvider.notifier);
-      Future.delayed(
-        const Duration(milliseconds: 600),
-        () => publish.clearAll(keepAutosavedDraft: isCollabRoomPost),
-      );
+      router.go(VideoFeedPage.pathForIndex(0));
+      Future.delayed(const Duration(milliseconds: 600), () async {
+        if (current()) await publish.clearAll(keepAutosavedDraft: true);
+      });
     }
   }
 
@@ -116,28 +118,40 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     // Retry is offered by a snack bar that can outlive this screen.
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
-    if (ref.read(videoEditorProvider).isPosting) return;
+    final editor = ref.read(videoEditorProvider);
+    if (editor.isPosting || editor.isSavingDraft) return;
+    final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
       // A new series is created before the gallery copy, so a retry after
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
-      if (!context.mounted) return;
-      await saveToGallery(context, ref);
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
+      if (!retrySeriesMembership) {
+        await saveToGallery(context, ref);
+        if (!context.mounted || !isCurrent()) return;
+      }
 
       await notifier.postVideo(context);
+    } on VideoSeriesPartTooShortException {
+      if (!context.mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.videoSeriesPartTooShort,
+          error: true,
+        ),
+      );
     } on VideoSeriesScheduledException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
     } on VideoSeriesNotCreatedException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
         onRetry: () => _onPost(context, ref),
       );
     } finally {
-      notifier.setPosting(value: false);
+      if (isCurrent()) notifier.setPosting(value: false);
     }
   }
 
@@ -154,12 +168,18 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
           crossAxisAlignment: .end,
           spacing: 10,
           children: [
+            if (!retrySeriesMembership)
+              Expanded(
+                child: _SaveForLaterButton(
+                  onTap: () => _onSaveForLater(context, ref),
+                ),
+              ),
             Expanded(
-              child: _SaveForLaterButton(
-                onTap: () => _onSaveForLater(context, ref),
+              child: _PostButton(
+                onTap: () => _onPost(context, ref),
+                retrySeriesMembership: retrySeriesMembership,
               ),
             ),
-            Expanded(child: _PostButton(onTap: () => _onPost(context, ref))),
           ],
         ),
       ),
@@ -179,11 +199,11 @@ class _SaveForLaterButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Deliberately not gated on isProcessing: saving a draft needs no rendered
     // file, and the render can take minutes when its C2PA signing step has no
-    // network to reach. Only a save already in flight disables the button.
+    // network to reach. A post or save in flight owns the draft.
     final state = ref.watch(
       videoEditorProvider.select(
         (s) => (
-          isSavingDraft: s.isSavingDraft,
+          isSavingDraft: s.isSavingDraft || s.isPosting,
           hasRenderedClip: s.finalRenderedClip != null,
         ),
       ),
@@ -227,15 +247,18 @@ class _SaveForLaterButton extends ConsumerWidget {
 /// Filled button to publish the video to the feed.
 class _PostButton extends ConsumerWidget {
   /// Creates a post button.
-  const _PostButton({required this.onTap});
+  const _PostButton({required this.onTap, required this.retrySeriesMembership});
+
+  final bool retrySeriesMembership;
 
   /// Called when the button is tapped.
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final timeline = ref.watch(clipManagerProvider);
     final isValidToPost = ref.watch(
-      videoEditorProvider.select((s) => s.isValidToPost),
+      videoEditorProvider.select((s) => s.isValidToPostFor(timeline)),
     );
     // A post time turns "Post" into "Schedule" (#3538).
     final scheduledAt = ref.watch(
@@ -245,11 +268,18 @@ class _PostButton extends ConsumerWidget {
       videoEditorProvider.select((s) => s.isPosting),
     );
     final l10n = context.l10n;
+    final actionLabel = switch ((retrySeriesMembership, scheduledAt)) {
+      (true, _) => l10n.commonRetry,
+      (false, null) => null,
+      _ => l10n.videoMetadataScheduleButton,
+    };
     final String hint;
     if (isPosting) {
       hint = l10n.videoMetadataPostingVideoHint;
     } else if (!isValidToPost) {
       hint = l10n.videoMetadataFormNotReadyHint;
+    } else if (retrySeriesMembership) {
+      hint = l10n.publishErrorSeriesEpisodeNotAdded;
     } else if (scheduledAt != null) {
       hint = l10n.videoMetadataScheduleVideoHint(
         formatScheduledDateTime(context, scheduledAt),
@@ -259,16 +289,17 @@ class _PostButton extends ConsumerWidget {
     }
 
     // Fade buttons when form is invalid
-    final enabled = isValidToPost && !isPosting;
+    final isSaving = ref.watch(
+      videoEditorProvider.select((s) => s.isSavingDraft),
+    );
+    final enabled = isValidToPost && !isPosting && !isSaving;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: isValidToPost ? 1 : 0.32,
       child: Semantics(
         identifier: 'post_button',
         // The child's text is excluded below, so the name has to follow it.
-        label: scheduledAt == null
-            ? l10n.videoMetadataPostSemanticLabel
-            : l10n.videoMetadataScheduleButton,
+        label: actionLabel ?? l10n.videoMetadataPostSemanticLabel,
         hint: hint,
         button: true,
         enabled: enabled,
@@ -278,9 +309,7 @@ class _PostButton extends ConsumerWidget {
           onPressed: enabled ? onTap : null,
           expanded: true,
           isLoading: isPosting,
-          label: scheduledAt == null
-              ? l10n.videoMetadataPostButton
-              : l10n.videoMetadataScheduleButton,
+          label: actionLabel ?? l10n.videoMetadataPostButton,
         ),
       ),
     );

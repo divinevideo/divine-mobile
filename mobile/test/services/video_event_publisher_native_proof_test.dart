@@ -242,13 +242,12 @@ void main() {
         expect(attestationTags[0][1], equals('attestation_token_12345'));
       }
 
-      if (nativeProof.pgpFingerprint != null) {
-        expect(
-          pgpTags,
-          hasLength(1),
-          reason: 'Must have PGP fingerprint tag when available',
-        );
-      }
+      expect(
+        parsedProof.keys,
+        isNot(anyOf(contains('pgpSignature'), contains('publicKey'))),
+        reason: 'The PGP proof stays on the device',
+      );
+      expect(pgpTags, isEmpty);
     });
 
     test('MUST NOT drop ProofMode data when field names differ', () async {

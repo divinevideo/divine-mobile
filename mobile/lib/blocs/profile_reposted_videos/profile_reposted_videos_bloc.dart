@@ -1,6 +1,6 @@
 // ABOUTME: BLoC for managing profile reposted videos grid
 // ABOUTME: Coordinates between RepostsRepository (for IDs) and VideosRepository
-// ABOUTME: (cache-aware relay fetch with SQLite local storage)
+// ABOUTME: (bulk public video reads with relay fallback)
 
 import 'dart:async';
 import 'dart:math';
@@ -29,12 +29,12 @@ part 'profile_reposted_videos_state.dart';
 /// Coordinates between:
 /// - [RepostsRepository]: Provides reposted addressable IDs (sync for own,
 ///   fetch for other)
-/// - [VideosRepository]: Fetches video data with cache-first lookups via
-///   SQLite local storage. Automatically checks cache before relay queries.
+/// - [VideosRepository]: Resolves public video references through Funnelcake
+///   with relay fallback. The viewer's own activity keeps its local sync path.
 ///
 /// Handles:
 /// - Syncing repost records from RepostsRepository
-/// - Resolving addressable IDs to VideoEvents with cache-first pattern
+/// - Resolving addressable IDs to VideoEvents
 /// - Filtering: excludes unsupported video formats
 /// - Listening for repost changes to update the list
 /// - Pagination: loads videos in batches of [ProfileTabPagination.pageSize]
@@ -84,7 +84,7 @@ class ProfileRepostedVideosBloc
 
   /// The pubkey of the user whose reposts to display.
   /// If null or same as current user, uses RepostsRepository sync.
-  /// If different, fetches reposts directly from Nostr relays.
+  /// If different, fetches public reposts via the index with relay fallback.
   final String? _targetUserPubkey;
 
   /// Whether we're viewing another user's profile (not our own).
@@ -565,7 +565,8 @@ class ProfileRepostedVideosBloc
     }
 
     final offset = state.nextPageOffset;
-    final totalCount = state.repostedAddressableIds.length;
+    final itemIds = state.repostedAddressableIds;
+    final totalCount = itemIds.length;
 
     if (offset >= totalCount) {
       emit(state.copyWith(hasMoreContent: false));
@@ -574,12 +575,34 @@ class ProfileRepostedVideosBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    // Refresh can change the IDs while metadata is pending. Both stale
+    // results and stale errors must release the spinner. The grid cannot
+    // request another page on refresh while that spinner is active, so
+    // carry the outstanding request over to the new offset once.
+    bool discardSupersededPage() {
+      if (isClosed || emit.isDone) return true;
+      if (!_isOtherUserProfile ||
+          listEquals(itemIds, state.repostedAddressableIds)) {
+        return false;
+      }
+      emit(state.copyWith(isLoadingMore: false));
+      // Removal can empty the viewport and still leave a pending page.
+      // An authoritative empty list, including a denial, has no IDs left.
+      if (state.hasMoreContent &&
+          state.nextPageOffset < state.repostedAddressableIds.length) {
+        add(event);
+      }
+      return true;
+    }
+
     try {
-      final nextPageIds = state.repostedAddressableIds
+      final nextPageIds = itemIds
           .skip(offset)
           .take(ProfileTabPagination.pageSize)
           .toList();
       final fetchResult = await _fetchVideos(nextPageIds, cacheResults: true);
+
+      if (discardSupersededPage()) return;
       final newVideos = fetchResult.videos;
 
       final existingIds = state.videos
@@ -619,6 +642,7 @@ class ProfileRepostedVideosBloc
         ),
       );
     } catch (e, stackTrace) {
+      if (discardSupersededPage()) return;
       Log.error(
         'ProfileRepostedVideosBloc: Failed to load more videos - $e',
         name: 'ProfileRepostedVideosBloc',
@@ -671,20 +695,9 @@ class ProfileRepostedVideosBloc
     );
   }
 
-  /// Fetch videos for the given addressable IDs.
-  ///
-  /// Uses [VideosRepository.getVideosByAddressableIds] which:
-  /// 1. Queries Nostr relays for the videos
-  /// 2. Falls back to Funnelcake API for videos not found on relays
-  /// 3. Optionally saves fetched events to local storage
-  ///
-  /// When [cacheResults] is true, videos fetched from relay are saved to
-  /// local storage for future cache hits. Only use for first page loads
-  /// to avoid bloating the cache.
-  ///
-  /// Returns videos in the same order as [addressableIds], excluding:
-  /// - Videos not found in cache or relay
-  /// - Unsupported video formats (WebM on iOS/macOS)
+  /// Resolves public references in order with the same bulk lookup used for
+  /// public lists. The viewer's own first page can also cache relay events
+  /// locally with [cacheResults]. Both paths still save the tab snapshot.
   Future<({List<VideoEvent> videos, int resolvedVideoCount})> _fetchVideos(
     List<String> addressableIds, {
     bool cacheResults = false,
@@ -693,15 +706,19 @@ class ProfileRepostedVideosBloc
       return (videos: <VideoEvent>[], resolvedVideoCount: 0);
     }
 
-    // VideosRepository handles relay + Funnelcake fallback internally
-    final videos = await _videosRepository.getVideosByAddressableIds(
-      addressableIds,
-      cacheResults: cacheResults,
-    );
+    // Keep a malformed a tag from being resolved as a bare event ID.
+    final videos = _isOtherUserProfile
+        ? await _videosRepository.getVideosForList(
+            addressableIds.where((id) => id.contains(':')).toList(),
+          )
+        : await _videosRepository.getVideosByAddressableIds(
+            addressableIds,
+            cacheResults: cacheResults,
+          );
 
     Log.debug(
       'ProfileRepostedVideosBloc: Fetched ${videos.length}/${addressableIds.length} '
-      'videos (cacheResults: $cacheResults)',
+      'videos (cacheResults: ${!_isOtherUserProfile && cacheResults})',
       name: 'ProfileRepostedVideosBloc',
       category: LogCategory.video,
     );

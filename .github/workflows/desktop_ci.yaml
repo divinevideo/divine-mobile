@@ -3,6 +3,7 @@ name: Desktop CI
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "mobile/**"
       - ".github/workflows/desktop_ci.yaml"
@@ -21,28 +22,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    name: Detect Desktop CI Scope
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run_macos_windows: ${{ steps.scope.outputs.run_macos_windows }}
+      matrix: ${{ steps.scope.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          sparse-checkout: mobile/scripts/ci/detect_desktop_ci_scope.sh
+          sparse-checkout-cone-mode: false
+      - name: Detect whether macOS and Windows desktop builds are required
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HAS_DESKTOP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:desktop') }}
+        run: bash mobile/scripts/ci/detect_desktop_ci_scope.sh
+
   build:
     name: Build ${{ matrix.platform }} (${{ matrix.architecture }})
+    needs: scope
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: linux
-            architecture: x64
-            runner: ubuntu-24.04
-            bundle: build/linux/x64/release/bundle
-          - platform: windows
-            architecture: x64
-            # The locked C++/WinRT plugins require Visual Studio 2022;
-            # MSVC 18 rejects their experimental coroutine headers.
-            runner: windows-2022
-            bundle: build/windows/x64/runner/Release
-          - platform: macos
-            architecture: arm64
-            runner: macos-15
-            bundle: build/macos/Build/Products/Release/Divine.app
+      matrix: ${{ fromJSON(needs.scope.outputs.matrix) }}
     defaults:
       run:
         working-directory: mobile

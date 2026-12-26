@@ -261,6 +261,10 @@ Future<void> sweepC2paDebris() async {
   ]);
 }
 
+/// Tries again to delete the files that the deletion of an account left behind.
+Future<void> retryUndeletedAccountFiles(ProviderContainer container) =>
+    container.read(accountMediaCleanupServiceProvider).retryUndeletedFiles();
+
 // TODO(#12209): Remove once builds that wrote divine-parent-consent have aged out.
 /// Removes private recordings and upload snapshots abandoned by older builds.
 Future<void> sweepRetiredGreenlightFiles() async {
@@ -294,12 +298,14 @@ Future<void> initializeSeedDataPreload(
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     phaseName: 'seed_data_preload',
-    initializationStep: 'Loading bundled seed data',
+    initializationStep:
+        'Cleaning up old archive data and loading curated profiles',
     task: () async {
       try {
         final db = container.read(databaseProvider);
         await SeedDataPreloadService.loadSeedDataIfNeeded(
           db,
+          preferences: container.read(sharedPreferencesProvider),
           classicVinerService: classicVinerService,
         );
       } catch (e, stack) {

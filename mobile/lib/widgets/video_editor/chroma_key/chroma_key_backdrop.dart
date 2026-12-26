@@ -198,6 +198,7 @@ class _VideoBackdropState extends State<_VideoBackdrop> {
     // front, not a video of its own, so the two must run together instead of
     // stopping each other.
     final controller = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       exclusivePlayback: false,
       debugLabel: 'editor_chroma_backdrop',

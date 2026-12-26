@@ -26,12 +26,15 @@ The current mobile implementation lives here:
 4. A high AI score can show `Possibly AI-Generated`, but only when the video is not already proof-backed.
 5. Plain proofless Divine-hosted videos do not get a visible badge anymore.
 6. Never classify archive Vine content from loop count alone.
+7. The backend's verdict on a proof outranks the video's own tags (see `Backend Verdict`).
 
 ## Badge Types
 
 ### 1. `Human Made`
 
 Rendered by `ProofModeBadge`.
+
+A video is proof-backed when `video.hasAcceptedProof` is true (see `Backend Verdict`).
 
 It has four visual tiers, but the visible text is always `Human Made`:
 
@@ -56,6 +59,7 @@ Trigger:
 - `video.countsAsArchiveVine == true`: the REST `verified_archive` field is `true`, or the row says the server could not check its archive and the event carries `platform: vine`.
 - A row could not be checked when `verified_archive` is `false` and `archive_provenance_available` is not `true`. Funnelcake answers `false` for every row while its archive snapshot is missing or expired, so that `false` is not a real answer.
 - Relay-delivered events carry neither field, so they count as not verified, not as unknown.
+- Mobile reads the videos of a private list from relays alone, because the server must not see what the list holds. There, and for a list preview's relay copies, the tag stands in when the video's original date is also from the Vine years (`video.withArchiveClaim`).
 
 Meaning:
 
@@ -63,9 +67,9 @@ Meaning:
 
 Important:
 
-- A `platform: vine` tag on its own is not a trigger, except on a row the server could not check
+- A `platform: vine` tag on its own is not a trigger, except in the cases above
 - A verified archive Vine shows neither `Human Made` nor `Not Divine Hosted`, even when it also has proof tags
-- Mobile's metadata badge row (`MetadataBadgesRow`) has no `Original` chip. It displays `Classic Vine` for videos that satisfy `countsAsArchiveVine` above and have a positive original `published_at` through 2017 UTC, using the event timestamp as a fallback only before Vine's shutdown. An explicit server rejection suppresses the chip; the platform tag stands in only when server verification is unavailable. The chip is display-only.
+- Mobile's metadata badge row (`MetadataBadgesRow`) has no `Original` chip. It displays `Classic Vine` for videos that satisfy `countsAsArchiveVine` above and have a positive original `published_at` through 2017 UTC, using the event timestamp as a fallback only before Vine's shutdown. An explicit server rejection suppresses the chip; the platform tag stands in only in the cases above. The chip is display-only.
 
 ### 3. `Not Divine Hosted`
 
@@ -75,7 +79,7 @@ Trigger:
 
 - not hosted on `divine.video`
 - no proof-backed badge
-- not an archive Vine under `video.countsAsArchiveVine` (server-verified, or tagged while the server could not check)
+- not an archive Vine under `video.countsAsArchiveVine` (server-verified, or tagged in a case listed under `Original`)
 - no low-score AI promotion
 - no high-score AI warning
 
@@ -109,12 +113,31 @@ These fields come from `VideoEvent`:
 
 Derived helpers:
 
-- `video.hasProofMode`
+- `video.hasProofMode`: the post carries proof parts
+- `video.hasAcceptedProof`: badges, the verified-only preference and the verification section go by this one
 - `video.isVerifiedMobile`
 - `video.isVerifiedWeb`
 - `video.hasBasicProof`
 - `video.getVerificationLevel()`
 - `video.shouldShowProofModeBadge`
+
+## Backend Verdict
+
+REST rows can carry a `proof` object with the backend's answer. `ProofVerificationSummary.verdict` reads it, and `video.hasAcceptedProof` is the one rule every badge, the verified-only preference and the share text use:
+
+| `proof` in the row | Verdict | Proof-backed? |
+|---|---|---|
+| `status: verified` | verified | yes, whatever the tags say |
+| `status: invalid`, or any status the client does not know | rejected | no, whatever the tags say |
+| `status: present` or `unknown` with a failed check (`proofmode_parse_ok`, `pgp_signature_valid`, `device_attestation_valid` or `c2pa_manifest_valid` is `false`) | rejected | no, whatever the tags say |
+| `status: present` or `unknown` otherwise | undecided | as before: `video.hasProofMode` |
+| no `proof` | no answer | as before: `video.hasProofMode` |
+
+- `present` only says that the post carries proof parts. Once the backend judges proofs, it answers `verified`, `invalid` or another status instead, and clients become strict for that video without a release.
+- A check the backend did not run is left out or `null`. That is not a failed check.
+- A rejected proof counts as no proof: no `Human Made`, no verification section, and `Not Divine Hosted` for a file hosted elsewhere. An AI score does not bring `Human Made` back.
+- Relay events carry no `proof`. Mobile copies it from `/api/videos/stats/bulk` when the entry has one.
+- When two copies of one event carry an answer, the later `checked_at` wins. A newer revision takes over an answer only while its file is unchanged.
 
 ## Original Vine Inputs
 
@@ -135,7 +158,7 @@ Do this:
 
 `platform: vine` is author-supplied, so it marks a classic for display only (feed membership, the comments archive notice, square clip imports). Badge and trust decisions read the REST `verified_archive` field (`video.isVerifiedArchive`) instead:
 
-- The verified-only source preference and `Human Made` and `Not Divine Hosted` suppression use `video.countsAsArchiveVine`, which lets the tag stand in only while a row says the server could not check its archive.
+- The verified-only source preference and `Human Made` and `Not Divine Hosted` suppression use `video.countsAsArchiveVine`, which lets the tag stand in only in the cases listed under `Original`.
 - The OG Viner badge learns only from `verified_archive: true`.
 - A received clip counts as an archived Vine only when a post naming the file is verified; when the server could not check, the import reports a lookup it could not make.
 
@@ -212,7 +235,7 @@ Use this order.
    b. by hash
    c. if still null and Divine-hosted, by moderation status service
 
-2. If archive Vine (`verified_archive`, or `platform: vine` on a row the server could not check):
+2. If archive Vine (`verified_archive`, or `platform: vine` in a case listed under `Original`):
    show Original
    stop
 
@@ -226,7 +249,7 @@ Use this order.
    show Human Made (gold / silver / bronze based on verification level)
    stop
 
-6. If no proof and aiScore < 0.5:
+6. If no proof, not rejected by the backend, and aiScore < 0.5:
    show Human Made (silver)
    stop
 
@@ -258,7 +281,7 @@ The metadata sheet header renders non-interactive badge labels from
 `MetadataBadgesRow` between the title and description.
 
 `MetadataVerificationSection` appears later in the sheet only when
-`video.hasProofMode == true`.
+`video.hasAcceptedProof == true`.
 
 Proof checklist items:
 
@@ -278,7 +301,7 @@ If a video has both:
 - `verified_archive: true`
 - proof tags
 
-mobile still shows no `Human Made` badge. A video with proof tags and only a `platform: vine` tag shows `Human Made`, unless its row says the server could not check its archive.
+mobile still shows no `Human Made` badge. A video with proof tags and only a `platform: vine` tag shows `Human Made`, except in the cases listed under `Original`.
 
 ### Low AI score promotes proofless videos
 
@@ -311,7 +334,7 @@ Do not use:
 
 as the primary archive badge trigger.
 
-Only the server's `verified_archive` flag makes a video an Original Vine for badges. `platform: vine` alone does not, except on a row the server could not check.
+Only the server's `verified_archive` flag makes a video an Original Vine for badges. `platform: vine` alone does not, except in the cases listed under `Original`.
 
 ## Recommended Web Pseudocode
 
@@ -331,7 +354,9 @@ function resolveBadge(video, aiResult) {
   }
 
   const baseLevel = getVerificationLevel(video);
-  const hasProof = hasProofMode(video);
+  const verdict = proofVerdict(video.proof); // see Backend Verdict
+  const hasProof =
+    verdict === "verified" || (verdict !== "rejected" && hasProofMode(video));
   const isLikelyHuman = aiResult != null && aiResult.score < 0.5;
   const isPossiblyAI = aiResult != null && aiResult.score >= 0.5;
   const isDivineHosted = (video.videoUrl ?? "").toLowerCase().includes("divine.video");
@@ -343,7 +368,7 @@ function resolveBadge(video, aiResult) {
     return { kind: "human_made", tier: mapBaseLevelToTier(baseLevel) };
   }
 
-  if (isLikelyHuman) {
+  if (isLikelyHuman && verdict !== "rejected") {
     return { kind: "human_made", tier: "silver" };
   }
 
@@ -377,8 +402,8 @@ This is specific to the comments empty state and independent of whether the orig
 
 If the web agent only remembers five things, they should be these:
 
-1. The server's `verified_archive` flag is the trusted Original Vine signal; `platform: vine` is display-only, and stands in only on a row whose `archive_provenance_available` is not `true`.
+1. The server's `verified_archive` flag is the trusted Original Vine signal; `platform: vine` is display-only, and stands in only in the cases listed under `Original`, such as a row whose `archive_provenance_available` is not `true`.
 2. A verified archive Vine suppresses all other badge types.
-3. Proof-backed videos show `Human Made`.
+3. Proof-backed videos show `Human Made`, and the backend's verdict on the proof outranks the tags.
 4. Proofless videos with AI score `< 0.5` also show `Human Made` in silver.
 5. Proofless Divine-hosted videos have no visible badge unless AI or proof pushes them into a stronger trust state.

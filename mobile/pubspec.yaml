@@ -233,6 +233,9 @@ dependencies:
   hive_ce: ^2.6.0
   hive_ce_flutter: ^2.1.0
 
+  # Bounds community warning reads before they enter the shared relay pool.
+  pool: ^1.5.2
+
   # Storage
   path: ^1.9.1
   shared_preferences: ^2.2.3
@@ -295,9 +298,6 @@ dependencies:
 
   # Account-scoped, device-local hashtag subscriptions
   hashtag_subscription_repository:
-
-  # Curation Repository - NIP-51 video curation sets and content discovery
-  curation_repository:
 
   # Video Event Cache - Abstract interface for video event caching
   video_event_cache:
@@ -458,10 +458,9 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.62.0
-  # 14.35.0: text looks the app draws itself (divine_text_looks), on top of
-  # 14.34.0's text effects (#12116) and crop teardown fix (#12093).
-  pro_image_editor: ^14.35.0
+  pro_video_editor: ^2.67.0
+  # 14.38.1: layers keep their size when saved while the keyboard closes.
+  pro_image_editor: ^14.38.1
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
@@ -571,6 +570,7 @@ flutter:
     - assets/videos/
     - assets/sounds/
     - assets/sounds/sound-bot/
+    - assets/recap/the-way-it-is.mp3
     - assets/categories/
     - assets/top_1000_hashtags.json
     - assets/fonts/
@@ -617,12 +617,15 @@ flutter:
     - shaders/ascii.frag
     - shaders/aurora.frag
     - shaders/bass_hit.frag
+    - shaders/black_hole.frag
     - shaders/black_light.frag
     - shaders/blast.frag
     - shaders/blueprint.frag
     - shaders/bricks.frag
+    - shaders/broken_screen.frag
     - shaders/camcorder.frag
     - shaders/cctv.frag
+    - shaders/chalkboard.frag
     - shaders/chroma_key.frag
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
@@ -630,6 +633,7 @@ flutter:
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
     - shaders/deep_fried.frag
+    - shaders/digital_rain.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
@@ -640,13 +644,19 @@ flutter:
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/frost.frag
     - shaders/frosted_glass.frag
+    - shaders/frozen_window.frag
+    - shaders/funhouse_mirror.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heartbeat.frag
     - shaders/heat_haze.frag
     - shaders/hologram.frag
+    - shaders/insect_eye.frag
+    - shaders/instant_photo.frag
     - shaders/intro_outro.frag
+    - shaders/knitted.frag
     - shaders/laser.frag
     - shaders/led_wall.frag
     - shaders/lens_flare.frag
@@ -654,15 +664,20 @@ flutter:
     - shaders/light_leak_transition.frag
     - shaders/light_rays.frag
     - shaders/lightning.frag
+    - shaders/line_relief.frag
     - shaders/long_exposure.frag
     - shaders/look.frag
+    - shaders/mirror_lake.frag
     - shaders/motion_only.frag
     - shaders/neon_edges.frag
+    - shaders/neon_frame.frag
     - shaders/night_vision.frag
     - shaders/paint.frag
     - shaders/paper_cut.frag
     - shaders/particles.frag
+    - shaders/passing_car.frag
     - shaders/pencil_sketch.frag
+    - shaders/pixel_dust.frag
     - shaders/pixel_sort.frag
     - shaders/pixel_stretch.frag
     - shaders/police_lights.frag
@@ -671,21 +686,27 @@ flutter:
     - shaders/rainbow_cycle.frag
     - shaders/ripple.frag
     - shaders/riso.frag
+    - shaders/robot_vision.frag
     - shaders/shattered_glass.frag
     - shaders/slow_zoom.frag
     - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
+    - shaders/star_glint.frag
     - shaders/stylized_look.frag
     - shaders/swirl.frag
     - shaders/tape_rewind.frag
     - shaders/thermal.frag
+    - shaders/tilt_3d.frag
     - shaders/tilt_shift.frag
+    - shaders/time_mirror.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
     - shaders/tiny_planet.frag
     - shaders/tunnel.frag
+    - shaders/underwater.frag
+    - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag
     - shaders/zoom_blur.frag

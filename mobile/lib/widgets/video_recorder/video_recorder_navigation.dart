@@ -16,12 +16,14 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/library_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
@@ -221,6 +223,11 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
 
   final bloc = context.read<VideoRecorderBloc>();
 
+  // Remember the entry restrictions even if the Library resets the editor.
+  final includeSeries =
+      ref.read(videoReplyContextProvider) == null &&
+      ref.read(videoEditorProvider.notifier).challengeContext == null;
+
   // Scope the library to the current mode's clip type. A recording session is
   // one mode from the moment it starts, and a clip of the other kind pulled in
   // here would leave the session neither stills nor video. Mixing the two is
@@ -255,7 +262,12 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
   // offer it back here — the recorder stays mounted throughout, so its own
   // check never re-runs and the session would otherwise only resurface on the
   // next app start.
-  await offerAutosavedSession(context, ref, openEditorOnRestore: false);
+  await offerAutosavedSession(
+    context,
+    ref,
+    openEditorOnRestore: false,
+    includeSeries: includeSeries,
+  );
 }
 
 /// Offers the autosaved session back when the recorder is holding no clips.
@@ -273,9 +285,18 @@ Future<void> offerAutosavedSession(
   BuildContext context,
   WidgetRef ref, {
   required bool openEditorOnRestore,
+  bool includeSeries = true,
 }) async {
   final draft = await findOfferableAutosavedDraft(ref);
-  if (draft == null || !context.mounted) return;
+  // A 60s recording that is a reply cannot be posted, so it is not offered.
+  if (draft == null ||
+      !context.mounted ||
+      (draft.postsAsSeries &&
+          (!includeSeries ||
+              draft.videoReplyContext != null ||
+              ref.read(videoReplyContextProvider) != null))) {
+    return;
+  }
 
   Log.info(
     '📹 Found valid autosaved draft',
@@ -339,10 +360,23 @@ Future<void> offerAutosavedSession(
         // on subsequent recordings. The legacy restoreDraft set this on the
         // recorder directly; with the bloc the View owns the cross-feature
         // dispatch.
-        final clips = ref.read(clipManagerProvider).clips;
+        final clipState = ref.read(clipManagerProvider);
+        final clips = clipState.clips;
         if (clips.isNotEmpty) {
           context.read<VideoRecorderBloc>().add(
             VideoRecorderAspectRatioSet(clips.first.targetAspectRatio),
+          );
+        }
+        // A saved camera preference must not change how the recovered
+        // draft posts when the camera reinitializes after the editor.
+        if (clipState.postsAsSeries ||
+            recorder.state.recorderMode == VideoRecorderMode.sixtySeconds) {
+          recorder.add(
+            VideoRecorderSessionModeRestored(
+              clipState.postsAsSeries
+                  ? VideoRecorderMode.sixtySeconds
+                  : VideoRecorderMode.capture,
+            ),
           );
         }
 

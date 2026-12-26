@@ -31,7 +31,6 @@ class EditActionButton extends StatelessWidget {
       icon: DivineIconName.pencilSimpleLine,
       semanticIdentifier: 'edit_button',
       semanticLabel: context.l10n.videoActionEdit,
-      labelWhenZero: context.l10n.videoActionEditLabel,
       onPressed: () {
         onInteracted?.call();
         Log.info(

@@ -199,15 +199,16 @@ class QueryOutcomeTracker {
       for (final tally in _tallies.values)
         if (tally.tookPart) tally: _judge(tally, pendingStateOf),
     };
+    final answeredRelays = [
+      for (final MapEntry(key: tally, value: judgement) in judgements.entries)
+        if (judgement.standing == _Standing.answered &&
+            tally.relay.relayStatus.relayType != RelayType.cache)
+          tally.relay.url,
+    ];
     final outcome = QueryOutcome(
       endedBy: _endedBy(judgements, atDeadline: atDeadline),
-      answeredNetworkRelayCount: judgements.entries
-          .where(
-            (entry) =>
-                entry.value.standing == _Standing.answered &&
-                entry.key.relay.relayStatus.relayType != RelayType.cache,
-          )
-          .length,
+      answeredNetworkRelayCount: answeredRelays.length,
+      answeredRelays: answeredRelays,
       unsentNetworkRelayCount: _tallies.values
           .where(
             (tally) =>
@@ -263,6 +264,12 @@ class QueryOutcomeTracker {
         for (final tally in _tallies.values)
           if (tally.relay.relayStatus.relayType != RelayType.cache &&
               tally.hints.contains('auth'))
+            tally.relay.url,
+      ],
+      moreRelays: [
+        for (final tally in _tallies.values)
+          if (tally.relay.relayStatus.relayType != RelayType.cache &&
+              tally.hints.contains(RelayAnswerTally.moreHint))
             tally.relay.url,
       ],
       cappedWithoutEvents: [

@@ -5,6 +5,7 @@ import 'package:db_client/db_client.dart';
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 
 /// Shared collaborator-invite tag names used across publish, parse, and retry
 /// flows.
@@ -51,7 +52,7 @@ class CollaboratorInviteRumorMetadata extends Equatable {
     this.thumbnailUrl,
   });
 
-  /// Full Nostr address for the invited video.
+  /// Original Nostr address, preserving existing response and local-state keys.
   final String videoAddress;
 
   /// Kind component extracted from [videoAddress].
@@ -257,23 +258,33 @@ class CollaboratorInviteRetrySummary extends Equatable {
 }
 
 /// Parses collaborator-invite metadata from a rumor event.
+///
+/// Returns `null` when the rumor's author does not match the video address
+/// creator.
 CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumor(
   Event rumorEvent,
-) {
-  return parseCollaboratorInviteRumorTags(rumorEvent.tags);
-}
+) => parseCollaboratorInviteRumorTags(
+  rumorEvent.tags,
+  senderPubkey: rumorEvent.pubkey,
+);
 
-/// Parses collaborator-invite metadata from rumor tags.
+/// Parses collaborator-invite tags with the authenticated sender's pubkey.
+///
+/// Returns `null` unless [senderPubkey] matches the video address creator.
 CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumorTags(
-  List<List<String>> tags,
-) {
+  List<List<String>> tags, {
+  required String senderPubkey,
+}) {
   if (!tags.any(_isInviteMarker)) return null;
 
   final addressTag = _firstWhereOrNull(tags, _isAddressTag);
   if (addressTag == null) return null;
 
   final parsedAddress = _parseAddress(addressTag[1]);
-  if (parsedAddress == null) return null;
+  if (parsedAddress == null ||
+      !pubkeysEqual(senderPubkey, parsedAddress.creatorPubkey)) {
+    return null;
+  }
 
   final pTagValues = tags
       .where(
@@ -283,7 +294,9 @@ CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumorTags(
       .where(NostrHexUtils.isValidPubkey)
       .toList(growable: false);
   if (pTagValues.isNotEmpty &&
-      !pTagValues.contains(parsedAddress.creatorPubkey)) {
+      !pTagValues.any(
+        (pubkey) => pubkeysEqual(pubkey, parsedAddress.creatorPubkey),
+      )) {
     return null;
   }
 
@@ -312,6 +325,16 @@ bool _isInviteMarker(List<String> tag) {
 
 bool _isAddressTag(List<String> tag) {
   return tag.length >= 2 && tag[0] == CollaboratorInviteTags.address;
+}
+
+/// Returns the canonical coordinate for grouping and retrying pending invites.
+///
+/// Preserves the case-sensitive d-tag. Returns `null` for a malformed address.
+String? canonicalCollaboratorInviteVideoAddress(String address) {
+  final parsed = _parseAddress(address);
+  if (parsed == null) return null;
+  return '${parsed.videoKind}:${parsed.creatorPubkey.toLowerCase()}:'
+      '${parsed.videoDTag}';
 }
 
 ({String videoAddress, int videoKind, String creatorPubkey, String videoDTag})?

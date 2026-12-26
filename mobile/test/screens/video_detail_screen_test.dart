@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,11 +21,13 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
@@ -495,6 +498,40 @@ void main() {
             ),
           ),
           findsNothing,
+        );
+      });
+
+      testWidgets('names the provenance setting for a proof the backend '
+          'rejected', (tester) async {
+        stubHidden(
+          createTestVideoEvent(
+            id: 'rejected_video',
+            videoUrl: 'https://cdn.divine.video/abc.mp4',
+            rawTags: const {'verification': 'verified_mobile'},
+          ).copyWith(
+            proofSummary: const ProofVerificationSummary(
+              status: 'invalid',
+              version: 1,
+            ),
+          ),
+        );
+        final provenanceFilter = _MockVideoProvenanceFilterService();
+        when(() => provenanceFilter.showVerifiedOnly).thenReturn(true);
+
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenanceFilter,
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+          findsOneWidget,
         );
       });
 
@@ -1649,6 +1686,81 @@ void main() {
         expect(feed(), same(opened));
         expect(opened.state.currentVideo, next);
         expect(opened.state.videos.first.warnLabels, ['nudity', 'alcohol']);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('the camera-verified setting filters the recommendations '
+          'already loaded behind the video', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        final setting = VideoProvenanceFilterService(
+          await SharedPreferences.getInstance(),
+        );
+        addTearDown(setting.dispose);
+        final verified = video().copyWith(
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+          ),
+        );
+        final unverified = createTestVideoEvent(
+          id: 'next_video',
+          videoUrl: 'https://cdn.divine.video/next.mp4',
+        );
+        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
+          (i) => [
+            for (final video in i.positionalArguments[0] as List<VideoEvent>)
+              if (!setting.showVerifiedOnly || video.hasAcceptedProof) video,
+          ],
+        );
+        when(
+          () => mockVideoEventService.removedVideoIds,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockBlocklistRepository.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => mockFollowRepository.followingStream,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideosRepository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: [unverified], hasMore: false),
+        );
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteFound(verified)],
+          realPlayer: true,
+          extraOverrides: [
+            videoProvenanceFilterServiceProvider.overrideWithValue(setting),
+          ],
+        );
+        await tester.pump();
+        await tester.pump();
+        List<VideoEvent> feedVideos() => tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state
+            .videos;
+        expect(feedVideos(), [verified, unverified]);
+
+        await setting.setShowVerifiedOnly(true);
+        await tester.pump();
+        await tester.pump();
+        expect(feedVideos(), [verified]);
+
+        await setting.setShowVerifiedOnly(false);
+        await tester.pump();
+        await tester.pump();
+        expect(feedVideos(), [verified, unverified]);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
@@ -3820,7 +3932,89 @@ void main() {
         },
       );
     });
+
+    group('year in review', () {
+      Future<FeedRepository> pumpResolvedVideo(
+        WidgetTester tester,
+        VideoEvent video,
+      ) async {
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(any()),
+        ).thenAnswer((_) async => VideoRouteFound(video));
+        await tester.pumpWidget(
+          testMaterialApp(
+            mockNostrService: mockNostrClient,
+            mockFollowRepository: mockFollowRepository,
+            mockAuthService: createMockAuthService(),
+            additionalOverrides: [
+              videoEventServiceProvider.overrideWithValue(
+                _PlayableVideoEventService(),
+              ),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                mockBlocklistRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(mockVideosRepository),
+            ],
+            home: VideoDetailScreen(videoId: video.id),
+          ),
+        );
+        await tester.pump();
+
+        return tester
+            .widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            )
+            .feedRepository;
+      }
+
+      testWidgets('plays a resolved recap from its own static feed', (
+        tester,
+      ) async {
+        final repository = await pumpResolvedVideo(
+          tester,
+          createTestVideoEvent(
+            id: 'a' * 64,
+            eventKind: NIP71VideoKinds.addressableNormalVideo,
+            hashtags: const [yearInReviewVideoHashtag],
+            duration: 73,
+          ),
+        );
+
+        expect(repository, isA<StaticFeedRepository>());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('plays a short video with discovery after it', (
+        tester,
+      ) async {
+        final repository = await pumpResolvedVideo(
+          tester,
+          createTestVideoEvent(
+            id: 'a' * 64,
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            hashtags: const [yearInReviewVideoHashtag],
+          ),
+        );
+
+        expect(repository, isA<SingleVideoFeedRepository>());
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+    });
   });
+}
+
+/// Shows every video and leaves discovery recommendations unfiltered.
+class _PlayableVideoEventService extends VisibleTestVideoEventService {
+  @override
+  bool isHiddenByHostingPreference(VideoEvent video) => false;
+
+  @override
+  List<VideoEvent> filterVideoList(
+    List<VideoEvent> videos, {
+    bool includeFeedShape = true,
+  }) => videos;
 }
 
 class _SessionVersion extends Notifier<int> {

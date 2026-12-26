@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
 import 'package:openvine/widgets/video_editor/clip_editor_result_listeners.dart';
 import 'package:openvine/widgets/video_editor/clip_operation_progress_overlays.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
@@ -104,14 +106,6 @@ class _OperationProgressOverlays extends StatelessWidget {
   }
 }
 
-/// The shape the preview is sized for beside the timeline: a vertical video,
-/// what the editor makes most. Other shapes fit inside it.
-const double _sidePreviewAspectRatio = 9 / 16;
-
-/// The largest share of the width the preview takes beside the timeline, so
-/// the timeline keeps room for its controls.
-const _maxSidePreviewWidthFraction = 0.5;
-
 /// Lays out the preview and the timeline: stacked, the timeline below the
 /// preview, or in a wide landscape window (see
 /// [AdaptiveLayout.isWideLandscape]) side by side, the preview at full height
@@ -160,6 +154,7 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
             Expanded(child: preview),
             _TimelineSection(key: _timelineKey),
             const _MaskEditorPanelSpace(),
+            const _CaptionsPanelSpace(),
           ],
         ),
       );
@@ -167,10 +162,7 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
     return StatusBarColumnSafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final previewWidth = math.min(
-            constraints.maxHeight * _sidePreviewAspectRatio,
-            constraints.maxWidth * _maxSidePreviewWidthFraction,
-          );
+          final sideWidth = videoEditorSidePanelWidth(constraints.biggest);
           return Row(
             children: [
               // Takes the whole width while the timeline steps aside.
@@ -184,8 +176,9 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
               ),
               _TimelineSection(
                 key: _timelineKey,
-                width: constraints.maxWidth - previewWidth,
+                width: sideWidth,
               ),
+              _CaptionsPanelSpace(width: sideWidth),
             ],
           );
         },
@@ -194,8 +187,8 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
   }
 }
 
-/// Keeps the preview from making room for the keyboard while a tool bar
-/// takes the timeline's place.
+/// Keeps the preview from making room for the keyboard while a tool bar or the
+/// captions editor takes the timeline's place.
 ///
 /// The bar already rides over the keyboard its search field raises (see
 /// [_BottomActions]), which leaves the preview only what is above it. The
@@ -211,7 +204,8 @@ class _PreviewBehindToolBarKeyboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasToolBar = context.select(
       (VideoEditorMainBloc bloc) =>
-          _TimelineSectionState._shouldHide(bloc.state.openSubEditor),
+          _TimelineSectionState._shouldHide(bloc.state.openSubEditor) ||
+          bloc.state.isEditingCaptions,
     );
     return MediaQuery.removeViewInsets(
       context: context,
@@ -275,6 +269,33 @@ class _MaskEditorPanelSpaceBox extends StatelessWidget {
   }
 }
 
+/// Keeps the captions editor's panel clear of the canvas, so the video stays
+/// in view above the panel, or beside it in a wide landscape window.
+class _CaptionsPanelSpace extends StatelessWidget {
+  const _CaptionsPanelSpace({this.width});
+
+  /// The width of the panel beside the preview, or null when it is below it.
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    final isEditingCaptions = context.select(
+      (VideoEditorMainBloc bloc) => bloc.state.isEditingCaptions,
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: isEditingCaptions ? 1 : 0),
+      duration: _switchDuration.autoReduceMotion(context),
+      curve: Curves.easeInOut,
+      builder: (context, open, _) => ColoredBox(
+        color: context.vineColors.surfaceContainerHigh,
+        child: width == null
+            ? SizedBox(height: open * captionsEditorPanelHeight(context))
+            : SizedBox(width: open * width!),
+      ),
+    );
+  }
+}
+
 class _TimelineSection extends StatefulWidget {
   const _TimelineSection({this.width, super.key});
 
@@ -292,7 +313,8 @@ class _TimelineSectionState extends State<_TimelineSection>
 
   /// Collapses the whole section — timeline and bottom actions alike — while
   /// the canvas has the full screen (a slide point being placed, the voice-over
-  /// recorder playing the preview behind its controls).
+  /// recorder playing the preview behind its controls) or the captions editor
+  /// takes its place.
   late final AnimationController _collapseController;
   late final CurvedAnimation _collapseAnimation;
 
@@ -455,6 +477,9 @@ class _OverlayControls extends StatelessWidget {
         // The voice-over recorder brings its own toolbar over the preview.
         VideoEditorMainState(openSubEditor: .voiceOver) =>
           const SizedBox.shrink(),
+        // So does the captions editor.
+        VideoEditorMainState(openSubEditor: .captions) =>
+          const SizedBox.shrink(),
         // Draw-Editor: reaches down to the preview's edge, where its frame
         // controls sit above the bottom bar.
         VideoEditorMainState(openSubEditor: .draw) =>
@@ -526,6 +551,7 @@ class _BottomActionsState extends State<_BottomActions> {
       SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(context),
       // The Color and Curve sections are taller than a slider.
       SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
+      SubEditorType.draw => VideoEditorDrawBottomBar.heightOf(context),
       _ => VideoEditorConstants.bottomBarHeight,
     };
     final isPickerBar =

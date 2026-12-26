@@ -17,7 +17,9 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Tells every live [ProfileFeedCubit] when a failed load is worth retrying;
 /// see [profileFeedRetryTriggers].
@@ -32,11 +34,11 @@ final profileFeedRetryTriggersProvider = Provider<Stream<void>>((ref) {
 });
 
 /// Provides a [ProfileFeedCubit] for [userIdHex], keyed so it is recreated when
-/// any identity-flippable dependency changes (content/divine-host filter
-/// version → fresh repo cache; repo/service/blocklist instance swaps on account
-/// switch). Blocklist-version changes do NOT recreate the cubit (that would
-/// drop optimistic state); instead they are forwarded as a
-/// [ProfileFeedFiltersChanged] event so the feed re-filters in place (#4782).
+/// any identity-flippable dependency changes (content, Divine-host or
+/// camera-verified filter version → fresh repo cache; repo/service/blocklist
+/// instance swaps on account switch). Blocklist-version changes do NOT recreate
+/// the cubit (that would drop optimistic state); instead they are forwarded as
+/// a [ProfileFeedFiltersChanged] event so the feed re-filters in place (#4782).
 ///
 /// Reused at every profile-feed entry point — including off-shell pushed routes
 /// — so each subtree provides its own cubit and continuity comes from the
@@ -73,6 +75,18 @@ class ProfileFeedScope extends ConsumerWidget {
     final retryTriggers = ref.watch(profileFeedRetryTriggersProvider);
     final enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
     final loadEntryPoint = this.loadEntryPoint;
+
+    // A filter change replaces the repository. The videos the old filter kept
+    // out come only with a new request, which the recreated cubit makes.
+    ref.listen(
+      videosRepositoryProvider,
+      (_, _) => runDetached(
+        videoEventService.unsubscribeFromUserVideos(userIdHex),
+        'end the profile request made under the old filters',
+        logName: 'ProfileFeedScope',
+        category: LogCategory.video,
+      ),
+    );
 
     return BlocProvider<ProfileFeedCubit>(
       key: ValueKey((

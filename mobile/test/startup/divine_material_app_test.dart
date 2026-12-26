@@ -5,13 +5,17 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -20,11 +24,24 @@ import 'package:openvine/router/router.dart';
 import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
 import 'package:openvine/startup/divine_material_app.dart';
+import 'package:openvine/ui/desktop/desktop_frame.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 
 class _MockLocaleCubit extends MockCubit<LocaleState> implements LocaleCubit {}
 
 class _MockAppearanceCubit extends MockCubit<AppearanceMode>
     implements AppearanceCubit {}
+
+class _MockRequiredUpdateBloc
+    extends MockBloc<RequiredUpdateEvent, RequiredUpdateState>
+    implements RequiredUpdateBloc {}
+
+/// The app of an installed version that may run.
+RequiredUpdateBloc _noRequiredUpdate() {
+  final bloc = _MockRequiredUpdateBloc();
+  when(() => bloc.state).thenReturn(const RequiredUpdateState());
+  return bloc;
+}
 
 class _RecordingCrashReportingService extends Fake
     implements CrashReportingService {
@@ -58,6 +75,12 @@ GoRouter _shellRouter({required bool withRetiredRoute}) => GoRouter(
     ),
   ],
 );
+
+/// The app root frames every page in the desktop layout when its flag is on
+/// (see `DesktopFrame`); these tests are about the root with it off.
+Override get _desktopLayoutOff => isFeatureEnabledProvider(
+  FeatureFlag.desktopLayout,
+).overrideWithValue(false);
 
 /// A route state the running router cannot decode: its root location is gone
 /// and the page pushed on top resolves through the shell (#7869).
@@ -108,6 +131,7 @@ void main() {
       Widget app(Key key) => ProviderScope(
         overrides: [
           goRouterProvider.overrideWithValue(router),
+          _desktopLayoutOff,
           crashReportingServiceProvider.overrideWithValue(crashReporting),
           currentAuthStateProvider.overrideWithValue(AuthState.unauthenticated),
         ],
@@ -115,6 +139,9 @@ void main() {
           providers: [
             BlocProvider<LocaleCubit>.value(value: localeCubit),
             BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+            BlocProvider<RequiredUpdateBloc>(
+              create: (_) => _noRequiredUpdate(),
+            ),
           ],
           child: DivineMaterialApp(key: key),
         ),
@@ -170,6 +197,7 @@ void main() {
         ProviderScope(
           overrides: [
             goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
             crashReportingServiceProvider.overrideWithValue(
               _RecordingCrashReportingService(),
             ),
@@ -181,6 +209,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),
@@ -191,6 +222,62 @@ void main() {
       expect(
         tester.getRect(find.byKey(pageKey)),
         equals(const Rect.fromLTRB(0, 0, 867, 669)),
+      );
+    });
+
+    testWidgets('frames every route for the desktop layout', (tester) async {
+      const pageKey = ValueKey('framed-page');
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const SizedBox.expand(key: pageKey),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      final localeCubit = _MockLocaleCubit();
+      when(() => localeCubit.state).thenReturn(const LocaleState());
+      final appearanceCubit = _MockAppearanceCubit();
+      when(() => appearanceCubit.state).thenReturn(AppearanceMode.dark);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
+            crashReportingServiceProvider.overrideWithValue(
+              _RecordingCrashReportingService(),
+            ),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.unauthenticated,
+            ),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<LocaleCubit>.value(value: localeCubit),
+              BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
+            ],
+            child: const DivineMaterialApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.ancestor(
+          of: find.byKey(pageKey),
+          matching: find.byType(DesktopFrame),
+        ),
+        findsOneWidget,
+      );
+      // Off: the page is told nothing changed.
+      expect(
+        DesktopLayoutScope.isActiveOf(tester.element(find.byKey(pageKey))),
+        isFalse,
       );
     });
 
@@ -211,6 +298,7 @@ void main() {
         ProviderScope(
           overrides: [
             goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
             crashReportingServiceProvider.overrideWithValue(
               _RecordingCrashReportingService(),
             ),
@@ -222,6 +310,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),
@@ -269,6 +360,7 @@ void main() {
         ProviderScope(
           overrides: [
             goRouterProvider.overrideWithValue(router),
+            _desktopLayoutOff,
             crashReportingServiceProvider.overrideWithValue(
               _RecordingCrashReportingService(),
             ),
@@ -280,6 +372,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),

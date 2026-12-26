@@ -5,6 +5,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -19,6 +20,7 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
@@ -52,6 +54,8 @@ class _MockCollaboratorInviteActionsCubit
     implements CollaboratorInviteActionsCubit {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockDmRepository extends Mock implements DmRepository {}
 
 class _MockAuthService extends MockAuthService {
   _MockAuthService(this._pubkey) {
@@ -531,6 +535,7 @@ void main() {
         List<Override> extraOverrides = const [],
         UserProfile? profile,
         bool isRemovalProtected = false,
+        RequestPreviewCubit? previewCubit,
       }) {
         when(() => mockPreviewCubit.state).thenReturn(
           RequestPreviewState(
@@ -557,7 +562,7 @@ void main() {
             child: MultiBlocProvider(
               providers: [
                 BlocProvider<RequestPreviewCubit>.value(
-                  value: mockPreviewCubit,
+                  value: previewCubit ?? mockPreviewCubit,
                 ),
                 BlocProvider<MessageRequestActionsCubit>.value(
                   value: mockActionsCubit,
@@ -727,6 +732,64 @@ void main() {
           find.text(l10n.messageRequestViewMessagesButton),
           findsOneWidget,
         );
+      });
+
+      testWidgets('a notice can be dismissed once it is marked as read '
+          '(#12038)', (tester) async {
+        final retired = kLegacyModerationPubkeys.first;
+        final notice = DmConversation(
+          id: conversationId,
+          participantPubkeys: [currentPubkey, retired],
+          isGroup: false,
+          createdAt: 1700000000,
+          isRead: false,
+        );
+        final repository = _MockDmRepository();
+        when(
+          () => repository.getConversation(conversationId),
+        ).thenAnswer((_) async => notice);
+        when(
+          () => repository.countMessagesInConversation(conversationId),
+        ).thenAnswer((_) async => 1);
+        when(
+          () => repository.getMessages(
+            conversationId,
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const []);
+        when(() => repository.isRemovalProtected(notice)).thenReturn(true);
+        when(
+          () => repository.isRemovalProtectedParticipants(any()),
+        ).thenReturn(true);
+        when(
+          () => repository.markConversationAsRead(conversationId),
+        ).thenAnswer((_) async => true);
+        final previewCubit = RequestPreviewCubit(
+          dmRepository: repository,
+          conversationId: conversationId,
+          initialParticipantPubkeys: [retired],
+          isDmRestricted: () => false,
+          isApprovedRecipient: (_) => true,
+        );
+        addTearDown(previewCubit.close);
+        await previewCubit.load();
+        await tester.pumpWidget(
+          buildModerationSubject(
+            retired,
+            previewCubit: previewCubit,
+            extraOverrides: [
+              dmRepositoryProvider.overrideWithValue(repository),
+              isDmRestrictedProvider.overrideWithValue(false),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.inboxRequestDismiss), findsNothing);
+
+        await tester.tap(find.text(l10n.inboxThreadMarkRead));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxRequestDismiss), findsOneWidget);
       });
 
       // #10151. A room's members are whoever its author listed, so naming a
@@ -1275,6 +1338,106 @@ void main() {
           otherPubkey,
         );
       });
+
+      testWidgets(
+        'does not render an invite card when the sender did not create the '
+        'referenced video',
+        (tester) async {
+          const realCreatorPubkey =
+              '5566778855667788556677885566778855667788556677885566778855667788';
+          const spoofedInviteMessage = DmMessage(
+            id: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            conversationId: conversationId,
+            senderPubkey: otherPubkey,
+            content: 'You were invited to collaborate.',
+            createdAt: 1700000000,
+            giftWrapId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+            tags: [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$realCreatorPubkey:skate-loop',
+                'wss://relay.divine.video',
+                'root',
+              ],
+              ['p', currentPubkey],
+              ['p', realCreatorPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+              ['thumb', 'https://cdn.divine.video/thumbs/skate-loop.jpg'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              previewState: const RequestPreviewState(
+                status: RequestPreviewStatus.loaded,
+                messageCount: 1,
+                participantPubkeys: [otherPubkey],
+                messages: [spoofedInviteMessage],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(CollaboratorInviteCard), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+          verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+        },
+      );
+
+      testWidgets(
+        'renders an outgoing invite as sent when sender pubkey casing differs',
+        (tester) async {
+          final upperCurrentPubkey = currentPubkey.toUpperCase();
+          final inviteMessage = DmMessage(
+            id: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            conversationId: conversationId,
+            senderPubkey: upperCurrentPubkey,
+            content: 'You were invited to collaborate.',
+            createdAt: 1700000000,
+            giftWrapId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+            tags: const [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$currentPubkey:skate-loop',
+                'wss://relay.divine.video',
+              ],
+              ['p', currentPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              previewState: RequestPreviewState(
+                status: RequestPreviewStatus.loaded,
+                messageCount: 1,
+                participantPubkeys: const [otherPubkey],
+                messages: [inviteMessage],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(CollaboratorInviteCard), findsOneWidget);
+          expect(find.text('Skate loop'), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteSentStatus), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+          expect(
+            tester
+                .widget<CollaboratorInviteCard>(
+                  find.byType(CollaboratorInviteCard),
+                )
+                .collaboratorPubkey,
+            otherPubkey,
+          );
+        },
+      );
     });
 
     group('navigation', () {
@@ -1904,6 +2067,86 @@ void main() {
             findsOneWidget,
           );
         });
+
+        testWidgets(
+          'skips a spoofed group invite and renders a later creator-authored '
+          'invite',
+          (tester) async {
+            final spoofed = DmMessage(
+              id: 'd' * 64,
+              conversationId: conversationId,
+              senderPubkey: alice,
+              content: 'You were invited to collaborate.',
+              createdAt: 1700000000,
+              giftWrapId: 'c' * 64,
+              tags: [
+                const ['divine', 'collab-invite'],
+                ['a', '34236:$bob:spoofed-loop', 'wss://relay.divine.video'],
+                ['p', bob],
+                const ['role', 'Collaborator'],
+                const ['title', 'Spoofed loop'],
+              ],
+            );
+            final genuine = DmMessage(
+              id: 'e' * 64,
+              conversationId: conversationId,
+              senderPubkey: bob,
+              content: 'You were invited to collaborate.',
+              createdAt: 1700000001,
+              giftWrapId: 'f' * 64,
+              tags: [
+                const ['divine', 'collab-invite'],
+                ['a', '34236:$bob:skate-loop', 'wss://relay.divine.video'],
+                ['p', bob],
+                const ['role', 'Collaborator'],
+                const ['title', 'Skate loop'],
+              ],
+            );
+
+            await tester.pumpWidget(
+              buildGroupSubject(messages: [spoofed, genuine]),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(CollaboratorInviteCard), findsOneWidget);
+            expect(
+              find.text(l10n.inboxCollabInvitePreviewTitleFrom('Bob')),
+              findsOneWidget,
+            );
+            expect(find.text('Skate loop'), findsOneWidget);
+            expect(find.text('Spoofed loop'), findsNothing);
+          },
+        );
+
+        testWidgets(
+          'hides the invite card when a group request only has a spoofed '
+          'invite',
+          (tester) async {
+            final spoofed = DmMessage(
+              id: 'd' * 64,
+              conversationId: conversationId,
+              senderPubkey: alice,
+              content: 'You were invited to collaborate.',
+              createdAt: 1700000000,
+              giftWrapId: 'c' * 64,
+              tags: [
+                const ['divine', 'collab-invite'],
+                ['a', '34236:$bob:spoofed-loop', 'wss://relay.divine.video'],
+                ['p', bob],
+                const ['role', 'Collaborator'],
+                const ['title', 'Spoofed loop'],
+              ],
+            );
+
+            await tester.pumpWidget(buildGroupSubject(messages: [spoofed]));
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(CollaboratorInviteCard), findsNothing);
+            verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+          },
+        );
       });
 
       group('interactions', () {

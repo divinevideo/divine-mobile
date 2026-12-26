@@ -1,6 +1,6 @@
 // ABOUTME: BLoC for managing profile liked videos grid
 // ABOUTME: Coordinates between LikesRepository (for IDs) and VideosRepository
-// ABOUTME: (cache-aware relay fetch with SQLite local storage)
+// ABOUTME: (bulk public video reads with relay fallback)
 
 import 'dart:async';
 import 'dart:math';
@@ -28,12 +28,12 @@ part 'profile_liked_videos_state.dart';
 ///
 /// Coordinates between:
 /// - [LikesRepository]: Provides liked event IDs (sync for own, fetch for other)
-/// - [VideosRepository]: Fetches video data with cache-first lookups via
-///   SQLite local storage. Automatically checks cache before relay queries.
+/// - [VideosRepository]: Resolves public video references through Funnelcake
+///   with relay fallback. The viewer's own activity keeps its local sync path.
 ///
 /// Handles:
 /// - Syncing liked event IDs from LikesRepository
-/// - Loading video data with cache-first pattern (SQLite → relay fallback)
+/// - Loading videos in like order
 /// - Filtering: excludes unsupported video formats
 /// - Listening for like changes to update the list
 /// - Pagination: loads videos in batches of [ProfileTabPagination.pageSize]
@@ -102,7 +102,7 @@ class ProfileLikedVideosBloc
 
   /// The pubkey of the user whose likes to display.
   /// If null or same as current user, uses LikesRepository sync.
-  /// If different, fetches likes directly from Nostr relays.
+  /// If different, fetches public likes via the index with relay fallback.
   final String? _targetUserPubkey;
 
   /// Whether we're viewing another user's profile (not our own).
@@ -375,8 +375,13 @@ class ProfileLikedVideosBloc
         .map((id) => byId[id])
         .whereType<VideoEvent>()
         .toList();
+    // Retained videos bypass _fetchVideos. A public refresh can replace
+    // the window while a blocklist change is still resolving its old IDs.
+    // Apply the current policy to the merged window before caching it.
     return (
-      videos: videos,
+      videos: _isOtherUserProfile
+          ? _blocklistRepository.filterContent(videos, (video) => video.pubkey)
+          : videos,
       nextPageOffset: windowIds.length,
       hasMoreContent: windowIds.length < freshIds.length,
     );
@@ -624,7 +629,8 @@ class ProfileLikedVideosBloc
     }
 
     final offset = state.nextPageOffset;
-    final totalCount = state.likedEventIds.length;
+    final itemIds = state.likedEventIds;
+    final totalCount = itemIds.length;
 
     // No more IDs to consume
     if (offset >= totalCount) {
@@ -641,15 +647,35 @@ class ProfileLikedVideosBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    // Refresh can change the IDs while metadata is pending. Both stale
+    // results and stale errors must release the spinner. The grid cannot
+    // request another page on refresh while that spinner is active, so
+    // carry the outstanding request over to the new offset once.
+    bool discardSupersededPage() {
+      if (isClosed || emit.isDone) return true;
+      if (!_isOtherUserProfile || listEquals(itemIds, state.likedEventIds)) {
+        return false;
+      }
+      emit(state.copyWith(isLoadingMore: false));
+      // Removal can empty the viewport and still leave a pending page.
+      // An authoritative empty list, including a denial, has no IDs left.
+      if (state.hasMoreContent &&
+          state.nextPageOffset < state.likedEventIds.length) {
+        add(event);
+      }
+      return true;
+    }
+
     try {
-      // Fill a full page through sparse IDs, deduping against what's shown and
-      // persisting the first batch so re-loading resolves from cache.
+      // Fill a full page through sparse IDs, deduping against what's shown.
       final page = await _fetchVideoPage(
-        state.likedEventIds,
+        itemIds,
         startOffset: offset,
         excludeVideoIds: state.videos.map((v) => v.id).toSet(),
         cacheFirstBatch: true,
       );
+
+      if (discardSupersededPage()) return;
 
       Log.info(
         'ProfileLikedVideosBloc: Loaded ${page.videos.length} more videos',
@@ -681,6 +707,7 @@ class ProfileLikedVideosBloc
         ),
       );
     } catch (e) {
+      if (discardSupersededPage()) return;
       Log.error(
         'ProfileLikedVideosBloc: Failed to load more videos - $e',
         name: 'ProfileLikedVideosBloc',
@@ -695,9 +722,7 @@ class ProfileLikedVideosBloc
   /// Re-fetching (rather than only filtering the held list down) is what lets a
   /// now-UNBLOCKED author's liked videos reappear — the cached snapshot stores
   /// the previously-filtered window, so dropping-only would never restore them.
-  /// The videos are already in local storage, so
-  /// [_fetchVideos] is a cache-first read, not a relay round-trip, and the
-  /// re-resolved (re-filtered) window is persisted so a reopen stays correct.
+  /// Persist the re-filtered window so a reopen stays correct.
   Future<void> _onBlocklistChanged(
     ProfileLikedVideosBlocklistChanged event,
     Emitter<ProfileLikedVideosState> emit,
@@ -708,7 +733,7 @@ class ProfileLikedVideosBloc
     }
 
     final windowIds = state.likedEventIds.take(state.nextPageOffset).toList();
-    final List<VideoEvent> videos;
+    List<VideoEvent> videos;
     try {
       videos = await _fetchVideos(windowIds);
     } catch (e, stackTrace) {
@@ -722,6 +747,28 @@ class ProfileLikedVideosBloc
       return;
     }
     if (isClosed) return;
+    if (_isOtherUserProfile) {
+      final currentIds = state.likedEventIds
+          .take(state.nextPageOffset)
+          .toList();
+      if (!listEquals(windowIds, currentIds)) {
+        // Keep videos added by concurrent pagination and restore newly
+        // unblocked rows only if they still belong to the current window.
+        final byId = {
+          for (final video in videos) video.id: video,
+          for (final video in state.videos) video.id: video,
+        };
+        final current = currentIds
+            .map((id) => byId[id])
+            .whereType<VideoEvent>()
+            .where((video) => !_deletedVideoFilter(video))
+            .toList();
+        videos = _blocklistRepository.filterContent(
+          current,
+          (video) => video.pubkey,
+        );
+      }
+    }
 
     if (listEquals(
       videos.map((v) => v.id).toList(),
@@ -798,35 +845,37 @@ class ProfileLikedVideosBloc
     );
   }
 
-  /// Fetch videos for the given event IDs.
-  ///
-  /// Uses [VideosRepository.getVideosByIds] which implements cache-first:
-  /// 1. Checks SQLite local storage for cached events
-  /// 2. Queries Nostr relays only for missing events
-  /// 3. Optionally saves fetched events to cache
-  ///
-  /// When [cacheResults] is true, videos fetched from relay are saved to
-  /// local storage for future cache hits. Only use for first page loads
-  /// to avoid bloating the cache.
-  ///
-  /// Returns videos in the same order as [eventIds], excluding:
-  /// - Videos not found in cache or relay
-  /// - Unsupported video formats (WebM on iOS/macOS)
+  /// Resolves public references in order with the same bulk lookup used for
+  /// public lists. The viewer's own first page can also cache relay events
+  /// locally with [cacheResults]. Both paths still save the tab snapshot.
   Future<List<VideoEvent>> _fetchVideos(
     List<String> eventIds, {
     bool cacheResults = false,
   }) async {
     if (eventIds.isEmpty) return [];
 
-    // VideosRepository handles cache-first lookup internally
-    final videos = await _videosRepository.getVideosByIds(
-      eventIds,
-      cacheResults: cacheResults,
-    );
+    final List<VideoEvent> videos;
+    if (_isOtherUserProfile) {
+      // A malformed e tag must not turn into a coordinate lookup.
+      final ids = eventIds.where((id) => !id.contains(':')).toList();
+      final resolved = await _videosRepository.getVideosForList(ids);
+      // Lists accept other kinds and group revisions by coordinate. Keep
+      // only supported likes, ordered by the exact IDs the page consumes.
+      final byId = {
+        for (final video in resolved)
+          if (NIP71VideoKinds.isVideoKind(video.referenceKind)) video.id: video,
+      };
+      videos = [for (final id in ids) ?byId[id]];
+    } else {
+      videos = await _videosRepository.getVideosByIds(
+        eventIds,
+        cacheResults: cacheResults,
+      );
+    }
 
     Log.debug(
       'ProfileLikedVideosBloc: Fetched ${videos.length}/${eventIds.length} videos '
-      '(cacheResults: $cacheResults)',
+      '(cacheResults: ${!_isOtherUserProfile && cacheResults})',
       name: 'ProfileLikedVideosBloc',
       category: LogCategory.video,
     );

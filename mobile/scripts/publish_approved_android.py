@@ -18,6 +18,7 @@ from release_train.android_distribution import (
     validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
 from release_train.providers import ArtifactRedirect, ProviderError, request_json, validate_artifact_url
+from release_train.update_prompt import minimum_version, same_notes, with_marker
 
 PROOF = Path("build/distribution/github.json")
 SIGNED_PROOF = Path("build/distribution/zapstore-succeeded")
@@ -67,10 +68,11 @@ def download_artifact(url, destination):
 
 def github_notes(build, bundle):
     english = next(n["text"] for n in bundle["google_play"] if n["language"] == "en-US")
-    return (f"# Divine {build['version']} for Android\n\n{english}\n\n"
+    body = (f"# Divine {build['version']} for Android\n\n{english}\n\n"
             "Android downloads of the original signed candidate, built with the "
             "Google Play bundle of the same version.\n\n"
             f"Changes since Android {bundle['baseline']['version']}.\n")
+    return with_marker(body, build["version"], minimum_version())
 
 
 def verify_release(github, build, record, body, *, allow_partial=False):
@@ -82,7 +84,7 @@ def verify_release(github, build, record, body, *, allow_partial=False):
         partial and commit is None and saved.get("target_commitish") == build["sha"])
     if (not saved or (saved.get("draft") and not partial) or saved.get("prerelease")
             or not source_matches
-            or saved.get("body", "").replace("\r\n", "\n").strip() != expected_body.strip()):
+            or not same_notes(saved.get("body", ""), expected_body)):
         raise ProviderError("Stable GitHub release identity or notes could not be verified")
     assets = {a["name"]: a.get("digest") for a in saved.get("assets", [])}
     expected = {a["name"]: "sha256:" + a["sha256"] for a in record["apks"]}

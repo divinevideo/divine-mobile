@@ -133,6 +133,56 @@ void main() {
       },
     );
 
+    test(
+      'a tag edit after adoption is compared with the adopted tags',
+      () async {
+        final service = _Service();
+        CuratedList series(List<String> tags) => list(pending: false).copyWith(
+          tags: tags,
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        final opening = series(const ['cooking']);
+        var current = opening;
+        when(() => service.getListById(any())).thenAnswer((_) => current);
+        when(
+          () => service.discardLocalEditsAndAdoptRelay(opening.authorScopedId),
+        ).thenAnswer((_) async {
+          current = series(const ['travel']);
+          return true;
+        });
+        final writes = <Invocation>[];
+        when(
+          () => service.updateListWithResult(
+            listId: any(named: 'listId'),
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            tags: any(named: 'tags'),
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).thenAnswer((invocation) async {
+          writes.add(invocation);
+          return const CuratedListUpdateResult.saved();
+        });
+        final cubit = editor(service, opening);
+        addTearDown(cubit.close);
+        current = opening.copyWith(hasRelayConflict: true);
+        cubit.requestDiscardDraft();
+        await cubit.discardDraftAndAdoptRelay();
+        expect(cubit.state.episodeTags, ['travel']);
+
+        // Back to the tags the sheet opened with: still an edit, since the
+        // series now holds others.
+        cubit.episodeTagsChanged(const ['cooking']);
+        await cubit.submitted();
+
+        expect(writes, hasLength(1));
+        expect(writes.single.namedArguments[#tags], ['cooking']);
+      },
+    );
+
     for (final nameEdited in [true, false]) {
       test(
         'unchanged draft metadata follows accepted remote fields through Sync and Save (nameEdited=$nameEdited)',

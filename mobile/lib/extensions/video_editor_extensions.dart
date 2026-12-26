@@ -67,25 +67,29 @@ Duration appendedSoundEndTime({
   ].reduce((a, b) => a < b ? a : b);
 }
 
-/// Whether the burned-in style of [track] lights each word as it is spoken.
+/// The style the cues of [track] are burned in with.
 ///
-/// Read from the style rather than from a layer's highlights, which are empty
-/// whenever a retime leaves no word to light.
-bool _burnInHighlightsWords(CaptionTrack track) =>
-    (track.customStyle?.resolve() ??
-            CaptionStylePreset.byId(track.presetId).style)
-        .highlightColor !=
-    null;
+/// A retime reads what follows the spoken words from it rather than from a
+/// layer, whose highlights are empty whenever a retime leaves no word to
+/// light.
+CaptionStyle _burnInStyle(CaptionTrack track) =>
+    track.customStyle?.resolve() ??
+    CaptionStylePreset.byId(track.presetId).style;
 
 extension VideoEditorExtensions on ProImageEditorState {
   /// Serializes every relevant edit at the moment a repair is requested or
   /// checked. Playback position and selection deliberately do not enter it.
+  ///
+  /// [maxOutputDuration] is where the session's export stops; see
+  /// `ClipEditorState.maxOutputDuration`.
   LoopRepairInput loopRepairInput(
     List<DivineVideoClip> clips, {
     List<AudioEvent>? audioTracks,
     List<Duration>? timelineMarkers,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) => LoopRepairInputMapper.fromComposition(
     clips,
+    maxOutputDuration: maxOutputDuration,
     composition: {
       'layers': [for (final layer in activeLayers) layer.toMap()],
       'filters': [
@@ -349,6 +353,48 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Shows [captionLayers] on the canvas instead of the committed caption
+  /// layers, without a history entry: undo, drafts and exports keep what is
+  /// committed. [endCaptionPreview] brings that back.
+  void previewCaptionLayers(List<Layer> captionLayers) {
+    stateManager.activeLayers = [
+      ..._committedLayers.where((layer) => !isCaptionCueLayer(layer)),
+      ...captionLayers,
+    ];
+    setState(() {});
+  }
+
+  /// Shows the committed layers again after [previewCaptionLayers].
+  void endCaptionPreview() {
+    stateManager.activeLayers = _committedLayers;
+    setState(() {});
+  }
+
+  /// Lets [addEntry] add a history entry that keeps the committed captions,
+  /// while [previewCaptionLayers] may be showing others.
+  ///
+  /// [addHistory] copies the layers on the canvas. Work that finishes with the
+  /// captions editor open would save captions nobody has confirmed.
+  void addHistoryBehindCaptionPreview(VoidCallback addEntry) {
+    if (identical(activeLayers, _committedLayers)) {
+      addEntry();
+      return;
+    }
+    final preview = activeLayers.where(isCaptionCueLayer).toList();
+    endCaptionPreview();
+    addEntry();
+    previewCaptionLayers(preview);
+  }
+
+  /// The caption layers in the current history entry, whatever
+  /// [previewCaptionLayers] shows meanwhile. The editor rescales these with
+  /// the canvas.
+  List<Layer> get committedCaptionLayers =>
+      _committedLayers.where(isCaptionCueLayer).toList();
+
+  List<Layer> get _committedLayers =>
+      stateManager.stateHistory[stateManager.historyPointer].layers;
+
   /// Removes one caption cue and, when it's burned in, its matching text layer
   /// — in a single history entry, so the track metadata and the
   /// rendered/exported layers can never drift apart. Callable from either the
@@ -411,7 +457,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     final newStart = startTime ?? cue.start;
     final newEnd = endTime ?? cue.end;
     final retimed = cue.withTiming(start: newStart, end: newEnd, moved: moved);
-    final highlightsWords = _burnInHighlightsWords(track);
+    final style = _burnInStyle(track);
     final cues = List<CaptionCue>.from(track.cues);
     cues[index] = retimed;
     final updated = track.copyWith(cues: cues).toJson();
@@ -436,11 +482,14 @@ extension VideoEditorExtensions on ProImageEditorState {
         // would drift the CC track and the burned-in text apart.
         final layers = [...activeLayers];
         final layer = activeLayers[layerIndex];
-        layers[layerIndex] = layer is TextLayer && highlightsWords
+        layers[layerIndex] = layer is TextLayer
             ? layer.copyWith(
                 startTime: newStart,
                 endTime: newEnd,
-                highlights: captionWordHighlights(retimed),
+                highlights: style.highlightsWords
+                    ? style.wordHighlights(retimed)
+                    : null,
+                animations: style.fitAnimations(layer.animations, retimed),
               )
             : layer.copyWith(startTime: newStart, endTime: newEnd);
         addHistory(layers: layers, meta: meta);
@@ -462,8 +511,11 @@ extension VideoEditorExtensions on ProImageEditorState {
         // setLayerTimeline swapped in a copy of the layer, so updating it in
         // place leaves the history entries alone.
         final layer = activeLayers[layerIndex];
-        if (layer is TextLayer && highlightsWords) {
-          layer.highlights = captionWordHighlights(retimed);
+        if (layer is TextLayer) {
+          if (style.highlightsWords) {
+            layer.highlights = style.wordHighlights(retimed);
+          }
+          layer.animations = style.fitAnimations(layer.animations, retimed);
         }
       }
     }
@@ -494,6 +546,20 @@ extension VideoEditorExtensions on ProImageEditorState {
         VideoEditorConstants.timelineMarkersStateHistoryKey: markers
             .map((marker) => marker.inMilliseconds)
             .toList(),
+      },
+    );
+    setState(() {});
+  }
+
+  /// Persists where a 60s recording is cut into its parts in the editor's
+  /// history metadata, so undo puts the cuts before it back.
+  void setSeriesCuts(List<Duration> cuts) {
+    addHistory(
+      meta: {
+        ...stateManager.activeMeta,
+        VideoEditorConstants.seriesCutsStateHistoryKey: [
+          for (final cut in cuts) cut.inMilliseconds,
+        ],
       },
     );
     setState(() {});
@@ -598,6 +664,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [copiedClipIds] maps each clip the edit
   /// duplicated to its source; see [setClipState].
+  ///
+  /// A grown sound stops where the export does, [maxOutputDuration]; see
+  /// `ClipEditorState.maxOutputDuration`.
   void setLengthenedClipState({
     required List<DivineVideoClip> previousClips,
     required List<DivineVideoClip> clips,
@@ -605,6 +674,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     List<Duration>? timelineMarkers,
     Set<String> replacedClipIds = const {},
     Map<String, String> copiedClipIds = const {},
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final currentTracks = stateManager.audioTracks;
     final grownTracks = _grownAudioTracks(
@@ -612,6 +682,7 @@ extension VideoEditorExtensions on ProImageEditorState {
       previousClips: previousClips,
       clips: clips,
       replacedClipIds: replacedClipIds,
+      maxOutputDuration: maxOutputDuration,
     );
     final currentLayers = activeLayers;
     final grownLayers = growLayersToCompositionEnd(
@@ -658,6 +729,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<AudioEvent> currentTracks,
     required List<DivineVideoClip> previousClips,
     required List<DivineVideoClip> clips,
+    required Duration maxOutputDuration,
     Set<String> replacedClipIds = const {},
   }) => growAudioToCompositionEnd(
     rebaseAnchoredAudioForClipState(
@@ -666,7 +738,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     ),
     previousDuration: compositionDuration(previousClips),
     duration: compositionDuration(clips),
-    maxDuration: VideoEditorConstants.maxDuration,
+    maxDuration: maxOutputDuration,
   );
 
   /// Persists a new [layer] and a clip-list change as **one** history entry.
@@ -770,12 +842,14 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<DivineVideoClip> clips,
     required String layerId,
     List<Duration>? timelineMarkers,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final currentTracks = stateManager.audioTracks;
     final tracks = _grownAudioTracks(
       currentTracks: currentTracks,
       previousClips: previousClips,
       clips: clips,
+      maxOutputDuration: maxOutputDuration,
     );
 
     addHistory(

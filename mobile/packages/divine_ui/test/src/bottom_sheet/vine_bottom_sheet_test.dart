@@ -213,6 +213,61 @@ void main() {
       expect(inputRect.bottom, lessThanOrEqualTo(800 - keyboardHeight));
     });
 
+    testWidgets('reports the padding actually applied during animation', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(400, 800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      const inputKey = Key('footer-input');
+      double? observedPadding;
+      double? outsidePadding;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            resizeToAvoidBottomInset: false,
+            body: Builder(
+              builder: (context) {
+                outsidePadding =
+                    VineKeyboardAwareFooter.appliedKeyboardPaddingOf(context);
+                return Align(
+                  alignment: Alignment.bottomCenter,
+                  child: VineKeyboardAwareFooter(
+                    includeSafeArea: false,
+                    child: Builder(
+                      builder: (context) {
+                        observedPadding =
+                            VineKeyboardAwareFooter.appliedKeyboardPaddingOf(
+                              context,
+                            );
+                        return const SizedBox(key: inputKey, height: 48);
+                      },
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      expect(outsidePadding, isNull);
+      expect(observedPadding, 0);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(observedPadding, allOf(greaterThan(0), lessThan(252)));
+      expect(
+        observedPadding,
+        closeTo(800 - tester.getBottomRight(find.byKey(inputKey)).dy, 0.01),
+      );
+      await tester.pumpAndSettle();
+      expect(observedPadding, 252);
+    });
+
     testWidgets(
       'gives bottomInput no more than the room above the keyboard, so a '
       'footer that can shrink keeps its last row visible',

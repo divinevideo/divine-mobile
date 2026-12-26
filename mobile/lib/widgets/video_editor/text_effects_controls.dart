@@ -1,5 +1,5 @@
-// ABOUTME: Text effect tiles and color settings, plus outline and shadow
-// ABOUTME: controls shared by the text editor and the custom caption style.
+// ABOUTME: Text effect tiles, plus outline and shadow controls shared by the
+// ABOUTME: text editor and the custom caption style.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -199,7 +199,7 @@ class TextLookControls extends StatelessWidget {
           itemBuilder: (context, index) {
             final type = types[index];
             return VideoEditorCategoryPickerTile(
-              label: _lookName(context, type),
+              label: textLookLabel(context, type),
               isSelected: selected == type,
               onTap: () => onChanged(effects.withLookType(type)),
               preview: ExcludeSemantics(
@@ -219,56 +219,6 @@ class TextLookControls extends StatelessWidget {
           },
         ),
       ),
-    );
-  }
-}
-
-/// The color setting for the selected text effect.
-class TextLookColorControls extends StatelessWidget {
-  /// Creates the color controls.
-  const TextLookColorControls({
-    required this.color,
-    required this.onChanged,
-    required this.horizontalPadding,
-    super.key,
-  });
-
-  /// The selected effect color.
-  final Color color;
-
-  /// Called when a color is picked.
-  final ValueChanged<Color> onChanged;
-
-  /// The sheet margin to align the color tiles and their label with.
-  final double horizontalPadding;
-
-  Future<void> _pickCustom(BuildContext context) async {
-    final picked = await showFullColorPicker(context, initialColor: color);
-    if (context.mounted && picked != null) onChanged(picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final label = context.l10n.videoEditorTextLookColor;
-    final inset = EdgeInsets.symmetric(horizontal: horizontalPadding);
-    return Column(
-      crossAxisAlignment: .stretch,
-      spacing: 8,
-      children: [
-        ExcludeSemantics(
-          child: Padding(
-            padding: inset,
-            child: Text(label),
-          ),
-        ),
-        VideoEditorColorRow(
-          padding: inset,
-          selected: color,
-          semanticLabel: label,
-          onSelected: onChanged,
-          onCustom: () => _pickCustom(context),
-        ),
-      ],
     );
   }
 }
@@ -340,7 +290,7 @@ class _AmountAndColor extends StatelessWidget {
 }
 
 /// The name of the look of [type], or of no look when it is `null`.
-String _lookName(BuildContext context, TextLookType? type) {
+String textLookLabel(BuildContext context, TextLookType? type) {
   final l10n = context.l10n;
   return switch (type) {
     null => l10n.videoEditorEffectNone,
@@ -356,6 +306,47 @@ String _lookName(BuildContext context, TextLookType? type) {
     TextLookType.wave => l10n.videoEditorEffectWave,
     TextLookType.rainbow => l10n.videoEditorTextGradientRainbow,
     TextLookType.breathe => l10n.videoEditorTextLookBreathe,
+    TextLookType.flicker => l10n.videoEditorEffectSettingFlicker,
+    TextLookType.eclipse => l10n.videoEditorTextLookEclipse,
+    TextLookType.hologram => l10n.videoEditorEffectHologram,
+    TextLookType.fire => l10n.videoEditorTextLookOnFire,
+    TextLookType.gold => l10n.videoEditorTextLookGold,
+    TextLookType.fillUp => l10n.videoEditorTextLookFillUp,
+    TextLookType.drip => l10n.videoEditorTextLookDrip,
+    TextLookType.pixel => l10n.videoEditorTextLookPixel,
+    TextLookType.comic => l10n.videoEditorEffectComic,
+    TextLookType.vhs => l10n.videoEditorEffectVhs,
+    TextLookType.jelly => l10n.videoEditorTextLookJelly,
+    TextLookType.underwater => l10n.videoEditorVoiceEffectUnderwater,
+    TextLookType.zoomTrail => l10n.videoEditorTextLookZoomTrail,
+    TextLookType.snowedIn => l10n.videoEditorTextLookSnowedIn,
+    TextLookType.dancing => l10n.videoEditorTextLookDancing,
+    TextLookType.glass => l10n.videoEditorInfoStickerStyleGlass,
+    TextLookType.marker => l10n.videoEditorCaptionsPresetHighlighter,
+    TextLookType.scramble => l10n.videoEditorTextLookScramble,
+    TextLookType.lava => l10n.videoEditorTextLookLava,
+    TextLookType.codeRain => l10n.videoEditorTextLookCodeRain,
+    TextLookType.laser => l10n.videoEditorEffectLaser,
+    TextLookType.spotlight => l10n.videoEditorEffectSpotlight,
+    TextLookType.splitFlap => l10n.videoEditorTextLookSplitFlap,
+    TextLookType.earthquake => l10n.videoEditorTextLookEarthquake,
+    TextLookType.shatter => l10n.videoEditorTextLookShatter,
+    TextLookType.coinFlip => l10n.videoEditorTextLookCoinFlip,
+    TextLookType.domino => l10n.videoEditorTextLookDomino,
+    TextLookType.onStrings => l10n.videoEditorTextLookOnStrings,
+    TextLookType.ransomNote => l10n.videoEditorTextLookRansomNote,
+    TextLookType.magnifier => l10n.videoEditorTextLookMagnifier,
+    TextLookType.leopard => l10n.videoEditorTextLookLeopard,
+    TextLookType.discoBall => l10n.videoEditorTextLookDiscoBall,
+    TextLookType.bricks => l10n.videoEditorEffectBricks,
+    TextLookType.watercolor => l10n.videoEditorEffectWatercolor,
+    TextLookType.sprayPaint => l10n.videoEditorTextLookSprayPaint,
+    TextLookType.synthwave => l10n.videoEditorTextLookSynthwave,
+    TextLookType.tumble => l10n.videoEditorTextLookTumble,
+    TextLookType.blownAway => l10n.videoEditorTextLookBlownAway,
+    TextLookType.googlyEyes => l10n.videoEditorTextLookGooglyEyes,
+    TextLookType.littleLegs => l10n.videoEditorTextLookLittleLegs,
+    TextLookType.redacted => l10n.videoEditorTextLookRedacted,
   };
 }
 

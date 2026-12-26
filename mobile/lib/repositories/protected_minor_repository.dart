@@ -23,9 +23,14 @@ class ProtectedMinorRepository {
        _readAccessToken = readAccessToken;
 
   final KeycastOAuth _oauthClient;
+  bool _initialRead = true;
   final Future<String?> Function() _readAccessToken;
 
   Future<ProtectedMinorStatus> fetchCurrentStatus() async {
+    // Claim the initial read before waiting for the token. A resume or
+    // policy recheck can arrive while token resolution is still pending.
+    final initial = _initialRead;
+    _initialRead = false;
     try {
       final token = await _readAccessToken();
       if (token == null || token.isEmpty) {
@@ -38,7 +43,10 @@ class ProtectedMinorRepository {
         // Protection lifts only on a positive not-a-minor signal from Keycast.
         return ProtectedMinorStatus.unknown();
       }
-      final status = await _oauthClient.getAccountStatus(token);
+      final status = await _oauthClient.getAccountStatus(
+        token,
+        joinPending: initial,
+      );
       return ProtectedMinorStatus.fromKeycast(status);
     } on Object catch (error) {
       // The type alone: the failure can carry account details, and unknown

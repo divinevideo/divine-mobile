@@ -16,16 +16,19 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/loop_repair_input.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/proofmode_folders.dart';
 import '../helpers/video_editor/loop_repair.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -1101,6 +1104,76 @@ void main() {
         final drafts = await service.getAllDrafts();
         expect(drafts.length, 1);
       });
+
+      group('when a restored backup renamed the files', () {
+        /// The ProofMode folder of the bytes in [name], made while they had
+        /// another name that is gone now.
+        Directory provedAs(String oldName, {required String name}) {
+          final support = p.join(documentsPath, 'support');
+          (PathProviderPlatform.instance as MockPathProviderPlatform)
+              .setApplicationSupportPath(support);
+          final original = File(p.join(documentsPath, oldName))
+            ..writeAsStringSync('bytes of $name');
+          final folder = ProofModeFolders(
+            documents: Directory(documentsPath),
+            support: Directory(support),
+          ).prove(original);
+          original.renameSync(p.join(documentsPath, name));
+          return folder;
+        }
+
+        test('deletes the ProofMode folder of the render', () async {
+          final draft = renderedDraft(
+            finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+          );
+          final folder = provedAs('VID_1.mp4', name: 'rendered.mp4');
+          final render = File(p.join(documentsPath, 'rendered.mp4'));
+          await service.saveDraft(
+            draft.copyWith(proofManifestJson: ProofModeFolders.proofOf(render)),
+          );
+
+          await service.deleteDraft(draft.id);
+
+          expect(render.existsSync(), isFalse);
+          expect(folder.existsSync(), isFalse);
+        });
+
+        test('deletes the ProofMode folder of a detached clip', () async {
+          final folder = provedAs('VID_2.mp4', name: 'detached.mp4');
+          final detached = File(p.join(documentsPath, 'detached.mp4'));
+          final layer = DetachedClipLayerData(
+            clip: DivineVideoClip(
+              id: 'detached',
+              video: EditorVideo.file(detached.path),
+              duration: const Duration(seconds: 6),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              proofManifestJson: ProofModeFolders.proofOf(detached),
+            ),
+            layerId: 'layer',
+          ).toMeta();
+          final draft = renderedDraft(
+            finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+          );
+          await service.saveDraft(
+            draft.copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [layer],
+                  },
+                ],
+              },
+            ),
+          );
+
+          await service.deleteDraft(draft.id);
+
+          expect(detached.existsSync(), isFalse);
+          expect(folder.existsSync(), isFalse);
+        });
+      });
     });
 
     group('stop-motion frame-only drafts', () {
@@ -1733,6 +1806,95 @@ void main() {
           });
 
           expect(results.map((draft) => draft.id), ['valid_failed']);
+        },
+      );
+
+      const six = Duration(seconds: 6);
+      DivineVideoDraft seriesMissingFirstClip() {
+        final draft = renderedDraft(
+          finalRenderVersion: DivineVideoDraft.currentFinalRenderVersion,
+        );
+        final second = draft.clips.single;
+        return draft.copyWith(
+          clips: [
+            second.copyWith(
+              id: 'first',
+              video: EditorVideo.file('/path/to/gone.mp4'),
+            ),
+            second,
+          ],
+          finalRenderedClip: draft.finalRenderedClip!.copyWith(
+            duration: six * 2,
+          ),
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          publishStatus: PublishStatus.failed,
+          seriesPartsPublished: 1,
+          seriesPublishedUntil: six,
+        );
+      }
+
+      test(
+        'pending cleanup can find a cut after the source files disappear',
+        () async {
+          final original = seriesMissingFirstClip();
+          final part = original.copyWith(
+            id: 'publish_source_part1',
+            sourceDraftId: 'publish_source',
+            clips: [original.clips.first],
+            clearMaxOutputDuration: true,
+          );
+          await service.saveDraft(part);
+          final pending = await service.getDraftsByPublishStatuses({
+            PublishStatus.failed,
+          });
+          expect(pending.single.id, part.id);
+          expect(isSeriesPartDraft(pending.single), isTrue);
+          expect(pending.single.finalRenderedClip, isNotNull);
+        },
+      );
+
+      test(
+        'a missing posted source never replays the first six seconds on retry',
+        () async {
+          await service.saveDraft(seriesMissingFirstClip());
+          final retry = (await service.getDraftsByPublishStatuses({
+            PublishStatus.failed,
+          })).single;
+          final cuts = <(Duration, Duration)>[];
+          final publisher = SeriesPartsPublish(
+            drafts: service,
+            onProgress: ({required draftId, required progress}) {},
+            cut: (draft, window, id) async {
+              cuts.add((window.start, window.end));
+              return (
+                clip: draft.clips.last.copyWith(
+                  id: id,
+                  video: EditorVideo.file(p.join(documentsPath, '$id.mp4')),
+                ),
+                proofManifestJson: null,
+              );
+            },
+          );
+          final result = await publisher.publish(
+            retry,
+            (_) async => const PublishSuccess(),
+          );
+          expect(result, isA<PublishSuccess>());
+          expect(cuts, [(six, six * 2)]);
+        },
+      );
+
+      test(
+        'a missing posted source invalidates the render for Library edits',
+        () async {
+          final draft = seriesMissingFirstClip().copyWith(
+            publishStatus: PublishStatus.draft,
+          );
+          await service.saveDraft(draft);
+          final library = await service.getValidatedDraftById(draft.id);
+          expect(library!.clips.single.id, 'clip_1');
+          expect(library.finalRenderedClip, isNull);
+          expect(library.seriesPublishedUntil, Duration.zero);
         },
       );
 
@@ -3323,8 +3485,11 @@ class _BackstopBlindClipsDao extends ClipsDao {
   _BackstopBlindClipsDao(super.attachedDatabase);
 
   @override
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async =>
-      const {};
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+    bool includeTrashed = true,
+  }) async => const {};
 
   @override
   Future<bool> isFileReferenced(String filename) async => false;

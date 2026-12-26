@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/camera_tips/camera_tips_context.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
@@ -206,15 +207,29 @@ class _RecordingProgressBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (:totalDuration, :activeDuration, :limit) = ref.watch(
+    final (:totalDuration, :activeDuration, :limit, :postsAsSeries) = ref.watch(
       clipManagerProvider.select(
         (s) => (
           totalDuration: s.totalDuration,
           activeDuration: s.activeRecordingDuration,
           limit: s.durationLimit,
+          postsAsSeries: s.postsAsSeries,
         ),
       ),
     );
+
+    // A 60s recording shows the parts its post is cut into.
+    if (postsAsSeries) {
+      return Padding(
+        padding: const .fromLTRB(18, 16, 18, 0),
+        child: VideoRecorderPartsProgressBar(
+          recorded: totalDuration + activeDuration,
+          limit: limit,
+          partLength: VideoEditorConstants.seriesPartDuration,
+          label: (totalDuration + activeDuration).toMmSs(),
+        ),
+      );
+    }
 
     final maxMs = limit.inMilliseconds;
     final currentMs = (totalDuration + activeDuration).inMilliseconds;

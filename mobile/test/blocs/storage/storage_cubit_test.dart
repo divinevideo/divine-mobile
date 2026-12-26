@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/storage_footprint.dart';
 import 'package:openvine/services/device_storage_service.dart';
@@ -459,7 +460,7 @@ void main() {
 
     group('loadAll', () {
       blocTest<StorageCubit, StorageState>(
-        'measures the caches, the content and the library',
+        'measures the caches, the content, the trash and the library',
         setUp: () {
           when(service.videoCacheLimitBytes).thenReturn(configuredVideoLimit);
           when(service.isVideoCacheLimitAutomatic).thenReturn(false);
@@ -472,10 +473,17 @@ void main() {
             ),
           );
           when(service.findBrokenClips).thenAnswer((_) async => [_clip('a')]);
+          when(service.trashUsage).thenAnswer(
+            (_) async => const ClipTrashUsage(clipCount: 2, bytes: 4096),
+          );
         },
         build: build,
         act: (cubit) => cubit.loadAll(),
         verify: (cubit) {
+          expect(
+            cubit.state.trashUsage,
+            const ClipTrashUsage(clipCount: 2, bytes: 4096),
+          );
           expect(cubit.state.usageMeasured, isTrue);
           expect(cubit.state.totalUsageBytes, 2176 + 8192 + 512);
           expect(cubit.state.reclaimableBytes, 2176 + 512);
@@ -496,6 +504,7 @@ void main() {
             (_) async => DocumentsUsage.empty,
           );
           when(service.findBrokenClips).thenAnswer((_) async => []);
+          when(service.trashUsage).thenAnswer((_) async => .empty);
         },
         build: build,
         seed: () => const StorageState(
@@ -520,6 +529,107 @@ void main() {
             ),
           ),
         ),
+      );
+    });
+
+    group('emptyTrash', () {
+      const trash = ClipTrashUsage(clipCount: 2, bytes: 3000);
+      const withTrash = StorageState(
+        contentStatus: StorageContentStatus.ready,
+        documentsUsage: DocumentsUsage(
+          contentBytes: 8192,
+          orphanedFileCount: 0,
+          orphanedBytes: 0,
+        ),
+        trashUsage: trash,
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'deletes the clips and reports the space that is really free',
+        setUp: () {
+          when(service.emptyTrash).thenAnswer((_) async {});
+          // One file could not be deleted, so less than the 3000 is free.
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 5192,
+              orphanedFileCount: 1,
+              orphanedBytes: 1000,
+            ),
+          );
+          when(service.trashUsage).thenAnswer((_) async => .empty);
+        },
+        build: build,
+        seed: () => withTrash,
+        act: (cubit) => cubit.emptyTrash(),
+        verify: (cubit) {
+          verify(service.emptyTrash).called(1);
+          expect(cubit.state.trashStatus, StorageTrashStatus.emptied);
+          expect(cubit.state.trashUsage, ClipTrashUsage.empty);
+          expect(cubit.state.freedBytes, 2000);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'reports failure and still re-measures when deleting throws',
+        setUp: () {
+          when(service.emptyTrash).thenThrow(Exception('db closed'));
+          when(
+            service.documentsUsage,
+          ).thenAnswer((_) async => withTrash.documentsUsage);
+          when(service.trashUsage).thenAnswer((_) async => trash);
+        },
+        build: build,
+        seed: () => withTrash,
+        act: (cubit) => cubit.emptyTrash(),
+        errors: () => [isA<Exception>()],
+        verify: (cubit) {
+          expect(cubit.state.trashStatus, StorageTrashStatus.failure);
+          expect(cubit.state.trashUsage, trash);
+          verify(service.trashUsage).called(1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'does nothing when the trash is empty',
+        build: build,
+        act: (cubit) => cubit.emptyTrash(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.emptyTrash),
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'waits for a running "Free up space", and the other way round',
+        build: build,
+        seed: () => withTrash.copyWith(
+          freeUpStatus: StorageFreeUpStatus.freeing,
+        ),
+        act: (cubit) async {
+          await cubit.emptyTrash();
+          cubit.emit(
+            withTrash.copyWith(trashStatus: StorageTrashStatus.emptying),
+          );
+          await cubit.freeUpSpace();
+        },
+        verify: (_) {
+          verifyNever(service.emptyTrash);
+          verifyNever(service.clearCaches);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'keeps the last figure when the trash cannot be read',
+        setUp: () {
+          when(service.emptyTrash).thenAnswer((_) async {});
+          when(
+            service.documentsUsage,
+          ).thenAnswer((_) async => withTrash.documentsUsage);
+          when(service.trashUsage).thenThrow(Exception('db closed'));
+        },
+        build: build,
+        seed: () => withTrash,
+        act: (cubit) => cubit.emptyTrash(),
+        errors: () => [isA<Exception>()],
+        verify: (cubit) => expect(cubit.state.trashUsage, trash),
       );
     });
 

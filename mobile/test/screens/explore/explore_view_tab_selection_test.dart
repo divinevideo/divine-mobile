@@ -117,6 +117,7 @@ CuratedListRepository _stubbedCuratedListRepository() {
   final repository = _MockCuratedListRepository();
   when(
     () => repository.discoverLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
       relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
@@ -132,6 +133,7 @@ PeopleListsRepository _stubbedPeopleRepository() {
   final repository = _MockPeopleListsRepository();
   when(
     () => repository.discoverPublicLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
       relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
@@ -255,7 +257,6 @@ void main() {
       (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
     );
     when(() => videoEventService.discoveryVideos).thenReturn([]);
-    when(() => videoEventService.popularNowVideos).thenReturn([]);
     when(() => videoEventService.isSubscribed(any())).thenReturn(false);
     // This mock exposes ChangeNotifier listener state to isolate rendering.
     // ignore: invalid_use_of_protected_member
@@ -753,7 +754,7 @@ void main() {
       final cubit = tester
           .element(find.byType(TabBar))
           .read<ExploreTabsCubit>();
-      final latestIndex = cubit.state.latestIndex;
+      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
       expect(selectedTabName(tester), exploreLatestTabName);
       expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
       await tester.tap(find.text(_l10n.exploreTabNewDiviners));

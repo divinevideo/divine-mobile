@@ -15,23 +15,27 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import android.window.OnBackInvokedCallback
-import co.openvine.app.proofmode.HardwareAttestationNotarizationProvider
+import co.openvine.app.proofmode.HardwareAttestation
 import co.openvine.app.videoeffects.AdjustVideoEffect
 import co.openvine.app.videoeffects.AnaglyphVideoEffect
 import co.openvine.app.videoeffects.AnamorphicVideoEffect
 import co.openvine.app.videoeffects.AsciiVideoEffect
 import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
+import co.openvine.app.videoeffects.BlackHoleVideoEffect
 import co.openvine.app.videoeffects.BlackLightVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BlueprintVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
+import co.openvine.app.videoeffects.BrokenScreenVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
 import co.openvine.app.videoeffects.CctvVideoEffect
+import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
+import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
@@ -43,26 +47,37 @@ import co.openvine.app.videoeffects.FilmBurnVideoEffect
 import co.openvine.app.videoeffects.FirelightVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.FrostVideoEffect
 import co.openvine.app.videoeffects.FrostedGlassVideoEffect
+import co.openvine.app.videoeffects.FrozenWindowVideoEffect
+import co.openvine.app.videoeffects.FunhouseMirrorVideoEffect
 import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.HologramVideoEffect
+import co.openvine.app.videoeffects.InsectEyeVideoEffect
+import co.openvine.app.videoeffects.InstantPhotoVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
+import co.openvine.app.videoeffects.KnittedVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
 import co.openvine.app.videoeffects.LedWallVideoEffect
 import co.openvine.app.videoeffects.LensFlareVideoEffect
 import co.openvine.app.videoeffects.LightLeakVideoEffect
 import co.openvine.app.videoeffects.LightRaysVideoEffect
 import co.openvine.app.videoeffects.LightningVideoEffect
+import co.openvine.app.videoeffects.LineReliefVideoEffect
 import co.openvine.app.videoeffects.LookVideoEffect
+import co.openvine.app.videoeffects.MirrorLakeVideoEffect
 import co.openvine.app.videoeffects.NeonEdgesVideoEffect
+import co.openvine.app.videoeffects.NeonFrameVideoEffect
 import co.openvine.app.videoeffects.NightVisionVideoEffect
 import co.openvine.app.videoeffects.PaintVideoEffect
 import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
+import co.openvine.app.videoeffects.PassingCarVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PixelDustVideoEffect
 import co.openvine.app.videoeffects.PixelSortVideoEffect
 import co.openvine.app.videoeffects.PixelStretchVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
@@ -71,19 +86,24 @@ import co.openvine.app.videoeffects.PrismVideoEffect
 import co.openvine.app.videoeffects.RainbowCycleVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
+import co.openvine.app.videoeffects.RobotVisionVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
 import co.openvine.app.videoeffects.SlowZoomVideoEffect
 import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
+import co.openvine.app.videoeffects.StarGlintVideoEffect
 import co.openvine.app.videoeffects.StylizedLookVideoEffect
 import co.openvine.app.videoeffects.SwirlVideoEffect
 import co.openvine.app.videoeffects.ThermalVideoEffect
+import co.openvine.app.videoeffects.Tilt3dVideoEffect
 import co.openvine.app.videoeffects.TiltShiftVideoEffect
 import co.openvine.app.videoeffects.TimeVideoEffects
 import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
+import co.openvine.app.videoeffects.UnderwaterVideoEffect
+import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
 import co.openvine.app.videoeffects.ZoomBlurVideoEffect
@@ -113,9 +133,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
-import org.witness.proofmode.notarization.NotarizationProvider
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.cert.X509Certificate
 
 class MainActivity : FlutterFragmentActivity() {
@@ -205,6 +225,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Hands a video to Instagram's story composer.
         flutterEngine.plugins.add(InstagramStorySharePlugin())
 
+        // Samples the main thread while it is blocked, for the hang log.
+        flutterEngine.plugins.add(MainThreadWatchdogPlugin())
+
         // Installs an update from Google Play without leaving the app.
         playAppUpdatePlugin = PlayAppUpdatePlugin().also { flutterEngine.plugins.add(it) }
 
@@ -282,6 +305,26 @@ class MainActivity : FlutterFragmentActivity() {
         StylizedLookVideoEffect.register()
         RainbowCycleVideoEffect.register()
         AdjustVideoEffect.register()
+        InstantPhotoVideoEffect.register()
+        WebcamVideoEffect.register()
+        BrokenScreenVideoEffect.register()
+        DigitalRainVideoEffect.register()
+        ChalkboardVideoEffect.register()
+        UnderwaterVideoEffect.register()
+        BlackHoleVideoEffect.register()
+        InsectEyeVideoEffect.register()
+        StarGlintVideoEffect.register()
+        Tilt3dVideoEffect.register()
+        FrozenWindowVideoEffect.register()
+        PixelDustVideoEffect.register()
+        RobotVisionVideoEffect.register()
+        KnittedVideoEffect.register()
+        LineReliefVideoEffect.register()
+        FunhouseMirrorVideoEffect.register()
+        MirrorLakeVideoEffect.register()
+        FrostVideoEffect.register()
+        NeonFrameVideoEffect.register()
+        PassingCarVideoEffect.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after
         // super.configureFlutterEngine (which registers WebViewFlutterPlugin via
@@ -301,7 +344,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (nostrSignerPlugin?.onActivityResult(requestCode, resultCode, data) == true) {
             return
         }
-        super.onActivityResult(requestCode, resultCode, data)
+        AppleSignInResultGuard.deliver(requestCode) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onBackPressed() {
@@ -381,6 +426,26 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * SHA-256 of the certificate this app is signed with, in lower case hex.
+     * Google Play signs with another key than the APKs on GitHub and Zapstore,
+     * and Android refuses to install one over the other.
+     */
+    private fun resolveSigningCertificateSha256(): String? {
+        return try {
+            packageManager
+                .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo
+                ?.apkContentsSigners
+                ?.firstOrNull()
+                ?.let { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()) }
+                ?.joinToString("") { "%02x".format(it) }
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.d(INSTALL_SOURCE_TAG, "Signing certificate lookup failed", e)
+            null
+        }
+    }
+
     private fun setupInstallSourceChannel(flutterEngine: FlutterEngine) {
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -388,6 +453,7 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getInstallerPackageName" -> result.success(resolveInstallerPackageName())
+                "getSigningCertificateSha256" -> result.success(resolveSigningCertificateSha256())
                 else -> result.notImplemented()
             }
         }
@@ -455,10 +521,6 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun setupProofModeChannel(flutterEngine: FlutterEngine) {
-
-        //add custom notarization for Android Hardware Attestation
-        ProofMode.addNotarizationProvider(this, HardwareAttestationNotarizationProvider(this))
-
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROOFMODE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "generateProof" -> {
@@ -505,6 +567,38 @@ class MainActivity : FlutterFragmentActivity() {
                                     return@post
                                 }
                                 result.error("PROOF_GENERATION_FAILED", e.message, null)
+                            }
+                        }
+                    }.start()
+                }
+
+                "attestProof" -> {
+                    val proofHash = call.argument<String>("proofHash")
+                    if (proofHash == null) {
+                        result.error("INVALID_ARGUMENT", "Proof hash is required", null)
+                        return@setMethodCallHandler
+                    }
+
+                    // The keystore can take seconds to attest a key.
+                    val mainHandler = Handler(Looper.getMainLooper())
+                    val context = this
+                    Thread {
+                        val failure = try {
+                            HardwareAttestation().attestIfMissing(
+                                ProofMode.getProofDir(context, proofHash),
+                                proofHash
+                            )
+                            null
+                        } catch (e: Exception) {
+                            Log.w(PROOFMODE_TAG, "Device attestation failed", e)
+                            e
+                        }
+                        mainHandler.post {
+                            if (isActivityDestroyed || isFinishing) return@post
+                            if (failure == null) {
+                                result.success(null)
+                            } else {
+                                result.error("ATTESTATION_FAILED", failure.toString(), null)
                             }
                         }
                     }.start()

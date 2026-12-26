@@ -5,6 +5,7 @@ import Foundation
 enum HTTPPlaybackErrorTests {
     static func main() async throws {
         let url = URL(string: "https://example.test/clip.mp4")!
+        try await checkLeftoverDownloadsAreRemoved()
         for (status, expected) in [
             (202, "media_processing"), (401, "auth_required"),
             (403, "forbidden"), (404, "not_found"), (410, "http_client_error"),
@@ -232,6 +233,35 @@ private func checkResourceLoaderHTTPDenials() async throws {
             }
         }
     }
+}
+
+/// A run killed while it played leaves its kept downloads behind. The next
+/// run deletes those, and nothing written after it started.
+private func checkLeftoverDownloadsAreRemoved() async throws {
+    let files = FileManager.default
+    func write(_ name: String) -> URL {
+        let file = files.temporaryDirectory
+            .appendingPathComponent("\(name)\(UUID().uuidString).mp4")
+        precondition(files.createFile(atPath: file.path, contents: Data([1])))
+        return file
+    }
+    let leftover = write("divine-loop-")
+    let unrelated = write("other-loop-")
+    defer { [leftover, unrelated].forEach { try? files.removeItem(at: $0) } }
+
+    CachingAssetLoader.removeLeftoverDownloads()
+    let deadline = Date().addingTimeInterval(5)
+    while files.fileExists(atPath: leftover.path), Date() < deadline {
+        try await Task.sleep(nanoseconds: 20_000_000)
+    }
+    precondition(!files.fileExists(atPath: leftover.path), "leftover download kept")
+    precondition(files.fileExists(atPath: unrelated.path), "unrelated file removed")
+
+    let current = write("divine-loop-")
+    defer { try? files.removeItem(at: current) }
+    CachingAssetLoader.removeLeftoverDownloads()
+    try await Task.sleep(nanoseconds: 300_000_000)
+    precondition(files.fileExists(atPath: current.path), "this run's download removed")
 }
 
 private func checkIdleFeedDownloadDemand() {

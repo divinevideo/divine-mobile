@@ -11,8 +11,12 @@ enum SubtitleEditorStatus {
   /// Auto-transcription finished but found nothing to transcribe.
   empty,
 
-  /// No subtitle track could be reached for this video.
+  /// The video names no subtitle track, and no other source held one.
   unavailable,
+
+  /// The video names a subtitle track that could not be read. Saving captions
+  /// written now replaces it, so the creator is told before writing any.
+  trackUnreadable,
 
   /// Cues are loaded and ready to edit.
   ready,
@@ -82,6 +86,7 @@ class SubtitleEditorState extends Equatable {
     this.status = SubtitleEditorStatus.loading,
     this.cues = const [],
     this.isDirty = false,
+    this.isBurnedIn = false,
     this.updatedVideo,
     this.videoDurationMs,
     this.selectedCueIndex,
@@ -102,6 +107,11 @@ class SubtitleEditorState extends Equatable {
 
   /// Whether [cues] have been modified since the last save or load.
   final bool isDirty;
+
+  /// Whether the video's picture shows the captions as well. A save keeps
+  /// that mark on the track. `null` when the video names a track that could
+  /// not be read, so a save has to look again.
+  final bool? isBurnedIn;
 
   /// Updated video event returned after a successful subtitle republish.
   final VideoEvent? updatedVideo;
@@ -160,13 +170,15 @@ class SubtitleEditorState extends Equatable {
 
   /// Returns a copy with selected fields replaced.
   ///
-  /// Pass [clearSelectedCue] to drop the selection, or
-  /// [clearLoadedTrackRef] to drop the loaded track, which `null` cannot
-  /// express.
+  /// Pass [clearSelectedCue] to drop the selection, [clearLoadedTrackRef] to
+  /// drop the loaded track, or [clearIsBurnedIn] when the mark is unknown,
+  /// which `null` cannot express.
   SubtitleEditorState copyWith({
     SubtitleEditorStatus? status,
     List<EditableCue>? cues,
     bool? isDirty,
+    bool? isBurnedIn,
+    bool clearIsBurnedIn = false,
     VideoEvent? updatedVideo,
     int? videoDurationMs,
     int? selectedCueIndex,
@@ -178,6 +190,7 @@ class SubtitleEditorState extends Equatable {
       status: status ?? this.status,
       cues: cues ?? this.cues,
       isDirty: isDirty ?? this.isDirty,
+      isBurnedIn: clearIsBurnedIn ? null : (isBurnedIn ?? this.isBurnedIn),
       updatedVideo: updatedVideo ?? this.updatedVideo,
       videoDurationMs: videoDurationMs ?? this.videoDurationMs,
       selectedCueIndex: clearSelectedCue
@@ -194,6 +207,7 @@ class SubtitleEditorState extends Equatable {
     status,
     cues,
     isDirty,
+    isBurnedIn,
     updatedVideo,
     videoDurationMs,
     selectedCueIndex,

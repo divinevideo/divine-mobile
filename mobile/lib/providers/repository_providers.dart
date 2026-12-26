@@ -8,11 +8,11 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:categories_repository/categories_repository.dart';
 import 'package:challenge_protocol/challenge_protocol.dart' as challenge;
+import 'package:clock/clock.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
-import 'package:curation_repository/curation_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
 import 'package:flutter/foundation.dart'
@@ -31,7 +31,6 @@ import 'package:nostr_sdk/nostr_sdk.dart'
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/config/badge_issuers.dart';
 import 'package:openvine/config/official_accounts.dart';
-import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -43,6 +42,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/bookmark_signer_adapter.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -69,6 +69,7 @@ import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/challenges/challenge_app_session.dart';
 import 'package:openvine/services/challenges/challenge_video_policy.dart';
 import 'package:openvine/services/challenges/sqlite_challenge_store.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_default_signed_intent_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
@@ -467,6 +468,73 @@ CuratedListRepository curatedListRepository(Ref ref) {
     // dispose this repository and deny late previews through the mounted gate.
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
+    checkThumbnail: (video) async {
+      try {
+        if (!ref.mounted) return null;
+        if (!ref.read(
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        )) {
+          return true;
+        }
+        final labels = ref.read(communityContentLabelServiceProvider);
+        await labels.prefetchListThumbnail(video);
+        // Never authorize an image from a retired account or label service.
+        if (!ref.mounted ||
+            !identical(
+              ref.read(communityContentLabelServiceProvider),
+              labels,
+            )) {
+          return null;
+        }
+        if (labels.warnLabelsFor(video).isNotEmpty) return false;
+        return labels.hasCompleteResultFor(video) ? true : null;
+      } on Object catch (error, stackTrace) {
+        // The resolver awaits every check together, so a throw here would
+        // blank every list instead of leaving this one slot empty.
+        Log.error(
+          'List thumbnail warning check failed for video ${video.id}: $error',
+          name: 'CuratedListRepository',
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        final reportable = asReportableError(
+          error,
+          context: 'CuratedListRepository.checkThumbnail',
+        );
+        if (reportable != null && ref.mounted) {
+          unawaited(
+            ref
+                .read(crashReportingServiceProvider)
+                .recordError(
+                  reportable,
+                  stackTrace,
+                  reason: 'CuratedListRepository.checkThumbnail',
+                ),
+          );
+        }
+        return null;
+      }
+    },
+    thumbnailStillAllowed: (video) {
+      if (!ref.mounted) return false;
+      if (!ref.read(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+      )) {
+        return true;
+      }
+      final labels = ref.read(communityContentLabelServiceProvider);
+      final validity = labels.remainingValidity(video);
+      if (validity == null ||
+          !labels.hasCompleteResultFor(video) ||
+          labels.warnLabelsFor(video).isNotEmpty) {
+        return false;
+      }
+      ref
+          .read(_listThumbnailWarningTokenProvider.notifier)
+          .record(video, validity);
+      return true;
+    },
     // The same read the series player uses, so a cover and the episode behind
     // it follow the same moderation labels.
     videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
@@ -529,6 +597,96 @@ final curatedListThumbnailPolicyTokenProvider = Provider<Object>((ref) {
   ref.watch(curatedListThumbnailFilterProvider);
   return Object();
 });
+
+final _approvedListThumbnailsProvider = Provider<_ApprovedListThumbnails>((
+  ref,
+) {
+  ref.watch(communityContentLabelServiceProvider.notifier);
+  return _ApprovedListThumbnails();
+});
+
+/// My Lists and its pickers keep image URLs without their videos. Remember
+/// enough about the current previews to ignore unrelated warning lookups. If
+/// they have accumulated more than the label cache's capacity, fall back to
+/// invalidating on a warning update so an older, still-visible URL can be
+/// retired.
+class _ApprovedListThumbnails {
+  static const int _capacity =
+      CommunityContentWarningConstants.labelCacheMaxVideos;
+  final _videos = <String, VideoEvent>{};
+  var _overflow = false;
+
+  void record(VideoEvent video) {
+    if (_videos.length >= _capacity && !_videos.containsKey(video.id)) {
+      _overflow = true;
+      return;
+    }
+    _videos[video.id] = video;
+  }
+
+  bool retireWhen(bool Function(VideoEvent video) warns) {
+    if (!_overflow && !_videos.values.any(warns)) return false;
+    _videos.clear();
+    _overflow = false;
+    return true;
+  }
+}
+
+/// Refreshes the local lists whose consumers only carry image URLs.
+/// Mounted video covers manage their own warnings without resetting galleries.
+final curatedListThumbnailRefreshProvider = Provider<Object?>((ref) {
+  final enabled = ref.watch(
+    isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+  );
+  return enabled ? ref.watch(_listThumbnailWarningTokenProvider) : null;
+});
+
+final _listThumbnailWarningTokenProvider =
+    NotifierProvider<_ListThumbnailWarningToken, Object>(
+      _ListThumbnailWarningToken.new,
+    );
+
+class _ListThumbnailWarningToken extends Notifier<Object> {
+  Timer? _expiry;
+  DateTime? _expiresAt;
+
+  @override
+  Object build() {
+    final approved = ref.watch(_approvedListThumbnailsProvider);
+    ref.onDispose(_cancelExpiry);
+    ref.listen(communityContentLabelServiceProvider, (_, labels) {
+      if (approved.retireWhen(
+        (video) => labels.warnLabelsFor(video).isNotEmpty,
+      )) {
+        refresh();
+      }
+    });
+    return Object();
+  }
+
+  void record(VideoEvent video, Duration validity) {
+    ref.read(_approvedListThumbnailsProvider).record(video);
+    final expiresAt = clock.now().add(validity);
+    final currentExpiry = _expiresAt;
+    if (currentExpiry != null && !expiresAt.isBefore(currentExpiry)) return;
+
+    _cancelExpiry();
+    _expiresAt = expiresAt;
+    _expiry = Timer(validity, () {
+      _expiry = null;
+      _expiresAt = null;
+      refresh();
+    });
+  }
+
+  void refresh() => state = Object();
+
+  void _cancelExpiry() {
+    _expiry?.cancel();
+    _expiry = null;
+    _expiresAt = null;
+  }
+}
 
 /// Shared preview policy for My Lists and public list search.
 ///
@@ -805,7 +963,8 @@ ProfileReader? profileReadRepository(Ref ref) {
   return _buildProfileRepository(ref);
 }
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -817,6 +976,10 @@ RemixConsentRepository? remixConsentRepository(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
   return RemixConsentRepository(
     profileRepository: reader,
+    // Read at use, not watched: it rebuilds on every content-filter change,
+    // which would reset a remix that is being checked or imported.
+    readVideoReusePolicy: (video) =>
+        ref.read(videosRepositoryProvider).refreshAudioReusePolicy(video),
     // The same default relay a remix-setting save must reach.
     defaultRelayUrl: nostrClient.defaultRelayUrl,
     connectedRelayUrls: () => nostrClient.connectedRelays,
@@ -853,6 +1016,7 @@ ProfileRepository _buildProfileRepository(Ref ref) {
     // Durable NIP-62 vanish markers, so a deleted account stays evicted
     // across restarts.
     vanishedProfilesDao: ref.watch(databaseProvider).vanishedProfilesDao,
+    vanishState: ref.watch(profileVanishStateProvider),
     // Not closed on dispose, matching the previous `Client()`: this repository
     // is rebuilt on every auth flip, and closing the old instance's client
     // would abort an in-flight username claim mid-flow.
@@ -883,23 +1047,6 @@ ProfileRepository _buildProfileRepository(Ref ref) {
   ref.listen(vanishedProfilePubkeysProvider, (_, _) {});
 
   return repo;
-}
-
-/// Curation Service - manages NIP-51 video curation sets
-@Riverpod(keepAlive: true)
-CurationRepository curationRepository(Ref ref) {
-  final nostrService = ref.watch(nostrServiceProvider);
-  final videoEventService = ref.watch(videoEventServiceProvider);
-  final likesRepository = ref.watch(likesRepositoryProvider);
-  final authService = ref.watch(authServiceProvider);
-
-  return CurationRepository(
-    nostrService: nostrService,
-    videoEventCache: videoEventService,
-    likesRepository: likesRepository,
-    signer: authService.requireIdentity,
-    divineTeamPubkeys: AppConstants.divineTeamPubkeys,
-  );
 }
 
 /// Keeps cache writes serialized while auth/relay changes replace services.
@@ -1679,16 +1826,19 @@ CommentsRepository commentsRepository(Ref ref) {
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final authService = ref.watch(authServiceProvider);
 
+  // Read per call. A replaced repository's Ref can no longer read the
+  // session, but an open comments surface may still read through it,
+  // so it falls back to the auth service's live identity.
+  String? viewerPubkey() => ref.mounted
+      ? ref.read(nostrSessionProvider).signedInPubkey
+      : authService.currentPublicKeyHex;
+
   final repository = CommentsRepository(
     nostrClient: nostrClient,
     funnelcakeApiClient: funnelcakeClient,
+    viewerPubkey: viewerPubkey,
     blockFilter: commentBlockFilter(
-      // Read per comment. A replaced repository's Ref can no longer read the
-      // session, but an open comments surface may still filter through it,
-      // so it falls back to the auth service's live identity.
-      viewerPubkey: () => ref.mounted
-          ? ref.read(nostrSessionProvider).signedInPubkey
-          : authService.currentPublicKeyHex,
+      viewerPubkey: viewerPubkey,
       blocklistRepository: blocklistRepository,
       engine: ref.watch(contentPolicyEngineProvider),
     ),

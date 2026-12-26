@@ -75,6 +75,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   /// [includeAutosaveDraft] is off, and drafts that cannot be sent when
   /// [onlyShareable] is on.
   bool _isListable(DraftSummary draft) {
+    if (draft.isSeriesPart) return false;
     if (draft.id == VideoEditorConstants.autoSaveId &&
         (!includeAutosaveDraft || draft.clipCount == 0)) {
       return false;
@@ -94,18 +95,26 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
 
   /// The storage service is bound to the account that opened the Library.
   /// The draft table change will refresh any visible rows.
+  ///
+  /// The drafts also get [episodeTags], the tags the series gives its new
+  /// episodes.
   Future<bool> addToSeries({
     required String owner,
     required Set<String> ids,
     required VideoSeriesSelection series,
+    List<String> episodeTags = const [],
   }) async {
     if (isClosed || _draftStorageService.ownerPubkey != owner) return false;
-    return _draftStorageService.addToSeries(ids, series);
+    return _draftStorageService.addToSeries(
+      ids,
+      series,
+      episodeTags: episodeTags,
+    );
   }
 
   /// Fetch current content only when Post is selected; never retain it in state.
   Future<DivineVideoDraft?> loadDraftForPost(String id) =>
-      _loadListableDraft(() => _draftStorageService.getValidatedDraftById(id));
+      _loadListableDraft(() => _draftStorageService.getDraftForPost(id));
 
   /// Load the full composition for sharing, including any missing sources
   /// so the exporter can refuse an incomplete project.
@@ -117,11 +126,16 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
   ) async {
     try {
       final draft = await load();
-      return draft != null &&
-              draft.canPost &&
-              _isListable(DraftSummary.fromDraft(draft))
-          ? draft
-          : null;
+      if (draft == null ||
+          !draft.canPost ||
+          !_isListable(DraftSummary.fromDraft(draft))) {
+        return null;
+      }
+      if (draft.postsAsSeries &&
+          await _draftStorageService.isPendingSeriesDraft(draft.id)) {
+        return null;
+      }
+      return draft;
     } on Object catch (error, stack) {
       addError(error, stack);
       return null;
@@ -142,7 +156,8 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryLoadRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    emit(const DraftsLibraryLoading());
+    // Every draft write reloads the list; what it shows stays until then.
+    if (state.listedDrafts == null) emit(const DraftsLibraryLoading());
 
     try {
       final allDrafts = await _draftStorageService.getDraftSummaries();
@@ -172,14 +187,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDuplicateRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     DraftSummary? summary;
@@ -237,14 +245,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDeleteRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     try {
@@ -254,7 +255,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
         category: LogCategory.video,
       );
 
-      await _draftStorageService.deleteDraft(event.draftId);
+      await _draftStorageService.deleteListedDraft(event.draftId);
 
       // Update the list by removing the deleted draft
       final updatedDrafts = currentDrafts

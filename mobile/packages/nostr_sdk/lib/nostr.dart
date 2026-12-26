@@ -750,9 +750,9 @@ class Nostr {
     // A long read that starts once its client is closing ends the same way:
     // nothing it found could be used, and it must not hold the close open.
     final closing = silentRelayTimeout != null && _closing;
-    // So does a read whose owner already ended its scope.
+    // So does a read whose owner already ended or revoked its scope.
     final scope = ReadScope.current;
-    final scopeEnded = scope?.isEnded ?? false;
+    final scopeEnded = !(scope?.canRead ?? true);
     if (closing || scopeEnded || !deadline.isAfter(now)) {
       // The pool files a completion line for every read it sees; this one
       // it never will, so the line is filed here — under [clientScope],
@@ -880,6 +880,7 @@ class Nostr {
           events: eventBox.all(),
           endedBy: outcome.endedBy,
           answeredNetworkRelayCount: outcome.answeredNetworkRelayCount,
+          answeredRelays: outcome.answeredRelays,
           unsentNetworkRelayCount: outcome.unsentNetworkRelayCount,
           unansweredRelayCount: outcome.unansweredRelayCount,
           rateLimitedRelayCount: outcome.rateLimitedRelayCount,
@@ -887,6 +888,7 @@ class Nostr {
           relays: outcome.relays,
           cappedWithoutEvents: outcome.cappedWithoutEvents,
           authRestrictedRelays: outcome.authRestrictedRelays,
+          moreRelays: outcome.moreRelays,
           sentTo: sentTo,
           possiblyCapped: collectionLimited || outcome.possiblyCapped,
           hasCapEvidence: collectionLimited || outcome.hasCapEvidence,

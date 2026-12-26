@@ -51,6 +51,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 
@@ -2247,6 +2259,13 @@ void main() {
             limit: any(named: 'limit'),
           ),
         ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        when(() => mockFunnelcakeClient.getSocialCounts(any())).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: testTargetPubkey,
+            followerCount: apiFollowers.length,
+            followingCount: 0,
+          ),
+        );
 
         repository = FollowRepository(
           nostrClient: mockNostrClient,
@@ -2524,6 +2543,11 @@ void main() {
         required Future<List<Event>> Function() relayResult,
         List<String> apiFollowers = const [],
         bool apiAvailable = true,
+        Exception? apiError,
+        bool apiHasMore = false,
+        Map<String, bool> indexersAnswering = const {},
+        List<String> indexerReply = const ['EOSE', 'sub'],
+        bool indexersDropAfterAnswer = false,
       }) {
         final mockFunnelcakeClient = _MockFunnelcakeApiClient();
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(apiAvailable);
@@ -2532,7 +2556,10 @@ void main() {
             pubkey: any(named: 'pubkey'),
             limit: any(named: 'limit'),
           ),
-        ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        ).thenAnswer((_) async {
+          if (apiError != null) throw apiError;
+          return PaginatedPubkeys(pubkeys: apiFollowers, hasMore: apiHasMore);
+        });
         when(
           () => mockNostrClient.queryEvents(any()),
         ).thenAnswer((_) => relayResult());
@@ -2543,9 +2570,19 @@ void main() {
           getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
           cacheUserEvent: cachedUserEvents.add,
           funnelcakeApiClient: mockFunnelcakeClient,
-          indexerRelayUrls: const [],
+          indexerRelayUrls: indexersAnswering.keys.toList(),
+          relayFactory: (url, status) => _FakeRelay(
+            url,
+            status,
+            shouldConnect: indexersAnswering[url]!,
+            throwOnSend: indexersDropAfterAnswer,
+          )..fakeResponses = [indexerReply],
         );
       }
+
+      void stubRelayRead(QueryResult result) => when(
+        () => mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+      ).thenAnswer((_) async => result);
 
       Event contactListOf(String author) => Event(
         author,
@@ -2657,6 +2694,179 @@ void main() {
         final followers = await repository.streamMyFollowers().last;
 
         expect(followers, equals([follower1]));
+      });
+
+      test('emits an error when an empty relay read is incomplete', () async {
+        repository = buildRepository(
+          relayResult: () async => [],
+          apiAvailable: false,
+        );
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.noRelay,
+          ),
+        );
+
+        await expectLater(
+          repository.streamMyFollowers(),
+          emitsInOrder([emitsError(isA<Exception>()), emitsDone]),
+        );
+      });
+
+      test('completes empty when the REST API names nobody and a relay falls '
+          'short', () async {
+        repository = buildRepository(relayResult: () async => []);
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+          ),
+        );
+
+        await expectLater(repository.streamMyFollowers(), emitsDone);
+      });
+
+      group('when nobody was found and the REST API gave no full answer', () {
+        final isIncomplete = isA<IncompleteFollowerLookupException>().having(
+          (error) => '$error',
+          'message',
+          contains('nobody was found'),
+        );
+
+        test('reports an incomplete lookup when the relays answered', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiError: Exception('api down'),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('reports an incomplete lookup when one relay answered', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+          );
+          stubRelayRead(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test(
+          'reports an incomplete lookup when one indexer answered',
+          () async {
+            repository = buildRepository(
+              relayResult: () async => [],
+              apiError: Exception('api down'),
+              indexersAnswering: {
+                'wss://silent.test': false,
+                'wss://answers.test': true,
+              },
+            );
+            stubRelayRead(
+              const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+            );
+
+            await expectLater(
+              repository.streamMyFollowers(),
+              emitsInOrder([emitsError(isIncomplete), emitsDone]),
+            );
+          },
+        );
+
+        test('reports an incomplete lookup when an indexer dropped right '
+            'after its answer', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+            indexersAnswering: {'wss://answers.test': true},
+            indexersDropAfterAnswer: true,
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('reports an incomplete lookup when the REST list was cut '
+            'short', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiHasMore: true,
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isIncomplete), emitsDone]),
+          );
+        });
+
+        test('passes the source error on when nobody answered', () async {
+          final apiError = Exception('api down');
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiError: apiError,
+            indexersAnswering: {'wss://silent.test': false},
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(same(apiError)), emitsDone]),
+          );
+        });
+
+        test('reports a failed lookup when there is no REST API and every '
+            'relay is silent or refuses', () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiAvailable: false,
+            indexersAnswering: {
+              'wss://silent.test': false,
+              'wss://refuses.test': true,
+            },
+            indexerReply: const ['CLOSED', 'sub', 'error: shutting down'],
+          );
+          stubRelayRead(
+            const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([
+              emitsError(isNot(isA<IncompleteFollowerLookupException>())),
+              emitsDone,
+            ]),
+          );
+        });
       });
 
       test(
@@ -8124,8 +8334,17 @@ void main() {
         );
 
         test(
-          'handles invalid event JSON from indexer',
+          'skips an invalid event from the indexer and uses the next one',
           () async {
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
             when(
               () => mockNostrClient.subscribe(
                 any(),
@@ -8149,8 +8368,9 @@ void main() {
                   [
                     'EVENT',
                     'sub1',
-                    {'invalid': 'json'},
+                    signedList.toJson()..['id'] = 1,
                   ],
+                  ['EVENT', 'sub1', signedList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
@@ -8162,10 +8382,10 @@ void main() {
                   }) async => null,
             );
 
-            // Should not throw — handles parse error gracefully
             await repository.initialize();
 
-            expect(repository.followingCount, 0);
+            expect(repository.followingCount, 1);
+            expect(repository.isFollowing(testTargetPubkey), isTrue);
           },
         );
 

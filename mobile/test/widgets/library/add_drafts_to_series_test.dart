@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
@@ -63,13 +65,18 @@ void main() {
   );
   final choice = ExistingVideoSeries('30005:$owner:trip', name: 'Travel');
 
-  DraftSummary draft(String name, {String? seriesName}) => DraftSummary(
+  DraftSummary draft(
+    String name, {
+    String? seriesName,
+    bool hasPostTime = false,
+  }) => DraftSummary(
     id: name,
     title: name,
     lastModified: DateTime(2026),
     publishStatus: PublishStatus.draft,
     clipCount: 1,
     seriesName: seriesName,
+    hasPostTime: hasPostTime,
   );
 
   group('Library draft series', () {
@@ -98,6 +105,7 @@ void main() {
       WidgetTester tester, {
       bool seriesTab = false,
       bool enabled = true,
+      bool episodeTagsEnabled = false,
       VideoPublishState publishState = .idle,
     }) async {
       final auth = createMockAuthService();
@@ -113,6 +121,8 @@ void main() {
               (_) async => const <CuratedList>[],
             ),
             canPostIntoSeriesProvider.overrideWithValue(enabled),
+            isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                .overrideWithValue(episodeTagsEnabled),
             draftStorageServiceProvider.overrideWithValue(storage),
             scheduledPostsRepositoryProvider.overrideWithValue(null),
             videoPublishProvider.overrideWith(() => _Publisher(publishState)),
@@ -156,6 +166,31 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (hasPostTime, line) in [
+      (
+        false,
+        '${l10n.videoSeriesPickerEpisodeCount(0)} · '
+            '${l10n.videoSeriesPickerWouldBeEpisode('1')}',
+      ),
+      (true, l10n.videoSeriesPickerEpisodeCount(0)),
+    ]) {
+      testWidgets('offers a series ${hasPostTime ? 'without' : 'with'} the '
+          'episode number to a draft ${hasPostTime ? 'with' : 'without'} a '
+          'post time', (tester) async {
+        when(() => storage.getDraftSummaries()).thenAnswer(
+          (_) async => [draft('First', hasPostTime: hasPostTime)],
+        );
+        await pumpLibrary(tester);
+        await tester.tap(find.bySemanticsLabel(l10n.videoActionMoreOptions));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoSeriesPickerTitle));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Travel'), findsOneWidget);
+        expect(find.text(line), findsOneWidget);
+      });
+    }
 
     testWidgets('hides add to series while posting episodes is off', (
       tester,
@@ -214,6 +249,67 @@ void main() {
       await tester.tap(find.bySemanticsLabel(l10n.librarySeriesAddDrafts).last);
       await tester.pumpAndSettle();
       verify(() => storage.addToSeries({'First', 'Second'}, choice)).called(1);
+    });
+
+    group("the series' episode tags", () {
+      setUp(() {
+        when(
+          () => lists.myLists,
+        ).thenReturn([
+          series.copyWith(tags: const ['vanlife']),
+        ]);
+        when(
+          () => storage.addToSeries(
+            any(),
+            choice,
+            episodeTags: any(named: 'episodeTags'),
+          ),
+        ).thenAnswer((_) async => true);
+      });
+
+      testWidgets('go to a draft that picks the series', (tester) async {
+        await pumpLibrary(tester, episodeTagsEnabled: true);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionMoreOptions).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoSeriesPickerTitle));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Travel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => storage.addToSeries(
+            {'First'},
+            choice,
+            episodeTags: const ['vanlife'],
+          ),
+        ).called(1);
+      });
+
+      testWidgets('go to every draft added from the series', (tester) async {
+        await pumpLibrary(tester, seriesTab: true, episodeTagsEnabled: true);
+        await tester.tap(find.text(l10n.librarySeriesAddDrafts));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('First'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Second'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsLabel(l10n.librarySeriesAddDrafts).last,
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => storage.addToSeries(
+            {'First', 'Second'},
+            choice,
+            episodeTags: const ['vanlife'],
+          ),
+        ).called(1);
+      });
     });
 
     testWidgets('cancelling a selection keeps drafts unchanged', (

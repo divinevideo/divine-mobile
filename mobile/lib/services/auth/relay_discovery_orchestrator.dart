@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/models/auth_service_callbacks.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,10 +49,11 @@ const _kBootstrapSignTimeout = Duration(seconds: 10);
 /// The facade retains ownership of the session fields the results land in
 /// (`_userRelays`, `_hasExistingProfile`) — results are delivered through the
 /// [onUserRelays]/[onHasExistingProfile] write-back callbacks so external
-/// consumers keep reading them off `AuthService`. Live session state is read
-/// at execution time through tear-offs ([isSessionCurrent],
-/// [currentIdentity]) rather than captured, so an account switch mid-flight
-/// is observed exactly as before the extraction.
+/// consumers keep reading them off `AuthService`. A verified kind-0 found by
+/// the profile check is also handed to `onExistingProfileDiscovered`. Live
+/// session state is read at execution time through tear-offs
+/// ([isSessionCurrent], [currentIdentity]) rather than captured, so an account
+/// switch mid-flight is observed exactly as before the extraction.
 class RelayDiscoveryOrchestrator {
   RelayDiscoveryOrchestrator({
     required RelayDiscoveryService relayDiscoveryService,
@@ -63,6 +65,7 @@ class RelayDiscoveryOrchestrator {
     required UserRelaysDiscoveredCallback? Function()
     userRelaysDiscoveredCallback,
     required BootstrapRelayListCallback? Function() bootstrapRelayListCallback,
+    ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     String? profileCheckIndexerUrl,
     WebSocketChannelFactory? profileCheckChannelFactory,
   }) : _relayDiscoveryService = relayDiscoveryService,
@@ -73,6 +76,7 @@ class RelayDiscoveryOrchestrator {
        _onHasExistingProfile = onHasExistingProfile,
        _userRelaysDiscoveredCallback = userRelaysDiscoveredCallback,
        _bootstrapRelayListCallback = bootstrapRelayListCallback,
+       _onExistingProfileDiscovered = onExistingProfileDiscovered,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
        _profileCheckChannelFactory = profileCheckChannelFactory;
 
@@ -84,6 +88,7 @@ class RelayDiscoveryOrchestrator {
   final void Function(bool hasProfile) _onHasExistingProfile;
   final UserRelaysDiscoveredCallback? Function() _userRelaysDiscoveredCallback;
   final BootstrapRelayListCallback? Function() _bootstrapRelayListCallback;
+  final ExistingProfileDiscoveredCallback? _onExistingProfileDiscovered;
   final String? _profileCheckIndexerUrl;
 
   /// Test seam: injects the WebSocket transport used by [checkExistingProfile].
@@ -325,7 +330,9 @@ class RelayDiscoveryOrchestrator {
   /// Uses a direct WebSocket connection to an indexer relay (purplepag.es
   /// indexes kind 0 events) to check for existing profiles. The outcome is
   /// reported via [onHasExistingProfile]; a null [pubkeyHex] (no key
-  /// container) reports `false` without any network traffic.
+  /// container) reports `false` without any network traffic. A verified
+  /// kind-0 is also handed to `onExistingProfileDiscovered` for caching.
+  /// Results for a session that changed mid-check are dropped.
   Future<void> checkExistingProfile(String? pubkeyHex) async {
     if (pubkeyHex == null) {
       _onHasExistingProfile(false);
@@ -348,19 +355,22 @@ class RelayDiscoveryOrchestrator {
         relayStatus,
         channelFactory: _profileCheckChannelFactory,
       );
-      final completer = Completer<bool>();
+      final completer = Completer<Event?>();
       final subscriptionId = StringUtil.rndSecureNameStr(16);
 
       relay.onMessage = (relay, json) async {
         if (json.isEmpty) return;
-        final messageType = json[0] as String;
+        final messageType = json[0];
         if (messageType == 'EVENT' && json.length >= 3) {
-          if (!completer.isCompleted) {
-            completer.complete(true);
-          }
+          // The request asks for one event, so the first frame decides.
+          // Verifying more would let an indexer keep the UI isolate busy.
+          if (completer.isCompleted) return;
+          completer.complete(
+            _parseVerifiedKind0Event(json[2], indexerUrl, pubkeyHex),
+          );
         } else if (messageType == 'EOSE') {
           if (!completer.isCompleted) {
-            completer.complete(false);
+            completer.complete(null);
           }
         }
       };
@@ -374,42 +384,137 @@ class RelayDiscoveryOrchestrator {
 
       final connected = await relay.connect();
       if (!connected) {
-        _onHasExistingProfile(false);
+        if (_isSessionCurrent(pubkeyHex)) {
+          _onHasExistingProfile(false);
+        }
         return;
       }
 
-      bool hasProfile;
+      Event? discoveredEvent;
       try {
-        hasProfile = await completer.future.timeout(
+        discoveredEvent = await completer.future.timeout(
           const Duration(seconds: 10),
-          onTimeout: () => false,
+          onTimeout: () => null,
         );
-        _onHasExistingProfile(hasProfile);
+        if (!_isSessionCurrent(pubkeyHex)) {
+          Log.info(
+            'Ignoring profile check result for stale session',
+            name: 'RelayDiscoveryOrchestrator',
+            category: LogCategory.auth,
+          );
+          await relay.send(<dynamic>['CLOSE', subscriptionId]);
+          return;
+        }
+        _onHasExistingProfile(discoveredEvent != null);
         await relay.send(<dynamic>['CLOSE', subscriptionId]);
       } finally {
         try {
           await relay.disconnect();
         } catch (_) {
           // Intentional no-op: best-effort cleanup of the throwaway
-          // profile-check connection. The result has already been reported;
-          // a failing disconnect must not mask it or fail the check.
+          // profile-check connection; a failing disconnect must not fail the
+          // check.
         }
       }
 
+      if (discoveredEvent != null && _isSessionCurrent(pubkeyHex)) {
+        final onDiscovered = _onExistingProfileDiscovered;
+        if (onDiscovered != null) {
+          try {
+            await onDiscovered(discoveredEvent);
+          } on Object catch (e, stackTrace) {
+            Log.warning(
+              '⚠️ Failed to cache discovered profile ${discoveredEvent.id} '
+              'for ${pubkeyForLogs(pubkeyHex)}',
+              name: 'RelayDiscoveryOrchestrator',
+              category: LogCategory.auth,
+              error: e,
+              stackTrace: stackTrace,
+            );
+          }
+        }
+      }
+
+      final hasProfile = discoveredEvent != null;
       Log.info(
         '${hasProfile ? "✅" : "📝"} Profile check: '
         'hasExistingProfile=$hasProfile',
         name: 'RelayDiscoveryOrchestrator',
         category: LogCategory.auth,
       );
-    } catch (e) {
-      _onHasExistingProfile(false);
+    } catch (e, stackTrace) {
+      if (_isSessionCurrent(pubkeyHex)) {
+        _onHasExistingProfile(false);
+      }
 
       Log.warning(
         '⚠️ Profile check failed: $e - assuming no existing profile',
         name: 'RelayDiscoveryOrchestrator',
         category: LogCategory.auth,
+        error: e,
+        stackTrace: stackTrace,
       );
     }
+  }
+
+  /// Parses and verifies a kind-0 event frame received from [indexerUrl] for
+  /// [pubkeyHex]. Returns `null` if malformed, mismatched, or unsigned.
+  Event? _parseVerifiedKind0Event(
+    Object? rawEvent,
+    String indexerUrl,
+    String pubkeyHex,
+  ) {
+    void reject(String reason) {
+      Log.warning(
+        '  Rejecting kind-0 frame from $indexerUrl: $reason',
+        name: 'RelayDiscoveryOrchestrator',
+        category: LogCategory.auth,
+      );
+    }
+
+    if (rawEvent is! Map<String, dynamic>) {
+      reject('event payload is not a JSON object');
+      return null;
+    }
+
+    final Event event;
+    try {
+      event = Event.fromJson(rawEvent);
+    } on Object catch (e) {
+      reject('unparseable ($e)');
+      return null;
+    }
+
+    // `isValid` recomputes the id and `isSigned` verifies the Schnorr
+    // signature; both are needed before trusting an indexer frame. The id is
+    // checked first so the rejections after it can log it.
+    if (!event.isValid) {
+      reject('event id does not match its contents');
+      return null;
+    }
+    if (event.kind != EventKind.metadata) {
+      reject(
+        'event ${event.id}: kind ${event.kind}, '
+        'expected ${EventKind.metadata}',
+      );
+      return null;
+    }
+    if (event.pubkey != pubkeyHex) {
+      // The claimed author is unverified frame text, so it is echoed only
+      // when it is a well-formed key.
+      final author = keyIsValid(event.pubkey)
+          ? pubkeyForLogs(event.pubkey)
+          : 'a malformed key';
+      reject(
+        'event ${event.id}: authored by $author, '
+        'asked for ${pubkeyForLogs(pubkeyHex)}',
+      );
+      return null;
+    }
+    if (!event.isSigned) {
+      reject('event ${event.id}: missing or invalid signature');
+      return null;
+    }
+    return event;
   }
 }

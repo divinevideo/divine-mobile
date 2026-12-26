@@ -13,6 +13,8 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/series_episode_tags.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
@@ -217,7 +219,7 @@ class DraftStorageService {
       draft.editorStateHistory,
       documentsPath,
     );
-    final newOwnedFilePaths = _ownedFilePaths(
+    final newOwnedFilePaths = ownedFilePaths(
       draft,
       documentsPath,
       layerOwnedFilePaths: layerOwnedFilePaths,
@@ -267,7 +269,7 @@ class DraftStorageService {
       );
     }
 
-    await _draftsDao.saveDraftWithClips(
+    Future<void> write() => _draftsDao.saveDraftWithClips(
       id: draft.id,
       title: draft.title,
       description: draft.description,
@@ -289,6 +291,49 @@ class DraftStorageService {
       clipDataList: clipDataList,
       ownerPubkey: ownerPubkey,
     );
+
+    // Only the initial handoff owns the autosave. Put the publish copy
+    // and retirement of its exact source in the same SQLite transaction.
+    // A later checkpoint must never consume a reused recovery slot.
+    if (draft.postsAsSeries &&
+        draft.publishStatus == PublishStatus.publishing &&
+        draft.sourceDraftId == VideoEditorConstants.autoSaveId &&
+        draft.id != VideoEditorConstants.autoSaveId &&
+        previouslyOwnedFilePaths == null) {
+      await _draftsDao.transaction(() async {
+        await write();
+        const slot = VideoEditorConstants.autoSaveId;
+        final row = await _draftsDao.getDraftById(
+          slot,
+          ownerPubkey: ownerPubkey,
+        );
+        if (row == null || row.ownerPubkey != ownerPubkey) return;
+        final source = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(slot),
+          documentsPath: documentsPath,
+        );
+        if (source == null ||
+            !source.postsAsSeries ||
+            source.clips.isEmpty ||
+            !listEquals(
+              source.clips.map((c) => c.id).toList(),
+              draft.clips.map((c) => c.id).toList(),
+            )) {
+          return;
+        }
+        final deleted = await _draftsDao.deleteOwnedDraftWithClips(
+          slot,
+          ownerPubkey: ownerPubkey,
+        );
+        if (deleted == null) throw StateError('Series autosave handoff failed');
+        orphanedFiles.addAll(
+          ownedFilePaths(source, documentsPath).difference(newOwnedFilePaths),
+        );
+      });
+    } else {
+      await write();
+    }
     ownedFilesMemo?._remember(draft.id, newOwnedFilePaths);
     final weight = _describeStoredDraft(draftData, draft);
     Log.info(
@@ -353,7 +398,7 @@ class DraftStorageService {
         documentsPath: input.documentsPath,
       );
       return (
-        ownedFilePaths: _ownedFilePaths(draft, input.documentsPath),
+        ownedFilePaths: ownedFilePaths(draft, input.documentsPath),
         parseError: null,
       );
     } catch (e) {
@@ -381,7 +426,9 @@ class DraftStorageService {
     }
   }
 
-  static Set<String> _ownedFilePaths(
+  /// The files [draft] owns, except its audio: see
+  /// [DraftLocalAudioPaths.localAudioFilePaths].
+  static Set<String> ownedFilePaths(
     DivineVideoDraft draft,
     String documentsPath, {
     Set<String>? layerOwnedFilePaths,
@@ -416,8 +463,8 @@ class DraftStorageService {
   ///
   /// Queries the database directly by `publish_status` column instead of
   /// loading all drafts into memory. Corrupted rows (0 clips) are cleaned
-  /// up automatically. Drafts whose clip source files are missing are excluded
-  /// from playable lists without mutating their rows.
+  /// up automatically. Pending series retain their original timelines so a
+  /// failed upload can still be dismissed when only some media survives.
   Future<List<DivineVideoDraft>> getDraftsByPublishStatuses(
     Set<PublishStatus> statuses,
   ) async {
@@ -444,7 +491,19 @@ class DraftStorageService {
           clipRows: clipRows,
           documentsPath: documentsPath,
         );
-        final validatedDraft = draft == null ? null : _validatedDraft(draft);
+        if (draft == null) continue;
+        final pending =
+            status == PublishStatus.publishing ||
+            status == PublishStatus.failed;
+        // Discovery must keep the failure visible even if Retry cannot
+        // render it. Dismissal parks the complete checkpoint for editing.
+        if (pending &&
+            (draft.postsAsSeries ||
+                isSeriesPartDraftId(draft.id, draft.sourceDraftId))) {
+          drafts.add(draft);
+          continue;
+        }
+        final validatedDraft = _validatedDraft(draft);
         if (validatedDraft != null) {
           drafts.add(validatedDraft);
         }
@@ -485,7 +544,16 @@ class DraftStorageService {
 
   /// Saves the local publishing intent only. A new series is created by
   /// publishing a single draft, so only existing series can take a batch.
-  Future<bool> addToSeries(Set<String> ids, VideoSeriesSelection series) async {
+  ///
+  /// Each draft also gets [episodeTags], the tags the series gives its new
+  /// episodes, after its own and as many as it can still carry. They are
+  /// added now rather than when it is posted, so the creator can take one
+  /// off before posting.
+  Future<bool> addToSeries(
+    Set<String> ids,
+    VideoSeriesSelection series, {
+    List<String> episodeTags = const [],
+  }) async {
     final owner = ownerPubkey;
     if (owner == null ||
         owner.isEmpty ||
@@ -496,10 +564,30 @@ class DraftStorageService {
             !series.coordinate.startsWith('30005:$owner:'))) {
       return false;
     }
+    final edits = <String, ({String source, List<String>? tags})>{};
+    if (episodeTags.isNotEmpty) {
+      final documentsPath = await getDocumentsPath();
+      for (final id in ids) {
+        final row = await _draftsDao.getDraftById(id, ownerPubkey: owner);
+        if (row == null) return false;
+        final draft = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(id),
+          documentsPath: documentsPath,
+        );
+        if (draft == null) return false;
+        final tags = draftHashtagsWithSeriesTags(draft, episodeTags);
+        edits[id] = (
+          source: row.data,
+          tags: tags.length == draft.hashtags.length ? null : [...tags],
+        );
+      }
+    }
     return _draftsDao.addToSeries(
       ids: ids,
       ownerPubkey: owner,
       series: series.toJson(),
+      edits: edits,
     );
   }
 
@@ -643,29 +731,77 @@ class DraftStorageService {
   /// Returns null if draft not found or all clips are invalid.
   Future<DivineVideoDraft?> getValidatedDraftById(String id) async {
     final draft = await getDraftById(id);
-    if (draft == null) return null;
-
-    final validClips = _filterValidClips(draft.clips);
-    if (validClips.isEmpty) {
-      Log.warning(
-        '📝 Draft $id has no valid clips - all video files missing',
-        category: LogCategory.video,
-      );
-      return null;
-    }
-
-    if (validClips.length < draft.clips.length) {
-      Log.info(
-        '📝 Draft $id: ${validClips.length} valid clips '
-        '(${draft.clips.length - validClips.length} removed)',
-        category: LogCategory.video,
-      );
-    }
-
-    return _clearUnusableFinalRenderedClip(
-      draft.copyWith(clips: validClips, skipUpdateLastModified: true),
-    );
+    return draft == null ? null : _validatedDraft(draft);
   }
+
+  /// A direct series retry keeps the source timeline paired with its render.
+  /// The original clips need not exist to cut that completed render again.
+  Future<DivineVideoDraft?> getDraftForPost(String id) async {
+    final draft = await getDraftById(id);
+    if (draft == null) return null;
+    if (draft.postsAsSeries) return _seriesForPost(draft);
+    return _validatedDraft(draft);
+  }
+
+  Future<DivineVideoDraft?> _seriesForPost(DivineVideoDraft draft) async {
+    final render = draft.finalRenderedClip;
+    if (render != null && !draft.hasStaleFinalRender) {
+      if (render.hasResolvableVideoFile) return draft;
+      // Reconcile saved cuts, pending membership or final cleanup first.
+      // Keep the original timeline for the publisher's exact window check.
+      final plan = draft.remainingSeriesPlan;
+      if (plan.firstIndex > 0 && plan.windows.isEmpty) {
+        return draft;
+      }
+      if (draft.seriesEpisodeNotAdded == null && plan.windows.isNotEmpty) {
+        final part = await getDraftById(
+          seriesPartDraftId(draft.id, draft.seriesPartsPublished),
+        );
+        if (part != null &&
+            part.sourceDraftId == draft.id &&
+            !part.hasStaleFinalRender &&
+            (part.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
+          return draft;
+        }
+      }
+    }
+    // A salvaged timeline is an edit. Direct Post must never silently
+    // shorten it and report success for an unfinished recording.
+    final validated = _validatedDraft(draft);
+    return validated != null && listEquals(draft.clips, validated.clips)
+        ? validated
+        : null;
+  }
+
+  /// Move a series out of the camera's autosave slot before a single-video
+  /// session takes it. A crash must leave either the original or the named
+  /// draft, never two independently publishable copies of a checkpoint.
+  /// [matches] lets Save for Later claim only the snapshot it just saved.
+  Future<String?> moveSeriesAutosaveToDraft({
+    bool Function(DivineVideoDraft)? matches,
+  }) => _draftsDao.transaction(
+    () async {
+      const slot = VideoEditorConstants.autoSaveId;
+      final source = await getDraftById(slot);
+      if (source == null ||
+          !source.postsAsSeries ||
+          matches?.call(source) == false) {
+        return null;
+      }
+      final id = 'draft_${DateTime.now().microsecondsSinceEpoch}';
+      if (await draftExists(id)) throw StateError('Draft ID already exists');
+      // This is the same project, including its cuts, progress and sticker IDs.
+      await saveDraft(source.copyWith(id: id, skipUpdateLastModified: true));
+      final removed = await _draftsDao.deleteOwnedDraftWithClips(
+        slot,
+        ownerPubkey: ownerPubkey,
+      );
+      if (removed == null || matches?.call(source) == false) {
+        throw StateError('Series autosave move failed');
+      }
+      return id;
+    },
+  );
 
   /// Get the autosaved draft with validation.
   ///
@@ -697,8 +833,12 @@ class DraftStorageService {
       );
     }
 
-    return _clearUnusableFinalRenderedClip(
-      draft.copyWith(clips: validClips, skipUpdateLastModified: true),
+    return _clearUnusableFinalRenderedClip(draft).copyWith(
+      clips: validClips,
+      // Editing a salvaged timeline requires a render of those clips.
+      clearFinalRenderedClip:
+          draft.postsAsSeries && !listEquals(draft.clips, validClips),
+      skipUpdateLastModified: true,
     );
   }
 
@@ -749,15 +889,63 @@ class DraftStorageService {
     );
   }
 
+  // The publish copy owns the checkpoint until parking transfers it back
+  // to the source, or success consumes both rows. A parked copy that owns an
+  // unresolved attempt remains listable in place of its original source.
+  Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) => {
+    for (final row in rows) ...[
+      if (_isActiveSeriesCopy(row)) row.id,
+      ?_originalHiddenBy(row),
+    ],
+  };
+
+  bool _isSeriesCopy(DraftSummaryRow row) =>
+      row.sourceDraftId != null &&
+      (row.maxOutputDurationMs ?? 0) >
+          VideoEditorConstants.maxDuration.inMilliseconds;
+
+  bool _isActiveSeriesCopy(DraftSummaryRow row) =>
+      _isSeriesCopy(row) &&
+      (row.publishStatus == PublishStatus.publishing.name ||
+          row.publishStatus == PublishStatus.failed.name);
+
+  /// The original that the active or parked series copy [row] stands for, or
+  /// null when it stands for none. The autosave slot is never one: it can
+  /// already belong to a new recording.
+  String? _originalHiddenBy(DraftSummaryRow row) {
+    final parked =
+        _isSeriesCopy(row) &&
+        row.publishStatus == PublishStatus.draft.name &&
+        row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+    if (!parked && !_isActiveSeriesCopy(row)) return null;
+    final original = row.sourceDraftId;
+    return original == row.id || original == VideoEditorConstants.autoSaveId
+        ? null
+        : original;
+  }
+
+  /// Recheck stale Library actions without loading other editor histories.
+  Future<bool> isPendingSeriesDraft(String id) async {
+    final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
+    return _pendingSeriesDraftIds(rows).contains(id);
+  }
+
   /// Library metadata without decoding or retaining any draft history.
   /// Clip payloads are validated one draft at a time to preserve stop-motion
   /// recovery and missing-media filtering; none escape into Library state.
   Future<List<DraftSummary>> getDraftSummaries() async {
     final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
     final documentsPath = await getDocumentsPath();
+    final pending = _pendingSeriesDraftIds(rows);
+    final partParents = {
+      for (final row in rows)
+        if (isSeriesPartDraftId(row.id, row.sourceDraftId))
+          row.id: row.sourceDraftId,
+    };
     final summaries = <DraftSummary>[];
     final emptyDraftIds = <String>[];
     for (final row in rows) {
+      if (pending.contains(row.id)) continue;
       final clipRows = await _clipsDao.getClipsByDraftId(row.id);
       if (clipRows.isEmpty) {
         emptyDraftIds.add(row.id);
@@ -771,28 +959,51 @@ class DraftStorageService {
               documentsPath,
             ),
         ]);
-        if (clips.isEmpty) continue;
         final renderPath = resolvePath(row.renderedFilePath, documentsPath);
         final hasUsableRender =
             row.finalRenderVersion ==
                 DivineVideoDraft.currentFinalRenderVersion &&
             renderPath != null &&
             File(renderPath).existsSync();
+        final hasUsableSeriesRender =
+            hasUsableRender &&
+            (row.maxOutputDurationMs ?? 0) >
+                VideoEditorConstants.maxDuration.inMilliseconds;
+        // Only load the full parked row when no playable source remains
+        // and the last cut or series membership may still be recoverable.
+        final recoverable =
+            clips.isEmpty &&
+            !hasUsableSeriesRender &&
+            row.publishStatus == PublishStatus.draft.name &&
+            (row.maxOutputDurationMs ?? 0) >
+                VideoEditorConstants.maxDuration.inMilliseconds &&
+            await getDraftForPost(row.id) != null;
+        if (clips.isEmpty && !hasUsableSeriesRender && !recoverable) continue;
         summaries.add(
           DraftSummary(
             id: row.id,
+            sourceDraftId: row.sourceDraftId,
+            hasUnresolvedSeriesPart:
+                partParents[seriesPartDraftId(
+                  row.id,
+                  row.seriesPartsPublished,
+                )] ==
+                row.id,
             title: row.title,
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),
-            clipCount: clips.length,
+            clipCount: hasUsableSeriesRender || recoverable
+                ? clipRows.length
+                : clips.length,
             canAddToSeries: row.canAddToSeries,
+            hasPostTime: row.hasPostTime,
             seriesName: row.seriesName,
             coverThumbnailPath:
                 resolvePath(row.customThumbnailPath, documentsPath) ??
                 (hasUsableRender
                     ? resolvePath(row.renderedThumbnailPath, documentsPath)
                     : null) ??
-                clips.first.thumbnailPath,
+                clips.firstOrNull?.thumbnailPath,
           ),
         );
       } on Object catch (error, stack) {
@@ -893,12 +1104,31 @@ class DraftStorageService {
         documentsPath,
       );
     } else {
-      await _cleanDeletedDraftFiles(
-        draft,
-        _layerOwnedFilePaths(draft.editorStateHistory, documentsPath),
-      );
+      await _cleanDeletedDraftFiles(draft, documentsPath);
     }
     return true;
+  }
+
+  /// Deletes the draft the Library lists as [id], with the rows it stands
+  /// for: the original a parked series hides, and the episodes cut from it.
+  ///
+  /// The original does not count the episodes its copy posted. Left behind, it
+  /// would be listed again and post them a second time.
+  Future<void> deleteListedDraft(String id) async {
+    final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
+    final originals = [
+      for (final row in rows)
+        if (row.id == id) ?_originalHiddenBy(row),
+    ];
+    final episodes = [
+      for (final row in rows)
+        if (row.sourceDraftId == id && isSeriesPartDraftId(row.id, id)) row.id,
+    ];
+    // The original goes first, so a delete cut short never leaves it behind
+    // without the copy that hides it.
+    for (final rowId in [...originals, id, ...episodes]) {
+      await deleteDraft(rowId);
+    }
   }
 
   /// Delete a draft by ID and remove associated video/thumbnail files
@@ -913,10 +1143,6 @@ class DraftStorageService {
       return;
     }
     final documentsPath = await getDocumentsPath();
-    final layerOwnedFilePaths = _layerOwnedFilePaths(
-      draft.editorStateHistory,
-      documentsPath,
-    );
 
     Log.debug(
       '🗑️ Deleting draft: $id',
@@ -928,12 +1154,12 @@ class DraftStorageService {
     // reference scan in FileCleanupService no longer sees this draft's clips
     // and can reclaim their media (DraftsDao.deleteDraft removes both rows).
     await _draftsDao.deleteDraft(id);
-    await _cleanDeletedDraftFiles(draft, layerOwnedFilePaths);
+    await _cleanDeletedDraftFiles(draft, documentsPath);
   }
 
   Future<void> _cleanDeletedDraftFiles(
     DivineVideoDraft draft,
-    Set<String> layerOwnedFilePaths,
+    String documentsPath,
   ) async {
     // Ghost frames live only in the clip `data` blob, so — like draft-local
     // audio — the indexed-column check can't tell that a surviving draft (e.g.
@@ -951,9 +1177,10 @@ class DraftStorageService {
     );
 
     // Delete final rendered clip if present
-    if (draft.finalRenderedClip != null) {
+    if (draft.finalRenderedClip case final render?) {
       await FileCleanupService.deleteRecordingClipFiles(
-        draft.finalRenderedClip!,
+        // The draft stores the proof of its render.
+        render.copyWith(proofManifestJson: draft.proofManifestJson),
         draftsDao: _draftsDao,
         clipsDao: _clipsDao,
         referencedGhostFrameFilenames: referencedGhostFrames,
@@ -968,9 +1195,15 @@ class DraftStorageService {
     );
 
     await FileCleanupService.deleteFilesIfUnreferenced(
-      layerOwnedFilePaths.toList(),
+      _layerOwnedFilePaths(draft.editorStateHistory, documentsPath).toList(),
       draftsDao: _draftsDao,
       clipsDao: _clipsDao,
+      proofsByFileName: FileCleanupService.proofsByFileNameOf(
+        DetachedClipLayerData.clipsInHistory(
+          draft.editorStateHistory,
+          documentsPath,
+        ),
+      ),
     );
 
     // Delete draft-local audio (imported audio + voice-over recordings) held

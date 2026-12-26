@@ -1,15 +1,11 @@
 // ABOUTME: One caption cue's editing row — a range slider for its timing and
-// ABOUTME: a text field for its wording, shared by every caption editor.
+// ABOUTME: a text field for its wording, in the editor of published captions.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 
 /// The editing row for a single caption cue.
-///
-/// Shared by the video editor's captions sheet and the subtitle editor so a
-/// caption is written the same way whether it is authored before publishing or
-/// corrected afterwards.
 ///
 /// The slider spans the whole video — cues may freely overlap each other. The
 /// owning cubit enforces whatever minimum duration applies between the thumbs.

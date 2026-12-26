@@ -3,7 +3,7 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of eleven looks, whose structure `uShape` sets. 0 fades it
+// `uAmount` in one of fifteen looks, whose structure `uShape` sets. 0 fades it
 // to a colour from black to white, 1 closes a shape on it (a circle, a heart,
 // a star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard
 // to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
@@ -12,10 +12,13 @@
 // glowing line and then a dot, with a thin to wide glow, 6 is a film leader
 // counting down 3, 2, 1 (an intro only), clean to worn, 7 breaks it into
 // black blocks, square to thin slices, 8 pixelates it into blocks, fine to
-// coarse, 9 spins a camera shutter shut on it, with five to twelve blades, and
-// 10 turns venetian blinds shut over it, with six to twenty slats. The native
-// effect works out the amount from the time since the effect started; the tile
-// animates it.
+// coarse, 9 spins a camera shutter shut on it, with five to twelve blades,
+// 10 turns venetian blinds shut over it, with six to twenty slats, 11 lets
+// tired eyes fall shut on it, blurring it slightly to heavily, 12 leaves one
+// to seven shrinking blots of it on white paper, 13 closes a zipper in denim
+// over it, with fine to chunky teeth, and 14 burns it like paper, with a thin to
+// wide glow. The native effect works out the amount from the time since the
+// effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -70,6 +73,32 @@
 // is drawn from both, laid over the picture with the upper one on top, so
 // every edge is smooth; the picture darkens near them, `near`, more under a
 // slat than above one.
+//
+// The eyes are `open` by how far the picture shows: on the way from shut to
+// wide open they first open almost halfway and close again but for a slit, so
+// the picture blinks once, too few times to flash. Both lids are arcs, the
+// upper one reaching further, with soft edges that let a little red through,
+// and the picture is out of focus while they are not wide open.
+//
+// Ink runs out from `count` drops, the first in the middle and the others
+// around it, each a little later than the one before. `reached` is when the ink
+// gets to a pixel, later where the paper is `ragged`, and `inside` how far
+// behind the ink's edge it lies: the picture shows there, still dark with ink
+// close to the edge, and the paper just outside it takes on a faint stain.
+//
+// The zipper's cloth is denim that parts in the middle by `gap`, further the
+// higher above the slider, which runs from over the top edge to below the
+// bottom one. `in0` is how far into the cloth a pixel lies from its edge: first
+// the teeth, half a tooth apart on the two sides so they mesh where it is
+// closed, then the dark tape, its seam and the denim. The slider and its tab lie
+// over all of it.
+//
+// The paper burns from the bottom up and out from two holes; `reached` is when
+// the fire gets to a pixel, later where the paper is `ragged`, and `e` how far
+// behind the fire's edge it lies. An intro burns a blank sheet off the picture,
+// an outro the picture itself, down to black: `ends` tells them apart by whether
+// the picture gets more or less covered. At the edge glow the embers, which
+// flicker by a fifth at most, and beyond it the paper is charred, then scorched.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -83,7 +112,8 @@ uniform float uAmount;
 uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
-// 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds.
+// 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds, 11 eyes, 12 ink,
+// 13 zipper, 14 burn.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain, or of the blinds, trails behind its
@@ -120,6 +150,17 @@ vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 3.33);
   return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+float noise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 w = f * f * (3.0 - 2.0 * f);
+  float a = hash1(i);
+  float b = hash1(i + vec2(1.0, 0.0));
+  float c = hash1(i + vec2(0.0, 1.0));
+  float d = hash1(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
 }
 
 // Signed distance to a box of half-size b around the origin.
@@ -432,7 +473,7 @@ void main() {
     color = shutterBlade(color, d, a, n0, n1, s, dim);
     color = shutterBlade(color, d, a, n1, n2, s, dim);
     color = shutterBlade(color, d, a, n2, n3, s, dim);
-  } else {
+  } else if (uStyle < 10.5) {
     float count = 6.0 + floor(14.0 * uShape + 0.5);
     float band = uSize.y / count;
     float u = (uSize.y - p.y) / band - 0.5;
@@ -449,6 +490,121 @@ void main() {
     color = tap(p) * (1.0 - min(near, 0.6));
     color = blindsSlat(color, band - below, extentB, closedB, s, dim);
     color = blindsSlat(color, -below, extentA, closedA, s, dim);
+  }
+  // A new chain: Skia's compiler gives up on one nested any deeper.
+  if (uStyle > 10.5 && uStyle < 11.5) {
+    float w = 1.0 - k;
+    float open = 0.45 * smoothstep(0.0, 0.22, w) - 0.36 * smoothstep(0.22, 0.6, w) + 0.91 * smoothstep(0.6, 1.0, w);
+    float x = (p.x - c.x) / c.x;
+    float soft = 0.07 * s;
+    float tall = (1.0 - 0.42 * x * x) * open * sqrt(open) * 2.2 * (c.y + soft);
+    float middle = c.y - 0.04 * uSize.y * (1.0 - open);
+    float upper = p.y - middle - tall;
+    float lower = middle - 0.8 * tall - p.y;
+    float lid = max(upper, lower);
+    float radius = 0.045 * s * uShape * (1.0 - open);
+    vec3 sum = vec3(0.0);
+    vec2 dir = vec2(1.0, 0.0);
+    for (int i = 0; i < 24; i++) {
+      sum += tap(p + radius * sqrt((float(i) + 0.5) / 24.0) * dir);
+      dir = vec2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+    }
+    float seen = 1.0 - smoothstep(-soft, 0.25 * soft, lid);
+    vec3 skin = vec3(0.075, 0.022, 0.016) * exp(-max(lid, 0.0) / (0.12 * s)) * (1.0 - k);
+    color = mix(skin, sum / 24.0, seen);
+  } else if (uStyle > 11.5 && uStyle < 12.5) {
+    float count = 1.0 + floor(6.0 * uShape + 0.5);
+    float unit = length(c);
+    vec2 d = p - c;
+    float reached = length(d) / unit;
+    // Where the further drops fall, spread by the golden angle, and when.
+    for (int i = 1; i < 7; i++) {
+      float n = float(i);
+      if (n >= count) break;
+      float a = 2.3999632 * n + 0.6;
+      vec2 at = vec2(cos(a), sin(a)) * sqrt(n / 7.0) * 0.85 * c;
+      reached = min(reached, 0.05 + 0.045 * n + length(d - at) / unit);
+    }
+    float ragged = 0.6 * noise(p / (0.13 * s)) + 0.28 * noise(p / (0.045 * s) + 5.0) + 0.12 * noise(p / (0.015 * s) + 9.0);
+    // How far inside the blot's edge the pixel lies, as a share of unit.
+    float inside = 1.55 * (1.0 - k) - reached - 0.35 * max(ragged - 0.25, 0.0) - 0.01;
+    float pixel = 1.5 / unit;
+    float shown = smoothstep(-pixel, pixel, inside);
+    float wet = exp(-max(inside, 0.0) / 0.05);
+    float bleed = exp(-max(-inside, 0.0) / 0.03);
+    float fiber = noise(p / (0.004 * s)) - 0.5;
+    vec3 paper = vec3(0.955, 0.94, 0.905) * (1.0 + 0.03 * fiber);
+    paper = mix(paper, vec3(0.16, 0.17, 0.32), 0.3 * bleed * (0.6 + 0.8 * ragged) * clamp(8.0 * (1.0 - k), 0.0, 1.0));
+    vec3 ink = vec3(0.05, 0.06, 0.17);
+    color = mix(paper, mix(tap(p), ink, 0.88 * wet), shown);
+  }
+  if (uStyle > 12.5 && uStyle < 13.5) {
+    float w = 1.0 - k;
+    float tooth = (0.028 + 0.034 * uShape) * s;
+    // The slider runs down past the bottom, and the cloth parts behind it.
+    float slider = uSize.y * (1.06 - 2.2 * w);
+    float above = max(p.y - slider, 0.0) / uSize.y;
+    float gap = 1.22 * c.x * above * sqrt(above);
+    float x = p.x - c.x;
+    float flank = x < 0.0 ? 0.0 : 0.5;
+    float in0 = abs(x) - gap;
+    vec2 cloth = vec2(in0, p.y) / (0.0075 * s);
+    float twill = 0.5 + 0.5 * sin(3.1415927 * (cloth.x + cloth.y));
+    vec3 denim = vec3(0.1, 0.17, 0.33) * (0.72 + 0.28 * twill + 0.3 * (noise(cloth * vec2(0.9, 0.12)) - 0.5) + 0.35 * (noise(p / (0.16 * s)) - 0.5));
+    float tape = 1.9 * tooth;
+    denim *= 1.0 - 0.45 * exp(-abs(in0 - tape) / (0.12 * tooth));
+    float seam = max(abs(in0 - 1.35 * tape) - 0.05 * tooth, abs(fract(p.y / (0.75 * tooth)) - 0.5) * 0.75 * tooth - 0.24 * tooth);
+    denim = mix(denim, vec3(0.86, 0.56, 0.2), clamp(0.5 - seam, 0.0, 1.0));
+    vec3 band = vec3(0.045, 0.06, 0.1) * (0.8 + 0.2 * sin(p.y / (0.004 * s)));
+    vec3 cover = mix(band, denim, clamp(in0 - tape + 0.5, 0.0, 1.0));
+    // The teeth of the two sides stand half a tooth apart, so they mesh.
+    float v = fract(p.y / tooth + flank) - 0.5;
+    float tip = -0.28 * tooth * (1.0 - smoothstep(0.0, 0.4 * tooth, gap));
+    vec2 b = vec2(0.5 * (0.62 * tooth - tip), 0.25 * tooth);
+    float metal = box(vec2(in0 - tip - b.x, v * tooth), b - 0.08 * tooth) - 0.08 * tooth;
+    vec3 brass = vec3(0.93, 0.76, 0.42) * (0.55 + 0.6 * smoothstep(-0.3, 0.3, v)) + 0.12;
+    float pixel = clamp(0.5 - metal, 0.0, 1.0);
+    vec3 seen = tap(p) * (1.0 - 0.55 * exp(-max(-in0, 0.0) / (0.05 * s)) * min(8.0 * k, 1.0));
+    color = mix(seen, cover, clamp(in0 + 0.5, 0.0, 1.0));
+    color = mix(color, brass, pixel);
+    // The slider, a rounded shield, and the tab that hangs from it.
+    vec2 d = vec2(x, p.y - slider) / tooth;
+    float shield = max(box(d, vec2(1.45 + 0.25 * d.y, 1.5) - 0.4) - 0.4, -box(d - vec2(0.0, 1.6), vec2(0.18, 0.6)));
+    vec2 e = d + vec2(0.0, 3.0);
+    float tab = max(box(e, vec2(0.85, 2.3) - 0.5) - 0.5, -(length(e + vec2(0.0, 1.35)) - 0.38));
+    float shade = exp(-max(min(shield, tab), 0.0) / 0.3);
+    color *= 1.0 - 0.7 * shade * clamp(in0 + 0.5, 0.0, 1.0);
+    vec3 plate = vec3(0.95, 0.8, 0.48) * (0.62 + 0.3 * smoothstep(-1.2, 1.2, d.y) + 0.3 * exp(-(d.x + 0.35) * (d.x + 0.35) / 0.06));
+    vec3 handle = vec3(0.95, 0.8, 0.48) * (0.55 + 0.2 * smoothstep(-1.8, 1.8, e.y) + 0.35 * exp(-(e.x + 0.2) * (e.x + 0.2) / 0.03));
+    color = mix(color, plate, clamp(0.5 - shield * tooth, 0.0, 1.0));
+    color = mix(color, handle, clamp(0.5 - tab * tooth, 0.0, 1.0));
+  } else if (uStyle > 13.5) {
+    // Whether the picture is the paper that burns, at the end of a video, or
+    // lies under a blank sheet that does, at its start.
+    float ends = step(0.0, (k - 0.5) * (uProgress - 0.5) + 0.001 * uSwing);
+    float burnt = mix(1.0 - k, k, ends);
+    vec2 x = p / s;
+    float ragged = 0.55 * noise(3.2 * x) + 0.28 * noise(8.0 * x + 5.0) + 0.17 * noise(23.0 * x + 9.0);
+    // When the fire gets here, up from the bottom and out from two holes.
+    float reached = 0.72 * p.y / uSize.y;
+    reached = min(reached, 0.42 + 0.55 * length((p - vec2(0.76, 0.66) * uSize) / uSize.y));
+    reached = min(reached, 0.56 + 0.5 * length((p - vec2(0.2, 0.82) * uSize) / uSize.y));
+    float e = (1.16 * burnt - reached - 0.34 * ragged) * uSize.y / s;
+    float wide = 0.6 + 1.4 * uShape;
+    float lively = 0.8 + 0.2 * noise(vec2(9.0 * x.x + 2.0 * uTime, 9.0 * x.y - 3.0 * uTime));
+    float fiber = noise(p / (0.004 * s)) - 0.5;
+    vec3 sheet = mix(vec3(0.93, 0.87, 0.74) * (1.0 + 0.05 * fiber - 0.12 * (noise(4.0 * x + 30.0) - 0.5)), tap(p), ends);
+    float hot = min(8.0 * burnt, 1.0);
+    // Going out from the hole: a rim of embers, charred black, then scorched.
+    sheet *= mix(vec3(1.0), vec3(0.42, 0.24, 0.1), 0.85 * exp(min(e, 0.0) / (0.055 * wide)) * hot);
+    sheet *= 1.0 - hot * smoothstep(-0.05 * wide, -0.012, e);
+    float pixel = 1.5 / s;
+    vec3 under = mix(tap(p), vec3(0.0), ends);
+    color = mix(sheet, under, smoothstep(-pixel, pixel, e));
+    float rim = exp(-abs(e + 0.004) / (0.0075 * wide)) * hot * min(8.0 * k * (1.0 - ends) + 8.0 * (1.0 - k) * ends, 1.0);
+    float halo = exp(-abs(e) / (0.035 * wide)) * hot * min(8.0 * k * (1.0 - ends) + 8.0 * (1.0 - k) * ends, 1.0);
+    color = 1.0 - (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - vec3(0.85, 0.27, 0.04) * 0.6 * halo * lively);
+    color = mix(color, mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.9, 0.55), rim * lively), clamp(1.15 * rim * lively, 0.0, 1.0));
   }
   fragColor = vec4(color, 1.0);
 }

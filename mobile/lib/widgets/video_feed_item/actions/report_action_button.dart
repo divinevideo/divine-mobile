@@ -29,7 +29,6 @@ class ReportActionButton extends StatelessWidget {
       icon: DivineIconName.flag,
       semanticIdentifier: 'report_button',
       semanticLabel: context.l10n.videoActionReport,
-      labelWhenZero: context.l10n.videoActionReportLabel,
       onPressed: () {
         onInteracted?.call();
         runDetached(

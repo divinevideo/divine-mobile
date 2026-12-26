@@ -54,6 +54,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
@@ -67,6 +68,7 @@ import 'package:openvine/services/video_editor/stop_motion_preview_render_servic
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/await_push_transition.dart';
+import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:openvine/utils/editor_text_layer_bounds.dart';
@@ -110,6 +112,16 @@ import 'package:unified_logger/unified_logger.dart';
 class VideoEditorCanvas extends StatelessWidget {
   /// Creates a [VideoEditorCanvas].
   const VideoEditorCanvas({super.key});
+
+  /// The cuts of a 60s recording a history change puts back: the entry's own
+  /// [entryCuts], or, when undo or redo reaches an entry from before the
+  /// session's first cut edit, the default cuts. Null leaves the cuts as they
+  /// are, for any other change of an entry without cuts.
+  @visibleForTesting
+  static List<Duration>? seriesCutsAfterHistoryChange(
+    List<Duration>? entryCuts, {
+    required ClipHistoryDirection direction,
+  }) => entryCuts ?? (direction == ClipHistoryDirection.none ? null : const []);
 
   /// Overlays restored from history belong to that history's clips, not an
   /// uncommitted trim shown by the live preview. Legacy entries without clip
@@ -479,6 +491,9 @@ class VideoEditorCanvas extends StatelessWidget {
   static Future<void> releaseDecodersForExport(
     List<Future<void> Function()> releases,
   ) async {
+    // Once metadata covers the editor, let the images no widget holds go while
+    // native decoders shut down. Those of the covered editor stay in memory.
+    clearDecodedImageCache();
     const timeout = VideoEditorConstants.decoderReleaseTimeout;
     await Future.wait([
       for (final release in releases) _settled(Future.sync(release)),
@@ -707,7 +722,14 @@ class _VideoEditor extends ConsumerStatefulWidget {
 }
 
 class _VideoEditorState extends ConsumerState<_VideoEditor>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  late final StreamSubscription<bool> _hostForegroundSubscription;
+  bool _stopMotionInterrupted = false;
+
+  /// Whether the app was detached since it was last resumed, which cancels the
+  /// assemblies of [_stopMotionPreviews].
+  bool _wasDetached = false;
+
   /// How many [_heroTag]s have been handed out.
   static int _heroTagCount = 0;
 
@@ -1015,6 +1037,17 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   @override
   void initState() {
     super.initState();
+    // The screen already asks background feeds to release their players.
+    // Drop the feed and camera's idle decoded images before loading our own.
+    clearDecodedImageCache();
+    WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!focused && mounted && _usesStopMotionClock) {
+            _stopMotionClock.pause();
+          }
+        });
     Log.info(
       '🎬 Canvas initialized',
       name: 'VideoEditorCanvas',
@@ -1240,6 +1273,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_hostForegroundSubscription.cancel());
     Log.info(
       '🎬 Canvas disposed',
       name: 'VideoEditorCanvas',
@@ -1479,8 +1514,58 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     return true;
   }
 
+  bool get _mayStartPlayback =>
+      ref.read(playbackEligibleProvider) &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final isDetached = state == AppLifecycleState.detached;
+    _stopMotionPreviews.setDetached(detached: isDetached);
+    if (isDetached) _wasDetached = true;
+    if (state == AppLifecycleState.resumed && _wasDetached) {
+      _wasDetached = false;
+      // Assembles again what the detach cancelled. With every video there, a
+      // player that failed to load them would only be tried again.
+      if (!_stopMotionPreviews.hasStandIns(
+        ref.read(clipManagerProvider).clips,
+      )) {
+        _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      }
+    }
+    if (!_usesStopMotionClock) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_stopMotionInterrupted) {
+        _runDetached(
+          _resumeInterruptedStopMotion(),
+          'resume interrupted stop-motion preview',
+        );
+      }
+    } else if (_stopMotionClock.isPlaying) {
+      // Inactive, hidden and paused can arrive in sequence. Only the first
+      // pause owns a resume, and only if the preview was actually playing.
+      _stopMotionClock.pause();
+      _stopMotionInterrupted = true;
+    }
+  }
+
+  Future<void> _resumeInterruptedStopMotion() async {
+    // An iOS build can be running on a Mac. The frames-only editor has no
+    // native player to distinguish those hosts for us.
+    final explicit = await ref.read(explicitPlaybackRequiredProvider.future);
+    if (!mounted || !_stopMotionInterrupted || !_mayStartPlayback) return;
+    _stopMotionInterrupted = false;
+    if (explicit || !_usesStopMotionClock) return;
+    final editor = context.read<VideoEditorMainBloc>().state;
+    if (!editor.isExternalPauseRequested) {
+      _stopMotionClock.play(from: editor.currentPosition);
+    }
+  }
+
   /// Handles playback restart requests from BLoC.
   void _onPlaybackRestartRequested() {
+    if (!_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       _stopMotionClock.play(from: Duration.zero);
       return;
@@ -1509,6 +1594,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles playback toggle requests from BLoC.
   void _onPlaybackToggleRequested() {
+    if (!_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       _toggleStopMotionPlayback();
       return;
@@ -1538,12 +1624,17 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles external pause requests from BLoC.
   void _onExternalPauseChanged({required bool isPaused}) {
+    if (!isPaused && !_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       if (isPaused) {
         _stopMotionClock.pause();
       } else {
+        // A seek asked for just before this has moved the play time, but its
+        // position is still on the way to the bloc.
         _stopMotionClock.play(
-          from: context.read<VideoEditorMainBloc>().state.currentPosition,
+          from:
+              _playTimeNotifier?.value ??
+              context.read<VideoEditorMainBloc>().state.currentPosition,
         );
       }
       return;
@@ -1624,6 +1715,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       context.read<ClipEditorBloc>().state.totalDuration;
 
   void _toggleStopMotionPlayback() {
+    if (!_mayStartPlayback) return;
     if (context.read<VideoEditorMainBloc>().state.isPlaying) {
       _stopMotionClock.pause();
     } else {
@@ -1656,6 +1748,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Mirrors the stop-motion clock into the bloc. A pause of an already-paused
   /// clock (external pause, empty loop on tick) emits nothing.
   void _onStopMotionPlayingChanged(bool isPlaying) {
+    // A subsequent play or pause supersedes an outstanding lifecycle resume.
+    _stopMotionInterrupted = false;
     final bloc = context.read<VideoEditorMainBloc>();
     if (!isPlaying && !bloc.state.isPlaying) return;
     bloc.add(VideoEditorPlaybackChanged(isPlaying: isPlaying));
@@ -1696,7 +1790,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       );
       return;
     }
-    if (showsWait && _stopMotionPreviews.pendingRenders.value > 0) {
+    if (_stopMotionPreviews.pendingRenders.value == 0 ||
+        _stopMotionPreviews.hasFailed(clips)) {
+      // Without one of the videos the native player cannot take over.
+      _awaitsStopMotionVideo.value = false;
+    } else if (showsWait) {
       _awaitsStopMotionVideo.value = true;
     }
   }
@@ -1786,7 +1884,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _stopMotionClock.seek(position);
     await _syncStopMotionAudio();
     if (!mounted || _playsStopMotionNatively) return;
-    if (wasPlaying) _stopMotionClock.play(from: position);
+    if (wasPlaying && _mayStartPlayback) _stopMotionClock.play(from: position);
   }
 
   /// Follows a change to the stills of the stop-motion composition: the
@@ -1809,6 +1907,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         'return stop-motion to its stills',
       );
     }
+    // Those of an editor that opened without an effect being picked too.
+    _stopMotionPreviews.cancelOutdated(isStopMotion ? clips : const []);
     if (isStopMotion) {
       // Editing stills shows them at once; their effects follow when the
       // new videos land, without covering the edit with a spinner.
@@ -2258,6 +2358,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // mid-flight. Whoever supersedes us owns disposing this controller, so we
     // just abandon it rather than resurrecting a released player.
     final player = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       // The SurfaceProducer, even beside detached clips. Their players run on
       // the legacy SurfaceTexture, so this is the only player on the
@@ -2369,6 +2470,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await detachedClipPlayers.disposeIdle();
   }
 
+  /// Where the exported video ends, and every sound with it.
+  Duration _renderedAudioEnd() {
+    final state = context.read<ClipEditorBloc>().state;
+    return renderedAudioEnd(
+      state.clips,
+      maxOutputDuration: state.maxOutputDuration,
+    );
+  }
+
   /// Schedules the timeline sounds on the stop-motion audio engine, mirroring
   /// the native `setAudioTracks` mapping: each sound's window comes from its
   /// timeline item, and the source is clipped to the sound's own start offset
@@ -2386,9 +2496,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         : await _duckingCurvesFor(
             overlayState,
             audioById,
-            videoDuration: renderedAudioEnd(
-              context.read<ClipEditorBloc>().state.clips,
-            ),
+            videoDuration: _renderedAudioEnd(),
           );
     if (!mounted || generation != _audioSyncGeneration) return;
 
@@ -2503,8 +2611,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _syncStopMotionPlayback(hasFrameEffects: effects.isNotEmpty);
     final player = _videoPlayer;
     if (player == null) return;
-    final clips = context.read<ClipEditorBloc>().state.clips;
-    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
+    final clipState = context.read<ClipEditorBloc>().state;
+    final clips = clipState.clips;
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: clipState.maxOutputDuration,
+    ).throughAllClips;
     final soundLevels = context
         .read<VideoEditorAudioVisualizerCubit>()
         .state
@@ -2624,9 +2736,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // would throw.
     final isVoiceOverPreview = _isVoiceOverPreview;
     final audioEvents = overlayState.audioTracks;
-    final outputEnd = renderedAudioEnd(
-      context.read<ClipEditorBloc>().state.clips,
-    );
+    final outputEnd = _renderedAudioEnd();
 
     final soundItems = overlayState.items
         .where((item) => item.type == TimelineOverlayType.sound)
@@ -2785,19 +2895,18 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Timeline end position for a lip-sync sound seeded on editor init.
   ///
-  /// Spans from zero up to the sound's own length, capped at the editor's hard
-  /// duration ceiling. The editor re-clamps it to the real video duration once
-  /// that is measured.
+  /// Spans from zero up to the sound's own length, capped where the export
+  /// stops. The editor re-clamps it to the real video duration once that is
+  /// measured.
   Duration _lipSyncAudioEndTime(double? durationSecs) {
+    final maxMs = ref
+        .read(clipManagerProvider)
+        .maxOutputDuration
+        .inMilliseconds;
     final soundMs = durationSecs != null
         ? (durationSecs * 1000).round()
-        : VideoEditorConstants.maxDuration.inMilliseconds;
-    return Duration(
-      milliseconds: min(
-        soundMs,
-        VideoEditorConstants.maxDuration.inMilliseconds,
-      ),
-    );
+        : maxMs;
+    return Duration(milliseconds: min(soundMs, maxMs));
   }
 
   /// Mirrors the main editor's capabilities, overlay items and clip snapshot
@@ -2858,9 +2967,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final documentsPath = cachedDocumentsPath ?? await _documentsPath;
     if (!mounted) return;
     final snapshot = editor.stateManager.clipSnapshots(documentsPath);
+    final clipState = context.read<ClipEditorBloc>().state;
     final videoDuration = VideoEditorCanvas.overlayHistoryDuration(
       historyClips: snapshot,
-      liveDuration: context.read<ClipEditorBloc>().state.totalDuration,
+      liveDuration: clipState.totalDuration,
     );
 
     context.read<TimelineOverlayBloc>().add(
@@ -2873,13 +2983,26 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         timelineMarkers: editor.stateManager.timelineMarkers,
         captionTrack: editor.stateManager.captionTrack,
         effects: editor.stateManager.videoEffectEntries,
+        maxOutputDuration: clipState.maxOutputDuration,
       ),
     );
+
+    // Undo and redo put a 60s recording's cuts back.
+    final seriesCuts = VideoEditorCanvas.seriesCutsAfterHistoryChange(
+      editor.stateManager.seriesCuts,
+      direction: direction,
+    );
+    if (seriesCuts != null) {
+      context.read<ClipEditorBloc>().add(
+        ClipEditorSeriesCutsChanged(seriesCuts),
+      );
+    }
 
     context.read<VideoEditorEffectsCubit>()
       ..syncBeatSource(
         sounds: editor.stateManager.audioTracks,
-        clips: context.read<ClipEditorBloc>().state.clips,
+        clips: clipState.clips,
+        maxOutputDuration: clipState.maxOutputDuration,
       )
       ..syncApplied(editor.stateManager.videoEffectEntries);
     // An Adjust set with highlights, shadows, vibrance or sharpening the
@@ -2895,7 +3018,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     context.read<VideoEditorAudioVisualizerCubit>()
       ..syncSources(
         sounds: editor.stateManager.audioTracks,
-        clips: context.read<ClipEditorBloc>().state.clips,
+        clips: clipState.clips,
+        maxOutputDuration: clipState.maxOutputDuration,
         detachedClips: detachedClips,
       )
       ..setActive(
@@ -2978,13 +3102,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     )) {
       // Undo/redo restores the clip snapshot after the initial capabilities
       // sync. Publish its beat source too, before the preview sees those clips.
+      final maxOutputDuration = context
+          .read<ClipEditorBloc>()
+          .state
+          .maxOutputDuration;
       context.read<VideoEditorEffectsCubit>().syncBeatSource(
         sounds: editor.stateManager.audioTracks,
         clips: clips,
+        maxOutputDuration: maxOutputDuration,
       );
       context.read<VideoEditorAudioVisualizerCubit>().syncSources(
         sounds: editor.stateManager.audioTracks,
         clips: clips,
+        maxOutputDuration: maxOutputDuration,
         detachedClips: detachedClips,
       );
       context.read<ClipEditorBloc>().add(ClipEditorInitialized(clips));
@@ -3154,12 +3284,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     final loopCubit = context.read<LoopSuggestionCubit>();
     if (loopCubit.state.request != null) {
       final overlay = context.read<TimelineOverlayBloc>().state;
+      final clipState = context.read<ClipEditorBloc>().state;
       loopCubit.compositionChanged(
         scope.requireEditor
             .loopRepairInput(
-              context.read<ClipEditorBloc>().state.clips,
+              clipState.clips,
               audioTracks: overlay.audioTracks,
               timelineMarkers: overlay.timelineMarkers,
+              maxOutputDuration: clipState.maxOutputDuration,
             )
             .revision,
       );
@@ -3328,7 +3460,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
     // guard below would take as "nothing to resume"); restarting
     // [_stopMotionClock] is the whole resume, apart from the detached clips.
-    if (_usesStopMotionClock && wasPlaying) {
+    if (_usesStopMotionClock && wasPlaying && _mayStartPlayback) {
       _stopMotionClock.play(from: resumePosition);
     }
     final isLatestDone = await VideoEditorCanvas.isLatestDoneAfterRender(
@@ -3906,6 +4038,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             scope.requireEditor.setTimelineMarkers(state.timelineMarkers);
           },
         ),
+        // Moving, adding or removing a cut of a 60s recording is an undo
+        // step of its own.
+        BlocListener<ClipEditorBloc, ClipEditorState>(
+          listenWhen: (previous, current) =>
+              previous.seriesCutsRevision != current.seriesCutsRevision,
+          listener: (context, state) {
+            scope.requireEditor.setSeriesCuts(state.seriesCuts);
+          },
+        ),
         // A reverse or a stabilization swaps the clip's file for a new one
         // with new trims, so the player loads the clips again.
         BlocListener<ClipEditorBloc, ClipEditorState>(
@@ -4122,7 +4263,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               initStateHistory: _initStateHistory,
             ),
             imageGeneration: ImageGenerationConfigs(
-              captureImageByteFormat: .rawStraightRgba,
               outputFormat: .png,
               enableBackgroundGeneration: false,
               enableUseOriginalBytes: false,
@@ -4175,40 +4315,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 bodyItems: (editor, rebuildStream) {
                   return [
                     ReactiveWidget(
-                      builder: (context) =>
-                          BlocSelector<
-                            VideoEditorMainBloc,
-                            VideoEditorMainState,
-                            ({
-                              bool isOver,
-                              bool isReordering,
-                              bool isSubEditorOpen,
-                            })
-                          >(
-                            selector: (state) => (
-                              isOver:
-                                  state.currentPosition.inMilliseconds >
-                                  VideoEditorConstants
-                                      .maxDuration
-                                      .inMilliseconds,
-                              isReordering: state.isReordering,
-                              isSubEditorOpen: state.isSubEditorOpen,
-                            ),
-                            builder: (context, record) {
-                              if (!record.isOver ||
-                                  record.isReordering ||
-                                  record.isSubEditorOpen) {
-                                return const SizedBox.shrink();
-                              }
-                              return IgnorePointer(
-                                child: ColoredBox(
-                                  color: context.vineColors.background
-                                      .withAlpha(128),
-                                  child: const SizedBox.expand(),
-                                ),
-                              );
-                            },
-                          ),
+                      builder: (context) => const _PastExportEndDim(),
                       stream: rebuildStream,
                     ),
                     ReactiveWidget(
@@ -4577,7 +4684,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 direction: ClipHistoryDirection.undo,
               ),
               onCreateTextLayer: scope.onAddEditTextLayer,
-              // Burned-in caption layers are edited through the captions sheet,
+              // Burned-in caption layers are edited through the captions editor,
               // not the text editor: tapping one on the canvas must not reopen
               // it as a plain text layer.
               onEditTextLayer: (layer) async => isCaptionCueLayer(layer)
@@ -4597,6 +4704,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     playhead: scope.playTimeNotifier.value,
                     timeline: DrawFrameTimeline.fromClips(
                       context.read<ClipEditorBloc>().state.clips,
+                      maxOutputDuration: context
+                          .read<ClipEditorBloc>()
+                          .state
+                          .maxOutputDuration,
                     ),
                   ),
                 );
@@ -4735,6 +4846,33 @@ class _CanvasFitter extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Dims the preview while the playhead is past where the export stops, which
+/// [ClipEditorState.maxOutputDuration] says.
+class _PastExportEndDim extends StatelessWidget {
+  const _PastExportEndDim();
+
+  @override
+  Widget build(BuildContext context) {
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
+    final isOver = context.select(
+      (VideoEditorMainBloc b) =>
+          b.state.currentPosition.inMilliseconds >
+              maxOutputDuration.inMilliseconds &&
+          !b.state.isReordering &&
+          !b.state.isSubEditorOpen,
+    );
+    if (!isOver) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: ColoredBox(
+        color: context.vineColors.background.withAlpha(128),
+        child: const SizedBox.expand(),
+      ),
     );
   }
 }

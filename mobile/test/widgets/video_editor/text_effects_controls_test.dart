@@ -262,11 +262,58 @@ void main() {
           TextLookType.wave: l10n.videoEditorEffectWave,
           TextLookType.rainbow: l10n.videoEditorTextGradientRainbow,
           TextLookType.breathe: l10n.videoEditorTextLookBreathe,
+          TextLookType.flicker: l10n.videoEditorEffectSettingFlicker,
+          TextLookType.eclipse: l10n.videoEditorTextLookEclipse,
+          TextLookType.hologram: l10n.videoEditorEffectHologram,
+          TextLookType.fire: l10n.videoEditorTextLookOnFire,
+          TextLookType.gold: l10n.videoEditorTextLookGold,
+          TextLookType.fillUp: l10n.videoEditorTextLookFillUp,
+          TextLookType.drip: l10n.videoEditorTextLookDrip,
+          TextLookType.pixel: l10n.videoEditorTextLookPixel,
+          TextLookType.comic: l10n.videoEditorEffectComic,
+          TextLookType.vhs: l10n.videoEditorEffectVhs,
+          TextLookType.jelly: l10n.videoEditorTextLookJelly,
+          TextLookType.underwater: l10n.videoEditorVoiceEffectUnderwater,
+          TextLookType.zoomTrail: l10n.videoEditorTextLookZoomTrail,
+          TextLookType.snowedIn: l10n.videoEditorTextLookSnowedIn,
+          TextLookType.dancing: l10n.videoEditorTextLookDancing,
+          TextLookType.glass: l10n.videoEditorInfoStickerStyleGlass,
+          TextLookType.marker: l10n.videoEditorCaptionsPresetHighlighter,
+          TextLookType.scramble: l10n.videoEditorTextLookScramble,
+          TextLookType.lava: l10n.videoEditorTextLookLava,
+          TextLookType.codeRain: l10n.videoEditorTextLookCodeRain,
+          TextLookType.laser: l10n.videoEditorEffectLaser,
+          TextLookType.spotlight: l10n.videoEditorEffectSpotlight,
+          TextLookType.splitFlap: l10n.videoEditorTextLookSplitFlap,
+          TextLookType.earthquake: l10n.videoEditorTextLookEarthquake,
+          TextLookType.shatter: l10n.videoEditorTextLookShatter,
+          TextLookType.coinFlip: l10n.videoEditorTextLookCoinFlip,
+          TextLookType.domino: l10n.videoEditorTextLookDomino,
+          TextLookType.onStrings: l10n.videoEditorTextLookOnStrings,
+          TextLookType.ransomNote: l10n.videoEditorTextLookRansomNote,
+          TextLookType.magnifier: l10n.videoEditorTextLookMagnifier,
+          TextLookType.leopard: l10n.videoEditorTextLookLeopard,
+          TextLookType.discoBall: l10n.videoEditorTextLookDiscoBall,
+          TextLookType.bricks: l10n.videoEditorEffectBricks,
+          TextLookType.watercolor: l10n.videoEditorEffectWatercolor,
+          TextLookType.sprayPaint: l10n.videoEditorTextLookSprayPaint,
+          TextLookType.synthwave: l10n.videoEditorTextLookSynthwave,
+          TextLookType.tumble: l10n.videoEditorTextLookTumble,
+          TextLookType.blownAway: l10n.videoEditorTextLookBlownAway,
+          TextLookType.googlyEyes: l10n.videoEditorTextLookGooglyEyes,
+          TextLookType.littleLegs: l10n.videoEditorTextLookLittleLegs,
+          TextLookType.redacted: l10n.videoEditorTextLookRedacted,
         };
+        expect(
+          names.keys,
+          TextLookType.values.where((look) => look.custom != null),
+        );
         await pumpLook(tester);
 
         for (final MapEntry(key: type, value: name) in names.entries) {
           final tile = find.text(name);
+          await tester.ensureVisible(tile);
+          await tester.pump();
           await tester.tap(tile);
           await tester.pump();
 

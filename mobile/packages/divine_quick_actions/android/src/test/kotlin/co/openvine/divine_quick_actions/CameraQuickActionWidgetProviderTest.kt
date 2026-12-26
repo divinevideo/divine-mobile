@@ -9,9 +9,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Looper
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -124,6 +126,22 @@ class CameraQuickActionWidgetProviderTest {
 
         val view = shadowOf(appWidgetManager).getViewFor(widgetId)
         assertEquals(FrameLayout::class.java, view.javaClass)
+    }
+
+    @Test
+    fun namesTheCameraOnItsOwnBackgroundOnTheLockScreen() {
+        val widgetId = bindWidget(AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD)
+
+        deliverUpdate(widgetId)
+        runQueuedUpdates()
+
+        // The lock screen gives the widget a cell far larger than its icon, on
+        // top of any wallpaper.
+        val view = shadowOf(appWidgetManager).getViewFor(widgetId)
+        assertNotNull(view.background)
+        val labels = ArrayList<View>()
+        view.findViewsWithText(labels, "Open Divine camera", View.FIND_VIEWS_WITH_TEXT)
+        assertEquals(1, labels.size)
     }
 
     private fun bindWidget(hostCategory: Int): Int {

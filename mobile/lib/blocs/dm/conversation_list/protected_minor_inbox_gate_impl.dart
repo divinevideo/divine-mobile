@@ -24,6 +24,9 @@ class ProtectedMinorInboxGateImpl implements ProtectedMinorInboxGate {
   /// status itself flips (mid-session approval/revocation).
   final _restrictionChanges = StreamController<void>.broadcast();
 
+  @override
+  bool get isRestricted => _isRestricted();
+
   /// A verdict flip persisted by [OfficialAccountsService] — or a flip of the
   /// DM-restriction status itself — re-fires the list so the sync filter
   /// re-evaluates with the fresh answer.

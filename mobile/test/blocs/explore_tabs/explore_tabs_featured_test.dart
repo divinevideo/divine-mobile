@@ -123,11 +123,11 @@ void main() {
       );
 
       expect(
-        state.tabNames[state.latestIndex],
+        state.tabNames[state.indexForName(exploreLatestTabName)],
         equals(exploreLatestTabName),
       );
       expect(
-        state.tabNames[state.trendingIndex],
+        state.tabNames[state.indexForName(explorePopularTabName)],
         equals(explorePopularTabName),
       );
     });

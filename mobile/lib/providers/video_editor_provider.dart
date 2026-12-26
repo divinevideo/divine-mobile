@@ -21,6 +21,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
@@ -30,12 +31,14 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -49,6 +52,7 @@ import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -169,9 +173,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ChallengeRecordingContext? get challengeContext => _challengeContext;
 
   String? _draftId;
+  ({String id, String? sourceId})? _parkedSeries;
   String get draftId => _draftId ?? VideoEditorConstants.autoSaveId;
   set draftId(String? id) {
     _draftId = id;
+    if (_parkedSeries?.id != id) _parkedSeries = null;
   }
 
   Timer? _autosaveTimer;
@@ -235,6 +241,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Bumped by [reset], so a waiting autosave of the ended session never
   /// writes the empty state that follows it.
   int _autosaveSession = 0;
+  int? _seriesHandoffSession;
 
   /// What this session's last write of its draft row owned, so the next
   /// autosave need not read the row back to find the files it stops using.
@@ -253,6 +260,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   bool get isAutosavedDraft => state.isAutosavedDraft;
 
   int _renderGeneration = 0;
+  int _seriesPickGeneration = 0;
   Future<void>? _activeRenderFuture;
 
   /// The flash check of [_flashCheckVideo] while it runs; see
@@ -388,6 +396,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       renderFailed: false,
       c2paSigningFailed: false,
       isSavingDraft: false,
+      isPosting: false,
       allowAudioReuse: audioSharingEnabled,
     );
     _finalRenderAwaited = false;
@@ -662,6 +671,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       description: resolved.description,
       tags: resolved.tags,
       captionTags: resolved.captionTags,
+      seriesTags: state.seriesTags.intersection(resolved.tags),
       metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
@@ -707,10 +717,91 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
+  /// Posts into [selection], as picked on the Series field, and fills in the
+  /// tags its creator set on the series for every new episode. The creator
+  /// can still add or remove any of them.
+  ///
+  /// The tags the previous pick filled in go first, so switching series does
+  /// not leave the other series' tags behind. The creator's own tags stay,
+  /// including one they typed as a hashtag after the series filled it in.
+  ///
+  /// Which tags a series filled in is not saved with a draft, so a restored
+  /// draft's tags all count as the creator's own: switching series after
+  /// reopening one keeps the first series' tags, as it does for a draft the
+  /// Library added to a series.
+  Future<void> pickSeries(VideoSeriesSelection? selection) async {
+    if (state.seriesSelection == selection) return;
+    final pick = ++_seriesPickGeneration;
+    final filled = state.inheritedOnlyTags;
+    setSeriesSelection(selection);
+    // Tags kept from the caption now belong to the creator, even if the
+    // next pick has no defaults or its lookup is still pending.
+    if (state.seriesTags.isNotEmpty) {
+      state = state.copyWith(seriesTags: const {});
+    }
+    if (filled.isNotEmpty) {
+      updateMetadata(tags: state.tags.difference(filled));
+    }
+
+    final readTags = ref.read(seriesTagsForPostProvider);
+    final seriesTags = switch (selection) {
+      null => const <String>[],
+      NewVideoSeries(:final tags) => tags,
+      final ExistingVideoSeries series =>
+        await readTags?.call(series) ?? const <String>[],
+    };
+    // Another pick, even of the same series, or a closed editor wins over a
+    // slow read.
+    if (!ref.mounted ||
+        pick != _seriesPickGeneration ||
+        state.seriesSelection != selection ||
+        seriesTags.isEmpty) {
+      return;
+    }
+    final before = state.tags;
+    updateMetadata(tags: {...before, ...seriesTags});
+    state = state.copyWith(seriesTags: state.tags.difference(before));
+  }
+
   /// Set NIP-32 content warning labels for the current video.
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set<ContentLabel>.of(labels));
     triggerAutosave();
+  }
+
+  /// Measures the published video being edited for rapid flashing beyond
+  /// WCAG 2.3.1 before allowing its flashing-lights warning to be removed.
+  ///
+  /// Stores the completed measurement in [VideoEditorProviderState.publishedFlashCheck]
+  /// so subsequent toggles and the save step reuse it. Returns `null` when
+  /// [isCancelled] turns true or the notifier is disposed while it runs.
+  /// Throws when the video has no playable URL or the check cannot run.
+  Future<ClipFlashCheck?> checkPublishedVideoFlashes({
+    bool Function()? isCancelled,
+  }) async {
+    final existing = state.publishedFlashCheck;
+    if (existing != null && existing.isCurrent) return existing;
+
+    final videoId = state.publishedVideoId;
+    final videoUrl = state.publishedVideoUrl;
+    if (videoUrl == null || videoUrl.isEmpty) {
+      throw StateError('Published video has no URL for flash check');
+    }
+
+    final service = ref.read(flashCheckServiceProvider);
+    bool cancelled() =>
+        !ref.mounted ||
+        state.publishedVideoId != videoId ||
+        state.publishedVideoUrl != videoUrl ||
+        (isCancelled?.call() ?? false);
+    final result = await service.checkPublishedVideo(
+      videoUrl: videoUrl,
+      cacheKey: videoId,
+      isCancelled: cancelled,
+    );
+    if (result == null || cancelled()) return null;
+    state = state.copyWith(publishedFlashCheck: result);
+    return result;
   }
 
   /// Set whether this post publishes its original audio as a reusable sound.
@@ -905,26 +996,37 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // from re-seeding an editor track as the recorder's selected sound.
     final selectedSound =
         state.selectedSound ??
-        (isAutosave ? null : _attributionSoundFromEditorTracks());
+        (isAutosave || _clipManager.postsAsSeries
+            ? null
+            : _attributionSoundFromEditorTracks());
 
     // Auto-populate inspired-by from selected sound's source video.
     // Sound wins because the existing audio attribution flow already exposes
     // that credit in metadata and publish tags.
     var inspiredByVideo = state.inspiredByVideo;
-    if (inspiredByVideo == null &&
+    if (!_clipManager.postsAsSeries &&
+        inspiredByVideo == null &&
         selectedSound?.sourceVideoReference != null) {
       inspiredByVideo = InspiredByInfo(
         addressableId: selectedSound!.sourceVideoReference!,
         relayUrl: selectedSound.sourceVideoRelay,
       );
     }
-    inspiredByVideo ??= _attributionSourceFromClips();
+    // A series derives clip inspiration per episode after cutting. Saving
+    // it here would make it indistinguishable from an explicit choice.
+    if (!_clipManager.postsAsSeries) {
+      inspiredByVideo ??= _attributionSourceFromClips();
+    }
     final keepRender = forPublish || state.stillStickers.isEmpty;
 
+    final id =
+        draftId ??
+        (isAutosave ? VideoEditorConstants.autoSaveId : this.draftId);
     return DivineVideoDraft.create(
-      id:
-          draftId ??
-          (isAutosave ? VideoEditorConstants.autoSaveId : this.draftId),
+      id: id,
+      sourceDraftId: _clipManager.postsAsSeries && _parkedSeries?.id == id
+          ? _parkedSeries?.sourceId
+          : null,
       clips: _clips,
       title: state.title,
       description: state.description,
@@ -967,6 +1069,24 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       challengeContext: _challengeContext,
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
+      pendingSeries: state.pendingSeries,
+      maxOutputDuration: _clipManager.postsAsSeries
+          ? _clipManager.maxOutputDuration
+          : null,
+      seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
+      seriesCuts: _clipManager.postsAsSeries
+          ? _clipManager.seriesCuts
+          : const [],
+      seriesPartsPublished: _clipManager.postsAsSeries
+          ? state.seriesPartsPublished
+          : 0,
+      seriesEpisodeNotAdded: _clipManager.postsAsSeries
+          ? state.seriesEpisodeNotAdded
+          : null,
+      seriesCheckpoint: state.seriesCheckpoint,
+      seriesPublishedUntil: _clipManager.postsAsSeries
+          ? state.seriesPublishedUntilFor(_clips)
+          : null,
     );
   }
 
@@ -1090,7 +1210,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Can be called from other providers (e.g., ClipManager) to trigger
   /// autosave after changes. Uses debouncing to batch rapid changes.
   void triggerAutosave() {
-    if (_suppressAutosave || _isCollabRoomSession) return;
+    if (_seriesHandoffSession == _autosaveSession ||
+        _suppressAutosave ||
+        _isCollabRoomSession) {
+      return;
+    }
     _autosaveTimer?.cancel();
     _autosaveTimer = Timer(_autosaveDebounce, () {
       if (!ref.mounted) return;
@@ -1129,6 +1253,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Saves run one at a time: called while one writes, this returns the save
   /// that starts after it (see [_runningAutosave]).
   Future<bool> autosaveChanges() {
+    if (_seriesHandoffSession == _autosaveSession) return Future.value(false);
     final waiting = _waitingAutosave;
     if (waiting != null) return waiting;
 
@@ -1235,6 +1360,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         ownedFilesMemo: _ownedFilesMemo,
       );
       if (session == _autosaveSession) _autosaveFailure = null;
+      if (ref.mounted &&
+          draft.postsAsSeries &&
+          draft.seriesSelection is ExistingVideoSeries) {
+        ref
+            .read(pendingRecordingSeriesProvider)
+            .saved(_draftService.ownerPubkey, draft.id);
+      }
 
       Log.info(
         '✅ Autosave completed - $clipCount clip(s), '
@@ -1329,6 +1461,68 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   @visibleForTesting
   Set<String> get deferredFileCleanupForTest => _deferredFileCleanup;
 
+  /// Reserve the editor before copying to the gallery. Post and Save for
+  /// Later must never write the same retry row concurrently.
+  Future<DraftSaveOutcome> saveDraftForLater(
+    Future<bool> Function() prepare,
+  ) async {
+    if (state.isSavingDraft || state.isPosting) {
+      return DraftSaveOutcome.alreadyInProgress;
+    }
+    final session = _autosaveSession;
+    state = state.copyWith(isSavingDraft: true);
+    try {
+      if (!await prepare() || !ref.mounted || _autosaveSession != session) {
+        return DraftSaveOutcome.alreadyInProgress;
+      }
+    } finally {
+      if (ref.mounted && _autosaveSession == session) {
+        state = state.copyWith(isSavingDraft: false);
+      }
+    }
+    return saveAsDraft(enforceCreateNewDraft: true);
+  }
+
+  /// Save into the camera slot first. Even a write that outlives its timeout
+  /// can then only update the same row. Never abandon the subsequent move.
+  Future<DraftSaveOutcome> _keepSeriesForLater(
+    DraftStorageService storage,
+  ) async {
+    final current = currentDraftGuard();
+    final session = _autosaveSession;
+    _autosaveTimer?.cancel();
+    // Join the queue after any in-flight write, then prevent more autosaves
+    // until the editor points at the named row instead of the camera slot.
+    final staged = autosaveChanges();
+    _seriesHandoffSession = session;
+    try {
+      if (!await staged.timeout(VideoEditorConstants.draftSaveTimeout) ||
+          !current() ||
+          !identical(storage, _draftService)) {
+        return DraftSaveOutcome.failed;
+      }
+      final id = await storage.moveSeriesAutosaveToDraft(
+        matches: (source) =>
+            current() &&
+            identical(storage, _draftService) &&
+            source.pendingSeries == state.pendingSeries &&
+            source.seriesSelection == state.seriesSelection &&
+            source.seriesPartsPublished == state.seriesPartsPublished &&
+            source.seriesEpisodeNotAdded == state.seriesEpisodeNotAdded &&
+            listEquals(
+              source.clips.map((clip) => clip.id).toList(),
+              _clips.map((clip) => clip.id).toList(),
+            ),
+      );
+      if (id == null || !current()) return DraftSaveOutcome.failed;
+      _ownedFilesMemo.forget();
+      setDraftId(id);
+      return DraftSaveOutcome.saved;
+    } finally {
+      if (_seriesHandoffSession == session) _seriesHandoffSession = null;
+    }
+  }
+
   /// Save the current video project as a draft.
   ///
   /// Persists clips and metadata to local storage for later editing and returns
@@ -1345,14 +1539,22 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   Future<DraftSaveOutcome> saveAsDraft({
     bool enforceCreateNewDraft = false,
   }) async {
-    if (state.isSavingDraft) return DraftSaveOutcome.alreadyInProgress;
+    if (state.isSavingDraft ||
+        state.isPosting ||
+        _seriesHandoffSession == _autosaveSession) {
+      return DraftSaveOutcome.alreadyInProgress;
+    }
 
     final keepAutosave = _isCollabRoomSession;
     state = state.copyWith(isSavingDraft: true);
 
-    final draftId = enforceCreateNewDraft
+    // A named series owns its publication progress even before episode one.
+    // Save for Later must never fork it or delete an unrelated camera slot.
+    final originalId = this.draftId;
+    final series = _clipManager.postsAsSeries && !keepAutosave;
+    final draftId = enforceCreateNewDraft && !series
         ? 'draft_${DateTime.now().microsecondsSinceEpoch}'
-        : this.draftId;
+        : originalId;
 
     Log.info(
       '💾 Saving draft: $draftId',
@@ -1363,9 +1565,23 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     try {
       // Written outside the autosave memo: the next autosave reads the row.
       _ownedFilesMemo.forget();
-      await _draftService
-          .saveDraft(getActiveDraft(draftId: draftId))
+      final storage = _draftService;
+      if (series &&
+          enforceCreateNewDraft &&
+          originalId == VideoEditorConstants.autoSaveId) {
+        return await _keepSeriesForLater(storage);
+      }
+      final draft = getActiveDraft(draftId: draftId);
+      await storage
+          .saveDraft(draft)
           .timeout(VideoEditorConstants.draftSaveTimeout);
+      if (ref.mounted &&
+          draft.postsAsSeries &&
+          draft.seriesSelection is ExistingVideoSeries) {
+        ref
+            .read(pendingRecordingSeriesProvider)
+            .saved(storage.ownerPubkey, originalId);
+      }
 
       // Drop the now-redundant autosave recovery point. This must run to
       // completion — never timed out or fire-and-forget: the delete targets the
@@ -1373,7 +1589,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // wipe the recovery point of whatever editor session is active by then,
       // corrupting that session. Blocking here (the button stays disabled until
       // it lands) is the safe trade-off; only the write above needs a timeout.
-      if (!keepAutosave) await removeAutosavedDraft();
+      if (!keepAutosave && !series) {
+        // An autosave finishing after the delete would write the video back,
+        // and so would a render, which autosaves when it is done.
+        final session = _autosaveSession;
+        _autosaveTimer?.cancel();
+        _renderGeneration++;
+        await Future.wait(_activeAutosaves.toList());
+        if (session == _autosaveSession) await removeAutosavedDraft();
+      }
 
       Log.info(
         '✅ Draft saved successfully: $draftId',
@@ -1452,6 +1676,28 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return false;
     }
 
+    final recovered = draft.postsAsSeries
+        ? ref
+              .read(pendingRecordingSeriesProvider)
+              .recover(
+                owner: _draftService.ownerPubkey,
+                draftId: draft.id,
+                firstClipId: draft.clips.firstOrNull?.id,
+                selection: draft.seriesSelection,
+              )
+        : null;
+    final isParkedSeries =
+        draft.postsAsSeries &&
+        draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+    if (isParkedSeries &&
+        await _draftService.draftExists(
+          seriesPartDraftId(draft.id, draft.seriesPartsPublished),
+        )) {
+      return false;
+    }
+    _parkedSeries = isParkedSeries
+        ? (id: draft.id, sourceId: draft.sourceDraftId)
+        : null;
     _challengeContext = draft.challengeContext;
     ref.read(collabRoomPostProvider.notifier).set(draft.collabRoomId);
     // The draft's own reply target wins over whatever the provider holds, so a
@@ -1552,6 +1798,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
           name: 'VideoEditorNotifier',
           category: LogCategory.video,
         );
+      } else if (draft.postsAsSeries &&
+          !listEquals(draft.clips, restorableClips)) {
+        Log.info(
+          'Series timeline changed during restore, will re-render',
+          name: 'VideoEditorNotifier',
+          category: LogCategory.video,
+        );
       } else if (finalClip.hasResolvableVideoFile) {
         validFinalRenderedClip = finalClip;
         Log.info(
@@ -1580,6 +1833,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 ScheduleTimeValidation.ok
         ? savedScheduledAt
         : null;
+    final resumePosition = draft.seriesResumePosition;
     final restoredTags = HashtagExtractor.normalizeVideoHashtags(
       draft.hashtags,
     ).toSet();
@@ -1595,6 +1849,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
+      // Nor which tags its series filled in; they stay as the creator's own.
+      seriesTags: const {},
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,
@@ -1602,8 +1858,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       expiration: VideoMetadataExpiration.fromDuration(draft.expireTime),
       scheduledAt: restoredScheduledAt,
       clearScheduledAt: restoredScheduledAt == null,
-      seriesSelection: draft.seriesSelection,
-      clearSeriesSelection: draft.seriesSelection == null,
+      seriesSelection: recovered ?? draft.seriesSelection,
+      clearSeriesSelection: recovered == null && draft.seriesSelection == null,
+      pendingSeries: draft.pendingSeries,
+      clearPendingSeries: draft.pendingSeries == null,
       editorStateHistory: draft.editorStateHistory,
       editorEditingParameters: completeParametersFromDraftMap(
         draft.editorEditingParameters,
@@ -1613,6 +1871,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         ref.read(authServiceProvider).currentPublicKeyHex ?? '',
       ),
       inspiredByVideo: draft.inspiredByVideo,
+      clearInspiredByVideo: draft.inspiredByVideo == null,
       inspiredByNpubs: draft.inspiredByNpubs,
       ideasTranscript: draft.ideasTranscript,
       captionMentions: draft.captionMentions,
@@ -1625,13 +1884,29 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearThumbnailTimestamp: draft.thumbnailTimestamp == null,
       customThumbnailPath: draft.customThumbnailPath,
       clearCustomThumbnailPath: draft.customThumbnailPath == null,
+      seriesParts: draft.seriesParts,
+      // Parts already out stay out: posting the draft again goes on after them.
+      seriesPartsPublished: draft.seriesPartsPublished,
+      seriesEpisodeNotAdded: draft.seriesEpisodeNotAdded,
+      clearSeriesEpisodeNotAdded: draft.seriesEpisodeNotAdded == null,
+      seriesOriginalClips: resumePosition == null ? const [] : draft.clips,
+      seriesCheckpoint: draft.seriesProgress,
+      seriesPublishedUntil: resumePosition,
+      clearSeriesPublishedUntil: resumePosition == null,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the
     // draft's lastModified (reordering it to the top of the drafts list as if
     // freshly saved) and invalidate/delete the finalRenderedClip we just
     // restored above — mutating a draft the user only opened to view (#5956).
-    _clipManager.replaceClips(clipsWithThumbnails, autosave: false);
+    // A 60s draft reopens with its minute, so the editor renders all of it
+    // and the post goes out as a series again.
+    _clipManager
+      ..setMaxOutputDuration(
+        draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
+      )
+      ..replaceClips(clipsWithThumbnails, autosave: false)
+      ..setSeriesCuts(draft.seriesCuts, autosave: false);
     if (clipsWithThumbnails.isEmpty) {
       Log.warning(
         '⚠️ Draft restored with no clips',
@@ -1680,6 +1955,29 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   Future<String?> keepAutosaveAsDraft({
     Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
     bool Function()? isCurrent,
+  }) => _keepAutosaveAsDraft(
+    retainUneditedClips: retainUneditedClips,
+    isCurrent: isCurrent,
+  );
+
+  /// A reply or challenge cannot restore a series. Keep it in Drafts before
+  /// the camera can overwrite its autosave or discard it on Back.
+  Future<void> keepSeriesBeforeSingleVideo() async {
+    final current = currentDraftGuard();
+    final storage = _draftService;
+    bool sameSession() => current() && identical(storage, _draftService);
+    final kept = await _keepAutosaveAsDraft(
+      seriesOnly: true,
+      isCurrent: sameSession,
+    );
+    if (!sameSession()) throw const AutosaveSessionChangedException();
+    if (kept != null) _ownedFilesMemo.forget();
+  }
+
+  Future<String?> _keepAutosaveAsDraft({
+    Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
+    bool Function()? isCurrent,
+    bool seriesOnly = false,
   }) async {
     final draftService = _draftService;
     final session = _autosaveSession;
@@ -1711,6 +2009,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
 
+    if (seriesOnly) return draftService.moveSeriesAutosaveToDraft();
     final hasAutosave = await draftService.draftExists(
       VideoEditorConstants.autoSaveId,
     );
@@ -1731,6 +2030,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return null;
     }
     final kept = autosave.duplicate().copyWith(
+      // Keeping a session moves the same project out of the autosave slot.
+      seriesSelection: autosave.seriesSelection,
+      pendingSeries: autosave.pendingSeries,
+      seriesPartsPublished: autosave.seriesPartsPublished,
+      seriesCheckpoint: autosave.seriesCheckpoint,
+      seriesPublishedUntil: autosave.seriesPublishedUntil,
+      seriesEpisodeNotAdded: autosave.seriesEpisodeNotAdded,
       challengeContext: autosave.challengeContext,
       scheduledAt: autosave.scheduledAt,
       skipUpdateLastModified: true,
@@ -1795,6 +2101,40 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
     }
+  }
+
+  /// Sets the title or description of a later part of a 60s recording.
+  ///
+  /// [index] counts from zero and must be past the first part, whose text is
+  /// the post's own ([updateMetadata]). Each later part keeps its own text.
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    assert(index > 0, 'The first part uses updateMetadata');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    final next = current.copyWith(
+      title: title?.trim(),
+      description: description?.trim(),
+    );
+    if (next == current) return;
+    state = state.copyWith(seriesParts: {...state.seriesParts, index: next});
+    triggerAutosave();
+  }
+
+  /// Sets the cover of a later part of a 60s recording to the frame at
+  /// [timestamp] in the whole rendered video.
+  void updateSeriesPartCover(int index, Duration timestamp) {
+    assert(index > 0, 'The first part uses updateCover');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    state = state.copyWith(
+      seriesParts: {
+        ...state.seriesParts,
+        index: current.copyWith(coverTimestamp: timestamp),
+      },
+    );
+    runProviderDetached(
+      autosaveChanges(),
+      'autosave the updated series part cover',
+      logName: 'VideoEditorNotifier',
+    );
   }
 
   // === RENDERING & PUBLISHING ===
@@ -1932,6 +2272,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final stillStickers = state.stillStickers;
     final editorStateHistory = state.editorStateHistory;
     final renderDraftId = draftId;
+    final maxOutputDuration = clipManager.maxOutputDuration;
     // Take the cover at the same moment as the other export inputs.
     final coverTimestamp = state.customThumbnailPath == null
         ? state.thumbnailTimestamp
@@ -1970,6 +2311,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         parameters: parameters,
         editorStateHistory: editorStateHistory,
         taskId: renderDraftId,
+        // A 60s recording renders its whole minute; publishing cuts it into
+        // parts.
+        maxOutputDuration: maxOutputDuration,
         coverTimestamp: coverTimestamp,
         recorder: trace,
       );
@@ -2178,6 +2522,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         clips: _clips,
         editorStateHistory: state.editorStateHistory,
         parameters: _buildRenderParameters(),
+        maxOutputDuration: _clipManager.maxOutputDuration,
       );
 
       // A newer render/re-sign superseded this one — discard.
@@ -2313,6 +2658,14 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
   }
 
+  /// The notifier survives closing the editor. A late Post result must not
+  /// change a different draft or a new session using the same autosave ID.
+  bool Function() currentDraftGuard() {
+    final session = _autosaveSession;
+    final id = draftId;
+    return () => ref.mounted && session == _autosaveSession && id == draftId;
+  }
+
   /// Marks a post handoff as in flight so the button can show it.
   ///
   /// Set around the whole handoff by the caller, because the slow part — the
@@ -2338,9 +2691,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Throws:
   ///
   /// * [StateError] if no rendered clip exists or the state is not
-  ///   [VideoEditorProviderState.isValidToPost].
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time. Nothing was created or published.
+  ///   [VideoEditorProviderState.isValidToPostFor].
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time.
+  ///   Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2352,11 +2705,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
       throw StateError('Cannot post video without a rendered clip');
-    } else if (!state.isValidToPost) {
+    }
+    final timeline = ref.read(clipManagerProvider);
+    if (!state.isValidToPostFor(timeline)) {
       Log.error(
         '❌ Cannot post video: metadata invalid '
         '(title empty: ${state.title.isEmpty}, '
-        'limit reached: ${state.metadataLimitReached})',
+        'limit reached: ${state.metadataLimitReachedFor(timeline)})',
         name: 'VideoEditorNotifier',
         category: .video,
       );
@@ -2376,11 +2731,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
+    final isCurrent = currentDraftGuard();
     await createRequestedSeries();
+    if (!isCurrent()) return;
     // A flash check still running is waited for rather than run again by
     // publishing, which measures a render that has no check yet.
     if (_flashCheck case final flashCheck?) await flashCheck;
-    if (!context.mounted) return;
+    if (!context.mounted || !isCurrent()) return;
 
     Log.info(
       '📤 Starting video publish',
@@ -2388,40 +2745,142 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       category: .video,
     );
 
-    await ref
-        .read(videoPublishProvider.notifier)
-        .publishVideo(context, getActiveDraft(forPublish: true));
+    final publish = ref.read(videoPublishProvider.notifier);
+    if (!timeline.postsAsSeries) {
+      await publish.publishVideo(context, getActiveDraft(forPublish: true));
+      return;
+    }
+
+    // Finish earlier writes before the background publisher takes the
+    // autosave slot or a parked row. A late autosave could otherwise
+    // recreate a source the handoff just retired.
+    final session = _autosaveSession;
+    if (_seriesHandoffSession == session) return;
+    final id = draftId;
+    while (true) {
+      final pending = _autosaveTimer?.isActive ?? false
+          ? flushPendingAutosave()
+          : _waitingAutosave ?? _runningAutosave;
+      if (pending == null) break;
+      await pending;
+      if (!ref.mounted ||
+          session != _autosaveSession ||
+          !context.mounted ||
+          draftId != id ||
+          _seriesHandoffSession == session) {
+        return;
+      }
+    }
+    _seriesHandoffSession = session;
+    try {
+      await publish.publishVideo(context, getActiveDraft(forPublish: true));
+    } finally {
+      if (_seriesHandoffSession == session) _seriesHandoffSession = null;
+    }
   }
 
   /// Creates the new series the post asks for, if any, then points the post
   /// and its autosave at it, so a retry after it was created reuses it
-  /// (#8105). A tap while it runs waits for the same creation. While series
-  /// are off nothing is created, and the post goes out in no series.
+  /// (#8105). A 60s recording whose series the creator left alone asks for
+  /// one named after its first part. A tap while it runs waits for the same
+  /// creation. While series are off nothing is created, and the post goes out
+  /// in no series.
   ///
   /// Throws:
   ///
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time, before anything is created.
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
+  ///   before anything is created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
-  ///   and saved, or this editor was disposed meanwhile.
+  ///   and saved, a 60s recording is a video reply or a challenge entry, or
+  ///   this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
-    final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
-    // Null while series are off: a kept series is then not published, so it
-    // does not stand in the way of a post time.
-    if (createSeries == null || requested == null) return;
-    if (state.scheduledAt != null) {
-      throw const VideoSeriesScheduledException();
-    }
-    if (requested is! NewVideoSeries) return;
-    final created = await (_seriesCreation ??= createSeries(
-      requested,
-    ).whenComplete(() => _seriesCreation = null));
-    if (created == null || !ref.mounted) {
+    // Null while series are off: a kept series is then not published.
+    if (createSeries == null) return;
+    final timeline = ref.read(clipManagerProvider);
+    // A reply belongs to its thread and a challenge takes one video, so
+    // neither can be a series.
+    if (timeline.postsAsSeries &&
+        (ref.read(videoReplyContextProvider) != null ||
+            _challengeContext != null)) {
       throw const VideoSeriesNotCreatedException();
     }
+    if (timeline.postsAsSeries && state.scheduledAt != null) {
+      throw const VideoSeriesScheduledException();
+    }
+    if (timeline.postsAsSeries) {
+      final source = state.copyWith(clearFinalRenderedClip: true);
+      if (state
+          .seriesPlanFor(timeline)
+          .hasSliver(source.seriesPlanFor(timeline))) {
+        throw const VideoSeriesPartTooShortException();
+      }
+    }
+    // An untouched 60s recording still needs a series. Keep its coordinate
+    // in the editor and autosave before handing the draft to the publisher,
+    // so another tap after a failed handoff reuses the same series.
+    var requested = state.seriesSelection;
+    if (requested == null && timeline.postsAsSeries) {
+      requested = NewVideoSeries.forRecording(
+        state.title,
+        untitled: currentAppL10n(ref.read(sharedPreferencesProvider))
+            .videoSeriesNewSeries,
+      );
+    }
+    // Creation already succeeded on the preceding tap. Retry only the
+    // local write before handing the series to background publishing.
+    if (timeline.postsAsSeries &&
+        requested is ExistingVideoSeries &&
+        _autosaveFailure != null &&
+        !await autosaveChanges()) {
+      throw const VideoSeriesNotCreatedException();
+    }
+    if (requested is! NewVideoSeries) return;
+    if (state.metadataLimitReachedFor(timeline)) {
+      throw const VideoSeriesNotCreatedException();
+    }
+    final isCurrent = currentDraftGuard();
+    final selection = state.seriesSelection;
+    Future<ExistingVideoSeries?> create(NewVideoSeries request) =>
+        createSeriesAtSavedAddress(
+          request: request,
+          previous: state.pendingSeries,
+          save: (attempt) async {
+            if (!isCurrent()) return false;
+            state = state.copyWith(pendingSeries: attempt);
+            await autosaveChanges();
+            // Only a 60s recording needs its draft saved to be posted.
+            return isCurrent() &&
+                (!timeline.postsAsSeries || _autosaveFailure == null);
+          },
+          createSeries: createSeries,
+        );
+    final created = timeline.postsAsSeries
+        ? await ref
+              .read(pendingRecordingSeriesProvider)
+              .create(
+                owner: _draftService.ownerPubkey,
+                draftId: draftId,
+                firstClipId: timeline.clips.firstOrNull?.id,
+                automatic: state.seriesSelection == null,
+                request: requested,
+                createSeries: create,
+              )
+        : await (_seriesCreation ??= create(
+            requested,
+          ).whenComplete(() => _seriesCreation = null));
+    if (created == null ||
+        !isCurrent() ||
+        state.seriesSelection != selection &&
+            state.seriesSelection != created) {
+      throw const VideoSeriesNotCreatedException();
+    }
+    state = state.copyWith(clearPendingSeries: true);
     setSeriesSelection(created);
     await flushPendingAutosave();
+    if (timeline.postsAsSeries && _autosaveFailure != null) {
+      throw const VideoSeriesNotCreatedException();
+    }
   }
 
   // === PRIVATE HELPERS ===

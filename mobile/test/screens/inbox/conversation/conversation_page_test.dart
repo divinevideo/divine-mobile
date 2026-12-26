@@ -5,6 +5,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:analytics/analytics.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,10 +19,13 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
 import 'package:openvine/blocs/dm/minor_dm_approval.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/router/navigator_keys.dart';
+import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
@@ -60,6 +64,35 @@ class _ConversationOpener extends StatelessWidget {
 /// would still be pending when the tree is torn down.
 class _MockConnectionStatusService extends Mock
     implements ConnectionStatusService {}
+
+/// A bottom-nav shell built like the app's, with the real messaging routes
+/// beside it, so a thread opened with go() replaces the shell (#9602).
+GoRouter _shellRouterWithThreads() => GoRouter(
+  navigatorKey: NavigatorKeys.root,
+  initialLocation: '/home',
+  routes: [
+    StatefulShellRoute.indexedStack(
+      pageBuilder: (context, state, shell) =>
+          NoTransitionPage<void>(key: state.pageKey, child: shell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(path: '/home', builder: (_, _) => const SizedBox.shrink()),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: InboxPage.path,
+              builder: (_, _) => const Scaffold(body: Text('inbox')),
+            ),
+          ],
+        ),
+      ],
+    ),
+    ...messagingRoutes(),
+  ],
+);
 
 void main() {
   const testPubkey =
@@ -284,6 +317,46 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ConversationView), findsOneWidget);
+      });
+
+      testWidgets('reports the load time once the messages arrive', (
+        tester,
+      ) async {
+        final messages = StreamController<List<DmMessage>>();
+        addTearDown(messages.close);
+        when(
+          () => mockDmRepository.watchMessages(any()),
+        ).thenAnswer((_) => messages.stream);
+        final history = PageLoadHistory();
+        final analytics = ScreenAnalyticsService(
+          history: history,
+          sink: const NoOpAnalyticsEventSink(),
+        )..startScreenLoad(ConversationPage.routeName);
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: const ConversationPage(
+              conversationId: testConversationId,
+              participantPubkeys: [otherPubkey],
+            ),
+            mockAuthService: mockAuthService,
+            additionalOverrides: [
+              screenAnalyticsServiceProvider.overrideWithValue(analytics),
+              isDmRestrictedProvider.overrideWithValue(false),
+              dmRepositoryProvider.overrideWithValue(mockDmRepository),
+              fetchUserProfileProvider(
+                otherPubkey,
+              ).overrideWith((ref) async => null),
+            ],
+          ),
+        );
+        await tester.pump();
+        expect(history.records, isEmpty);
+
+        messages.add(const []);
+        await tester.pump();
+        await tester.pump();
+
+        expect(history.records.single.dataLoadedMs, isNotNull);
       });
 
       testWidgets('a send keeps running and shows again after the page is '
@@ -590,6 +663,41 @@ void main() {
         // Resolving counterparties is itself a read of conversation data the
         // restricted user may not access, so the gate precedes the fallback.
         verifyNever(() => mockDmRepository.getConversation(any()));
+      });
+
+      testWidgets('a DM-restricted user sent into a thread with go() from a '
+          'tab lands on one inbox (#9602)', (tester) async {
+        when(() => mockDmRepository.userPubkey).thenReturn(testPubkey);
+        final router = _shellRouterWithThreads();
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          testProviderScope(
+            mockAuthService: mockAuthService,
+            additionalOverrides: [
+              isDmRestrictedProvider.overrideWithValue(true),
+              dmRepositoryProvider.overrideWithValue(mockDmRepository),
+            ],
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        expect(find.byType(StatefulNavigationShell), findsOneWidget);
+
+        router.go(ConversationPage.pathForId(testConversationId));
+        // The thread is denied in its first frame and bounces after it, while
+        // it is still arriving over the leaving shell.
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(); // Build the inbox after the end-of-frame redirect.
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(StatefulNavigationShell), findsOneWidget);
+        expect(find.text('inbox'), findsOneWidget);
+        expect(find.byType(ConversationPage), findsNothing);
       });
 
       testWidgets('ejects an already-open thread when the DM restriction '
@@ -901,6 +1009,58 @@ void main() {
 
         expect(find.byType(ConversationPage), findsNothing);
         expect(find.text('inbox'), findsOneWidget);
+      });
+
+      testWidgets('a thread opened with go() from a tab and moved to more '
+          'than one conversation lands on one inbox (#9602)', (tester) async {
+        final router = _shellRouterWithThreads();
+        addTearDown(router.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            ...getStandardTestOverrides(mockAuthService: mockAuthService),
+            videoEventServiceProvider.overrideWithValue(
+              createMockVideoEventService(),
+            ),
+            connectionStatusServiceProvider.overrideWithValue(
+              _MockConnectionStatusService(),
+            ),
+            dmRepositoryProvider.overrideWithValue(mockDmRepository),
+            fetchUserProfileProvider(
+              otherPubkey,
+            ).overrideWith((ref) async => null),
+          ],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+
+        router.go(
+          ConversationPage.pathForId(testConversationId),
+          extra: const [otherPubkey],
+        );
+        // The router resolves the new location, then builds the thread; no
+        // time passes, so it is still arriving over the leaving shell.
+        await tester.pump();
+        await tester.pump();
+        expect(conversationOnScreen(tester), equals(testConversationId));
+        refiled.add({movedToId, testPubkey});
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(); // Build the inbox after the end-of-frame redirect.
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(StatefulNavigationShell), findsOneWidget);
+        expect(find.text('inbox'), findsOneWidget);
+        expect(find.byType(ConversationPage), findsNothing);
       });
 
       testWidgets('waits for a screen opened over it to close before '

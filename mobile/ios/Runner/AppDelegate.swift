@@ -93,6 +93,26 @@ extension FlutterError: @retroactive Error {}
     StylizedLookVideoEffect.register()
     RainbowCycleVideoEffect.register()
     AdjustVideoEffect.register()
+    InstantPhotoVideoEffect.register()
+    WebcamVideoEffect.register()
+    BrokenScreenVideoEffect.register()
+    DigitalRainVideoEffect.register()
+    ChalkboardVideoEffect.register()
+    UnderwaterVideoEffect.register()
+    BlackHoleVideoEffect.register()
+    InsectEyeVideoEffect.register()
+    StarGlintVideoEffect.register()
+    Tilt3dVideoEffect.register()
+    FrozenWindowVideoEffect.register()
+    PixelDustVideoEffect.register()
+    RobotVisionVideoEffect.register()
+    KnittedVideoEffect.register()
+    LineReliefVideoEffect.register()
+    FunhouseMirrorVideoEffect.register()
+    MirrorLakeVideoEffect.register()
+    FrostVideoEffect.register()
+    NeonFrameVideoEffect.register()
+    PassingCarVideoEffect.register()
     if #available(iOS 16.2, *) {
       // A Live Activity while the camera is open puts the Apple Watch remote
       // in the Watch's Smart Stack.
@@ -189,6 +209,11 @@ extension FlutterError: @retroactive Error {}
 
     // Hands a video to Instagram's story composer.
     InstagramStoryShareChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
+
+    // Samples the main thread while it is blocked, for the hang log.
+    MainThreadWatchdogChannel.setup(
       messenger: engineBridge.applicationRegistrar.messenger()
     )
 
@@ -427,8 +452,7 @@ extension FlutterError: @retroactive Error {}
   /// Device-storage platform channel.
   ///
   /// The Dart side reads the disk's capacity and free space to shrink the
-  /// media caches as the disk fills. Free space is the "important usage"
-  /// figure, which counts space iOS would purge on demand.
+  /// media caches as the disk fills, and to show both in Settings → Storage.
   private func setupDeviceStorageChannel(with engineBridge: FlutterImplicitEngineBridge) {
     let channel = FlutterMethodChannel(
       name: "divine/device_storage",
@@ -448,19 +472,28 @@ extension FlutterError: @retroactive Error {}
 
   /// Capacity and free space of the volume holding the app's home directory,
   /// or nil when the OS does not report them.
+  ///
+  /// `freeBytes` counts what iOS would purge to make room; `unusedBytes` is
+  /// what is free right now.
   static func deviceStorageSpace() -> [String: Int]? {
     let home = URL(fileURLWithPath: NSHomeDirectory())
     guard
       let values = try? home.resourceValues(forKeys: [
         .volumeTotalCapacityKey,
+        .volumeAvailableCapacityKey,
         .volumeAvailableCapacityForImportantUsageKey,
       ]),
       let total = values.volumeTotalCapacity,
+      let unused = values.volumeAvailableCapacity,
       let free = values.volumeAvailableCapacityForImportantUsage
     else {
       return nil
     }
-    return ["totalBytes": total, "freeBytes": Int(clamping: free)]
+    return [
+      "totalBytes": total,
+      "freeBytes": Int(clamping: free),
+      "unusedBytes": unused,
+    ]
   }
 
   private func setupZendeskChannel(with engineBridge: FlutterImplicitEngineBridge) {

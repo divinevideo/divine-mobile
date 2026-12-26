@@ -50,7 +50,9 @@ import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/play_in_app_update_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:openvine/startup/required_update_setup.dart';
 import 'package:openvine/startup/upload_failure_listener.dart';
 import 'package:openvine/startup/video_dm_send_outcome_listener.dart';
 import 'package:openvine/widgets/app_lifecycle_handler.dart';
@@ -236,24 +238,39 @@ class AppCompositionRoot extends ConsumerWidget {
 
     // Above SavedSoundsScope, which re-keys on the account and so remounts
     // everything below it once the saved session is restored. Below it, the
-    // bloc would restart, find the version check already done today and hide
-    // the update it had just announced. Keep the dialog listener here too so
-    // a prompt waiting for the navigator survives the same remount.
-    return BlocProvider(
-      create: (_) => AppUpdateBloc(
-        repository: AppUpdateRepository(
-          appVersionClient: AppVersionClient(),
-          sharedPreferences: ref.read(sharedPreferencesProvider),
-          currentVersion: packageInfo.version,
-          // Real install source resolved at startup (Play / App Store
-          // / TestFlight / Zapstore / sideload) — decides whether Update
-          // runs Play's in-app update or opens a store link.
-          installSource: ref.read(installSourceProvider),
-          inAppUpdater: const PlayInAppUpdateService(),
-          openStoreLink: (uri) =>
-              launchUrl(uri, mode: LaunchMode.externalApplication),
+    // blocs would restart: one would find the version check already done today
+    // and hide the update it had just announced, the other would lose a
+    // required update that was just found. Keep the dialog listener here too
+    // so a prompt waiting for the navigator survives the same remount.
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => AppUpdateBloc(
+            repository: AppUpdateRepository(
+              appVersionClient: AppVersionClient(),
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+              currentVersion: packageInfo.version,
+              // Real install source resolved at startup (Play / App Store
+              // / TestFlight / Zapstore / sideload) — decides whether Update
+              // runs Play's in-app update or opens a store link.
+              installSource: ref.read(installSourceProvider),
+              inAppUpdater: const PlayInAppUpdateService(),
+              openStoreLink: (uri) =>
+                  launchUrl(uri, mode: LaunchMode.externalApplication),
+            ),
+          )..add(const AppUpdateCheckRequested()),
         ),
-      )..add(const AppUpdateCheckRequested()),
+        // RequiredUpdateGate asks it to check, once the first frame is out.
+        BlocProvider(
+          create: (_) => RequiredUpdateBloc(
+            repository: createRequiredUpdateRepository(
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+              currentVersion: packageInfo.version,
+              installSource: ref.read(installSourceProvider),
+            ),
+          ),
+        ),
+      ],
       child: UpdateDialogListener(child: scopedApp),
     );
   }
@@ -294,6 +311,13 @@ VideoPublishService createBackgroundPublishService(
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),
+    cutSeriesPart: SeriesPartCutter(
+      attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+      signing: (
+        currentPubkey: () => ref.read(authServiceProvider).currentPublicKeyHex,
+        factory: ref.read(c2paCreatorBindingFactoryProvider),
+      ),
+    ).cut,
     performanceMonitor: ref.read(performanceMonitoringServiceProvider),
     isDmRestricted: () => ref.read(isDmRestrictedProvider),
     onProgressChanged: ({required String draftId, required double progress}) {

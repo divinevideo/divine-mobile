@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the info sheet's Remixes section: when it hides, the
 // ABOUTME: remixes it lists, and opening one after closing the sheet.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,15 +10,32 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
+import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_remixes_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_remixes_cubit.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
 
 class _MockVideoRemixesCubit extends MockCubit<VideoRemixesState>
     implements VideoRemixesCubit {}
+
+class _CommunityLabels extends Fake implements CommunityContentLabelRepository {
+  // Created on first use: one made in setUp belongs to another zone and
+  // never completes inside testWidgets.
+  late final answer = Completer<Set<String>>();
+
+  @override
+  Future<Set<String>> communityLabelsForVideo(VideoEvent video) =>
+      answer.future;
+}
 
 const _creatorPubkey =
     'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
@@ -54,17 +73,33 @@ void main() {
       cubit = _MockVideoRemixesCubit();
     });
 
-    Widget buildSubject(VideoEvent video, {VideoRemixesCubit? remixes}) =>
-        testMaterialApp(
-          home: Scaffold(
-            body: remixes == null
-                ? MetadataRemixesSection(video: video)
-                : BlocProvider<VideoRemixesCubit>.value(
-                    value: remixes,
-                    child: MetadataRemixesSection(video: video),
-                  ),
+    Widget buildSubject(
+      VideoEvent video, {
+      VideoRemixesCubit? remixes,
+      CommunityContentLabelRepository? communityLabels,
+    }) => testMaterialApp(
+      additionalOverrides: [
+        if (communityLabels != null) ...[
+          isFeatureEnabledProvider(
+            FeatureFlag.communityContentWarnings,
+          ).overrideWithValue(true),
+          communityContentLabelServiceProvider.overrideWith(
+            (ref) => CommunityContentLabelService(
+              repository: communityLabels,
+              contentFilterService: ref.watch(contentFilterServiceProvider),
+            ),
           ),
-        );
+        ],
+      ],
+      home: Scaffold(
+        body: remixes == null
+            ? MetadataRemixesSection(video: video)
+            : BlocProvider<VideoRemixesCubit>.value(
+                value: remixes,
+                child: MetadataRemixesSection(video: video),
+              ),
+      ),
+    );
 
     group('renders', () {
       testWidgets('nothing for a video with no address', (tester) async {
@@ -169,6 +204,60 @@ void main() {
           ),
           findsNothing,
         );
+      });
+    });
+
+    group('community warnings', () {
+      late _CommunityLabels labels;
+
+      setUp(() {
+        labels = _CommunityLabels();
+        debugImageCacheOverride = createMockMediaCacheManager();
+        when(() => cubit.state).thenReturn(
+          VideoRemixesState(
+            remixes: [
+              _remix().copyWith(
+                thumbnailUrl: 'https://example.com/remix.jpg',
+              ),
+            ],
+            isLoading: false,
+          ),
+        );
+      });
+      tearDown(() => debugImageCacheOverride = null);
+
+      Future<void> pumpPending(WidgetTester tester) async {
+        await tester.pumpWidget(
+          buildSubject(_source(), remixes: cubit, communityLabels: labels),
+        );
+        await tester.pump();
+        expect(find.text('Remixer'), findsOneWidget);
+        expect(find.byType(VineCachedImage), findsNothing);
+      }
+
+      testWidgets('withholds the thumbnail when a warning arrives late', (
+        tester,
+      ) async {
+        await pumpPending(tester);
+
+        labels.answer.complete({'gambling'});
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text('Remixer'), findsOneWidget);
+        expect(find.byType(VineCachedImage), findsNothing);
+      });
+
+      testWidgets('shows the thumbnail once no warning is found', (
+        tester,
+      ) async {
+        await pumpPending(tester);
+
+        labels.answer.complete(const {});
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VineCachedImage), findsOneWidget);
       });
     });
 

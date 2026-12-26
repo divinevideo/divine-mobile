@@ -25,10 +25,15 @@ const _floor = MediaCacheBudget(
 MediaCacheBudget _budget({
   required int totalBytes,
   required int freeBytes,
+  int? unusedBytes,
   int cacheUsageBytes = 0,
   MediaCacheBudget ceiling = _ceiling,
 }) => automaticMediaCacheBudget(
-  storage: DeviceStorageSpace(totalBytes: totalBytes, freeBytes: freeBytes),
+  storage: DeviceStorageSpace(
+    totalBytes: totalBytes,
+    freeBytes: freeBytes,
+    unusedBytes: unusedBytes,
+  ),
   cacheUsageBytes: cacheUsageBytes,
   ceiling: ceiling,
 );
@@ -45,6 +50,18 @@ void main() {
     test('shrinks every cache to its floor when the disk is past 85%', () {
       expect(
         _budget(totalBytes: 64 * _gb, freeBytes: 3 * _gb),
+        equals(_floor),
+      );
+    });
+
+    test('shrinks to the floor on a full iPhone that still counts space iOS '
+        'could free up', () {
+      expect(
+        _budget(
+          totalBytes: 128 * _gb,
+          freeBytes: 40 * _gb,
+          unusedBytes: 1 * _gb,
+        ),
         equals(_floor),
       );
     });

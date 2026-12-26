@@ -16,6 +16,7 @@ import 'package:openvine/collab_room/view/collab_room_page.dart';
 import 'package:openvine/extensions/divine_video_clip_player_mapping.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/route_error_screen.dart';
@@ -333,16 +334,16 @@ class _UploadsAheadState extends State<_UploadsAhead> {
 }
 
 /// The rendered part playing on a loop, its still until the player is ready.
-class _PartPreview extends StatefulWidget {
+class _PartPreview extends ConsumerStatefulWidget {
   const _PartPreview({required this.clip});
 
   final DivineVideoClip clip;
 
   @override
-  State<_PartPreview> createState() => _PartPreviewState();
+  ConsumerState<_PartPreview> createState() => _PartPreviewState();
 }
 
-class _PartPreviewState extends State<_PartPreview> {
+class _PartPreviewState extends ConsumerState<_PartPreview> {
   /// The player, once it plays: a resource this screen owns and disposes.
   DivineVideoPlayerController? _controller;
 
@@ -368,7 +369,9 @@ class _PartPreviewState extends State<_PartPreview> {
       await controller.initialize();
       await controller.setSource(source);
       await controller.setLooping(looping: true);
-      await controller.play();
+      await controller.playAutomatically(
+        isForeground: mounted && ref.read(playbackEligibleProvider),
+      );
     } on Object catch (error) {
       // The still stays: the part can be sent without seeing it move.
       Log.warning(
@@ -418,6 +421,7 @@ class _PartPreviewState extends State<_PartPreview> {
             if (controller != null)
               CollabRoomPartPreviewToggle(
                 controller: controller,
+                playbackEligible: ref.watch(playbackEligibleProvider),
                 child: DivineVideoPlayer(controller: controller),
               ),
           ],
@@ -435,6 +439,7 @@ class CollabRoomPartPreviewToggle extends StatelessWidget {
   const CollabRoomPartPreviewToggle({
     required this.controller,
     required this.child,
+    this.playbackEligible = true,
     super.key,
   });
 
@@ -444,6 +449,9 @@ class CollabRoomPartPreviewToggle extends StatelessWidget {
   /// The player's picture.
   final Widget child;
 
+  /// Whether the app window is currently eligible to start playback.
+  final bool playbackEligible;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -451,30 +459,48 @@ class CollabRoomPartPreviewToggle extends StatelessWidget {
       stream: controller.stateStream,
       initialData: controller.state,
       builder: (context, snapshot) {
-        // Only a pause the user asked for shows the button, not a moment of
-        // buffering.
-        final paused = snapshot.data?.status.isPaused ?? false;
+        final status = snapshot.data?.status ?? controller.state.status;
+        // Only a pause the user asked for (or an explicit-Play host waiting
+        // for Play) shows the button, not a moment of buffering.
+        final awaitingPlay =
+            status.isPaused ||
+            (controller.requiresExplicitPlayback &&
+                controller.isInitialized &&
+                (status.isReady || status.isCompleted));
+        final showPlayButton =
+            awaitingPlay &&
+            (!controller.requiresExplicitPlayback || playbackEligible);
         return Semantics(
           button: true,
-          label: paused
+          label: awaitingPlay
               ? l10n.videoMetadataPlayPreviewSemanticLabel
               : l10n.videoMetadataPausePreviewSemanticLabel,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => runDetached(
-              paused ? controller.play() : controller.pause(),
-              paused
-                  ? 'play the collab room part preview'
-                  : 'pause the collab room part preview',
-              logName: 'CollabRoomPartPage',
-              category: LogCategory.video,
-            ),
+            onTap: () {
+              if (awaitingPlay && !playbackEligible) return;
+              runDetached(
+                awaitingPlay
+                    ? () async {
+                        if (controller.state.status.isCompleted) {
+                          await controller.seekTo(Duration.zero);
+                        }
+                        await controller.play();
+                      }()
+                    : controller.pause(),
+                awaitingPlay
+                    ? 'play the collab room part preview'
+                    : 'pause the collab room part preview',
+                logName: 'CollabRoomPartPage',
+                category: LogCategory.video,
+              );
+            },
             child: ExcludeSemantics(
               child: Stack(
                 fit: .expand,
                 children: [
                   child,
-                  if (paused)
+                  if (showPlayButton)
                     const Center(
                       child: DecoratedBox(
                         // Fixed media chrome over the video.

@@ -882,14 +882,14 @@ void main() {
       ).called(1);
     });
 
-    test('refuses to archive OAuth session when global slot belongs to a '
-        'different pubkey (corruption guard)', () async {
+    test('archives an OAuth session of a different pubkey under its own owner '
+        '(corruption guard)', () async {
       // Reproduces Bug 2 corruption mechanism: the global keycast_session
       // slot contains a session belonging to a DIFFERENT user (e.g., from
-      // a diverged local-first restore), but signOut archives for the
-      // current identity. Without validation, _archiveSignerInfo would
-      // write the wrong session into the current user's archive key,
-      // silently corrupting it.
+      // a diverged local-first restore or an earlier install), but signOut
+      // archives for the current identity. Without validation the wrong
+      // session would land in the current user's archive key, silently
+      // corrupting it.
       final currentPubkeyHex = testKeyContainer.publicKeyHex;
       const otherPubkeyHex =
           '89ef92b9ebe6dc1e4ea398f6477f227e9542'
@@ -904,11 +904,13 @@ void main() {
       });
       mockSecureStorage.data['keycast_session'] = otherSessionJson;
 
-      await expectLater(
-        authService.signOut(),
-        throwsA(isA<UserDataCleanupException>()),
+      await authService.signOut();
+
+      expect(
+        mockSecureStorage.data['keycast_session_$otherPubkeyHex'],
+        otherSessionJson,
       );
-      expect(mockSecureStorage.data['keycast_session'], otherSessionJson);
+      expect(mockSecureStorage.data['keycast_session'], isNull);
 
       // The current user's archive key must NOT contain the other
       // user's session. Either nothing is written, or if something is
@@ -990,7 +992,11 @@ void main() {
           ),
         ),
       );
-      expect(authService.committedAccountActivationReceipt, isNull);
+      expect(authService.authState, AuthState.authenticated);
+      expect(
+        authService.committedAccountOwnerPubkey,
+        testKeyContainer.publicKeyHex,
+      );
     });
   });
 
@@ -1035,7 +1041,7 @@ void main() {
       // The swap depends on this having landed: it runs before anything is
       // mutated, and carrying on past a failed write hands the incoming
       // sign-in a shared slot it then wipes, destroying the leaving account's
-      // session for a log line. Sign-out's own archive keeps swallowing.
+      // session for a log line.
       final pubkeyHex = testKeyContainer.publicKeyHex;
       when(() => mockSecureStorage.read(key: 'keycast_session')).thenAnswer(
         (_) async => jsonEncode({
@@ -1274,10 +1280,19 @@ void main() {
       ).thenAnswer((_) async => sessionJson);
 
       // After restore, signInForAccount loads the session via
-      // KeycastSession.load — set it up
+      // KeycastSession.load — the shared slot is empty until then.
+      String? sharedSession;
       when(
         () => mockSecureStorage.read(key: 'keycast_session'),
-      ).thenAnswer((_) async => sessionJson);
+      ).thenAnswer((_) async => sharedSession);
+      when(
+        () => mockSecureStorage.write(
+          key: 'keycast_session',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((call) async {
+        sharedSession = call.namedArguments[#value] as String?;
+      });
 
       await authService.signInForAccount(
         pubkeyHex,
@@ -2192,6 +2207,12 @@ void main() {
         authService.currentPublicKeyHex,
         equals(accountBContainer.publicKeyHex),
       );
+      verifyNever(
+        () => mockKeyStorage.storeIdentityKeyContainer(
+          accountBContainer.npub,
+          any(),
+        ),
+      );
       // The consolidated fast path reads the primary via getKeyContainer to
       // check for a match; here it does NOT match last_used_npub, so the
       // per-identity key is restored via getIdentityKeyContainer.
@@ -2225,6 +2246,53 @@ void main() {
         verifyNever(
           () => mockKeyStorage.getIdentityKeyContainer(
             accountBContainer.npub,
+          ),
+        );
+        // Only PRIMARY held this identity, so the restore must still write
+        // the archive that account switching restores from.
+        verify(
+          () => mockKeyStorage.storeIdentityKeyContainer(
+            accountBContainer.npub,
+            any(),
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'restores a known account from its archive without rewriting it',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'authentication_source': 'automatic',
+          kKnownAccountsKey: jsonEncode([
+            KnownAccount(
+              pubkeyHex: accountBContainer.publicKeyHex,
+              authSource: AuthenticationSource.automatic,
+              addedAt: DateTime.now().subtract(const Duration(hours: 1)),
+              lastUsedAt: DateTime.now(),
+            ).toJson(),
+          ]),
+        });
+
+        when(
+          () => mockKeyStorage.getIdentityKeyContainer(
+            accountBContainer.npub,
+          ),
+        ).thenAnswer(
+          (_) => _identityReadback(mockKeyStorage, accountBContainer),
+        );
+
+        await authService.initialize();
+
+        expect(authService.authState, equals(AuthState.authenticated));
+        expect(
+          authService.currentPublicKeyHex,
+          equals(accountBContainer.publicKeyHex),
+        );
+        verifyNever(
+          () => mockKeyStorage.storeIdentityKeyContainer(
+            accountBContainer.npub,
+            any(),
           ),
         );
       },
@@ -2404,10 +2472,12 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
+            'keycast_refresh_token',
+            'keycast_auth_handle',
             'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },
@@ -2442,12 +2512,12 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
             'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },
@@ -2487,9 +2557,9 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },

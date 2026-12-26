@@ -81,12 +81,26 @@ class PlayAppUpdatePlugin(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isUpdateAvailable" -> isUpdateAvailable(result)
+            "availableVersionCode" -> availableVersionCode(result)
             "startImmediateUpdate" -> startImmediateUpdate(result)
             else -> result.notImplemented()
         }
     }
 
     private fun isUpdateAvailable(result: MethodChannel.Result) {
+        checkForUpdate(result) { update -> result.success(update != null) }
+    }
+
+    /** Reports the version code Play would install, or null when it has no newer one. */
+    private fun availableVersionCode(result: MethodChannel.Result) {
+        checkForUpdate(result) { update -> result.success(update?.availableVersionCode()) }
+    }
+
+    /**
+     * Asks Play for an update and hands it to [onAnswer], or null when Play has
+     * none. Reports to [result] itself when Play cannot tell.
+     */
+    private fun checkForUpdate(result: MethodChannel.Result, onAnswer: (AppUpdateInfo?) -> Unit) {
         val manager = appUpdateManager
             ?: return result.error("unavailable", "Play update manager is not attached", null)
         manager.appUpdateInfo
@@ -94,8 +108,8 @@ class PlayAppUpdatePlugin(
                 when (info.updateAvailability()) {
                     UpdateAvailability.UPDATE_AVAILABLE,
                     UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS,
-                    -> result.success(true)
-                    UpdateAvailability.UPDATE_NOT_AVAILABLE -> result.success(false)
+                    -> onAnswer(info)
+                    UpdateAvailability.UPDATE_NOT_AVAILABLE -> onAnswer(null)
                     else -> result.error("unknown", "Play could not tell whether an update is available", null)
                 }
             }

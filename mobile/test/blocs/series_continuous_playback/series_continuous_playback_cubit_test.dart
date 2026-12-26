@@ -27,6 +27,8 @@ class _FakePlayer extends Fake implements DivineVideoPlayerController {
 
   bool _initialized = false;
   bool _disposed = false;
+  @override
+  bool requiresExplicitPlayback = false;
 
   /// What the player last said of itself.
   DivineVideoPlayerState _state = const DivineVideoPlayerState();
@@ -137,6 +139,8 @@ DivineVideoPlayerState _playing(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group(SeriesContinuousPlaybackCubit, () {
     late _FakePlayer player;
 
@@ -557,6 +561,142 @@ void main() {
 
         expect(player.calls.last, 'setVolume 0.0');
         expect(cubit.state.volume, 0);
+        await cubit.close();
+      });
+    });
+
+    group('explicit playback host policy', () {
+      test('autoplays while foregrounded and exposed on Mac', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        addTearDown(cubit.close);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+
+        expect(player.calls.last, 'play');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        // In-app occlusion while the Mac window stays focused pauses and
+        // resumes when the menu/sheet closes.
+        cubit.exposureChanged(exposed: false, hostForeground: true);
+        expect(player.calls.last, 'pause');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls.last, 'play');
+      });
+
+      test('native sleep during episode refresh requires a new Play', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        addTearDown(cubit.close);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls.last, 'play');
+
+        final loading = Completer<void>();
+        player.onSetClips = () => loading.future;
+        cubit.episodesChanged([..._episodes, _episode(4)]);
+        expect(cubit.state.isReady, isFalse);
+        expect(player.calls.last, startsWith('setClips'));
+        player.calls.clear();
+
+        // Native sleep need not send any Flutter lifecycle or exposure change.
+        const codec = StandardMethodCodec();
+        for (final foreground in [false, true]) {
+          await TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .handlePlatformMessage(
+                'divine_video_player',
+                codec.encodeMethodCall(
+                  MethodCall('onHostPlaybackForegroundChanged', foreground),
+                ),
+                (_) {},
+              );
+        }
+        final ready = cubit.stream.firstWhere((state) => state.isReady);
+        loading.complete();
+        await ready;
+        expect(player.calls, isNot(contains('play')));
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(player.calls.last, 'play');
+      });
+
+      test('pauses on host focus loss and waits on refocus until Play or '
+          'episode navigation', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+
+        expect(player.calls.last, 'play');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        cubit.exposureChanged(exposed: false, hostForeground: false);
+        expect(player.calls.last, 'pause');
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls, isEmpty);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(player.calls, ['play']);
+
+        // Refocus hold is also lifted when navigating to another episode.
+        cubit.exposureChanged(exposed: false, hostForeground: false);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        player.calls.clear();
+        cubit.jumpTo(1);
+        expect(cubit.state.pausedByViewer, isFalse);
+        expect(player.calls, contains('play'));
+        await cubit.close();
+      });
+
+      test('keeps pausedByViewer when starting unfocused and jumping while '
+          'unexposed', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = SeriesContinuousPlaybackCubit(
+          player: player,
+          clipFor: _clip,
+          episodes: _episodes,
+          startIndex: 0,
+          isHostForeground: false,
+        );
+        await cubit.start();
+        cubit.jumpTo(1);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls, isEmpty);
+        expect(cubit.state.pausedByViewer, isTrue);
+        await cubit.close();
+      });
+
+      test('ignores a toggle while the player is off screen', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = SeriesContinuousPlaybackCubit(
+          player: player,
+          clipFor: _clip,
+          episodes: _episodes,
+          startIndex: 0,
+          isHostForeground: false,
+        );
+        await cubit.start();
+        expect(cubit.state.isReady, isTrue);
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        cubit.togglePlayback();
+        expect(cubit.state.pausedByViewer, isTrue);
+
+        player.calls.clear();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls, isNot(contains('play')));
         await cubit.close();
       });
     });

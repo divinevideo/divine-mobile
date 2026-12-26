@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Fixture directories relative to the package (CI and the pre-push hook) and
-/// to `mobile/`, since a run can start in either.
+/// Fixture directories relative to the package and to `mobile/`, since a run
+/// can start in either.
 const _fixtureDirs = [
   'test/fixtures',
   'packages/quest_api_client/test/fixtures',

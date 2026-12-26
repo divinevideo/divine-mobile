@@ -188,8 +188,8 @@ class _IdentityEventBase {
 
   /// Coordinates of the kind-10011 event these tags were read off.
   ///
-  /// Null on every other branch — the kind-0 fallback, the snapshot, and the
-  /// empty base — where no identity event came back to supersede.
+  /// Null when the base is kind 0's claims, or empty: no relay holds an
+  /// identity event for the write to supersede.
   final _IdentitySource? source;
 }
 
@@ -220,7 +220,8 @@ class IdentityClaimsRepository {
   /// [signPassively] signs without asking the user, for checks that run on
   /// their own when a screen opens ([confirmationAccess]): it must never
   /// launch an external signer or a bunker prompt. Without it those checks
-  /// answer as unknown.
+  /// answer as unknown, except that a check the user asked for can fall back
+  /// to [signEvent].
   IdentityClaimsRepository({
     required VerifierClient verifierClient,
     IdentityVerificationsDao? identityVerificationsDao,
@@ -478,7 +479,7 @@ class IdentityClaimsRepository {
   /// Throws [StateError] if the repository was built without write
   /// dependencies.
   Future<IdentityClaimStatus> claimsWithVerdicts(String pubkey) async {
-    final tags = await _currentIdentityTags(pubkey, forWrite: false);
+    final tags = await _currentIdentityTags(pubkey);
     final claims = parseClaims(pubkey, tags);
     try {
       final resolved = await _resolveClaims(
@@ -683,7 +684,7 @@ class IdentityClaimsRepository {
     String? replacingIdentity,
     bool replaceOnlySignIn = false,
   }) async {
-    final base = await _currentIdentityEventBase(claim.pubkey, forWrite: true);
+    final base = await _currentIdentityEventBase(claim.pubkey);
     final key = _identityKeyOf(claim);
     final namedKey = replacingIdentity == null
         ? null
@@ -774,7 +775,7 @@ class IdentityClaimsRepository {
   ///
   /// Throws the same exceptions as [publishClaim].
   Future<List<List<String>>> removeClaim(IdentityClaim claim) async {
-    final base = await _currentIdentityEventBase(claim.pubkey, forWrite: true);
+    final base = await _currentIdentityEventBase(claim.pubkey);
     final key = _identityKeyOf(claim);
     final next = [
       for (final tag in base.tags)
@@ -836,14 +837,24 @@ class IdentityClaimsRepository {
   /// returned but not remembered: the next call asks again.
   /// Callers of a check a newer one overtook get the newest check's answer.
   ///
-  /// Signs only through the passive signer, so it never prompts the user.
+  /// Signs only through the passive signer, so it never prompts the user,
+  /// unless [allowPrompt] is set. That is for a check the user asked for,
+  /// such as tapping buy: a bunker or external signer can't sign without
+  /// asking, so without it their answer is always unknown. The passive signer
+  /// is still tried first, and the user is asked only when it declines, for as
+  /// long as their signer waits. It always asks the verifier again, and keeps
+  /// its own answer when a newer check that could not prompt comes back
+  /// unknown.
   ///
-  /// Never throws: no passive signer, a declined signature, a signer that
+  /// Never throws: no signer, a declined signature, a passive signer that
   /// does not answer within 15 seconds, an unreachable verifier or one
   /// without the endpoint is [ConfirmationAccess.unknown], which callers
   /// treat like [ConfirmationAccess.has].
-  Future<ConfirmationAccess> confirmationAccess({bool refresh = false}) {
-    if (!refresh) {
+  Future<ConfirmationAccess> confirmationAccess({
+    bool refresh = false,
+    bool allowPrompt = false,
+  }) {
+    if (!refresh && !allowPrompt) {
       final inFlight = _confirmationAccessInFlight;
       if (inFlight != null) return inFlight;
       final last = _lastConfirmationAccess;
@@ -856,7 +867,7 @@ class IdentityClaimsRepository {
       }
     }
     late final Future<ConfirmationAccess> check;
-    check = _askConfirmationAccess().then((access) {
+    check = _askConfirmationAccess(allowPrompt: allowPrompt).then((access) {
       final latest = _latestConfirmationAccess;
       if (latest != null && !identical(latest, check)) {
         // A newer check overtook this one, usually a refresh, or a plain
@@ -864,7 +875,10 @@ class IdentityClaimsRepository {
         // so its callers follow the newest check instead, whether it is
         // still running or already finished, and this answer is not
         // remembered.
-        return latest;
+        if (!allowPrompt) return latest;
+        return latest.then(
+          (newer) => newer == ConfirmationAccess.unknown ? access : newer,
+        );
       }
       _lastConfirmationAccess = access == ConfirmationAccess.unknown
           ? null
@@ -876,17 +890,28 @@ class IdentityClaimsRepository {
     return _confirmationAccessInFlight = _latestConfirmationAccess = check;
   }
 
-  Future<ConfirmationAccess> _askConfirmationAccess() async {
-    final sign = _signPassively;
-    if (sign == null) return ConfirmationAccess.unknown;
+  Future<ConfirmationAccess> _askConfirmationAccess({
+    required bool allowPrompt,
+  }) async {
+    final signPassively = _signPassively;
+    final signWithPrompt = allowPrompt ? _signEvent : null;
+    if (signPassively == null && signWithPrompt == null) {
+      return ConfirmationAccess.unknown;
+    }
     try {
-      final event = await sign(
+      final tags = [
+        ['u', _verifierClient.confirmationAccessUrl],
+        ['method', 'GET'],
+      ];
+      var event = await signPassively
+          ?.call(content: '', tags: tags)
+          .timeout(_passiveSignTimeout);
+      // No timeout on a prompt: the user is reading it.
+      event ??= await signWithPrompt?.call(
+        kind: _nip98EventKind,
         content: '',
-        tags: [
-          ['u', _verifierClient.confirmationAccessUrl],
-          ['method', 'GET'],
-        ],
-      ).timeout(_passiveSignTimeout);
+        tags: tags,
+      );
       if (event == null) {
         Log.warning(
           'Confirmation access check skipped: the signer declined',
@@ -919,64 +944,20 @@ class IdentityClaimsRepository {
     }
   }
 
-  /// Reads the `i` tags currently on [pubkey]'s identity event.
+  /// Reads the `i` tags currently on [pubkey]'s identity event, for display.
   ///
-  /// Uncached on purpose: the event is about to be replaced wholesale, and a
-  /// stale read would silently drop a claim linked on another device.
-  ///
-  /// [forWrite] decides what an unanswered read means. The query cannot say
-  /// whether an empty result is "no claims yet" or "no relay answered", and
-  /// the two need opposite handling:
-  ///
-  /// * Writing replaces the whole event, so publishing over an unanswered read
-  ///   would silently unlink everything else, and would make a removal a no-op
-  ///   that still reports success. There the local snapshot is treated as
-  ///   evidence the read was incomplete, and the write is refused.
-  /// * Reading has nothing to lose by showing the last known good set, and
-  ///   everything to lose by blanking the screen — a list that empties itself
-  ///   on a relay hiccup reads as "my links are gone".
-  ///
-  /// The kind-0 fallback needs the same suspicion as an empty read rather than
-  /// less: it answers for every profile, so reaching it is not evidence the
-  /// kind-10011 read worked. On the write path it goes through the same
-  /// lagging-read merge as the identity event, and the same refusal when the
-  /// local snapshot knows claims it does not carry.
-  ///
-  /// A kind-10011 event coming back is not evidence either, only a better
-  /// starting point: the one that comes back can still be an older revision
-  /// than this device has already mirrored, which
-  /// [_refuseIfSnapshotIsNewer] catches.
-  Future<List<List<String>>> _currentIdentityTags(
-    String pubkey, {
-    required bool forWrite,
-  }) async {
-    final base = await _currentIdentityEventBase(pubkey, forWrite: forWrite);
-    return identityTagsOf(base.tags);
-  }
-
-  Future<_IdentityEventBase> _currentIdentityEventBase(
-    String pubkey, {
-    required bool forWrite,
-  }) async {
+  /// Uncached on purpose. A read that not every relay answered is not taken as
+  /// "no claims": a list that empties itself on a relay hiccup reads as "my
+  /// links are gone", so an unsettled read that brought nothing back shows the
+  /// last known good snapshot instead (#6154). Writes read through
+  /// [_currentIdentityEventBase], which refuses rather than guesses.
+  Future<List<List<String>>> _currentIdentityTags(String pubkey) async {
     final client = _writeDeps().client;
     // An OAuth link sends the app to the browser and back, and the relay pool
-    // does not survive that round trip. Reading against a pool that has not
-    // reconnected yet returns nothing, which on the write path is refused as
-    // an incomplete read — so the first attempt after returning would always
-    // fail and the second would work. Reconnect first, exactly as the publish
-    // path already does before sending.
+    // does not survive that round trip. Reconnect first, exactly as the
+    // publish path already does before sending.
     if (client.connectedRelays.isEmpty) {
       await client.retryDisconnectedRelays();
-    }
-    // With no relay connected, "the query returned nothing" carries no
-    // information at all — and a write acts on it by replacing the whole
-    // event. Refusing here is the only check that does not depend on local
-    // evidence being present, which is what makes it the one that holds on a
-    // device that has never completed a read.
-    if (forWrite && client.connectedRelays.isEmpty) {
-      throw const IdentityClaimReadException(
-        'No relay is connected, so the current links cannot be read',
-      );
     }
     final identityRead = await _newestEventOfKind(
       client,
@@ -985,40 +966,18 @@ class IdentityClaimsRepository {
     );
     final identityEvent = identityRead.event;
     if (identityEvent != null) {
-      final tags = _mergeWithLastPublished(
+      final base = await _identityEventBase(
         pubkey,
-        identityEvent.tags,
-        identityEventCreatedAt: identityEvent.createdAt,
-        identityEventId: identityEvent.id,
+        identityEvent,
+        forWrite: false,
       );
-      // The merge drops its record once the relay catches up, so an entry
-      // that survives it is strictly newer than what came back — and the
-      // merged tags carry at least what it published, so stamping the
-      // snapshot with its coordinates never claims more than the row holds.
-      final pending = _lastPublishedTags[pubkey];
-      final source = (
-        createdAt: pending?.createdAt ?? identityEvent.createdAt,
-        id: pending?.id ?? identityEvent.id,
-      );
-      Log.info(
-        'Identity event for ${pubkeyForLogs(pubkey)} carries '
-        '${identityTagsOf(tags).length} claim tag(s)',
-        name: 'IdentityClaimsRepository',
-      );
-      if (forWrite) await _refuseIfSnapshotIsNewer(pubkey, source);
-      await _cacheIdentityTags(pubkey, identityTagsOf(tags), source: source);
-      return _IdentityEventBase(
-        tags: tags,
-        content: identityEvent.content,
-        source: source,
-      );
+      return identityTagsOf(base.tags);
     }
 
     // An inconclusive kind-10011 read is not evidence that the profile has no
     // identity event, and the kind-0 fallback cannot tell the difference:
     // every profile has a kind-0, so it answers either way and would report
-    // "no claims" for a profile whose claims simply did not arrive. Prefer the
-    // last-known-good snapshot instead of rendering an empty set (#6154).
+    // "no claims" for a profile whose claims simply did not arrive.
     //
     // ProfileRepository._fetchIdentityEvent answers the partial-read question
     // the other way for display, on purpose — see the note there.
@@ -1026,61 +985,27 @@ class IdentityClaimsRepository {
       final cachedRow = await _cachedIdentityRow(pubkey);
       final cached = _decodeSnapshotRow(cachedRow, pubkey);
       // A kind-10011-sourced row counts even with no claims on it: that is
-      // what unlinking the last claim leaves behind, and it still mirrors an
-      // identity event the read failed to bring back. Falling through to
-      // kind-0 there would resurrect the pre-migration claims the user
-      // removed, on screen and — on the write path — in the published event.
+      // what unlinking the last claim leaves behind, and falling through to
+      // kind-0 there would show the pre-migration claims the user removed.
       final mirrorsIdentityEvent = cachedRow?.sourceKind == identityEventKind;
       if (cached != null && (cached.isNotEmpty || mirrorsIdentityEvent)) {
-        // Only a kind-10011-sourced snapshot is evidence that the unsettled
-        // read was lagging. A kind-0-sourced row is what the fallback itself
-        // wrote (profile_repository.dart caches kind-0 tags with sourceKind 0),
-        // so refusing on it would block a legitimate first link for a
-        // pre-migration profile every time one relay failed to settle.
-        if (forWrite && mirrorsIdentityEvent) {
-          throw const IdentityClaimReadException(
-            'The identity event read did not settle, but this profile is '
-            'known to have an identity event — refusing to publish over it',
-          );
-        }
-        if (!forWrite) {
-          Log.warning(
-            'Inconclusive kind-$identityEventKind read for '
-            '${pubkeyForLogs(pubkey)}; serving the snapshot with '
-            '${cached.length} claim tag(s) rather than the kind-0 fallback',
-            name: 'IdentityClaimsRepository',
-          );
-          return _IdentityEventBase(tags: cached, content: '');
-        }
-        // Write path, kind-0-sourced snapshot. Deliberately falls through to a
-        // fresh kind-0 read rather than publishing on the snapshot, so
-        // _refuseIfLocalEvidenceIsAhead still gets to compare the publish base
-        // against what this device already knows.
         Log.warning(
           'Inconclusive kind-$identityEventKind read for '
-          '${pubkeyForLogs(pubkey)} with a kind-0-sourced snapshot; reading '
-          'kind-0 fresh so the publish base stays checkable',
+          '${pubkeyForLogs(pubkey)}; serving the snapshot with '
+          '${cached.length} claim tag(s) rather than the kind-0 fallback',
           name: 'IdentityClaimsRepository',
         );
-      } else {
-        // No snapshot to prefer, so the kind-0 fallback below is all there is.
-        // Say so plainly: a later empty result is not evidence of no claims.
-        Log.warning(
-          'Inconclusive kind-$identityEventKind read for '
-          '${pubkeyForLogs(pubkey)} and no snapshot to fall back on; '
-          'continuing to kind-0, which cannot distinguish "no claims" from '
-          '"claims did not arrive"',
-          name: 'IdentityClaimsRepository',
-        );
+        return identityTagsOf(cached);
       }
+      Log.warning(
+        'Inconclusive kind-$identityEventKind read for '
+        '${pubkeyForLogs(pubkey)} and no snapshot to fall back on; '
+        'continuing to kind-0, which cannot distinguish "no claims" from '
+        '"claims did not arrive"',
+        name: 'IdentityClaimsRepository',
+      );
     }
 
-    // Only the event: kind-0 does not get the same suspicion as kind 10011.
-    // Every profile has a kind-0 and every relay carries it, so an unsettled
-    // kind-0 read is not the "one relay holds it and did not answer" shape
-    // this block exists for — and the write path's own guard
-    // (_refuseIfLocalEvidenceIsAhead) already compares this base against the
-    // snapshot before anything is published.
     final legacyEvent = (await _newestEventOfKind(client, pubkey, 0)).event;
     if (legacyEvent != null) {
       final tags = _mergeWithLastPublished(
@@ -1093,8 +1018,7 @@ class IdentityClaimsRepository {
         '${tags.length} claim tag(s)',
         name: 'IdentityClaimsRepository',
       );
-      if (forWrite) await _refuseIfLocalEvidenceIsAhead(pubkey, tags);
-      return _IdentityEventBase(tags: tags, content: '');
+      return tags;
     }
 
     final cached = await _cachedIdentityTags(pubkey);
@@ -1103,38 +1027,112 @@ class IdentityClaimsRepository {
       '${cached?.length ?? 0} claim tag(s)',
       name: 'IdentityClaimsRepository',
     );
-    if (cached == null || cached.isEmpty) {
-      // The identity snapshot can be absent on a device that has never
-      // completed a read. The verdict snapshot is written by a different code
-      // path, so it is a second, independent witness that this profile does
-      // have claims worth not overwriting.
-      if (forWrite && await _hasVerdictSnapshot(pubkey)) {
-        throw const IdentityClaimReadException(
-          'Relays returned no identity event, but verified claims are on '
-          'record for this profile — refusing to publish over them',
-        );
-      }
-      return const _IdentityEventBase(tags: [], content: '');
-    }
-    if (forWrite) {
-      throw const IdentityClaimReadException(
-        'Relays returned no identity event, but this profile is known to have '
-        'claims — refusing to publish over them',
-      );
-    }
-    return _IdentityEventBase(tags: cached, content: '');
+    return identityTagsOf(cached ?? const []);
   }
 
-  /// Refuses a write whose relay read is behind what this device already knows.
+  /// Reads the identity event a write replaces, with every relay answering.
   ///
-  /// Reaching the kind-0 fallback says nothing about whether the kind-10011
-  /// read succeeded: every profile has a kind-0 metadata event, so that query
-  /// answers even when the identity event does not come back — including right
-  /// after the OAuth browser round trip, when the pool has reconnected but has
-  /// not caught up. Publishing on it would replace the identity event with a
-  /// set that predates the claims this device has already seen, which is the
-  /// same silent unlink the empty-read branch refuses, reached through the one
-  /// branch that used to skip every guard.
+  /// Kind 10011 is replaced whole, so a write built from a read that a relay
+  /// did not answer deletes whatever only that relay holds, such as a link
+  /// added on another device. [NostrClient.readCurrentVersion] counts every
+  /// configured relay, a silent one and one that refused the connection alike,
+  /// so a read it cannot finish is refused here rather than published over
+  /// (#11248). A pre-migration profile keeps its claims on kind 0, and that
+  /// seed is read the same way once every relay has said there is no identity
+  /// event.
+  Future<_IdentityEventBase> _currentIdentityEventBase(String pubkey) async {
+    final client = _writeDeps().client;
+    // Reconnect after the OAuth round trip, as the display read does, so the
+    // first write after returning is not refused for a pool still waking up.
+    if (client.connectedRelays.isEmpty) {
+      await client.retryDisconnectedRelays();
+    }
+    // Even if the sweep left the shared pool disconnected, the strict read
+    // can recover by asking the configured relays on fresh connections.
+    final identity = await client.readCurrentVersion(
+      kind: identityEventKind,
+      pubkey: pubkey,
+    );
+    switch (identity) {
+      case CurrentVersionFound(:final event):
+        return _identityEventBase(pubkey, event, forWrite: true);
+      case CurrentVersionFailed(noRelay: true):
+        throw const IdentityClaimReadException(
+          'No relay could be asked, so the current links cannot be read',
+        );
+      case CurrentVersionFailed():
+        throw const IdentityClaimReadException(
+          'A relay did not answer the identity event read, so a newer version '
+          'only it holds would be replaced — refusing to publish',
+        );
+      case CurrentVersionAbsent():
+        break;
+    }
+    final legacy = await client.readCurrentVersion(kind: 0, pubkey: pubkey);
+    final legacyTags = switch (legacy) {
+      CurrentVersionFound(:final event) => identityTagsOf(event.tags),
+      CurrentVersionAbsent() => const <List<String>>[],
+      CurrentVersionFailed() => throw const IdentityClaimReadException(
+        'A relay did not answer the kind-0 read that seeds the identity event '
+        '— refusing to publish without the claims it may carry',
+      ),
+    };
+    final tags = _mergeWithLastPublished(pubkey, legacyTags);
+    Log.info(
+      'No kind-$identityEventKind event on any relay for '
+      '${pubkeyForLogs(pubkey)}; kind-0 carries ${legacyTags.length} claim '
+      'tag(s)',
+      name: 'IdentityClaimsRepository',
+    );
+    await _refuseIfLocalEvidenceIsAhead(pubkey, tags);
+    return _IdentityEventBase(tags: tags, content: '');
+  }
+
+  /// The base for [event], merged with what this device published and stamped
+  /// with the coordinates the next write must supersede.
+  ///
+  /// A write refuses an [event] older than the one this device already
+  /// mirrors, which [_refuseIfSnapshotIsNewer] explains.
+  Future<_IdentityEventBase> _identityEventBase(
+    String pubkey,
+    Event event, {
+    required bool forWrite,
+  }) async {
+    final tags = _mergeWithLastPublished(
+      pubkey,
+      event.tags,
+      identityEventCreatedAt: event.createdAt,
+      identityEventId: event.id,
+    );
+    // The merge drops its record once the relay catches up, so an entry that
+    // survives it is strictly newer than what came back — and the merged tags
+    // carry at least what it published, so stamping the snapshot with its
+    // coordinates never claims more than the row holds.
+    final pending = _lastPublishedTags[pubkey];
+    final source = (
+      createdAt: pending?.createdAt ?? event.createdAt,
+      id: pending?.id ?? event.id,
+    );
+    Log.info(
+      'Identity event for ${pubkeyForLogs(pubkey)} carries '
+      '${identityTagsOf(tags).length} claim tag(s)',
+      name: 'IdentityClaimsRepository',
+    );
+    if (forWrite) await _refuseIfSnapshotIsNewer(pubkey, source);
+    await _cacheIdentityTags(pubkey, identityTagsOf(tags), source: source);
+    return _IdentityEventBase(
+      tags: tags,
+      content: event.content,
+      source: source,
+    );
+  }
+
+  /// Refuses a write seeded from kind 0 when this device knows more claims.
+  ///
+  /// Reached only after every relay answered without an identity event. A
+  /// device whose snapshot or verdict record holds claims the seed lacks is
+  /// looking at relays that lost the identity event or never got it, and
+  /// publishing would replace it with a set that predates those claims.
   ///
   /// A claim unlinked in this session is not evidence of a lagging read, so
   /// [_lastRemovedKeys] is excluded rather than counted as missing.
@@ -1160,8 +1158,9 @@ class IdentityClaimsRepository {
     }
     if (tags.isEmpty && await _hasVerdictSnapshot(pubkey)) {
       throw const IdentityClaimReadException(
-        'Only a kind-0 event with no claims came back, but verified claims '
-        'are on record for this profile — refusing to publish over them',
+        'No relay holds an identity event and kind 0 carries no claims, but '
+        'verified claims are on record for this profile — refusing to publish '
+        'over them',
       );
     }
   }

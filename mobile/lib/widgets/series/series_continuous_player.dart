@@ -1,5 +1,5 @@
-// ABOUTME: Plays a series its creator set to play as one video: every episode
-// ABOUTME: is a clip of one player, so each runs into the next with no gap.
+// ABOUTME: Plays a series as one video: every episode is a clip of one
+// ABOUTME: player, so each runs into the next with no gap.
 
 import 'dart:async';
 
@@ -14,6 +14,7 @@ import 'package:openvine/blocs/series_continuous_playback/series_continuous_play
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -25,6 +26,8 @@ import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/video_feed_item/double_tap_heart_overlay.dart';
@@ -45,7 +48,8 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// One player holds every episode as a clip that ends where both its picture
 /// and its sound do, so an episode runs into the next without a gap in the
 /// sound: what a music video split into episodes needs. When the last episode
-/// ends, the series starts again from the first.
+/// ends, the series starts again from the first. A swipe up or down, or the
+/// arrow keys, move between episodes as in any feed.
 ///
 /// Calls [onUnavailable] with the episode playing when the episodes cannot be
 /// played this way, so the host can play them one at a time from there, and
@@ -60,6 +64,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
     required this.onExit,
     required this.onUnavailable,
     this.onEpisodeShown,
+    this.onViewerPauseChanged,
     this.trafficSource = ViewTrafficSource.unknown,
     this.bottomBarBuilder,
     super.key,
@@ -85,6 +90,9 @@ class SeriesContinuousPlayer extends ConsumerWidget {
   /// shows, possibly while building: it must not rebuild anything.
   final ValueChanged<VideoEvent>? onEpisodeShown;
 
+  /// Tracks the viewer's pause or explicit-Play hold for a player handoff.
+  final ValueChanged<bool>? onViewerPauseChanged;
+
   /// Where the viewer came from, for view analytics.
   final ViewTrafficSource trafficSource;
 
@@ -107,6 +115,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
           startIndex: startIndex,
           // Muted in the feed is muted here too.
           volume: context.read<VideoVolumeCubit>().state.volume,
+          isHostForeground: ref.read(playbackEligibleProvider),
         );
         unawaited(playback.start());
         return playback;
@@ -117,6 +126,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
         onExit: onExit,
         onUnavailable: onUnavailable,
         onEpisodeShown: onEpisodeShown,
+        onViewerPauseChanged: onViewerPauseChanged,
         trafficSource: trafficSource,
         bottomBarBuilder: bottomBarBuilder,
       ),
@@ -133,6 +143,7 @@ class _SeriesContinuousView extends ConsumerStatefulWidget {
     required this.onExit,
     required this.onUnavailable,
     required this.onEpisodeShown,
+    required this.onViewerPauseChanged,
     required this.trafficSource,
     required this.bottomBarBuilder,
   });
@@ -142,6 +153,7 @@ class _SeriesContinuousView extends ConsumerStatefulWidget {
   final VoidCallback onExit;
   final ValueChanged<int> onUnavailable;
   final ValueChanged<VideoEvent>? onEpisodeShown;
+  final ValueChanged<bool>? onViewerPauseChanged;
   final ViewTrafficSource trafficSource;
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
@@ -157,13 +169,14 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   /// Whether the "…" menu is open. It covers the player like a sheet would,
   /// so the series waits on the episode its edit and delete act on.
   bool _menuOpen = false;
+  bool? _lastHostForeground;
 
   @override
   void initState() {
     super.initState();
-    widget.onEpisodeShown?.call(
-      context.read<SeriesContinuousPlaybackCubit>().state.currentEpisode,
-    );
+    final state = context.read<SeriesContinuousPlaybackCubit>().state;
+    widget.onEpisodeShown?.call(state.currentEpisode);
+    widget.onViewerPauseChanged?.call(state.pausedByViewer);
   }
 
   @override
@@ -174,6 +187,33 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
         widget.episodes,
       );
     }
+  }
+
+  /// Plays the next episode, or the first one after the last, as the series
+  /// itself does.
+  void _showNextEpisode() {
+    final playback = context.read<SeriesContinuousPlaybackCubit>();
+    final count = playback.state.episodes.length;
+    if (count < 2) return;
+    playback.jumpTo((playback.state.episodeIndex + 1) % count);
+  }
+
+  /// Plays the episode before, if there is one.
+  void _showPreviousEpisode() {
+    final playback = context.read<SeriesContinuousPlaybackCubit>();
+    playback.jumpTo(playback.state.episodeIndex - 1);
+  }
+
+  void _toggleMute() {
+    final volume = context.read<VideoVolumeCubit>();
+    final wasMuted = volume.state.isMuted;
+    volume.toggleMute();
+    announceDetached(
+      context,
+      wasMuted ? context.l10n.videoPlayerUnmute : context.l10n.videoPlayerMute,
+      description: 'announce mute toggle',
+      logName: 'SeriesContinuousPlayer',
+    );
   }
 
   void _likeOnDoubleTap(
@@ -204,7 +244,7 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
     super.dispose();
   }
 
-  bool _isExposed() {
+  bool _isExposed({required bool hostForeground}) {
     final branchSelected = AppShellBranchActivity.selectionOf(context);
     final overlay = ref.watch(overlayVisibilityProvider);
     final branchCovered =
@@ -214,16 +254,24 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
     return routeCurrent &&
         branchSelected != false &&
         !branchCovered &&
-        ref.watch(playbackEligibleProvider);
+        hostForeground;
   }
 
   @override
   Widget build(BuildContext context) {
     final playback = context.read<SeriesContinuousPlaybackCubit>();
-    final exposed = _isExposed() && !_menuOpen;
-    if (exposed != playback.state.exposed) {
+    final hostForeground = ref.watch(playbackEligibleProvider);
+    final exposed = _isExposed(hostForeground: hostForeground) && !_menuOpen;
+    if (exposed != playback.state.exposed ||
+        hostForeground != _lastHostForeground) {
+      _lastHostForeground = hostForeground;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) playback.exposureChanged(exposed: exposed);
+        if (mounted) {
+          playback.exposureChanged(
+            exposed: exposed,
+            hostForeground: hostForeground,
+          );
+        }
       });
     }
     // Everything but the progress, which moves with every frame.
@@ -250,7 +298,14 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
       ),
     );
     final colors = context.vineColors;
-    final starting = playback.state.startingEpisode;
+    // Keep the first poster during a normal load. Episode navigation before
+    // explicit Play or removal of that episode changes which poster belongs.
+    final startingEpisode = playback.state.startingEpisode;
+    final poster =
+        !playback.player.requiresExplicitPlayback &&
+            episodes.any((candidate) => candidate.id == startingEpisode.id)
+        ? startingEpisode
+        : episode;
 
     return MultiBlocListener(
       listeners: [
@@ -271,6 +326,15 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
               !identical(previous.currentEpisode, current.currentEpisode),
           listener: (context, state) =>
               widget.onEpisodeShown?.call(state.currentEpisode),
+        ),
+        BlocListener<
+          SeriesContinuousPlaybackCubit,
+          SeriesContinuousPlaybackState
+        >(
+          listenWhen: (previous, current) =>
+              previous.pausedByViewer != current.pausedByViewer,
+          listener: (context, state) =>
+              widget.onViewerPauseChanged?.call(state.pausedByViewer),
         ),
         BlocListener<
           SeriesContinuousPlaybackCubit,
@@ -303,7 +367,9 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
           customActions: [
             FeedSettingsMenu(
               video: episode,
-              onOpenChanged: (open) => setState(() => _menuOpen = open),
+              onOpenChanged: (open) {
+                if (mounted) setState(() => _menuOpen = open);
+              },
             ),
           ],
           style: DiVineAppBarStyle.overMediaStyle.copyWith(
@@ -322,49 +388,62 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
                 child: MediaQuery.removePadding(
                   context: context,
                   removeBottom: bottomBar != null,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (playback.player.isInitialized)
-                        VideoItemWidget(
-                          controller: playback.player,
-                          shouldPortraitExpand: feedFillsViewport(
-                            shouldPortraitExpand: true,
-                            largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
-                              context,
+                  child: FeedKeyboardShortcuts(
+                    isActive: exposed,
+                    commandsEnabled: exposed,
+                    onPreviousVideo: _showPreviousEpisode,
+                    onNextVideo: _showNextEpisode,
+                    onTogglePlayback: playback.togglePlayback,
+                    onToggleMute: _toggleMute,
+                    child: _EpisodeSwipe(
+                      onNext: _showNextEpisode,
+                      onPrevious: _showPreviousEpisode,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (playback.player.isInitialized)
+                            VideoItemWidget(
+                              controller: playback.player,
+                              shouldPortraitExpand: feedFillsViewport(
+                                shouldPortraitExpand: true,
+                                largeScreenLayout:
+                                    AdaptiveLayoutScope.isEnabledOf(
+                                      context,
+                                    ),
+                                window: MediaQuery.sizeOf(context),
+                              ),
                             ),
-                            window: MediaQuery.sizeOf(context),
-                          ),
-                        ),
-                      if (!view.pictureShown && starting.thumbnailUrl != null)
-                        IgnorePointer(
-                          child: VineCachedImage(
-                            imageUrl: starting.thumbnailUrl!,
-                          ),
-                        ),
-                      for (final (index, shown) in episodes.indexed)
-                        if (view.shownIds.contains(shown.id))
-                          _EpisodeSession(
-                            key: ValueKey(shown.id),
-                            episode: shown,
-                            episodeIndex: index,
-                            controller: controller,
-                            isVisible: exposed,
-                            trafficSource: widget.trafficSource,
-                            overlay: index == episodeIndex
-                                ? _EpisodeOverlay(
-                                    episode: episode,
-                                    episodeIndex: episodeIndex,
-                                    controller: controller,
-                                    listName: widget.listName,
-                                    isVisible: exposed,
-                                    heartTrigger: _heartTrigger,
-                                    onTap: playback.togglePlayback,
-                                    onDoubleTapDown: _likeOnDoubleTap,
-                                  )
-                                : null,
-                          ),
-                    ],
+                          if (!view.pictureShown && poster.thumbnailUrl != null)
+                            IgnorePointer(
+                              child: VineCachedImage(
+                                imageUrl: poster.thumbnailUrl!,
+                              ),
+                            ),
+                          for (final (index, shown) in episodes.indexed)
+                            if (view.shownIds.contains(shown.id))
+                              _EpisodeSession(
+                                key: ValueKey(shown.id),
+                                episode: shown,
+                                episodeIndex: index,
+                                controller: controller,
+                                isVisible: exposed,
+                                trafficSource: widget.trafficSource,
+                                overlay: index == episodeIndex
+                                    ? _EpisodeOverlay(
+                                        episode: episode,
+                                        episodeIndex: episodeIndex,
+                                        controller: controller,
+                                        listName: widget.listName,
+                                        isVisible: exposed,
+                                        heartTrigger: _heartTrigger,
+                                        onTap: playback.togglePlayback,
+                                        onDoubleTapDown: _likeOnDoubleTap,
+                                      )
+                                    : null,
+                              ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -373,6 +452,56 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Moves between episodes on a vertical swipe over [child], as a feed does.
+class _EpisodeSwipe extends StatefulWidget {
+  const _EpisodeSwipe({
+    required this.onNext,
+    required this.onPrevious,
+    required this.child,
+  });
+
+  final VoidCallback onNext;
+  final VoidCallback onPrevious;
+  final Widget child;
+
+  @override
+  State<_EpisodeSwipe> createState() => _EpisodeSwipeState();
+}
+
+class _EpisodeSwipeState extends State<_EpisodeSwipe> {
+  /// How fast a swipe must end, in logical pixels a second, to count however
+  /// short it was.
+  static const _minFlingVelocity = 300.0;
+
+  /// How much of the height a slower drag must cover to count.
+  static const _minDragFraction = 0.2;
+
+  double _dragged = 0;
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final height = context.size?.height ?? 0;
+    final flung = velocity.abs() >= _minFlingVelocity;
+    if (!flung && _dragged.abs() < height * _minDragFraction) return;
+    final direction = flung ? velocity : _dragged;
+    if (direction < 0) {
+      widget.onNext();
+    } else if (direction > 0) {
+      widget.onPrevious();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onVerticalDragStart: (_) => _dragged = 0,
+      onVerticalDragUpdate: (details) => _dragged += details.delta.dy,
+      onVerticalDragEnd: _onDragEnd,
+      child: widget.child,
     );
   }
 }
@@ -513,6 +642,8 @@ class _EpisodeOverlay extends ConsumerWidget {
               Positioned.fill(
                 child: PlayerGestureSurface(
                   interactiveReady: controller != null,
+                  requiresExplicitPlayback:
+                      controller?.requiresExplicitPlayback ?? false,
                   isOwnVideo: isOwnVideo,
                   onTap: onTap,
                   onDoubleTapDown: (details) => onDoubleTapDown(

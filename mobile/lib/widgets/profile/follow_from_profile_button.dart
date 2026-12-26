@@ -8,12 +8,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
-import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/widgets/profile/own_follow_count_listener.dart';
 import 'package:openvine/widgets/unfollow_confirmation_sheet.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -91,7 +91,8 @@ class FollowFromProfileButtonView extends StatelessWidget {
   /// The display name of the user (for unfollow confirmation).
   final String displayName;
 
-  /// The current user's public key (used for optimistic follower count update).
+  /// The current user's public key: who the profile's follower count gains
+  /// or loses with this button (see [OwnFollowCountListener]).
   final String? currentUserPubkey;
 
   /// Whether the user is blocked by us.
@@ -157,18 +158,26 @@ class FollowFromProfileButtonView extends StatelessWidget {
       );
     }
 
-    return BlocListener<MyFollowingBloc, MyFollowingState>(
-      listenWhen: (previous, current) =>
-          current.status == MyFollowingStatus.toggleFailure &&
-          previous.status != MyFollowingStatus.toggleFailure,
-      listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.followersUpdateFollowFailed,
-            error: true,
-          ),
-        );
-      },
+    return MultiBlocListener(
+      listeners: [
+        OwnFollowCountListener(
+          pubkey: pubkey,
+          viewerPubkey: currentUserPubkey,
+        ),
+        BlocListener<MyFollowingBloc, MyFollowingState>(
+          listenWhen: (previous, current) =>
+              current.status == MyFollowingStatus.toggleFailure &&
+              previous.status != MyFollowingStatus.toggleFailure,
+          listener: (context, state) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                context.l10n.followersUpdateFollowFailed,
+                error: true,
+              ),
+            );
+          },
+        ),
+      ],
       child: BlocSelector<MyFollowingBloc, MyFollowingState, bool>(
         selector: (state) => state.isFollowing(pubkey),
         builder: (context, isFollowing) {
@@ -206,14 +215,6 @@ class FollowFromProfileButtonView extends StatelessWidget {
     );
 
     context.read<MyFollowingBloc>().add(MyFollowingFollowRequested(pubkey));
-
-    // Optimistically update the followers count in OthersFollowersBloc
-    final othersFollowersBloc = context.read<OthersFollowersBloc?>();
-    if (othersFollowersBloc != null && currentUserPubkey != null) {
-      othersFollowersBloc.add(
-        OthersFollowersIncrementRequested(currentUserPubkey!),
-      );
-    }
   }
 
   void _unfollow(BuildContext context) {
@@ -224,14 +225,6 @@ class FollowFromProfileButtonView extends StatelessWidget {
     );
 
     context.read<MyFollowingBloc>().add(MyFollowingUnfollowRequested(pubkey));
-
-    // Optimistically update the followers count in OthersFollowersBloc
-    final othersFollowersBloc = context.read<OthersFollowersBloc?>();
-    if (othersFollowersBloc != null && currentUserPubkey != null) {
-      othersFollowersBloc.add(
-        OthersFollowersDecrementRequested(currentUserPubkey!),
-      );
-    }
   }
 }
 

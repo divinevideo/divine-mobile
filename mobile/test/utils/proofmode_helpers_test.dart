@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
+import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/proofmode_helpers.dart';
 
 void main() {
@@ -209,6 +211,183 @@ void main() {
       expect(video.proofModePgpFingerprint, isNull);
       expect(video.proofModeManifestJson, isNull);
     });
+  });
+
+  group('proof the backend verified', () {
+    VideoEvent video({
+      Map<String, String> tags = const {},
+      ProofVerificationSummary? summary,
+    }) => VideoEvent(
+      id: 'verified1',
+      pubkey: 'pubkey1',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
+      rawTags: tags,
+      proofSummary: summary,
+    );
+
+    ProofVerificationSummary summary(String status, String level) =>
+        ProofVerificationSummary(status: status, level: level, version: 1);
+
+    test("does not take the video's own verification tag for it", () {
+      final tagged = video(tags: const {'verification': 'verified_mobile'});
+
+      // The tag alone still sets the level the publisher claims.
+      expect(tagged.isVerifiedMobile, isTrue);
+      expect(tagged.hasVerifiedProof, isFalse);
+      expect(tagged.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is the mobile level when the backend verified that', () {
+      final verified = video(summary: summary('verified', 'verified_mobile'));
+
+      expect(verified.hasVerifiedProof, isTrue);
+      expect(verified.hasVerifiedMobileProof, isTrue);
+    });
+
+    test('is verified, not mobile, at the web level', () {
+      final verified = video(summary: summary('verified', 'verified_web'));
+
+      expect(verified.hasVerifiedProof, isTrue);
+      expect(verified.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is not verified while the backend has only seen the proof', () {
+      final seen = video(
+        tags: const {'verification': 'verified_mobile'},
+        summary: summary('present', 'verified_mobile'),
+      );
+
+      expect(seen.hasVerifiedProof, isFalse);
+      expect(seen.hasVerifiedMobileProof, isFalse);
+    });
+
+    test('is not verified below the web level', () {
+      final basic = video(summary: summary('verified', 'basic_proof'));
+
+      expect(basic.hasVerifiedProof, isFalse);
+    });
+  });
+
+  group('what the backend says about the proof', () {
+    const proofTags = {
+      'verification': 'verified_mobile',
+      'device_attestation': 'token',
+    };
+    const divineUrl = 'https://media.divine.video/clip.mp4';
+    const otherUrl = 'https://example.com/clip.mp4';
+
+    ProofVerificationSummary answer(
+      String status, [
+      Map<String, bool?> checks = const {},
+    ]) => ProofVerificationSummary(status: status, version: 1, checks: checks);
+
+    VideoEvent video({
+      required ProofVerificationSummary? summary,
+      required bool tagged,
+      required String url,
+      Map<String, String> extraTags = const {},
+      bool isVerifiedArchive = false,
+      bool isArchiveVerificationUnknown = false,
+    }) => VideoEvent(
+      id: 'judged',
+      pubkey: 'pubkey1',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1757385263 * 1000),
+      videoUrl: url,
+      rawTags: {if (tagged) ...proofTags, ...extraTags},
+      proofSummary: summary,
+      isVerifiedArchive: isVerifiedArchive,
+      isArchiveVerificationUnknown: isArchiveVerificationUnknown,
+    );
+
+    bool hiddenByVerifiedOnly(VideoEvent video) =>
+        VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
+          video,
+          divineHostedOnly: false,
+          verifiedOnly: true,
+          viewerPubkey: null,
+        );
+
+    final answers = [
+      (name: 'verified', summary: answer('verified'), tagged: true, bare: true),
+      (
+        name: 'invalid',
+        summary: answer('invalid'),
+        tagged: false,
+        bare: false,
+      ),
+      (
+        name: 'present with a failed check',
+        summary: answer('present', const {'device_attestation_valid': false}),
+        tagged: false,
+        bare: false,
+      ),
+      (
+        name: 'a status this version does not know',
+        summary: answer('unverified'),
+        tagged: false,
+        bare: false,
+      ),
+      (name: 'present', summary: answer('present'), tagged: true, bare: false),
+      (name: 'unknown', summary: answer('unknown'), tagged: true, bare: false),
+      (name: 'no answer', summary: null, tagged: true, bare: false),
+    ];
+
+    for (final (:name, :summary, tagged: withTags, bare: withoutTags)
+        in answers) {
+      for (final (tagged, isHumanMade) in [
+        (true, withTags),
+        (false, withoutTags),
+      ]) {
+        test('$name, ${tagged ? 'with' : 'without'} proof tags: '
+            '${isHumanMade ? 'Human-Made' : 'no Human-Made'}', () {
+          final onDivine = video(
+            summary: summary,
+            tagged: tagged,
+            url: divineUrl,
+          );
+          final elsewhere = video(
+            summary: summary,
+            tagged: tagged,
+            url: otherUrl,
+          );
+
+          expect(onDivine.shouldShowProofModeBadge, equals(isHumanMade));
+          expect(elsewhere.shouldShowProofModeBadge, equals(isHumanMade));
+          // Without the badge only a file hosted elsewhere is Not Divine.
+          expect(onDivine.shouldShowNotDivineBadge, isFalse);
+          expect(elsewhere.shouldShowNotDivineBadge, equals(!isHumanMade));
+          expect(hiddenByVerifiedOnly(onDivine), equals(!isHumanMade));
+          expect(hiddenByVerifiedOnly(elsewhere), equals(!isHumanMade));
+        });
+      }
+
+      test('$name: an archived Vine stays without either badge', () {
+        for (final tagged in [true, false]) {
+          for (final (isVerifiedArchive, isUnknown) in [
+            (true, false),
+            (false, true),
+          ]) {
+            final vine = video(
+              summary: summary,
+              tagged: tagged,
+              url: otherUrl,
+              extraTags: const {'platform': 'vine'},
+              isVerifiedArchive: isVerifiedArchive,
+              isArchiveVerificationUnknown: isUnknown,
+            );
+
+            expect(vine.countsAsArchiveVine, isTrue);
+            expect(vine.shouldShowProofModeBadge, isFalse);
+            expect(vine.shouldShowNotDivineBadge, isFalse);
+            expect(hiddenByVerifiedOnly(vine), isFalse);
+          }
+        }
+      });
+    }
   });
 
   group('Original Vine Detection', () {

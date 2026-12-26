@@ -35,15 +35,29 @@ class VideoTextEditorScope extends InheritedWidget {
 
   /// Applies effects to the live text and keeps the controls in sync.
   static void applyEffects(BuildContext context, TextEffects effects) {
-    final editor = of(context).editor;
-    editor
-      ..setOutline(width: effects.outlineWidth, color: effects.outlineColor)
-      ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle))
-      ..setEffect(effects.look);
+    _draw(of(context).editor, effects);
     context.read<VideoEditorTextBloc>().add(
       VideoEditorTextEffectsChanged(effects),
     );
   }
+
+  /// Applies the look picked in [effects] as [applyEffects] does, with the
+  /// background and color the text gets along with it; see
+  /// [VideoEditorTextState.withLook].
+  static void pickLook(BuildContext context, TextEffects effects) {
+    final bloc = context.read<VideoEditorTextBloc>();
+    final next = bloc.state.withLook(effects);
+    final editor = of(context).editor
+      ..backgroundColorMode = next.backgroundStyle
+      ..primaryColor = next.color;
+    _draw(editor, effects);
+    bloc.add(VideoEditorTextLookPicked(effects));
+  }
+
+  static void _draw(TextEditorState editor, TextEffects effects) => editor
+    ..setOutline(width: effects.outlineWidth, color: effects.outlineColor)
+    ..setTextStyle(effects.applyToStyle(editor.selectedTextStyle))
+    ..setEffect(effects.look);
 
   /// Gets the nearest [VideoTextEditorScope] from the widget tree.
   ///

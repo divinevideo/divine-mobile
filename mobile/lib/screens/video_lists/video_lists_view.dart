@@ -1,6 +1,7 @@
 // ABOUTME: View of the page listing every public list that holds a video.
 // ABOUTME: Reads VideoListsCubit; each row opens its list.
 
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +77,7 @@ class _ListsBody extends StatelessWidget {
         return CuratedListRow(
           key: ValueKey(list.authorScopedId),
           list: list,
-          coverEpisode: state.covers[list.coverEpisode],
+          coverEpisode: state.covers[curatedListCoverKey(list)],
           onTap: () => _open(context, list),
         );
       },

@@ -596,6 +596,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '重试中';
 
   @override
+  String get profileSaveFailedTitle => '你的个人资料更改未发送';
+
+  @override
+  String get profileSaveFailedDetail => '我们保留了这些更改。点重试立即发送。';
+
+  @override
+  String get profileSaveRetryAction => '重试';
+
+  @override
+  String get profileSaveRetryingAction => '重试中';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '暂时无法重试合作邀请。';
 
   @override
@@ -793,6 +805,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileNoVideosTitle => '还没有视频';
+
+  @override
+  String get profileVideoSearchLabel => '搜索视频';
+
+  @override
+  String get profileVideoSearchOwnTitle => '搜索你的视频';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '搜索 $name 的视频';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '按标题、简介或话题标签查找任意视频。';
 
   @override
   String get profileNoVideosOwnSubtitle => '舞台已经搭好，开始发布吧，你的视频会在这里安家。';
@@ -1036,7 +1062,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '请使用字母、数字或连字符。你的用户名会成为 divine.video 地址。空格或符号请用在显示名称中。';
+      '请只用英文字母（a-z）、数字和连字符：用户名会成为你的网址 yourname.divine.video。空格和符号可以写进“昵称”。';
 
   @override
   String get profileSetupSaveButton => '保存';
@@ -1159,7 +1185,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileSetupUsernameBurned => '该用户名已不可用';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '仅允许字母、数字和连字符';
+  String get profileSetupUsernameInvalidFormat => '仅允许英文字母（a-z）、数字和连字符';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement => '用户名不能以连字符开头或结尾';
@@ -1202,6 +1228,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '使用你自己的 NIP-05 地址';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      '像 you@yourdomain.com 这样的名称，指向你的 Nostr 账号。没有自己的域名？跳过就好：你的 divine.video 用户名已经够用了。';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 地址';
@@ -1282,7 +1312,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nostrInfoNsecWarning => '一定要保密！';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr 用户名：';
+  String get nostrInfoUsernameLabel => 'Nostr 用户名（NIP-05 地址）：';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1379,17 +1409,6 @@ class AppLocalizationsZh extends AppLocalizations {
       one: '1 条新视频',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '视频',
-      one: '视频',
-    );
-    return '加载 $count 条新$_temp0';
   }
 
   @override
@@ -1604,9 +1623,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get communitySuggestAlready => '你已建议过此项';
-
-  @override
-  String get communitySuggestActionLabel => '分类';
 
   @override
   String get videoErrorNotFound => '找不到视频';
@@ -1834,9 +1850,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoActionLikeLabel => '点赞';
 
   @override
-  String get videoActionReplyLabel => '回复';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1850,9 +1863,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoActionSave => '保存视频';
-
-  @override
-  String get videoActionEditLabel => '编辑';
 
   @override
   String get videoActionEdit => '编辑视频';
@@ -2202,6 +2212,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => '有新剧集上线时，我们会通知你。';
+
+  @override
   String get seriesShelfTitle => '系列';
 
   @override
@@ -2250,7 +2263,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
-  String get videoSeriesScheduled => '剧集会立即发布，因此这一集不能设置发布时间。请现在发布，或将其从系列中移除。';
+  String get videoSeriesPartTooShort => '发布前，请确保每集时长至少为半秒。';
+
+  @override
+  String get videoSeriesScheduled => '60秒系列会立即发布，因此不能设置发布时间。请将发布时间设为“立即”。';
 
   @override
   String get videoMetadataSeriesLabel => '系列';
@@ -2402,13 +2418,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNameLabel => '系列名称';
 
   @override
-  String get videoSeriesContinuousLabel => '作为一个视频播放';
+  String get videoSeriesEpisodeTagsLabel => '每集标签';
 
   @override
-  String get videoSeriesContinuousOnSubtitle => '各集无缝衔接，连续播放';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => '一次播放一集，滑动查看下一集';
+  String get videoSeriesEpisodeTagsHelper => '新的一集会默认带上这些标签。你仍然可以在每次发布时修改。';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -2573,15 +2586,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '这些信号来自摄像头和视频文件本身。一个视频带的信号越多，我们能证明的来源信息就越多。';
+      '对勾表示有哪些证明可用。单凭对勾并不能说明相应的证明已通过验证。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '手机操作系统为录制这段视频的应用作了担保。这有力地表明它来自摄像头，而不是别人上传的文件。';
+      '有效的设备证明可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '视频在拍摄的那一刻就完成了加密签名。之后哪怕只改动一帧，签名就会失效。';
+      '有效的 PGP 签名有助于确认成品视频自签名以来未被修改。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2589,11 +2602,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '完整的 ProofMode 记录：文件指纹、时间戳和拍摄环境信息，与视频打包在一起。';
+      '随视频发布的 ProofMode 记录：文件指纹以及附带的各项证明。';
 
   @override
-  String get metadataVerificationInfoFootnote =>
-      '缺少某项检查并不代表视频是假的。较早的片段和上传的视频本来就没有——这只说明我们无法证明那一部分。';
+  String get metadataVerificationInfoFootnote => '缺少某项检查并不代表视频是假的。这意味着缺少相应的证明。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -3085,7 +3097,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。';
+      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。不带它保存的列表不会出现在探索中。';
 
   @override
   String get nostrSettingsMoveAccount => '迁移你的账号';
@@ -3493,6 +3505,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get analyticsViewDataTitle => '观看数据';
+
+  @override
+  String get analyticsOlderVideosMissing => '这里只统计了你最新的视频，较早的视频没有加载出来。';
 
   @override
   String analyticsUpdatedTimestamp(String time) {
@@ -4379,6 +4394,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remixStartFailed => '无法开始混剪。请重试。';
+
+  @override
+  String get remixNoCameraProofTitle => '缺少相机证明';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '我们没有找到能证明这个视频是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法混剪这个视频，也无法将它加入你的片段库。';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '我们没有找到能证明这个片段是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法使用它。片段仍保留在你的片段库里。';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '我们没有找到能证明其中一些片段是用 Divine 相机拍摄的 C2PA 证明，已将它们从你的选择中移除。片段仍保留在你的片段库里。';
 
   @override
   String get remixSettingSaveFailed => '无法更新你的混剪设置。请重试。';
@@ -6042,9 +6072,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get soundCloseTooltip => '关闭';
 
   @override
-  String get exploreNotExploreRoute => '不是探索路由';
-
-  @override
   String get legalTitle => '法律信息';
 
   @override
@@ -6902,21 +6929,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxConversationTileLongPressHint => '显示会话操作';
 
   @override
-  String exploreVideoId(String id) {
-    return 'ID：$id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '标题：$title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '视频 $current/$total';
-  }
-
-  @override
   String get exploreSearchHint => '搜索...';
 
   @override
@@ -7113,8 +7125,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '按你想要的播放顺序选择你已发布的视频。将视频移到另一个系列后，它就会从原系列中移除。';
 
   @override
-  String get librarySeriesPostHelp =>
-      '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。系列中的每一集都不支持定时发布。';
+  String get librarySeriesPostHelp => '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。';
 
   @override
   String get librarySeriesManageHelp => '点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。';
@@ -8249,7 +8260,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      '这会为你的账号和内容发送删除请求，尽可能删除你的 Divine 账号，并在此设备上退出登录。部分中继、客户端和搜索索引可能保留副本。其他已登录设备会保持登录，直到你在那些设备上移除密钥。';
+      '这会为你的账号和内容发送删除请求，尽可能删除你的 Divine 账号，并在此设备上退出登录。部分中继、客户端和搜索索引可能保留副本。其他已登录设备会保持登录，直到你在那些设备上移除密钥。此账号保存在此设备上的草稿和片段将被删除。';
 
   @override
   String get findPeopleNoContacts => '没有找到联系人。\n开始关注一些人，他们就会出现在这里。';
@@ -8366,6 +8377,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get publishErrorGeneric => '出了点问题，请重试。';
+
+  @override
+  String get publishErrorSeriesEpisodeNotAdded => '这一集已发布，但还没加入你的系列。请重试以添加。';
 
   @override
   String get publishErrorRateLimited => '现在上传太多了。等一会儿再试。';
@@ -9881,6 +9895,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '时间分色';
 
   @override
+  String get videoEditorEffectTimeMirror => '时间镜像';
+
+  @override
   String get videoEditorEffectLongExposure => '长曝光';
 
   @override
@@ -9962,6 +9979,66 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectBlackLight => '黑光';
 
   @override
+  String get videoEditorEffectInstantPhoto => '一次成像照片';
+
+  @override
+  String get videoEditorEffectWebcam => '2005 摄像头';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '碎屏';
+
+  @override
+  String get videoEditorEffectDigitalRain => '数字雨';
+
+  @override
+  String get videoEditorEffectChalkboard => '黑板画';
+
+  @override
+  String get videoEditorEffectUnderwater => '水下';
+
+  @override
+  String get videoEditorEffectBlackHole => '黑洞';
+
+  @override
+  String get videoEditorEffectInsectEye => '昆虫之眼';
+
+  @override
+  String get videoEditorEffectStarGlint => '星芒';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 倾斜';
+
+  @override
+  String get videoEditorEffectFrozenWindow => '卡死窗口';
+
+  @override
+  String get videoEditorEffectPixelDust => '像素尘埃';
+
+  @override
+  String get videoEditorEffectRobotVision => '机器人视角';
+
+  @override
+  String get videoEditorEffectKnitted => '针织';
+
+  @override
+  String get videoEditorEffectLineRelief => '线条浮雕';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '哈哈镜';
+
+  @override
+  String get videoEditorEffectMirrorLake => '镜湖';
+
+  @override
+  String get videoEditorEffectFrost => '冰花';
+
+  @override
+  String get videoEditorEffectNeonFrame => '霓虹边框';
+
+  @override
+  String get videoEditorEffectPassingCar => '驶过的车';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10026,6 +10103,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '纸飞机';
+
+  @override
+  String get videoEditorEffectStreamers => '纸彩带';
+
+  @override
+  String get videoEditorEffectDandelions => '蒲公英';
+
+  @override
+  String get videoEditorEffectBats => '蝙蝠';
+
+  @override
+  String get videoEditorEffectStarFlight => '星际飞行';
+
+  @override
+  String get videoEditorEffectColorPowder => '彩色粉末';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -10196,6 +10288,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSilver => '银盐黑白';
 
   @override
+  String get videoEditorEffectInfrared => '红外';
+
+  @override
+  String get videoEditorEffectHorror => '恐怖';
+
+  @override
   String get videoEditorEffectColorSplash => '局部留色';
 
   @override
@@ -10303,6 +10401,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeInkDrops => '墨滴数量';
+
+  @override
+  String get videoEditorEffectShapeZipperTeeth => '链齿大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10364,6 +10468,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => '百叶窗关闭';
+
+  @override
+  String get videoEditorEffectEyesOpen => '睁眼';
+
+  @override
+  String get videoEditorEffectEyesClose => '闭眼';
+
+  @override
+  String get videoEditorEffectInkIn => '墨水进场';
+
+  @override
+  String get videoEditorEffectInkOut => '墨水退场';
+
+  @override
+  String get videoEditorEffectZipperOpen => '拉开拉链';
+
+  @override
+  String get videoEditorEffectZipperClose => '拉上拉链';
+
+  @override
+  String get videoEditorEffectBurnIn => '燃烧进场';
+
+  @override
+  String get videoEditorEffectBurnOut => '燃烧退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -10859,7 +10987,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '打开字幕编辑器';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '烧录进视频';
+  String get videoEditorCaptionsStyleTab => '样式';
+
+  @override
+  String get videoEditorCaptionsCcOnly => '仅 CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '观众可以打开或关闭字幕。';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '字幕固定在视频中，始终可见。';
+
+  @override
+  String get videoEditorCaptionsCueStart => '开始';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '结束';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '视频中的位置';
 
   @override
   String get videoEditorCaptionsPresetCustom => '自定义';
@@ -10913,17 +11059,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '正在把你的音频转成字幕建议。';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage => '我们没有听到任何语音。你仍然可以手动写字幕。';
+  String get videoEditorCaptionsReadyAnnouncement => '字幕已准备好';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage => '此设备不支持语音识别。你可以手动写字幕。';
+  String get videoEditorCaptionsNoSpeechTitle => '我们没有听到任何语音';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '语音识别未获授权。在设置中开启，或手动写字幕。';
+  String get videoEditorCaptionsNoSpeechSubtitle => '你仍然可以手动写字幕。';
 
   @override
-  String get videoEditorCaptionsFailedMessage => '这次转写没成功。你可以手动写字幕。';
+  String get videoEditorCaptionsUnavailableTitle => '此设备不支持语音识别';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle => '你可以手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '语音识别未获授权';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle => '在设置中开启，或手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '这次转写没成功';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '你可以手动写字幕。';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '自己写字幕';
@@ -10933,9 +11093,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '字幕文本';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '删除字幕';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '移除所有字幕';
@@ -11146,6 +11303,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => '电影';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => '单词方框';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '单词弹出';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '跟唱';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => '提词器';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '单个词';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => '打字';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => '电影黄';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => '终端';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => '打开文字编辑器';
 
   @override
@@ -11180,6 +11361,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => '圆环';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => '语音';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '方块';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '气泡';
 
   @override
   String get videoEditorAudioVisualizerAdd => '添加可视化';
@@ -11322,10 +11512,97 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookBreathe => '呼吸';
 
   @override
-  String get videoEditorTextLookStrength => '效果强度';
+  String get videoEditorTextLookEclipse => '日食';
 
   @override
-  String get videoEditorTextLookColor => '效果颜色';
+  String get videoEditorTextLookOnFire => '燃烧';
+
+  @override
+  String get videoEditorTextLookGold => '黄金';
+
+  @override
+  String get videoEditorTextLookFillUp => '注满';
+
+  @override
+  String get videoEditorTextLookDrip => '滴落';
+
+  @override
+  String get videoEditorTextLookPixel => '像素';
+
+  @override
+  String get videoEditorTextLookJelly => '果冻';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '缩放拖影';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '积雪';
+
+  @override
+  String get videoEditorTextLookDancing => '跳舞';
+
+  @override
+  String get videoEditorTextLookScramble => '乱码';
+
+  @override
+  String get videoEditorTextLookLava => '熔岩';
+
+  @override
+  String get videoEditorTextLookCodeRain => '代码雨';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '翻牌';
+
+  @override
+  String get videoEditorTextLookEarthquake => '地震';
+
+  @override
+  String get videoEditorTextLookShatter => '碎裂';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '抛硬币';
+
+  @override
+  String get videoEditorTextLookDomino => '多米诺';
+
+  @override
+  String get videoEditorTextLookOnStrings => '悬线';
+
+  @override
+  String get videoEditorTextLookRansomNote => '剪报字';
+
+  @override
+  String get videoEditorTextLookMagnifier => '放大镜';
+
+  @override
+  String get videoEditorTextLookLeopard => '豹纹';
+
+  @override
+  String get videoEditorTextLookDiscoBall => '迪斯科球';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '喷漆';
+
+  @override
+  String get videoEditorTextLookSynthwave => '合成波';
+
+  @override
+  String get videoEditorTextLookTumble => '掉落';
+
+  @override
+  String get videoEditorTextLookBlownAway => '随风而散';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '活动眼珠';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '小短腿';
+
+  @override
+  String get videoEditorTextLookRedacted => '涂黑';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
 
   @override
   String get videoEditorTextLineHeight => '行高';
@@ -11684,6 +11961,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => '无';
+
+  @override
+  String get videoEditorShapeMaskCustom => '自定义';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '点按以在区域周围放置点。';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '点按第一个点即可闭合形状。';
+
+  @override
+  String get videoEditorShapeMaskPointsHint => '拖动点可移动它。拖动小圆点可添加新的点。';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '删除点';
 
   @override
   String get videoEditorShapeMaskCircle => '圆形';
@@ -13587,6 +13879,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataContentWarningRequiredByFlashing => '保持开启：你的视频闪烁很快';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing => '正在检查你的视频是否有闪烁…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed => '保持开启：无法检查你的视频是否有闪烁';
+
+  @override
   String get videoMetadataFlashingNoticeTitle => '我们已添加闪烁灯光警告';
 
   @override
@@ -13892,6 +14190,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => '徽章发布失败';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays 没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。请重试，或移除没有响应的中继。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 的中继没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。过一会儿再试。';
+
+  @override
+  String get badgeEditorRelaysUnreachable => '你的中继一个都连不上，所以什么都没有发布。请检查网络连接后重试。';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '这个徽章已经不在你的中继上了，所以没有可更新的内容。它可能已在其他应用中被删除。';
+
+  @override
+  String get badgeEditorManageRelays => '管理中继';
 
   @override
   String get badgeEditorLoadError => '无法加载这个徽章';
@@ -14591,6 +14913,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '拖动进度选择封面帧';
 
   @override
+  String videoMetadataSeriesEpisodeLabel(String number, String count) {
+    return '第 $number 集，共 $count 集';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => '在此剪切';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '移除剪切点';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '第 $first 集与第 $second 集之间的剪切点';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60秒系列';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '一分钟，分集发布';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 视频最长 6.3 秒，所以你的一分钟会被剪成几集，按顺序作为系列发布。想换个剪法？在编辑器中移动或添加剪切点。';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';
 
   @override
@@ -14773,6 +15121,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => '自己写字幕';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '这个视频已经有字幕了。如果你写新的，保存后会替换掉原来的字幕。';
 
   @override
   String get subtitleEditorAddCue => '添加一行';
@@ -15016,6 +15368,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
+
+  @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count 个已删除的片段';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '仍占用 $size。点按即可清空回收站。';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '其中包括你在此设备上其他账号的片段。';
 
   @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
@@ -15557,23 +15922,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verifyConfirmationIncludedSignIn => 'Link accounts by signing in';
 
   @override
-  String get verifyConfirmationComingSoon => 'Coming soon';
+  String get verifyConfirmationUnavailable =>
+      'Divine Confirmation isn\'t available to buy here yet.';
 
   @override
-  String get verifyConfirmationSmallPrint =>
-      'Details will appear here when Divine Confirmation is ready.';
+  String get verifyConfirmationPurchaseConfirming =>
+      'Confirming your purchase…';
+
+  @override
+  String get verifyConfirmationAlreadyHave =>
+      'You already have Divine Confirmation.';
+
+  @override
+  String get verifyConfirmationPurchased =>
+      'Purchase complete. Thanks for getting Divine Confirmation!';
+
+  @override
+  String get verifyConfirmationErrorNotConfirmed =>
+      'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.';
+
+  @override
+  String get verifyConfirmationErrorServiceUnavailable =>
+      'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRestoreFailed =>
+      'The store couldn\'t restore your purchases. Try again in a bit.';
+
+  @override
+  String get verifyConfirmationErrorRefused =>
+      'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.';
+
+  @override
+  String get verifyConfirmationReceivedNotActive =>
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
+
+  @override
+  String get verifyConfirmationIncludedNotActive =>
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
   String get verifyConfirmationStoreOnly =>
       'Divine Confirmation is available in the App Store and Google Play versions of Divine.';
-
-  @override
-  String get verifyConfirmationBuySemantic =>
-      'Divine Confirmation, coming soon, unavailable';
-
-  @override
-  String get verifyConfirmationRestoreSemantic =>
-      'Restore purchases, unavailable';
 
   @override
   String get verifyConfirmationCardTitle => 'Link by signing in';
@@ -16337,6 +16727,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateUrgentTitle => '你缺少重要修复';
 
   @override
+  String get requiredUpdateTitle => '该更新 Divine 了';
+
+  @override
+  String get requiredUpdateBody =>
+      '这个版本有个问题，我们不能让它继续运行。更新后就能继续使用。你的草稿和片段会保留在此设备上。';
+
+  @override
+  String get requiredUpdateUnavailableTitle => '这个版本已无法使用';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '它有个问题，我们不能让它继续运行，而且暂时还没有找到适合此设备的更新。请稍后再试，或联系客服。不要删除应用，否则你的草稿和片段会丢失。';
+
+  @override
   String get updateNotNow => '暂不';
 
   @override
@@ -16947,6 +17351,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return '格子 $number，空';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => '替换格子中的片段';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => '从格子中移除片段';
@@ -18128,6 +18535,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderModeHintClassic => '任意位置长按拍摄方形6秒循环';
 
   @override
+  String get videoRecorderModeHintSixtySeconds => '最长拍摄一分钟，作为系列发布';
+
+  @override
   String get videoRecorderModeHintUpload => '为什么 Divine 视频都在应用内拍摄';
 
   @override
@@ -18500,4 +18910,159 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '确认删除并放弃资金';
+
+  @override
+  String get yearInReviewTitle => '用循环视频回顾 2026';
+
+  @override
+  String get yearInReviewUnavailable => '你的年度回顾暂不可用。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '截至 $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '显示我的数据';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '我获赞最多的 $countString 个视频';
+  }
+
+  @override
+  String get yearInReviewTagline => '下个循环见。';
+
+  @override
+  String get yearInReviewPreview => '制作我的回顾';
+
+  @override
+  String get yearInReviewSharePost => '分享帖子';
+
+  @override
+  String get yearInReviewPublicPost => '任何人都可以观看和分享此帖子。';
+
+  @override
+  String get yearInReviewPost => '发布到 Divine';
+
+  @override
+  String get yearInReviewCommunity => '用循环视频回顾 Divine 的这一年';
+
+  @override
+  String get yearInReviewPosts => '我发的视频';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '自 $date 起看过的人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
+
+  @override
+  String get watchHistoryTitle => '观看记录';
+
+  @override
+  String get watchHistorySettingsSubtitle => '你在这台设备上看过的视频';
+
+  @override
+  String get watchHistoryEmptyTitle => '还没有看过视频';
+
+  @override
+  String get watchHistoryEmptyMessage => '你看过的视频会显示在这里，方便你再次找到。';
+
+  @override
+  String get watchHistoryClearLabel => '清除观看记录';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '清除你的观看记录？';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '记录会从这台设备上删除，且无法撤销。你看过的视频可能会再次出现在你的信息流中。';
+
+  @override
+  String get watchHistoryClearConfirmButton => '清除';
+
+  @override
+  String get watchHistoryClearFailed => '无法清除你的观看记录。请重试。';
+
+  @override
+  String get desktopRailActivity => '动态';
+
+  @override
+  String get desktopRailLibrary => '作品库';
+
+  @override
+  String get desktopRailCreate => '创建';
+
+  @override
+  String get desktopToggleAutoAdvance => '自动连播';
+
+  @override
+  String get desktopToggleReactions => '反应';
+
+  @override
+  String get desktopAboutMadeWith => '合作者';
+
+  @override
+  String get desktopProvenanceVerified => '已验证';
+
+  @override
+  String get desktopProvenanceRecordedInDivine => '用 Divine 相机拍摄，并在设备上签名。';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '我们如何验证';
+
+  @override
+  String get desktopMenuComment => '评论';
+
+  @override
+  String get desktopCopyLink => '复制链接';
+
+  @override
+  String get desktopShareTitle => '分享循环';
+
+  @override
+  String get desktopShareSendTo => '发送给';
+
+  @override
+  String get desktopShareSaveToLibrary => '保存到媒体库';
+
+  @override
+  String get desktopShareEscToClose => '按 Esc 关闭';
+
+  @override
+  String get desktopCreatorLatestLoops => '最新循环';
+
+  @override
+  String get desktopCreatorOpenProfile => '打开主页';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first 和 $second 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first、$second 和另外 $count 人已关注';
+  }
 }

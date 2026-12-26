@@ -100,6 +100,15 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     _ => null,
   };
 
+  /// Whether [a] and [b] are the same version of a profile.
+  ///
+  /// Profiles compare equal by event ID, and every REST copy of an account
+  /// carries the same stand-in ID, so the timestamps have to match as well.
+  static bool _isSameVersion(UserProfile? a, UserProfile? b) =>
+      a == b &&
+      a?.createdAt.microsecondsSinceEpoch ==
+          b?.createdAt.microsecondsSinceEpoch;
+
   /// Fills the form from the first snapshot that carries a profile, then keeps
   /// untouched fields in step as fresher data lands.
   ///
@@ -215,6 +224,18 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           ..add(ExternalNip05Changed(externalNip05));
       }
     }
+    // A settled read is the newest Kind 0. When it carries no NIP-05, the one
+    // an older copy seeded was removed since, so Save must not publish it back.
+    final settled = state is MyProfileLoaded && state.isFresh;
+    if (settled &&
+        extractedUsername == null &&
+        externalNip05 == null &&
+        usernameUntouched) {
+      _seededUsername = null;
+      _seededExternalNip05 = null;
+      widget.nip05Controller.clear();
+      editorBloc.add(const InitialNip05Cleared());
+    }
   }
 
   bool get _usernameFieldIsUntouched {
@@ -268,7 +289,8 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     return MultiBlocListener(
       listeners: [
         BlocListener<MyProfileBloc, MyProfileState>(
-          listenWhen: (prev, curr) => _profileOf(prev) != _profileOf(curr),
+          listenWhen: (prev, curr) =>
+              !_isSameVersion(_profileOf(prev), _profileOf(curr)),
           listener: (context, myProfileState) => _seedFrom(myProfileState),
         ),
         BlocListener<ProfileEditorBloc, ProfileEditorState>(

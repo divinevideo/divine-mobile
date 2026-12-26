@@ -13,6 +13,7 @@ import 'package:openvine/models/video_editor/track_frame_mapping.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/layer_slide_point_picker.dart';
+import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 
 /// Radius of the handles on the corners of the box.
 const double _handleRadius = 9;
@@ -370,7 +371,7 @@ class _LayerTrackRegionPickerViewState
                   top: false,
                   child: Padding(
                     padding: const .fromSTEB(24, 0, 24, 24),
-                    child: _HintPill(text: hint),
+                    child: VideoEditorHintPill(text: hint),
                   ),
                 ),
               ),
@@ -416,31 +417,6 @@ class _PickerToolbar extends StatelessWidget {
               onPressed: onDone,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The instruction shown while the box is placed.
-class _HintPill extends StatelessWidget {
-  const _HintPill({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: VineTheme.scrim65,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Padding(
-        padding: const .symmetric(horizontal: 16, vertical: 10),
-        child: Text(
-          text,
-          textAlign: .center,
-          style: VineTheme.labelMediumFont(color: VineTheme.whiteText),
         ),
       ),
     );

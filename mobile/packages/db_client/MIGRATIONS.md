@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 46** (see `app_database.dart`).
+**Version: 48** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -614,7 +614,7 @@ it traversed the entire existing encrypted event cache before the first frame.
 Version 36 instead retires `video_metrics` and `event` with metadata-only table
 renames and creates empty replacements. It never copies their rows. Durable
 tables, including drafts, clips, personal events and pending queues, stay in
-place. Metrics retire with events so startup's orphan sweep stays small.
+place. Metrics retire with events so the foreground-idle orphan sweep stays small.
 
 The rotation precedes historical upgrade steps, and upgrades targeting v36 skip
 the v35 index build. Historical v35 targets retain their original migration.
@@ -795,10 +795,10 @@ account switch, and are deleted when the account leaves the device. Salvage
 drops the table beside `seen_videos`, which it is read with: the next visit
 writes the row again.
 
-## Version 46: author playback history
+## Version 48: author playback history
 
 The new author_video_watches table records the first playback per account,
-author and publication. A v45 profile visit does not prove playback. Existing
+author and publication. An earlier profile visit does not prove playback. Existing
 seen_videos rows lack an owner and author, so they cannot safely seed this
 account-specific history. Removing an account removes its playback records.
 

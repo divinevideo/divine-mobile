@@ -65,12 +65,12 @@ enum DmClipSaveStatus {
   /// The check could not run right now; nothing is known about the clip.
   checkUnavailable,
 
-  /// The account credited as the clip's creator does not let others use its
-  /// videos as clips, so it was not added.
+  /// The clip's credited creator does not let others use it as a clip, either
+  /// this post or any video of theirs, so it was not added.
   remixBlocked,
 
-  /// Whether the account credited as the clip's creator lets others use its
-  /// videos as clips could not be read, so it was not added. Try again later.
+  /// Whether the clip's credited creator lets others use it as a clip could
+  /// not be read, so it was not added. Try again later.
   remixConsentUnknown,
 
   /// Downloading, decrypting or saving failed. Reported through `addError`.

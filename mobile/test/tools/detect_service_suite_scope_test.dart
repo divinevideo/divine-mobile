@@ -123,6 +123,7 @@ fi
 
     test('runs both groups for every focused app dependency', () {
       const paths = [
+        'mobile/lib/models/environment_config.dart',
         'mobile/lib/observability/crash_reporter.dart',
         'mobile/lib/services/outgoing_dm_retry_service.dart',
         'mobile/lib/services/outgoing_dm_retry_service_reportable_sites.dart',

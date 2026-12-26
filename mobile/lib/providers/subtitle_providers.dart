@@ -93,7 +93,10 @@ Future<SubtitleFetchResult> subtitleTrack(
       textTrackContent != null &&
       textTrackContent.isNotEmpty &&
       embeddedCaptionsMatchRef(textTrackContent, refs.firstOrNull)) {
-    final embedded = SubtitleFetchResult.fromBody(textTrackContent);
+    final embedded = SubtitleFetchResult.fromBody(
+      textTrackContent,
+      source: SubtitleFetchSource.embedded,
+    );
     if (embedded?.status == SubtitleFetchStatus.available) return embedded!;
   }
   return fetchSubtitleCues(

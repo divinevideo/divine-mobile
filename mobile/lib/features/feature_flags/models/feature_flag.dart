@@ -122,6 +122,11 @@ enum FeatureFlag {
         'sheet. Off until the purchase exists (#8278).',
     audience: FeatureFlagAudience.internal,
   ),
+  yearInReview(
+    'Year in Review',
+    'Preview and share the 2026 recap after yearly analytics are available.',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesPlayer(
     'Series Player',
     'Play a series with a strip of its episodes under the video: each '
@@ -136,11 +141,16 @@ enum FeatureFlag {
         'its name and description (#11408).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesEpisodeTags(
+    'Series Episode Tags',
+    'Choose the tags that new episodes of a series start with (#12196).',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesContinuousPlayback(
     'Series as One Video',
-    'Let a creator set a series to play as one video, its episodes running '
-        'into each other, and play such a series that way. Needs the series '
-        'flags on too (#8105).',
+    'Play a series as one video, its episodes running into each other with '
+        'no gap. Off, they play page by page. Needs the series flags on too '
+        '(#8105).',
     audience: FeatureFlagAudience.internal,
   ),
   dmPushNotify(
@@ -179,6 +189,12 @@ enum FeatureFlag {
         'series while posting. Needs Series Player on too (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  sixtySecondSeries(
+    '60s Series',
+    'Record up to a minute in the recorder and post it as a series of '
+        'episodes. Needs Video Series on too (#8105).',
+    audience: FeatureFlagAudience.internal,
+  ),
   manageSeriesEpisodes(
     'Manage Series Episodes',
     "Manage opens a list of your series' episodes to drag into order, take "
@@ -196,6 +212,13 @@ enum FeatureFlag {
     '30 Days of Divine',
     'Read 30 Days of Divine progress and report app-confirmed quests. Off '
         'until the quest service is deployed (#11627).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  desktopLayout(
+    'Desktop Layout',
+    'On a computer or in a wide browser window, show Divine with a side '
+        'rail, the loop on a stage and a panel beside it for its details and '
+        'comments. Off until every screen has its desktop layout.',
     audience: FeatureFlagAudience.internal,
   );
 

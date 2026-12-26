@@ -59,7 +59,6 @@ void main() {
       buckets.addOrUpdateByVine(
         _video('b', pubkey: _authorB, createdAt: 200),
         authorPubkey: _authorB,
-        isHistorical: false,
       );
 
       expect(identical(buckets.videosFor(_authorA), before), isTrue);
@@ -73,7 +72,6 @@ void main() {
       buckets.addOrUpdateByVine(
         _video('b', pubkey: _authorA, createdAt: 200),
         authorPubkey: _authorA,
-        isHistorical: false,
       );
       final afterAdd = buckets.videosFor(_authorA);
       expect(identical(afterAdd, initial), isFalse);
@@ -170,7 +168,6 @@ void main() {
         buckets.addOrUpdateByVine(
           edited(),
           authorPubkey: _authorA,
-          isHistorical: false,
         );
 
         expect(buckets.videosFor(_authorA).map((video) => video.id), [
@@ -184,7 +181,6 @@ void main() {
         buckets.addOrUpdateByVine(
           original(),
           authorPubkey: _authorA,
-          isHistorical: false,
         );
 
         expect(buckets.videosFor(_authorA).map((video) => video.id), [

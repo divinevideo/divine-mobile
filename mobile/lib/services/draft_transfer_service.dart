@@ -870,6 +870,8 @@ class DraftTransferService {
               ..remove(proofManifestsKey)
               ..remove('recordingSha256')
               ..remove('galleryBackup')
+              // Only this device can say it checked a clip.
+              ..remove('importChecked')
               ..remove('assetRecoveryAttempts')
               // Only the device that baked a key can say it signed the keyed
               // file as an edit.

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
@@ -288,6 +289,67 @@ void main() {
         });
       }
 
+      for (final (status, message, proves) in [
+        (400, 'content is 70000 bytes, over the 65536 byte limit', true),
+        (400, 'created_at is beyond the maximum scheduling horizon', true),
+        (402, 'scheduling is not enabled for this account', true),
+        (429, 'author already has 100 posts pending', true),
+        // Answered before the relay looks for a post it already holds.
+        (403, 'NIP-98 signer pubkey does not match event author', false),
+        // Also the answer for a post the relay has already published.
+        (
+          400,
+          'created_at must be more than 60s in the future; publish it '
+              'directly instead',
+          false,
+        ),
+      ]) {
+        test('$status "$message" ${proves ? 'proves' : 'does not prove'} that '
+            'no earlier attempt was accepted', () async {
+          stubToken(buildToken());
+          final event = buildVideoEvent();
+          final client = buildClient(
+            respondWith(status, {
+              'event_id': event.id,
+              'accepted': false,
+              'message': message,
+            }),
+          );
+
+          expect(
+            await client.schedule(event),
+            isA<ScheduleSubmitRejected>().having(
+              (r) => r.provesNotHeld,
+              'provesNotHeld',
+              proves,
+            ),
+          );
+        });
+      }
+
+      for (final (name, status, body) in [
+        ('a gateway 400 without a relay answer', 400, 'Bad Request'),
+        (
+          'a 401 that names no event',
+          401,
+          '{"event_id":"","accepted":false,"message":"Auth failed: expired"}',
+        ),
+      ]) {
+        test('$name proves nothing about an earlier attempt', () async {
+          stubToken(buildToken());
+          final client = buildClient(respondWith(status, body));
+
+          expect(
+            await client.schedule(buildVideoEvent()),
+            isA<ScheduleSubmitRejected>().having(
+              (r) => r.provesNotHeld,
+              'provesNotHeld',
+              isFalse,
+            ),
+          );
+        });
+      }
+
       test('treats a 429 rate limit as a transient failure', () async {
         stubToken(buildToken());
         final client = buildClient(
@@ -304,6 +366,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
               .having((r) => r.reason, 'reason', 'http_429')
               .having((r) => r.unavailable, 'unavailable', isFalse),
         );
@@ -323,11 +390,17 @@ void main() {
 
         expect(
           result,
-          isA<ScheduleSubmitTransientFailure>().having(
-            (r) => r.unavailable,
-            'unavailable',
-            isTrue,
-          ),
+          isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
+              .having(
+                (r) => r.unavailable,
+                'unavailable',
+                isTrue,
+              ),
         );
       });
 
@@ -340,6 +413,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
               .having((r) => r.reason, 'reason', 'http_404')
               .having((r) => r.unavailable, 'unavailable', isTrue),
         );
@@ -354,6 +432,11 @@ void main() {
         expect(
           result,
           isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isFalse,
+              )
               .having((r) => r.reason, 'reason', 'http_500')
               .having((r) => r.unavailable, 'unavailable', isFalse),
         );
@@ -369,11 +452,43 @@ void main() {
 
         expect(
           result,
-          isA<ScheduleSubmitTransientFailure>().having(
-            (r) => r.reason,
-            'reason',
-            startsWith('network_error'),
+          isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isFalse,
+              )
+              .having(
+                (r) => r.reason,
+                'reason',
+                startsWith('network_error'),
+              ),
+        );
+      });
+
+      test('a POST that found no host was never queued', () async {
+        stubToken(buildToken());
+        final client = buildClient(
+          MockClient(
+            (_) async => throw const SocketException(
+              "Failed host lookup: 'relay.divine.video'",
+            ),
           ),
+        );
+
+        expect(
+          await client.schedule(buildVideoEvent()),
+          isA<ScheduleSubmitTransientFailure>()
+              .having(
+                (r) => r.definitelyNotQueued,
+                'definitelyNotQueued',
+                isTrue,
+              )
+              .having(
+                (r) => r.reason,
+                'reason',
+                startsWith('network_error'),
+              ),
         );
       });
 
@@ -395,11 +510,17 @@ void main() {
 
           expect(
             result,
-            isA<ScheduleSubmitTransientFailure>().having(
-              (r) => r.reason,
-              'reason',
-              'timeout',
-            ),
+            isA<ScheduleSubmitTransientFailure>()
+                .having(
+                  (r) => r.definitelyNotQueued,
+                  'definitelyNotQueued',
+                  isFalse,
+                )
+                .having(
+                  (r) => r.reason,
+                  'reason',
+                  'timeout',
+                ),
           );
         });
       });
@@ -617,17 +738,31 @@ void main() {
         );
       });
 
-      test('a network error is transient', () async {
-        stubToken(buildToken());
-        final client = buildClient(
-          MockClient((_) async => throw http.ClientException('offline')),
-        );
+      for (final timeout in [true, false]) {
+        test(
+          'a lost DELETE response leaves withdrawal pending (timeout: $timeout)',
+          () async {
+            stubToken(buildToken());
+            final client = buildClient(
+              MockClient((_) async {
+                if (timeout) throw TimeoutException('timeout');
+                throw http.ClientException('offline');
+              }),
+            );
 
-        expect(
-          await client.cancel(eventId),
-          isA<ScheduleCancelTransientFailure>(),
+            expect(
+              await client.cancel(eventId),
+              isA<ScheduleCancelTransientFailure>()
+                  .having((r) => r.unavailable, 'unavailable', isTrue)
+                  .having(
+                    (r) => r.reason,
+                    'reason',
+                    startsWith(timeout ? 'timeout' : 'network_error'),
+                  ),
+            );
+          },
         );
-      });
+      }
 
       group('logs why a cancel went nowhere', () {
         String logsFor(String id) => LogCaptureService()

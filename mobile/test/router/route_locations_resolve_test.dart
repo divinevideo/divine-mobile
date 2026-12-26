@@ -50,6 +50,8 @@ final _locations = <String, List<String>>{
   'contentPreferences': [RoutePaths.contentPreferences],
   'createPeopleList': [RoutePaths.createPeopleList],
   'creatorAnalytics': [RoutePaths.creatorAnalytics],
+  'yearInReview': [RoutePaths.yearInReview],
+  'watchHistory': [RoutePaths.watchHistory],
   'crosspostingSettings': [RoutePaths.crosspostingSettings],
   'developerOptions': [RoutePaths.developerOptions],
   'discoverLists': [RoutePaths.discoverLists],
@@ -163,6 +165,7 @@ final _locations = <String, List<String>>{
   ],
   'profileForIndex': [RoutePaths.profileForIndex(_npub, 4)],
   'profileForNpub': [RoutePaths.profileForNpub(_npub)],
+  'profileVideoSearchFor': [RoutePaths.profileVideoSearchFor(_pubkeyHex)],
   'profileUnavailablePinsForNpub': [
     RoutePaths.profileUnavailablePinsForNpub(_npub),
   ],
@@ -218,6 +221,7 @@ const _notLocations = {
   'followingNewSubject',
   // Route patterns with placeholders; their builders are checked instead.
   'profileUnavailablePins',
+  'profileVideoSearch',
   'profileUsername',
   // Alias route pattern; the complete shortLinkForCode location is checked above.
   'shortLink',

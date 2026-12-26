@@ -36,10 +36,30 @@ Other NIP-17 clients ignore the unknown tag and show an ordinary video.
 ## How a clip is signed
 
 Every signing step embeds the signed-in account's creator binding
-(`video.divine.nostr.creator_binding`, a Nostr signature over the hash of the
-file as it was before signing) in the manifest it writes, so a clip's history
-names who recorded and who edited it. Identities that cannot sign a canonical payload (NIP-46 and NIP-55 signers)
-sign without one.
+(`video.divine.nostr.creator_binding`) in the manifest it writes, so a clip's
+history names who recorded and who edited it. It is a Nostr signature over the
+digest of that manifest's hard binding, the `c2pa.hash.*` assertion holding the
+hash of the file; [the protocol](CAWG_IDENTITY_PUBLISHING_PROTOCOL.md#version-2-manifest-binding)
+defines the digest. Identities that cannot sign a canonical payload (NIP-46,
+NIP-55 and NIP-07 signers) sign without one.
+
+The hard binding depends on the size of the manifest, and the binding is part
+of the manifest, so `C2paCreatorBindingSigner` signs in two passes:
+
+1. A layout pass writes the manifest with a placeholder binding of the same
+   size, a signature of zeros and the certificates from ProofSign's signing
+   configuration, which it fetches first. The hard binding is read out of
+   that file and the file is deleted.
+2. The account signs the digest, and ProofSign signs the manifest with the
+   real binding in place of the placeholder.
+
+ProofSign is asked for one signature, as before. When the first pass or the
+account's signature fails, the file is signed without a binding.
+
+Both passes have to give the same hard binding, or the credit is lost. That
+rests on the C2PA library, the plugin's builder settings and ProofSign's
+certificates, so the app compares the two after signing and reports a
+difference to Crashlytics.
 
 - **Recording.** A Divine recording is C2PA-signed by ProofSign at capture,
   with a `c2pa.created` action whose `digitalSourceType` is `digitalCapture`.
@@ -112,14 +132,23 @@ the decrypted file's manifest and requires all of:
    `compositeWithTrainedAlgorithmicMedia`, …) ingredient fails the clip.
 
 The check also returns the accounts whose creator bindings in that history
-verify, which is how the credits below reach every hop.
+name the manifest they sit in, which is how the credits below reach every hop.
+It recomputes the digest of each manifest's hard binding from the clip. A
+binding that names another digest, such as one copied out of another clip,
+credits nobody, and the clip itself still passes.
 
-A verified binding proves that its account signed a file hash, not that the
-hash belongs to this clip. The hash is of the file before it was signed, so it
-cannot be recomputed from the signed file, and nothing else ties the binding to
-the manifest it sits in. A credit is therefore a claim made by the app that
-signed that step, and it is only as strong as the ProofSign signature around
-it. Binding credits to their manifest is tracked in #9981.
+A credit proves that the account signed for the footage the manifest was
+written for. It does not prove the account made that footage, or agreed to
+anything else the manifest says: the actions and the ingredients are what the
+app that signed the step claimed, and are only as strong as the ProofSign
+signature around them. The hard binding covers the footage and the size of the
+manifest, not its content. Anyone who holds a signed clip and can have ProofSign
+sign could therefore put another manifest of exactly that size around the same
+footage, and the binding would still credit the account.
+
+Clips signed before #9981 carry version 1 bindings, which sign the hash of the
+file as it was before signing. Nothing in the clip shows which file that was,
+so those bindings credit nobody.
 
 The check runs entirely on the device. The private clip is never sent
 anywhere to be checked, and remote manifests and OCSP are never fetched.
@@ -217,24 +246,31 @@ uploaded it). A match credits whoever published the post, linked to it with an
 who forwarded it. If the lookup cannot run, nothing is imported and the
 recipient is asked to try again rather than credit the wrong person.
 
+The app names a post after its file: the `d` tag is the uploaded file's
+SHA-256. So the post is read at the address `34236:<uploader>:<sha256>` (then
+`34235:…`), through `VideosRepository.fetchLatestVideoRevision`. That read
+ignores the viewer's feed and content filters, and it finds a post however long
+after its upload it was edited.
+
 ### Archived Vines
 
 An archived Vine was filmed years before Divine existed, so its file carries no
-C2PA manifest and fails the check as having no credentials. Adding it to clips
-from the feed needs no check, though, so a received copy of it is let in too,
-as long as it is the archive's exact file:
+C2PA manifest and fails the check as having no credentials. A Vine the server
+verifies can be added to clips from the feed without one, though, so a received
+copy of it is let in too, as long as it is the archive's exact file:
 
 - Only a file with no manifest at all is looked at. One whose manifest fails
   is footage claiming a history it cannot show, and stays out.
 - Its SHA-256 is looked up on the relays as the `x` tag of a video event
   (`VideosRepository.getVideosByFileHash`). The media server cannot answer
   this: for older Vines it names the archive's importer rather than the viner
-  as the owner, and their posts keep their original Vine date, so they fall
-  outside the window the forwarded-post lookup searches.
+  as the owner, so there is no post at the address the forwarded-post lookup
+  reads.
 - A post that says it is a Vine (`platform` `vine`) and names that file
-  identifies it; when several do, the oldest is taken. This is the same mark
-  the feed's **Add to clips** relies on, so a Vine let in this way is never
-  one the recipient could not have added from the feed.
+  identifies it once the server verifies that post as an archived Vine; when
+  several do, the oldest is taken. The feed's **Add to clips** relies on the
+  same verification, so a Vine let in this way is never one the recipient
+  could not have added from the feed.
 
 `VideoClipImportService.importReceivedVine` then stores it the way a feed
 import of that post does: credited to the viner and linked to the post,
@@ -259,11 +295,17 @@ published a forwarded post — and `importReceivedVine` checks the viner,
 through the same `RemixConsentRepository` the feed uses. A blocking account
 turns the clip away with "This creator doesn't allow remixes."; an account
 whose setting cannot be read turns it away with the retry message the feed
-shows. Footage a creator sends themselves — their own recording, post or Vine,
-credited to the sender — is let in whatever their setting says, since sending
-it is the creator choosing to share it. Footage crediting the recipient's own
-account is never checked either. Only the first credit is checked; accounts
-the signed history names after it are not asked.
+shows. When the file is a published post, that post's own `allow_video_reuse`
+answer counts too, read as described under "Divine Reuse Markers" in
+[`NOSTR_VIDEO_EVENTS.md`](NOSTR_VIDEO_EVENTS.md#divine-reuse-markers), so a
+creator who declined a single video is respected as well. If the search for
+the post ends without a match, the account alone is asked; if that search
+fails, the clip is turned away with the retry message, because the post may
+decline. Footage a creator sends themselves — their own recording, post or
+Vine, credited to the sender — is let in whatever their setting says, since
+sending it is the creator choosing to share it. Footage crediting the
+recipient's own account is never checked either. Only the first credit is
+checked; accounts the signed history names after it are not asked.
 
 ## Back from the gallery
 
@@ -283,8 +325,8 @@ come back and that each is verified with C2PA first; it is shown again until
 the user confirms it. After the pick, `GalleryClipImportPage` lists every
 picked video with its preview frame. Each row keeps a spinner while it waits
 or is checked, then shows a check mark when the clip is in the library, a
-prohibition sign when its credential does not prove a Divine capture, or a
-warning when the check could not run. A video whose footage is already in the
+prohibition sign when its credential does not prove a Divine capture or its
+creator does not allow remixes, or a warning when a check could not run. A video whose footage is already in the
 library gets a muted check mark and "Already in your clips".
 
 - **The pickers hand over the original bytes.** Android's photo picker streams
@@ -301,6 +343,11 @@ library gets a muted check mark and "Already in your clips".
   follows the same rule, so an own post comes back without a credit too. The
   same rule now applies to received clips: nobody is credited as the source of
   their own footage.
+- **Someone else's post needs their consent.** A file that is a post another
+  account published goes through the same check as a forwarded one (see
+  [The credited creator's remix setting](#the-credited-creators-remix-setting)):
+  a decline keeps it out, and an answer that cannot be read asks for a retry.
+  An own post always comes back.
 - **Footage the library already holds is not added twice.** A clip outside
   the trash whose proof record names the same C2PA manifest, such as the
   recording the copy was saved from, a received clip or an earlier import,
@@ -385,7 +432,8 @@ is offered on Android and iOS only.
   edited in a build without the ProofSign token, such as a local debug build,
   has no manifest and fails the sender's check.
 - **Stop-motion has no camera proof.** Its stills are not signed at capture,
-  so a video containing stop-motion footage is posted without a C2PA manifest.
+  so a video containing stop-motion footage is posted without a C2PA manifest
+  and cannot be remixed.
 - **Android and iOS only.** Other platforms have no C2PA reader and keep the
   plain gallery attach and save.
 - **A gallery copy proves nothing once it changes.** Trimming or editing it in

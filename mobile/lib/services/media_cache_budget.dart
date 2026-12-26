@@ -44,6 +44,9 @@ const MediaCacheBudget mediaCacheBudgetFloor = MediaCacheBudget(
 
 /// The budget that keeps [kAutoCacheReservedDiskFraction] of the disk free.
 ///
+/// Free means [DeviceStorageSpace.unusedBytes]. Counting the space iOS would
+/// purge on demand can keep the caches at full size on a nearly full iPhone.
+///
 /// [cacheUsageBytes] is what the caches already hold. It counts as space the
 /// caches may keep, so a full cache on a disk with room does not shrink, and
 /// a cache filled to the returned budget still leaves the reserve free.
@@ -68,7 +71,7 @@ MediaCacheBudget automaticMediaCacheBudget({
   if (growthRoom <= 0) return ceiling;
 
   final reserve = (storage.totalBytes * kAutoCacheReservedDiskFraction).ceil();
-  final spendable = storage.freeBytes + cacheUsageBytes - reserve;
+  final spendable = storage.unusedBytes + cacheUsageBytes - reserve;
   final share = ((spendable - floor.totalBytes) / growthRoom).clamp(0.0, 1.0);
 
   int between(int low, int high) => low + ((high - low) * share).floor();

@@ -7,6 +7,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -42,6 +43,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
   bool _isInitializing = false;
   bool _isPlaying = false;
   bool _isMuted = true;
+  int _foregroundEpoch = 0;
 
   @override
   void initState() {
@@ -81,21 +83,29 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
     super.dispose();
   }
 
+  // Android can lose window focus without an Activity pause or resume.
+  // Let native phone playback handle inactivity, including a deferred iOS
+  // start. Hidden and paused players must still stop on every host.
+  static bool _mayContinuePlayback(
+    DivineVideoPlayerController controller,
+    AppLifecycleState? state,
+  ) =>
+      playbackEligibleForLifecycleState(state) ||
+      (state == AppLifecycleState.inactive &&
+          !controller.requiresExplicitPlayback);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Stop decoding when the app leaves the foreground; the native guard keeps
-    // frame delivery safe, this just avoids burning battery on a hidden video.
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      final controller = _controller;
-      if (controller != null) {
-        runDetached(
-          controller.pause(),
-          'pause comment video in background',
-          logName: 'VideoCommentPlayer',
-          category: LogCategory.video,
-        );
-      }
+    // The host policy may still be unknown while the controller initializes.
+    if (!playbackEligibleForLifecycleState(state)) _foregroundEpoch++;
+    final controller = _controller;
+    if (controller != null && !_mayContinuePlayback(controller, state)) {
+      runDetached(
+        controller.pause(),
+        'pause comment video in background',
+        logName: 'VideoCommentPlayer',
+        category: LogCategory.video,
+      );
     }
   }
 
@@ -107,16 +117,38 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       if (_isRunning(existing.state)) {
         await existing.pause();
       } else {
+        if (!playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        )) {
+          return;
+        }
         await existing.play();
       }
       return;
     }
-
+    if (!playbackEligibleForLifecycleState(
+      WidgetsBinding.instance.lifecycleState,
+    )) {
+      return;
+    }
+    final epoch = _foregroundEpoch;
+    final hostEpoch = DivineVideoPlayerController.hostPlaybackEpoch;
     setState(() => _isInitializing = true);
     final controller = DivineVideoPlayerController(
       useTexture: true,
       debugLabel: 'comments',
     );
+    // A phone may finish loading after a brief interruption. Only a Mac
+    // host requires another Play when focus returned before setup finished.
+    bool leftForeground() =>
+        !_mayContinuePlayback(
+          controller,
+          WidgetsBinding.instance.lifecycleState,
+        ) ||
+        (controller.requiresExplicitPlayback &&
+            (_foregroundEpoch != epoch ||
+                DivineVideoPlayerController.hostPlaybackEpoch != hostEpoch));
+
     try {
       await controller.initialize();
       await controller.setSource(
@@ -128,12 +160,14 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       // lifecycle handler cannot pause a controller that isn't assigned yet.
       // If the app left the foreground while the awaits above ran, abort
       // instead of starting playback in the background.
-      final lifecycle = WidgetsBinding.instance.lifecycleState;
-      final leftForeground =
-          lifecycle == AppLifecycleState.paused ||
-          lifecycle == AppLifecycleState.hidden;
-      if (!mounted || leftForeground) {
-        await controller.dispose();
+      if (!mounted || leftForeground()) {
+        // Allow a fresh tap while the stale native player is released.
+        runDetached(
+          controller.dispose(),
+          'dispose interrupted comment video player',
+          logName: 'VideoCommentPlayer',
+          category: LogCategory.video,
+        );
         if (mounted) setState(() => _isInitializing = false);
         return;
       }
@@ -143,7 +177,7 @@ class _VideoCommentPlayerState extends State<VideoCommentPlayer>
       if (mounted) {
         setState(() {
           _isInitializing = false;
-          _isPlaying = true;
+          _isPlaying = !leftForeground();
         });
       }
     } on Object catch (error) {

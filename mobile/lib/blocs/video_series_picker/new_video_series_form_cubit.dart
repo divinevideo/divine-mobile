@@ -1,5 +1,5 @@
 // ABOUTME: Holds what the creator sets in the New series form: a required
-// ABOUTME: name, a description, and whether it plays as one video (#8105).
+// ABOUTME: name, a description, and the tags episodes start with (#8105).
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -8,34 +8,27 @@ import 'package:openvine/models/video_series_selection.dart';
 typedef NewVideoSeriesFormState = ({
   String name,
   String description,
-  bool continuous,
+  List<String> tags,
 });
 
-/// The New series form: the name and description typed so far, and whether
-/// the series plays as one video.
+/// The New series form: the name, description and episode tags so far.
 class NewVideoSeriesFormCubit extends Cubit<NewVideoSeriesFormState> {
-  /// Creates the form with nothing typed, playing one episode at a time.
-  NewVideoSeriesFormCubit()
-    : super((name: '', description: '', continuous: false));
+  /// Prefills a recording's series or starts a new form with the post's tags.
+  NewVideoSeriesFormCubit({
+    String name = '',
+    String description = '',
+    List<String> tags = const [],
+  }) : super((name: name, description: description, tags: tags));
 
-  void nameChanged(String name) => emit((
-    name: name,
-    description: state.description,
-    continuous: state.continuous,
-  ));
+  void nameChanged(String name) =>
+      emit((name: name, description: state.description, tags: state.tags));
 
-  void descriptionChanged(String description) => emit((
-    name: state.name,
-    description: description,
-    continuous: state.continuous,
-  ));
+  void descriptionChanged(String description) =>
+      emit((name: state.name, description: description, tags: state.tags));
 
-  /// Sets whether the series plays as one video.
-  void continuousChanged({required bool continuous}) => emit((
-    name: state.name,
-    description: state.description,
-    continuous: continuous,
-  ));
+  /// Sets the tags every new episode of the series starts with.
+  void tagsChanged(List<String> tags) =>
+      emit((name: state.name, description: state.description, tags: tags));
 
   /// The series to create, or null while it has no name.
   NewVideoSeries? get series {
@@ -45,7 +38,7 @@ class NewVideoSeriesFormCubit extends Cubit<NewVideoSeriesFormState> {
     return NewVideoSeries(
       name: name,
       description: description.isEmpty ? null : description,
-      continuous: state.continuous,
+      tags: state.tags,
     );
   }
 }

@@ -8,8 +8,11 @@ import 'package:profile_repository/profile_repository.dart';
 ///
 /// `conclusive` is false when the read could not rule out a profile it never
 /// saw: a relay stayed silent or refused the REQ, none was connected, the
-/// read threw, or the pubkey is blocked. A null `profile` with `conclusive`
-/// true means the account has confirmably published no Kind 0.
+/// read threw, the pubkey is blocked, or a raw read found the account
+/// recorded as erased. An editor or settings read also reports false when a
+/// newer profile than the one it returns is known. A null `profile` with
+/// `conclusive` true means the account has confirmably published no Kind 0,
+/// or, outside a raw read, that it is recorded as erased.
 typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 
 /// The subset of [ProfileRepository] that reads profile data without ever
@@ -36,7 +39,8 @@ typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 ///
 /// **Do not widen this interface without re-checking that invariant.** The
 /// write-intent members (`cacheProfile`, `deleteCachedProfile`,
-/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`)
+/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`,
+/// `retryFailedPendingSave`)
 /// are deliberately absent too — they do not sign, but a caller reaching for
 /// them through the read handle is a design smell worth catching in review.
 /// `mobile/scripts/check_profile_read_write_split.sh` guards the indirect
@@ -101,13 +105,30 @@ abstract interface class ProfileReader {
   /// confirmed absence or an indeterminate read.
   ///
   /// Use it where a missing profile and an unreadable one must be treated
-  /// differently — for example a settings screen that loads a confirmed miss
-  /// as the default but treats an unreadable profile as a failure.
+  /// differently. A settings screen whose save is settings-only loads through
+  /// [ProfileRepository.readProfileForSettingsSave] instead, which also
+  /// reports the states that save waits in.
+  ///
+  /// A raw read of an account recorded as erased is indeterminate: the relays
+  /// are not asked, so its miss proves nothing about the relay copy. A
+  /// conclusive raw read also counts the last save this repository confirmed,
+  /// which the relays may not serve yet.
   Future<FreshProfileRead> readFreshProfile({
     required String pubkey,
     bool requireRawKind0,
     List<Duration> rawKind0RetryDelays,
   });
+
+  /// The profile an own-profile editor seeds its form from.
+  ///
+  /// Prefers the strict raw Kind 0 read over the local event cache. If a
+  /// timestamped REST projection or cached raw profile is newer, use that
+  /// profile with `conclusive` false. A cached REST profile with an unproven
+  /// newer date also wins that way, but only while its fields differ from the
+  /// Kind 0's. When the strict read does not find a profile, fall back to the
+  /// display read so an editor can still open on a profile known to other
+  /// sources; a profile found that way also comes back with `conclusive` false.
+  Future<FreshProfileRead> readProfileForEditing({required String pubkey});
 
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every
   /// connected relay, or [onlyRelayUrl] alone when it is given.

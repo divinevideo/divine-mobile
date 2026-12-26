@@ -230,6 +230,172 @@ void main() {
       });
     });
 
+    group('publiclyNames', () {
+      final list = createSubject(nostrEventId: 'e' * 64);
+      final private = list.copyWith(isPublic: false);
+      final neverPublished = createSubject();
+      final owner = list.pubkey!;
+      final reader = 'd' * 64;
+      final added = [...list.videoEventIds, 'f' * 64];
+
+      CuratedList adding(CuratedList baseline) => baseline.copyWith(
+        videoEventIds: added,
+        pendingRepublish: true,
+        localEditDraft: CuratedListEditDraft(
+          baseline: baseline,
+          desired: baseline.copyWith(videoEventIds: added),
+        ),
+      );
+
+      test('is true for items a published public list holds', () {
+        expect(list.publiclyNames(list.videoEventIds, viewer: owner), isTrue);
+        expect(
+          list.publiclyNames([list.videoEventIds.last], viewer: reader),
+          isTrue,
+        );
+      });
+
+      test('is true for a list by someone else that an older app stored '
+          'without its event', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: reader),
+          isTrue,
+        );
+      });
+
+      test('is false for a list of the viewer that was never published', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for a list without its event while it is unknown whose '
+          'it is', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: null),
+          isFalse,
+        );
+        expect(
+          createSubject(
+            pubkey: null,
+          ).publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('stays true for what a removal that waits to sync leaves', () {
+        final left = [list.videoEventIds.first];
+        final shortened = list.copyWith(
+          videoEventIds: left,
+          localEditDraft: CuratedListEditDraft(
+            baseline: list,
+            desired: list.copyWith(videoEventIds: left),
+          ),
+        );
+
+        expect(shortened.publiclyNames(left, viewer: owner), isTrue);
+      });
+
+      test('is false for an item whose addition waits to sync', () {
+        final extended = adding(list);
+
+        expect(
+          extended.publiclyNames(list.videoEventIds, viewer: owner),
+          isTrue,
+        );
+        expect(extended.publiclyNames(added, viewer: owner), isFalse);
+      });
+
+      test('is false while it is unknown which items were sent', () {
+        final unsent = list.copyWith(
+          videoEventIds: added,
+          pendingRepublish: true,
+        );
+
+        expect(unsent.publiclyNames(added, viewer: owner), isFalse);
+        expect(adding(unsent).publiclyNames(added, viewer: owner), isFalse);
+      });
+
+      test('is false for an edited list that was never published', () {
+        expect(
+          adding(
+            neverPublished,
+          ).publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for a private list', () {
+        expect(
+          private.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a change to private waits to sync', () {
+        final waiting = list.copyWith(
+          localEditDraft: CuratedListEditDraft(
+            baseline: list,
+            desired: private,
+          ),
+        );
+
+        expect(waiting.isPublic, isTrue);
+        expect(
+          waiting.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while either the stored or the published version is '
+          'private', () {
+        CuratedListEditDraft editOf(CuratedList published) =>
+            CuratedListEditDraft(baseline: published, desired: list);
+
+        expect(
+          list
+              .copyWith(localEditDraft: editOf(private))
+              .publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+        expect(
+          private
+              .copyWith(localEditDraft: editOf(list))
+              .publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a change to private waits to be saved here', () {
+        final accepted = private.stageVisibilityFrom(
+          list,
+          stageProposal: true,
+          relayAccepted: true,
+        );
+
+        expect(accepted.isPublic, isTrue);
+        expect(
+          accepted.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a version from another device waits for a '
+          'choice', () {
+        final conflicted = list.copyWith(hasRelayConflict: true);
+
+        expect(
+          conflicted.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for an item the list does not hold', () {
+        expect(list.publiclyNames(added, viewer: owner), isFalse);
+      });
+    });
+
     group('copyWith', () {
       test('returns same instance when no fields changed', () {
         final list = createSubject();
@@ -306,6 +472,22 @@ void main() {
         final copied = list.copyWith(pendingRepublish: true);
         expect(copied.pendingRepublish, isTrue);
         expect(copied.name, equals(list.name));
+      });
+
+      test('drops preview videos when the previews they came from change', () {
+        final video = VideoEvent(
+          id: 'a' * 64,
+          pubkey: 'd' * 64,
+          createdAt: 1750000000,
+          content: '',
+          timestamp: now,
+        );
+        final list = createSubject().copyWith(thumbnailVideos: [video]);
+
+        expect(list, isNot(createSubject()));
+        expect(list.copyWith(name: 'Renamed').thumbnailVideos, [video]);
+        expect(list.copyWith(thumbnailUrls: const []).thumbnailVideos, isEmpty);
+        expect(list.copyWith(videoEventIds: const []).thumbnailVideos, isEmpty);
       });
     });
 
@@ -474,110 +656,6 @@ void main() {
               .isSeries,
           isFalse,
         );
-      });
-
-      test('playsContinuously reads the playback tag of a series', () {
-        const continuous = [
-          ['series', 'true'],
-          ['playback', 'continuous'],
-        ];
-
-        expect(
-          createSubject().copyWith(preservedTags: series).playsContinuously,
-          isFalse,
-        );
-        expect(
-          createSubject().copyWith(preservedTags: continuous).playsContinuously,
-          isTrue,
-        );
-        expect(
-          createSubject()
-              .copyWith(preservedPrivateTags: continuous)
-              .playsContinuously,
-          isTrue,
-        );
-        expect(
-          createSubject()
-              .copyWith(
-                preservedTags: const [
-                  ['playback', 'continuous'],
-                ],
-              )
-              .playsContinuously,
-          isFalse,
-          reason: 'only a series plays as one video',
-        );
-        expect(
-          createSubject()
-              .copyWith(
-                preservedTags: const [
-                  ['series', 'true'],
-                  ['playback', 'episodes'],
-                  ['playback'],
-                ],
-              )
-              .playsContinuously,
-          isFalse,
-        );
-      });
-
-      test('withContinuousPlayback sets one playback tag and keeps the '
-          'others in place', () {
-        final list = createSubject().copyWith(
-          preservedTags: const [
-            ['series', 'true'],
-            ['playback', 'episodes'],
-            ['L', 'genre'],
-          ],
-        );
-
-        final continuous = list.withContinuousPlayback(continuous: true);
-        expect(continuous.playsContinuously, isTrue);
-        expect(
-          continuous.preservedTags,
-          equals(const [
-            ['series', 'true'],
-            ['L', 'genre'],
-            ['playback', 'continuous'],
-          ]),
-        );
-        expect(
-          continuous.withContinuousPlayback(continuous: true).preservedTags,
-          equals(continuous.preservedTags),
-        );
-
-        final episodes = continuous.withContinuousPlayback(continuous: false);
-        expect(episodes.playsContinuously, isFalse);
-        expect(
-          episodes.preservedTags,
-          equals(const [
-            ['series', 'true'],
-            ['L', 'genre'],
-          ]),
-        );
-      });
-
-      test('tagsWithPlayback sets playback only on a series asked to', () {
-        final list = createSubject().copyWith(
-          preservedTags: const [
-            ['L', 'genre'],
-          ],
-        );
-        final series = list.copyWith(
-          preservedTags: const [
-            ['series', 'true'],
-          ],
-        );
-
-        expect(
-          series.tagsWithPlayback(continuous: true),
-          equals(const [
-            ['series', 'true'],
-            ['playback', 'continuous'],
-          ]),
-        );
-        expect(series.tagsWithPlayback(continuous: null), series.preservedTags);
-        expect(list.tagsWithPlayback(continuous: true), list.preservedTags);
       });
 
       test('seriesEpisodes keeps the author short videos in order', () {

@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openvine/services/file_storage_transaction.dart';
 import 'package:openvine/services/windows_secure_storage.dart';
@@ -99,24 +100,32 @@ class PendingVerificationService {
     required PendingVerificationStorageQueue storageQueue,
     String Function()? newRecordKey,
     bool? useSecurePublication,
+    DateTime Function()? now,
   }) : _storageQueue = storageQueue,
        _useSecurePublication =
            useSecurePublication ?? WindowsSecureStorage.transaction != null,
        _newRecordKey =
-           newRecordKey ?? (() => '$_recordPrefix${const Uuid().v4()}');
+           newRecordKey ?? (() => '$_recordPrefix${const Uuid().v4()}'),
+       _now = now ?? DateTime.now;
 
   final FlutterSecureStorage _storage;
   final SharedPreferences _preferences;
   final PendingVerificationStorageQueue _storageQueue;
   final String Function() _newRecordKey;
   final bool _useSecurePublication;
+  final DateTime Function() _now;
 
+  // A negative hint belongs to exactly one immutable attempt. A later save
+  // publishes a new slot, so it cannot be hidden by delayed cleanup.
+  static const _emptySlotKey = 'pending_verification_empty_slot';
+  static const _legacyEmptySincePrefix = 'legacy_empty_since:';
   static const _committedSlotKey = 'pending_verification_committed_slot';
   static const _retiredInviteRemovedKey =
       'pending_verification_retired_invite_removed';
   // Device-wide verification survives account-container replacement.
   static const List<String> deviceScopedPrefsKeys = [
     _committedSlotKey,
+    _emptySlotKey,
     _retiredInviteRemovedKey,
   ];
   static const _recordPrefix = 'pending_verification_record_';
@@ -231,6 +240,10 @@ class PendingVerificationService {
           return null;
         }
         if (slot != null && !slot.startsWith(_recordPrefix)) return null;
+        final current = slot ?? _legacyRecordKey;
+        if (_isRememberedEmpty(current)) {
+          return null;
+        }
         final List<String?> results;
         if (slot == null) {
           // Existing installs retain their original record until a new one
@@ -242,6 +255,10 @@ class PendingVerificationService {
             _storage.read(key: _keyCreatedAt),
             _storage.read(key: _keyOwnerPublicKeyHex),
           ]);
+          if (results.every((value) => value == null)) {
+            await _rememberLegacyEmptyObserved();
+            return null;
+          }
         } else {
           final raw = await _storage.read(key: slot);
           if (raw == null) return null;
@@ -294,8 +311,9 @@ class PendingVerificationService {
           // the shared pointer or clear whichever record it names now.
           if (slot == null) {
             await _deleteLegacyData();
-          } else {
-            await _removeRecord(slot);
+            await _rememberEmpty(current);
+          } else if (await _removeRecord(slot)) {
+            await _rememberEmpty(current);
           }
           return null;
         }
@@ -359,6 +377,7 @@ class PendingVerificationService {
           } else {
             await _storage.delete(key: key);
           }
+          await _rememberEmpty(key);
         } catch (e) {
           Log.warning(
             tombstoned
@@ -373,6 +392,70 @@ class PendingVerificationService {
     } catch (e) {
       Log.warning(
         'Failed to clear verification attempt (${e.runtimeType})',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
+    }
+  }
+
+  // Locked Keychain items can appear absent on iOS. On Android,
+  // flutter_secure_storage 9.2.4 with encryptedSharedPreferences can also
+  // silently fall back to non-encrypted preferences on a transient Keystore
+  // init failure, making legacy reads return null without throwing. Only
+  // optimize Android, and hold an all-null legacy observation for the 24h
+  // verification window before skipping future reads.
+  bool get _canRememberEmpty =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      !_useSecurePublication;
+
+  bool _isRememberedEmpty(String current) {
+    if (!_canRememberEmpty) return false;
+    final hint = _preferences.get(_emptySlotKey);
+    if (hint == current) return true;
+    if (current != _legacyRecordKey || hint is! String) return false;
+    if (!hint.startsWith(_legacyEmptySincePrefix)) return false;
+    final ms = int.tryParse(hint.substring(_legacyEmptySincePrefix.length));
+    if (ms == null) return false;
+    final firstObserved = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    return _now().toUtc().difference(firstObserved) >
+        PendingVerification.expirationDuration;
+  }
+
+  Future<void> _rememberLegacyEmptyObserved() async {
+    if (!_canRememberEmpty) return;
+    // Preserve the earliest observation so repeat empty opens do not push the
+    // 24h confirmation deadline forward.
+    final existing = _preferences.get(_emptySlotKey);
+    if (existing == _legacyRecordKey) return;
+    if (existing is String && existing.startsWith(_legacyEmptySincePrefix)) {
+      final ms = int.tryParse(
+        existing.substring(_legacyEmptySincePrefix.length),
+      );
+      if (ms != null) return;
+    }
+    try {
+      final nowMs = _now().toUtc().millisecondsSinceEpoch;
+      await _preferences.setString(
+        _emptySlotKey,
+        '$_legacyEmptySincePrefix$nowMs',
+      );
+    } catch (e) {
+      Log.warning(
+        'Could not cache empty verification slot (${e.runtimeType})',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
+    }
+  }
+
+  Future<void> _rememberEmpty(String slot) async {
+    if (!_canRememberEmpty) return;
+    try {
+      await _preferences.setString(_emptySlotKey, slot);
+    } catch (e) {
+      Log.warning(
+        'Could not cache empty verification slot (${e.runtimeType})',
         name: 'PendingVerificationService',
         category: LogCategory.auth,
       );
@@ -412,10 +495,11 @@ class PendingVerificationService {
     }
   }
 
-  Future<void> _removeRecord(String? key) async {
-    if (key == null || !key.startsWith(_recordPrefix)) return;
+  Future<bool> _removeRecord(String? key) async {
+    if (key == null || !key.startsWith(_recordPrefix)) return false;
     try {
       await _storage.delete(key: key);
+      return true;
     } catch (e) {
       // Publication never relies on deletion. Failed cleanup can retain an
       // encrypted orphan, but cannot expose it through the committed pointer.
@@ -424,6 +508,7 @@ class PendingVerificationService {
         name: 'PendingVerificationService',
         category: LogCategory.auth,
       );
+      return false;
     }
   }
 

@@ -17,6 +17,7 @@ class RequestPreviewState extends Equatable {
     this.participantPubkeys = const [],
     this.messages = const [],
     this.isRemovalProtected = false,
+    this.isRead = false,
   });
 
   final RequestPreviewStatus status;
@@ -28,12 +29,17 @@ class RequestPreviewState extends Equatable {
   /// withholds "Decline and remove" rather than offering a refusal.
   final bool isRemovalProtected;
 
+  /// Whether the viewer has read the stored conversation, which a Divine
+  /// Moderation notice needs before it can be dismissed (#12038).
+  final bool isRead;
+
   RequestPreviewState copyWith({
     RequestPreviewStatus? status,
     int? messageCount,
     List<String>? participantPubkeys,
     List<DmMessage>? messages,
     bool? isRemovalProtected,
+    bool? isRead,
   }) {
     return RequestPreviewState(
       status: status ?? this.status,
@@ -41,6 +47,7 @@ class RequestPreviewState extends Equatable {
       participantPubkeys: participantPubkeys ?? this.participantPubkeys,
       messages: messages ?? this.messages,
       isRemovalProtected: isRemovalProtected ?? this.isRemovalProtected,
+      isRead: isRead ?? this.isRead,
     );
   }
 
@@ -51,6 +58,7 @@ class RequestPreviewState extends Equatable {
     participantPubkeys,
     messages,
     isRemovalProtected,
+    isRead,
   ];
 }
 
@@ -145,6 +153,7 @@ class RequestPreviewCubit extends Cubit<RequestPreviewState> {
             participantPubkeys: pubkeys,
             messages: messages,
             isRemovalProtected: isRemovalProtected,
+            isRead: conversation?.isRead ?? false,
           ),
         );
       }
@@ -157,6 +166,9 @@ class RequestPreviewCubit extends Cubit<RequestPreviewState> {
       }
     }
   }
+
+  /// Records that the viewer marked the conversation as read.
+  void markedRead() => emit(state.copyWith(isRead: true));
 
   List<String> _peersOf(DmConversation? conversation) {
     if (conversation == null) return [];

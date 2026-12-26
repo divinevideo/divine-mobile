@@ -17,11 +17,12 @@ package rather than overriding the hosted dependency.
 - The Dart API requires `challengeString` and `keyScope`; `keyScope` identifies
   the publishing account whose cached App Attest key answers the challenge.
 - The iOS implementation reuses each account's rate-limited key, resumes one
-  generated-but-unattested key before replacing it, and serializes concurrent
-  provisioning behind a 30-second watchdog.
+  generated-but-unattested key when Apple's servers could not be reached, and
+  serializes concurrent provisioning behind a 30-second watchdog.
 - The challenge binds the media proof hash to the publishing pubkey. Cached
-  credentials answer later challenges with assertions, and invalid restored
-  key identifiers re-provision once without clearing a newer replacement.
+  credentials answer later challenges with assertions. A cached key that fails
+  to sign is replaced once per challenge, whatever the error and without
+  clearing a newer replacement.
 - Assertion generation has a 15-second native watchdog above the app's
   10-second attestation budget. Provisioning, retry, and recursive
   re-provisioning retain their own deadlines.

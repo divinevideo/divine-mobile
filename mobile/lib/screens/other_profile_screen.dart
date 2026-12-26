@@ -3,7 +3,6 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,18 +17,16 @@ import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
-import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/messaging_routes.dart';
-import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/utils/profile_share_url.dart';
 import 'package:openvine/utils/share_position_origin.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
 import 'package:openvine/widgets/profile/other_profile_actions.dart';
+import 'package:openvine/widgets/profile/profile_conversation.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -90,10 +87,13 @@ class OtherProfileScreen extends ConsumerWidget {
     );
 
     return BlocProvider(
-      // Re-create the bloc when captured dependencies change. A keyless
-      // create: would keep stale repositories/current-user state after auth or
-      // account changes.
+      // Re-create the bloc when the viewed profile or any captured dependency
+      // changes. Navigating directly from one /profile-view/:npub to another
+      // reuses the route's pageKey and updates this widget in place; without
+      // `pubkey` in the key, the previous profile's OtherProfileBloc (and its
+      // name, bio, avatar, and claims) would stay mounted for the new profile.
       key: ValueKey((
+        pubkey,
         profileRepository,
         blocklistRepository,
         currentUserPubkey,
@@ -170,38 +170,6 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
     _scrollController.dispose();
     _refreshNotifier.dispose();
     super.dispose();
-  }
-
-  /// Whether the current user may not DM this profile (#176) — DM-restricted
-  /// (protected minor, or an unresolved status that fails closed) and this
-  /// pubkey is not an approved official recipient. Drives hiding the Message
-  /// affordance and guards the tap itself.
-  bool _messagingBlockedForProtectedMinor({bool? isDmRestricted}) {
-    if (!(isDmRestricted ?? ref.read(isDmRestrictedProvider))) return false;
-    return !ref
-        .read(officialAccountsServiceProvider)
-        .isApprovedMinorDmRecipientSync(widget.pubkey);
-  }
-
-  void _messageUser() {
-    // Defense-in-depth: the button is hidden when blocked, but a stale tap or
-    // programmatic call must not open a conversation the minor can't use.
-    if (_messagingBlockedForProtectedMinor()) return;
-    final currentPubkey = ref.read(authServiceProvider).currentPublicKeyHex;
-    if (currentPubkey == null || currentPubkey.isEmpty) return;
-    // The route id must be the canonical sha256 of the sorted participants —
-    // the same id `sendMessage` persists under. Passing the raw peer pubkey
-    // here opened a thread whose id matched no stored row, so history never
-    // rendered and messages sent from this screen never appeared in it.
-    runDetached(
-      ConversationRouteData(
-        id: DmRepository.computeConversationId([currentPubkey, widget.pubkey]),
-        $extra: [widget.pubkey],
-      ).push<void>(context),
-      'open direct message from profile',
-      logName: 'OtherProfileView',
-      category: LogCategory.ui,
-    );
   }
 
   Future<void> _shareProfile(BuildContext shareButtonContext) async {
@@ -326,7 +294,9 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
                         widget.displayNameHint ??
                         context.l10n.profileTitle;
               final isDmRestricted = ref.watch(isDmRestrictedProvider);
-              final isMessageRestricted = _messagingBlockedForProtectedMinor(
+              final isMessageRestricted = isProfileMessagingRestricted(
+                ref,
+                pubkey: widget.pubkey,
                 isDmRestricted: isDmRestricted,
               );
 
@@ -345,7 +315,11 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView>
                   scrollController: _scrollController,
                   onBack: context.safePop,
                   onMore: showMoreActions,
-                  onMessageUser: _messageUser,
+                  onMessageUser: () => openProfileConversation(
+                    context,
+                    ref,
+                    pubkey: widget.pubkey,
+                  ),
                   isMessageRestricted: isMessageRestricted,
                   onShareProfile: _shareProfile,
                   onBlockedTap: confirmUnblock,

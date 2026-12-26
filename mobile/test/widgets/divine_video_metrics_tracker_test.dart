@@ -1910,6 +1910,74 @@ void main() {
       await controller.close();
     });
 
+    testWidgets(
+      'raises loop count on same-ID video metadata update while mounted',
+      (tester) async {
+        final now = DateTime.utc(2026, 6, 1, 12);
+        final controller = _stubController(isPlaying: true);
+        final initialVideo = _video.copyWith(rawTags: const {'views': '80'});
+        final repository = _MockVideosRepository();
+        when(
+          () => repository.fetchLoopCount(initialVideo),
+        ).thenAnswer((_) async => 80);
+        final counts = VideoLoopsCubit(
+          video: initialVideo,
+          videosRepository: repository,
+          clock: () => now,
+        );
+        addTearDown(counts.close);
+        final active = ValueNotifier(true);
+        final visible = ValueNotifier(true);
+        final video = ValueNotifier(initialVideo);
+        addTearDown(active.dispose);
+        addTearDown(visible.dispose);
+        addTearDown(video.dispose);
+
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            isFeedVisible: visible,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+        expect(counts.state.count, 80);
+
+        counts.loopCompleted();
+        expect(counts.state.count, 81);
+
+        // Same-ID metadata update with higher liveLoops raises the count.
+        final updatedVideo = ValueNotifier(
+          initialVideo.copyWith(liveLoops: 119),
+        );
+        addTearDown(updatedVideo.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: updatedVideo,
+            isActive: active,
+            isFeedVisible: visible,
+            clock: () => now,
+            loopCounts: counts,
+          ),
+        );
+        await tester.pump();
+        expect(counts.state.count, 119);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await controller.close();
+      },
+    );
+
     testWidgets('leaving the clip while covered resets its loop budget', (
       tester,
     ) async {
