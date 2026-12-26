@@ -72,7 +72,7 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
         self.assertEqual(pr["branches"], ["main"])
         self.assertEqual(
             pr["types"],
-            ["opened", "synchronize", "reopened", "labeled"],
+            ["opened", "synchronize", "reopened", "labeled", "ready_for_review"],
         )
         self.assertIn("mobile/**", pr["paths"])
         self.assertIn(".github/workflows/desktop_ci.yaml", pr["paths"])
@@ -94,6 +94,7 @@ class DesktopCiWorkflowContractTest(unittest.TestCase):
 
         build_job = wf["jobs"]["build"]
         self.assertEqual(build_job["needs"], "scope")
+        self.assertEqual(build_job["if"], "${{ !github.event.pull_request.draft }}")
         self.assertEqual(
             build_job["strategy"]["matrix"],
             "${{ fromJSON(needs.scope.outputs.matrix) }}",

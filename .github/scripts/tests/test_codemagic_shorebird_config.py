@@ -1411,6 +1411,9 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
 
         self.assertIn("flutter build web", job)
         self.assertIn("check_web_bundle_file_size.sh build/web", job)
+        # The queue's run is the verdict; Mobile PR Preview Build checks the
+        # same limit on a pull request.
+        self.assertIn("github.event_name == 'merge_group'", job)
         self.assertIn("      - web-bundle-size", self.mobile_ci_contents)
         self.assertIn(
             "WEB_BUNDLE_SIZE_RESULT: ${{ needs.web-bundle-size.result }}",
