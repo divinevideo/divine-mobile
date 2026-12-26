@@ -16,6 +16,7 @@ import ImageIO
 import Metal
 import ObjectivePGP
 import UIKit
+@testable import pro_video_editor
 @testable import Runner
 
 /// Native coverage for the Nostr bridge frame-attestation plugin. The plugin's
@@ -3916,7 +3917,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     // The later looks have no CPU copy: `effect_shader_copies_test.dart` holds
     // their kernel to the Android shader's source instead.
     for style in IntroOutroVideoEffect.Style.allCases
-    where ![.eyes, .ink, .zipper, .burn].contains(style) {
+    where ![.eyes, .ink, .zipper, .burn, .fog, .wiper].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -5946,6 +5947,61 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(still.at(0, strength: 1), still.at(2_500_000, strength: 1))
   }
 
+  func testVinylTurnsAsTheKotlinRecordDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    XCTAssertEqual(VinylTurn(params: [:]).at(1_000_000), -1.5707963, accuracy: 1e-6)
+    let fast = VinylTurn(params: ["speed": 1.7, "durationUs": 5_000_000])
+    XCTAssertEqual(fast.at(1_300_000), -3.2672564, accuracy: 1e-6)
+    // It winds back to level towards the end of its window.
+    XCTAssertEqual(fast.at(4_000_000), 2.5132741, accuracy: 1e-6)
+    XCTAssertEqual(fast.at(5_000_000), 0)
+    // It turns at least once, and holds still at no speed.
+    let slow = VinylTurn(params: ["speed": 0.1, "durationUs": 1_000_000])
+    XCTAssertEqual(slow.at(250_000), -.pi / 2, accuracy: 1e-9)
+    XCTAssertEqual(VinylTurn(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
+  func testVinylDoesNotJumpWhenAFadePassesTheMidpoint() {
+    let cases: [[String: Any]] = [
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 3_000_000],
+      ["durationUs": 4_000_000, "fadeOutUs": 4_000_000],
+      ["durationUs": 4_000_000, "fadeInUs": 3_000_000, "fadeOutUs": 2_000_000],
+    ]
+    for params in cases {
+      let turn = VinylTurn(params: params)
+      let fade = EffectFade.read(params)
+      let durationUs: Int64 = 4_000_000
+      var previous: Double?
+      for frame in 0...120 {
+        let timeUs = durationUs * Int64(frame) / 120
+        let formed = fade.at(timeUs)
+        let ready = formed * formed * (3 - 2 * formed)
+        let angle = turn.at(timeUs) * ready
+        if let prev = previous {
+          let delta = abs(atan2(sin(angle - prev), cos(angle - prev)))
+          XCTAssertLessThan(delta, 0.25, "\(params) jumped at frame \(frame)")
+        }
+        previous = angle
+      }
+    }
+  }
+
+  func testLenticularTiltsAsTheKotlinCardDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    let card = LenticularTilt(params: [:])
+    XCTAssertEqual(card.at(0), -1, accuracy: 1e-9)
+    XCTAssertEqual(card.at(600_000), 0, accuracy: 1e-9)
+    XCTAssertEqual(card.at(1_200_000), 1, accuracy: 1e-9)
+    let fast = LenticularTilt(params: ["speed": 1.7, "durationUs": 5_000_000])
+    XCTAssertEqual(fast.at(1_300_000), -0.9685832, accuracy: 1e-6)
+    // It ends its window as it began, so a loop does not jump, and holds
+    // halfway at no speed.
+    XCTAssertEqual(fast.at(5_000_000), -1, accuracy: 1e-9)
+    XCTAssertEqual(LenticularTilt(params: ["speed": 0]).at(1_300_000), 0)
+  }
+
   func testInstantPhotoDevelopsWithinItsWindow() {
     func developed(_ timeUs: Int64, _ params: [String: Any] = [:]) -> Double {
       InstantPhotoDevelopment(params).at(timeUs)
@@ -6057,6 +6113,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       FrostVideoEffect(params: ["intensity": 0]),
       NeonFrameVideoEffect(params: ["intensity": 0]),
       PassingCarVideoEffect(params: ["intensity": 0]),
+      PhotoRainVideoEffect(params: ["intensity": 0]),
+      ScratchArtVideoEffect(params: ["intensity": 0]),
+      VinylVideoEffect(params: ["intensity": 0]),
+      SandstormVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11267,6 +11327,55 @@ final class TimeVideoEffectsTests: XCTestCase {
     XCTAssertEqual(scale(1.5), 1)
     // Twice the frames of the time split's longest delay, each half the pixels.
     XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
+  }
+
+  func testLenticularShowsTheCurrentPictureTiltedOneWayAndTheEarlierOneTheOther() {
+    let effect = LenticularVideoEffect(params: ["intensity": 0.5, "delay": 1])
+    XCTAssertEqual(effect.historyOffsetsUs, [400_000], "0.4 s, twelve frames")
+    // One plain colour each, so the ribs only shade them.
+    let now = image { _, _ in [0.8, 0.1, 0.1] }
+    let late = image { _, _ in [0.1, 0.1, 0.8] }
+    func mean(at timeUs: Int64) -> [Double] {
+      let output = effect.render(now, history: [late], timeUs: 0, effectTimeUs: timeUs)
+      let average = output.applyingFilter(
+        "CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: now.extent)])
+      var drawn = [Float](repeating: 0, count: 4)
+      drawn.withUnsafeMutableBytes {
+        context.render(
+          average, toBitmap: $0.baseAddress!, rowBytes: 16,
+          bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+      }
+      return drawn.prefix(3).map(Double.init)
+    }
+    let current = mean(at: 0)
+    let earlier = mean(at: 1_200_000)
+    XCTAssertGreaterThan(current[0], current[2] + 0.3)
+    XCTAssertGreaterThan(earlier[2], earlier[0] + 0.3)
+  }
+
+  func testDivineTransitionsRunFromTheOutgoingClipToTheIncomingOne() {
+    let outgoing = image(frameColor)
+    let incoming = image(movedColor(6))
+    for transition in DivineClipTransition.allCases {
+      func difference(_ progress: Double, _ expected: (Double, Double) -> [Double]) -> Double {
+        let frame = CustomClipTransitionFrame(
+          outgoing: outgoing, incoming: incoming, size: outgoing.extent.size,
+          progress: progress, linearProgress: min(1, max(0, progress)), timeUs: 0,
+          durationUs: 600_000, direction: .left)
+        return worst(ShaderClipTransition(transition).render(frame), expected)
+      }
+      // An elastic curve overshoots both ends.
+      for progress in [0, -0.2] {
+        XCTAssertLessThan(
+          difference(progress, frameColor), 0.003, "\(transition) at \(progress)")
+      }
+      for progress in [1, 1.2] {
+        XCTAssertLessThan(
+          difference(progress, movedColor(6)), 0.003, "\(transition) at \(progress)")
+      }
+      XCTAssertGreaterThan(difference(0.5, frameColor), 0.1, "\(transition)")
+      XCTAssertGreaterThan(difference(0.5, movedColor(6)), 0.1, "\(transition)")
+    }
   }
 
   func testEchoSpacesItsCopiesAsSet() {

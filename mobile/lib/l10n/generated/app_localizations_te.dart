@@ -10788,6 +10788,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'టైమ్ మిర్రర్';
 
   @override
+  String get videoEditorEffectLenticular => 'లెంటిక్యులర్ కార్డ్';
+
+  @override
   String get videoEditorEffectLongExposure => 'లాంగ్ ఎక్స్‌పోజర్';
 
   @override
@@ -10927,6 +10930,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'వెళ్తున్న కారు';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'ఫోటోల వర్షం';
+
+  @override
+  String get videoEditorEffectScratchArt => 'స్క్రాచ్ ఆర్ట్';
+
+  @override
+  String get videoEditorEffectVinyl => 'వినైల్ రికార్డ్';
+
+  @override
+  String get videoEditorEffectSandstorm => 'ఇసుక తుఫాను';
 
   @override
   String get videoEditorEffectSnow => 'మంచు';
@@ -11299,6 +11314,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'పళ్ల పరిమాణం';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'ఆవిరి సాంద్రత';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'తుడుపుల సంఖ్య';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'మంచు రేకుల పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11384,6 +11408,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'బర్న్ అవుట్';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'ఆవిరి పట్టిన అద్దం';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'అద్దానికి ఆవిరి పట్టడం';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'మంచు వైపర్';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'మంచుతో కప్పబడింది';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -13674,6 +13710,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'క్యూబ్';
+
+  @override
+  String get videoEditorTransitionInk => 'సిరా';
+
+  @override
+  String get videoEditorTransitionGlass => 'పగిలిన గాజు';
+
+  @override
+  String get videoEditorTransitionWave => 'నీటి అల';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'పరివర్తనను సవరించండి';

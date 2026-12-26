@@ -10654,6 +10654,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Specchio temporale';
 
   @override
+  String get videoEditorEffectLenticular => 'Cartolina lenticolare';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lunga esposizione';
 
   @override
@@ -10793,6 +10796,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Auto di passaggio';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Pioggia di foto';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Disegno graffiato';
+
+  @override
+  String get videoEditorEffectVinyl => 'Disco in vinile';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Tempesta di sabbia';
 
   @override
   String get videoEditorEffectSnow => 'Neve';
@@ -11166,6 +11181,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Dimensione dei denti';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Densità dell\'appannamento';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Numero di passate';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Dimensione dei fiocchi';
+
+  @override
   String get videoEditorEffectFadeIn => 'Dissolvenza in entrata';
 
   @override
@@ -11251,6 +11275,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Bruciatura in uscita';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Vetro appannato';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Vetro che si appanna';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Tergicristallo';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Coperto di neve';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturale';
@@ -13527,6 +13563,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
+
+  @override
+  String get videoEditorTransitionInk => 'Inchiostro';
+
+  @override
+  String get videoEditorTransitionGlass => 'Vetro rotto';
+
+  @override
+  String get videoEditorTransitionWave => 'Onda d\'acqua';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Modifica transizione';

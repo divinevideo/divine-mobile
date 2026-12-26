@@ -10282,6 +10282,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'የጊዜ መስታወት';
 
   @override
+  String get videoEditorEffectLenticular => 'ተለዋዋጭ ምስል ካርድ';
+
+  @override
   String get videoEditorEffectLongExposure => 'ረጅም ተጋላጭነት';
 
   @override
@@ -10421,6 +10424,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'የሚያልፍ መኪና';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'የፎቶ ዝናብ';
+
+  @override
+  String get videoEditorEffectScratchArt => 'የጭረት ሥዕል';
+
+  @override
+  String get videoEditorEffectVinyl => 'የሙዚቃ ሸክላ';
+
+  @override
+  String get videoEditorEffectSandstorm => 'የአሸዋ አውሎ ነፋስ';
 
   @override
   String get videoEditorEffectSnow => 'በረዶ';
@@ -10792,6 +10807,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'የጥርሶች መጠን';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'የእንፋሎት ውፍረት';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'የመጥረጊያ ብዛት';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'የበረዶ ቅንጣት መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10877,6 +10901,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'የመቃጠል መውጫ';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'እንፋሎት የሸፈነው መስታወት';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'መስታወት በእንፋሎት ሲሸፈን';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'የበረዶ መጥረጊያ';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'በበረዶ የተሸፈነ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -13082,6 +13118,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'ኩብ';
+
+  @override
+  String get videoEditorTransitionInk => 'ቀለም';
+
+  @override
+  String get videoEditorTransitionGlass => 'የተሰበረ መስታወት';
+
+  @override
+  String get videoEditorTransitionWave => 'የውሃ ሞገድ';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';

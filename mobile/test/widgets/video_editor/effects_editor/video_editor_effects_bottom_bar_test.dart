@@ -297,7 +297,7 @@ void main() {
       final gridTop = tester.getRect(grid()).top;
       expect(tabsCastShadow(tester), isFalse);
 
-      for (var i = 0; i < 20; i++) {
+      for (var i = 0; i < 30; i++) {
         if (tester.getRect(header(EditorEffectCategory.glitch)).top <=
             gridTop) {
           break;
@@ -921,6 +921,11 @@ void main() {
           l10n.videoEditorEffectNeonFrame,
           l10n.videoEditorEffectPassingCar,
           l10n.videoEditorEffectTimeMirror,
+          l10n.videoEditorEffectLenticular,
+          l10n.videoEditorEffectPhotoRain,
+          l10n.videoEditorEffectScratchArt,
+          l10n.videoEditorEffectVinyl,
+          l10n.videoEditorEffectSandstorm,
           l10n.videoEditorEffectStreamers,
           l10n.videoEditorEffectDandelions,
           l10n.videoEditorEffectBats,
@@ -955,6 +960,10 @@ void main() {
           l10n.videoEditorEffectZipperClose,
           l10n.videoEditorEffectBurnIn,
           l10n.videoEditorEffectBurnOut,
+          l10n.videoEditorEffectFoggyGlass,
+          l10n.videoEditorEffectFoggedUp,
+          l10n.videoEditorEffectSnowWiper,
+          l10n.videoEditorEffectSnowedIn,
         ]),
       );
     });

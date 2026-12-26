@@ -60,6 +60,11 @@
 		DDB2D0FC374E5F244E718C8C /* DigitalRainVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F91B614EE08EA3CCBA90F4 /* DigitalRainVideoEffect.swift */; };
 		9C56CC50333152A6BEA3E88C /* ChalkboardVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA30F7B0FC1CB0B2029EDA6 /* ChalkboardVideoEffect.swift */; };
 		39D3913DC69CD61A80EEB321 /* UnderwaterVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8180C43F932A9CF1D2BF30BB /* UnderwaterVideoEffect.swift */; };
+		CF98BA79BA26E65F9EE38F32 /* PhotoRainVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ACB30B278F11AFDE46627D7 /* PhotoRainVideoEffect.swift */; };
+		E2D365EE64B16D1A64547424 /* ScratchArtVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5AAA6B0E353B7F39675AF8 /* ScratchArtVideoEffect.swift */; };
+		6968D55F269D07A35F538A5A /* VinylVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA878FB793E31D8EF273CB3 /* VinylVideoEffect.swift */; };
+		B9360BA1AD1FD9CCC6609689 /* SandstormVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 513E4BEDE52BF52658E5FF07 /* SandstormVideoEffect.swift */; };
+		EA7806CD7634561EF4778165 /* DivineClipTransitions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C2DD4F93CE2F593424A7A9 /* DivineClipTransitions.swift */; };
 		B8B55A3B5BC66483E067922C /* FrozenWindowVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD1350E3311E84AA7FC97B7E /* FrozenWindowVideoEffect.swift */; };
 		6EF44E3AEA3BD49237A8F6AB /* PixelDustVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 179D5D11AA7B5DDCE6DA2D71 /* PixelDustVideoEffect.swift */; };
 		CDDF841230871A50590DCEA5 /* RobotVisionVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CDA09EEA368E8B01336661C /* RobotVisionVideoEffect.swift */; };
@@ -293,6 +298,11 @@
 		70F91B614EE08EA3CCBA90F4 /* DigitalRainVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DigitalRainVideoEffect.swift; sourceTree = "<group>"; };
 		7EA30F7B0FC1CB0B2029EDA6 /* ChalkboardVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ChalkboardVideoEffect.swift; sourceTree = "<group>"; };
 		8180C43F932A9CF1D2BF30BB /* UnderwaterVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = UnderwaterVideoEffect.swift; sourceTree = "<group>"; };
+		5ACB30B278F11AFDE46627D7 /* PhotoRainVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PhotoRainVideoEffect.swift; sourceTree = "<group>"; };
+		8A5AAA6B0E353B7F39675AF8 /* ScratchArtVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScratchArtVideoEffect.swift; sourceTree = "<group>"; };
+		DFA878FB793E31D8EF273CB3 /* VinylVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VinylVideoEffect.swift; sourceTree = "<group>"; };
+		513E4BEDE52BF52658E5FF07 /* SandstormVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SandstormVideoEffect.swift; sourceTree = "<group>"; };
+		F7C2DD4F93CE2F593424A7A9 /* DivineClipTransitions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DivineClipTransitions.swift; sourceTree = "<group>"; };
 		FD1350E3311E84AA7FC97B7E /* FrozenWindowVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FrozenWindowVideoEffect.swift; sourceTree = "<group>"; };
 		179D5D11AA7B5DDCE6DA2D71 /* PixelDustVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PixelDustVideoEffect.swift; sourceTree = "<group>"; };
 		1CDA09EEA368E8B01336661C /* RobotVisionVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RobotVisionVideoEffect.swift; sourceTree = "<group>"; };
@@ -664,6 +674,11 @@
 				70F91B614EE08EA3CCBA90F4 /* DigitalRainVideoEffect.swift */,
 				7EA30F7B0FC1CB0B2029EDA6 /* ChalkboardVideoEffect.swift */,
 				8180C43F932A9CF1D2BF30BB /* UnderwaterVideoEffect.swift */,
+				5ACB30B278F11AFDE46627D7 /* PhotoRainVideoEffect.swift */,
+				8A5AAA6B0E353B7F39675AF8 /* ScratchArtVideoEffect.swift */,
+				DFA878FB793E31D8EF273CB3 /* VinylVideoEffect.swift */,
+				513E4BEDE52BF52658E5FF07 /* SandstormVideoEffect.swift */,
+				F7C2DD4F93CE2F593424A7A9 /* DivineClipTransitions.swift */,
 				FD1350E3311E84AA7FC97B7E /* FrozenWindowVideoEffect.swift */,
 				179D5D11AA7B5DDCE6DA2D71 /* PixelDustVideoEffect.swift */,
 				1CDA09EEA368E8B01336661C /* RobotVisionVideoEffect.swift */,
@@ -1280,6 +1295,11 @@
 				DDB2D0FC374E5F244E718C8C /* DigitalRainVideoEffect.swift in Sources */,
 				9C56CC50333152A6BEA3E88C /* ChalkboardVideoEffect.swift in Sources */,
 				39D3913DC69CD61A80EEB321 /* UnderwaterVideoEffect.swift in Sources */,
+				CF98BA79BA26E65F9EE38F32 /* PhotoRainVideoEffect.swift in Sources */,
+				E2D365EE64B16D1A64547424 /* ScratchArtVideoEffect.swift in Sources */,
+				6968D55F269D07A35F538A5A /* VinylVideoEffect.swift in Sources */,
+				B9360BA1AD1FD9CCC6609689 /* SandstormVideoEffect.swift in Sources */,
+				EA7806CD7634561EF4778165 /* DivineClipTransitions.swift in Sources */,
 				B8B55A3B5BC66483E067922C /* FrozenWindowVideoEffect.swift in Sources */,
 				6EF44E3AEA3BD49237A8F6AB /* PixelDustVideoEffect.swift in Sources */,
 				CDDF841230871A50590DCEA5 /* RobotVisionVideoEffect.swift in Sources */,

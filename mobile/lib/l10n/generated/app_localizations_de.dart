@@ -10658,6 +10658,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Zeitspiegel';
 
   @override
+  String get videoEditorEffectLenticular => 'Wackelbild';
+
+  @override
   String get videoEditorEffectLongExposure => 'Langzeitbelichtung';
 
   @override
@@ -10797,6 +10800,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Vorbeifahrendes Auto';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoregen';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Kratzbild';
+
+  @override
+  String get videoEditorEffectVinyl => 'Schallplatte';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Sandsturm';
 
   @override
   String get videoEditorEffectSnow => 'Schnee';
@@ -11169,6 +11184,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Größe der Zähne';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Dichte des Beschlags';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Anzahl der Wischbewegungen';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Größe der Flocken';
+
+  @override
   String get videoEditorEffectFadeIn => 'Einblenden';
 
   @override
@@ -11254,6 +11278,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Bild verbrennt';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Beschlagene Scheibe';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Scheibe beschlägt';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Scheibenwischer';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Eingeschneit';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natürlich';
@@ -13527,6 +13563,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Würfel';
+
+  @override
+  String get videoEditorTransitionInk => 'Tinte';
+
+  @override
+  String get videoEditorTransitionGlass => 'Glasbruch';
+
+  @override
+  String get videoEditorTransitionWave => 'Wasserwelle';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Übergang bearbeiten';

@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
 
 const _framesPerSecond = 30;
 const _width = 36;
@@ -75,6 +76,14 @@ final Map<String, (String, _Uniforms)> _effects = {
   'frost': ('frost', (t, k) => [k, math.min(1, t / 0.2)]),
   'neon frame': ('neon_frame', (t, k) => [k, t, 2, 1, 1, 1]),
   'passing car': ('passing_car', (t, k) => [k, 3 * t, 1, 1, 1]),
+  'photo rain': ('photo_rain', (t, k) => [k, 3 * t, 2]),
+  // Its five turns over the window, and formed as soon as it shows.
+  'vinyl': ('vinyl', (t, k) => [k, k, 2, -2 * math.pi * 5 * t / 6.3]),
+  'sandstorm': ('sandstorm', (t, k) => [k, 3 * t, 1, 1, 1]),
+  'lenticular': (
+    'lenticular',
+    (t, k) => [k, -math.cos(2 * math.pi * 8 * t / 6.3), 2, 0.02, 3],
+  ),
 };
 
 /// The uniforms of the intro of look [style] over the first second and its
@@ -96,17 +105,17 @@ List<double> _introOutro(double style, double seconds) {
   ];
 }
 
-/// A picture that is black over its left half and white over its right, so each
-/// is large enough to flash on its own.
-Future<ui.Image> _halves() {
+/// A picture that is black over its left half and white over its right, or the
+/// greys given, so each is large enough to flash on its own.
+Future<ui.Image> _halves({int left = 0, int right = 255}) {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
-  void half(double left, int grey) => canvas.drawRect(
-    ui.Rect.fromLTWH(left, 0, _width / 2, _height * 1.0),
+  void half(double x, int grey) => canvas.drawRect(
+    ui.Rect.fromLTWH(x, 0, _width / 2, _height * 1.0),
     ui.Paint()..color = ui.Color.fromARGB(255, grey, grey, grey),
   );
-  half(0, 0);
-  half(_width / 2, 255);
+  half(0, left);
+  half(_width / 2, right);
   return recorder.endRecording().toImage(_width, _height);
 }
 
@@ -142,14 +151,16 @@ Future<Uint8List> _rgbOf(ui.Image image) async {
 Future<Uint8List> _render(
   ui.FragmentProgram program,
   ui.Image picture,
-  List<double> uniforms,
-) async {
+  List<double> uniforms, {
+  ui.Image? incoming,
+}) async {
   final shader = program.fragmentShader();
   final values = [_width.toDouble(), _height.toDouble(), ...uniforms];
   for (var i = 0; i < values.length; i++) {
     shader.setFloat(i, values[i]);
   }
   shader.setImageSampler(0, picture);
+  if (incoming != null) shader.setImageSampler(1, incoming);
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawRect(
     const ui.Rect.fromLTWH(0, 0, _width * 1.0, _height * 1.0),
@@ -173,12 +184,15 @@ int _furthest(Uint8List a, Uint8List b) {
 
 /// What the flash detector finds in [seconds] of video that loops, drawn over
 /// [_halves] by [program], and how far its furthest frame is from its first.
+/// A [transition] runs once, from [_halves] into the halves the other way round.
 Future<({bool flashes, int moved})> _watch(
   ui.FragmentProgram program,
   List<double> Function(double seconds) uniforms, {
-  int seconds = _seconds,
+  num seconds = _seconds,
+  bool transition = false,
 }) async {
   final picture = await _halves();
+  final incoming = transition ? await _halves(left: 255, right: 0) : null;
   final detector = FlashDetector();
   Uint8List? first;
   var moved = 0;
@@ -187,6 +201,7 @@ Future<({bool flashes, int moved})> _watch(
       program,
       picture,
       uniforms(frame / _framesPerSecond),
+      incoming: incoming,
     );
     first ??= rgb;
     moved = math.max(moved, _furthest(rgb, first));
@@ -200,8 +215,9 @@ Future<({bool flashes, int moved})> _watch(
       ),
     );
   }
-  detector.closeLoop();
+  if (!transition) detector.closeLoop();
   picture.dispose();
+  incoming?.dispose();
   return (flashes: detector.result.exceedsThreshold, moved: moved);
 }
 
@@ -249,6 +265,8 @@ void main() {
       ('eyes', 11.0),
       ('a zipper', 13.0),
       ('paper', 14.0),
+      ('fogged up glass', 15.0),
+      ('a snowed in windshield', 16.0),
     ]) {
       testWidgets(
         '$name that opens and closes a short video that loops does not '
@@ -264,8 +282,34 @@ void main() {
               seconds: 2,
             );
 
-            expect(seen.moved, greaterThan(200));
+            // Fog is a light grey, everything else goes to black or white.
+            expect(seen.moved, greaterThan(150));
             expect(seen.flashes, isFalse);
+          });
+        },
+      );
+    }
+
+    for (final transition in DivineClipTransition.values) {
+      testWidgets(
+        'the ${transition.name} transition turns black into white and white '
+        'into black without flashing',
+        (tester) async {
+          await tester.runAsync(() async {
+            final program = await ui.FragmentProgram.fromAsset(
+              transition.previewShader,
+            );
+            for (final length in const [0.3, 0.6, 1.0]) {
+              final seen = await _watch(
+                program,
+                (seconds) => [((seconds - 0.2) / length).clamp(0, 1)],
+                seconds: length + 0.4,
+                transition: true,
+              );
+
+              expect(seen.moved, greaterThan(200), reason: '$length s');
+              expect(seen.flashes, isFalse, reason: '$length s');
+            }
           });
         },
       );

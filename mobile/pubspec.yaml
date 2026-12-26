@@ -660,6 +660,7 @@ flutter:
     - shaders/laser.frag
     - shaders/led_wall.frag
     - shaders/lens_flare.frag
+    - shaders/lenticular.frag
     - shaders/light_leak.frag
     - shaders/light_leak_transition.frag
     - shaders/light_rays.frag
@@ -677,6 +678,7 @@ flutter:
     - shaders/particles.frag
     - shaders/passing_car.frag
     - shaders/pencil_sketch.frag
+    - shaders/photo_rain.frag
     - shaders/pixel_dust.frag
     - shaders/pixel_sort.frag
     - shaders/pixel_stretch.frag
@@ -687,6 +689,8 @@ flutter:
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/robot_vision.frag
+    - shaders/sandstorm.frag
+    - shaders/scratch_art.frag
     - shaders/shattered_glass.frag
     - shaders/slow_zoom.frag
     - shaders/speed_lines.frag
@@ -704,8 +708,12 @@ flutter:
     - shaders/time_split.frag
     - shaders/time_warp.frag
     - shaders/tiny_planet.frag
+    - shaders/transition_glass.frag
+    - shaders/transition_ink.frag
+    - shaders/transition_wave.frag
     - shaders/tunnel.frag
     - shaders/underwater.frag
+    - shaders/vinyl.frag
     - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag

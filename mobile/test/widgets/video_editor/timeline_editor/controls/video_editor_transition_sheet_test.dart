@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/transition_boundary/transition_boundary_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/divine_clip_transition.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/transition_shader_preview.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_transition_sheet.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
 
@@ -511,6 +513,77 @@ void main() {
       });
     });
 
+    group("Divine's own", () {
+      Future<void> widen(WidgetTester tester) async {
+        await tester.binding.setSurfaceSize(const Size(2600, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
+
+      final labels = {
+        DivineClipTransition.ink: l10n.videoEditorTransitionInk,
+        DivineClipTransition.glass: l10n.videoEditorTransitionGlass,
+        DivineClipTransition.wave: l10n.videoEditorTransitionWave,
+      };
+
+      testWidgets('each has a tile, last, that draws its shader, and none '
+          'reads as a hard cut', (tester) async {
+        await widen(tester);
+        await openPicker(tester);
+
+        var left = tester
+            .getTopLeft(find.text(l10n.videoEditorTransitionCube))
+            .dx;
+        for (final label in labels.values) {
+          final x = tester.getTopLeft(find.text(label)).dx;
+          expect(x, greaterThan(left), reason: label);
+          left = x;
+        }
+        expect(find.text(l10n.videoEditorTransitionNone), findsOneWidget);
+        expect(
+          tester
+              .widgetList<TransitionShaderPreview>(
+                find.byType(TransitionShaderPreview),
+              )
+              .map((preview) => preview.transition),
+          DivineClipTransition.values,
+        );
+      });
+
+      testWidgets('returns the picked one by its id', (tester) async {
+        for (final MapEntry(key: transition, value: label) in labels.entries) {
+          await widen(tester);
+          await openPicker(tester);
+
+          await tester.tap(find.text(label));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(find.text(l10n.videoEditorTransitionDirection), findsNothing);
+          await tester.tap(find.text(l10n.videoEditorDoneLabel));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+
+          expect(DivineClipTransition.of(result?.transition), transition);
+        }
+      });
+
+      testWidgets('starts on the one the clip has, and keeps it on confirm', (
+        tester,
+      ) async {
+        const initial = editor.ClipTransition.custom(
+          id: 'divine.glass',
+          duration: Duration(milliseconds: 1200),
+        );
+        await widen(tester);
+        await openPicker(tester, initial: initial);
+
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(result?.transition, initial);
+      });
+    });
+
     group('light leak, wipes, flip and cube', () {
       Future<void> widen(WidgetTester tester) async {
         await tester.binding.setSurfaceSize(const Size(2200, 900));
@@ -544,18 +617,6 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
         }
         expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('has no tile for a transition the app would register', (
-        tester,
-      ) async {
-        await widen(tester);
-        await openPicker(tester);
-
-        // `custom` shares its label with the hard cut, and nothing follows the
-        // cube, so a tile for it would show up as a second one.
-        expect(find.text(l10n.videoEditorTransitionCube), findsOneWidget);
-        expect(find.text(l10n.videoEditorTransitionNone), findsOneWidget);
       });
 
       testWidgets('offers directions for the diagonal wipe, flip and cube', (

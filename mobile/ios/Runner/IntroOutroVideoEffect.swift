@@ -16,8 +16,11 @@ import pro_video_editor
 /// the top ones first, the eyes fall shut on it like a waking or tired
 /// sleeper's, with one more blink on the way and a slight to heavy blur, the
 /// ink leaves one to seven shrinking blots of it on white paper, the zipper
-/// closes denim over it with fine to chunky teeth, and the burn eats it like
-/// paper, with a thin to wide glow, where its intro burns a blank sheet off it.
+/// closes denim over it with fine to chunky teeth, the burn eats it like paper,
+/// with a thin to wide glow, where its intro burns a blank sheet off it, the fog
+/// mists it over like a cold window, thinly to densely, where its intro wipes it
+/// free with a hand, and the wiper lets it snow shut in small to large flakes,
+/// where its intro wipes the snow off a windshield in one to three passes.
 ///
 /// Each style has an intro id, and all but the countdown an outro id. The
 /// kernel knows how far the picture is covered and how far a moving curtain's
@@ -49,6 +52,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
     case ink = 12
     case zipper = 13
     case burn = 14
+    case fog = 15
+    case wiper = 16
 
     /// The id the Dart `CustomVideoEffect` names for the intro.
     var introId: String {
@@ -68,6 +73,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .ink: return "divine.introInk"
       case .zipper: return "divine.introZipper"
       case .burn: return "divine.introBurn"
+      case .fog: return "divine.introFog"
+      case .wiper: return "divine.introWiper"
       }
     }
 
@@ -90,6 +97,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .ink: return "divine.outroInk"
       case .zipper: return "divine.outroZipper"
       case .burn: return "divine.outroBurn"
+      case .fog: return "divine.outroFog"
+      case .wiper: return "divine.outroWiper"
       }
     }
 
@@ -327,6 +336,13 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       slat = mix(slat, float3(0.6, 0.62, 0.66) * dim, min(glint * (0.35 + 0.45 * (1.0 - closed)), 1.0));
       slat *= 1.0 - 0.5 * clamp(line + 0.5 - bottom, 0.0, 1.0);
       return mix(under, slat, cover);
+    }
+
+    // How high the snow on the windshield lies at `x`, 0 to 1.
+    static float snowHeight(float2 x) {
+      float2 a = float2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x);
+      float2 b = float2(0.28 * x.x + 0.96 * x.y, 0.28 * x.y - 0.96 * x.x);
+      return 0.55 * noise(3.1 * a) + 0.32 * noise(7.3 * b + 4.0) + 0.13 * noise(17.0 * a + 8.0);
     }
 
     kernel void divineIntroOutro(
@@ -607,7 +623,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         float3 handle = float3(0.95, 0.8, 0.48) * (0.55 + 0.2 * smoothstep(-1.8, 1.8, e.y) + 0.35 * exp(-(e.x + 0.2) * (e.x + 0.2) / 0.03));
         color = mix(color, plate, clamp(0.5 - shield * tooth, 0.0, 1.0));
         color = mix(color, handle, clamp(0.5 - tab * tooth, 0.0, 1.0));
-      } else if (style > 13.5) {
+      } else if (style > 13.5 && style < 14.5) {
         // Whether the picture is the paper that burns, at the end of a video, or
         // lies under a blank sheet that does, at its start.
         float ends = step(0.0, (k - 0.5) * (progress - 0.5) + 0.001 * swing);
@@ -634,6 +650,118 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         float halo = exp(-abs(e) / (0.035 * wide)) * hot * min(8.0 * k * (1.0 - ends) + 8.0 * (1.0 - k) * ends, 1.0);
         color = 1.0 - (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - float3(0.85, 0.27, 0.04) * 0.6 * halo * lively);
         color = mix(color, mix(float3(1.0, 0.42, 0.06), float3(1.0, 0.9, 0.55), rim * lively), clamp(1.15 * rim * lively, 0.0, 1.0));
+      }
+      if (style > 14.5 && style < 15.5) {
+        // Whether the glass fogs up, at the end of a video, or a hand wipes it
+        // clear, at its start.
+        float ends = step(0.0, (k - 0.5) * (progress - 0.5) + 0.001 * swing);
+        float2 x = p / s;
+        // Three strokes of the hand clear a square, five a tall frame.
+        float count = clamp(1.0 + floor(2.2 * f.size.y / s + 0.5), 3.0, 7.0);
+        float hand = 0.62 * f.size.y / count * (1.0 + 0.16 * (noise(6.0 * x) - 0.5));
+        // How far the hand has come, a stroke per unit, and how close to its path
+        // the pixel lies.
+        float stroke = count * (1.0 - k) / 0.8;
+        float away = 10.0 * f.size.y;
+        float trail = 0.0;
+        for (int i = 0; i < 7; i++) {
+          float n = float(i);
+          if (n >= count || n >= stroke) break;
+          float side = fract(0.5 * n) < 0.25 ? 1.0 : -1.0;
+          float2 a = float2(c.x - 0.4 * side * f.size.x, f.size.y * (1.0 - (n + 0.25) / count));
+          float2 b = float2(c.x + 0.4 * side * f.size.x, f.size.y * (1.0 - (n + 0.75) / count));
+          float2 q = p - float2(0.0, 0.07 * s * sin(3.14159265 * p.x / f.size.x)) - a;
+          float along = clamp(dot(q, b - a) / dot(b - a, b - a), 0.0, clamp(stroke - n, 0.0, 1.0));
+          float2 d = q - (b - a) * along;
+          if (length(d) < away) {
+            away = length(d);
+            trail = d.y;
+          }
+        }
+        float wiped = 1.0 - smoothstep(-0.02 * s, 0.012 * s, away - hand);
+        float smear = 0.16 * noise(float2(trail / (0.012 * s), 2.0 * x.x)) * (1.0 - smoothstep(0.6, 1.0, 1.0 - k));
+        float left = (1.0 - wiped * (1.0 - smear)) * (1.0 - smoothstep(0.72, 1.0, 1.0 - k));
+        // Fog comes in from the edges and in patches.
+        float2 m = abs(p - c) / c;
+        float reached = 0.62 * (1.0 - max(m.x, m.y)) + 0.5 * noise(2.6 * x) + 0.2 * noise(8.0 * x + 3.0);
+        float grown = smoothstep(0.0, 0.55, 1.9 * k - reached) * min(6.0 * k, 1.0);
+        float fog = mix(left, grown, ends);
+        float3 sum = float3(0.0);
+        float2 dir = float2(1.0, 0.0);
+        for (int i = 0; i < 24; i++) {
+          sum += tap(frame, f, p + (0.04 + 0.12 * shape) * s * fog * sqrt((float(i) + 0.5) / 24.0) * dir);
+          dir = float2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+        }
+        float3 mist = mix(sum / 24.0, float3(0.74, 0.79, 0.82), (0.45 + 0.3 * shape) * fog);
+        mist *= 1.0 + 0.07 * fog * (noise(p / (0.005 * s)) - 0.5);
+        // Drops that hang in the fog, each a tiny lens.
+        color = mist;
+        for (int i = 0; i < 2; i++) {
+          float n = float(i);
+          float2 g = float2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x) / (0.034 + 0.03 * n) + 5.7 * n;
+          if (i == 1) g = float2(0.96 * x.x - 0.28 * x.y, 0.96 * x.y + 0.28 * x.x) / 0.07;
+          float2 cell = floor(g);
+          float lot = hash1(cell + 3.0 + 9.0 * n);
+          float2 bead = g - cell - 0.5 - 0.6 * (float2(hash1(cell + 11.0), hash1(cell + 27.0)) - 0.5);
+          float wide = 0.05 + 0.14 * hash1(cell + 41.0);
+          float drop = (1.0 - smoothstep(0.75 * wide, wide, length(bead))) * step(0.62, lot) * smoothstep(0.6, 0.95, fog);
+          float2 deep = bead / wide;
+          float3 lens = mix(mist, tap(frame, f, p - 0.09 * s * deep), 0.55) * (0.86 + 0.3 * deep.y);
+          color = mix(color, lens, 0.85 * drop);
+        }
+        // Water the hand pushed aside stands along its edge.
+        float rim = exp(-abs(away - hand) / (0.006 * s)) * (1.0 - ends) * left * min(8.0 * (1.0 - k), 1.0);
+        color = mix(color, color * 0.6 + 0.4 * step(0.0, trail) * float3(0.8), 0.7 * rim);
+      } else if (style > 15.5) {
+        // Whether it snows shut, at the end of a video, or is wiped free, at its
+        // start.
+        float ends = step(0.0, (k - 0.5) * (progress - 0.5) + 0.001 * swing);
+        float2 x = p / s;
+        float high = snowHeight(x);
+        float slope = high - snowHeight(x + float2(0.02, -0.03));
+        float3 snow = mix(float3(0.66, 0.75, 0.88), float3(0.98, 0.99, 1.0), clamp(0.66 + 2.6 * slope + 0.4 * (high - 0.5), 0.0, 1.0));
+        snow += 0.05 * (noise(p / (0.004 * s)) - 0.5);
+        // The wiper turns about a point below the frame, from one side to the
+        // other; `way` is where it passes the pixel, 0 to 1, and `gone` how often
+        // it has.
+        float count = 1.0 + floor(2.0 * shape + 0.5);
+        float sweep = count * (1.0 - k);
+        float pass = min(floor(sweep), count - 1.0);
+        float turned = sweep - pass;
+        turned *= turned * (3.0 - 2.0 * turned);
+        float2 d = p - float2(c.x, -0.12 * s);
+        float r = length(d);
+        float angle = atan2(d.y, -d.x) / 3.14159265;
+        float way = fract(0.5 * pass) < 0.25 ? angle : 1.0 - angle;
+        float ahead = (way - turned) * 3.14159265 * r;
+        float gone = pass + step(ahead, 0.0);
+        // Each pass but the last leaves arcs of snow behind, fewer every time.
+        float arcs = 0.6 * noise(float2(r / (0.034 * s), 4.0 * angle + 3.0 * pass)) + 0.4 * noise(float2(r / (0.009 * s), 9.0 * angle + 9.0));
+        float rest = smoothstep(0.6, 0.72, arcs * (0.55 + 0.9 * high) + 0.18 * (1.0 - gone / count)) * 0.85 * step(gone + 0.5, count);
+        float swept = gone < 0.5 ? 1.0 : rest;
+        // Flakes land one by one and grow together.
+        float landed = smoothstep(0.0, 0.09, 1.2 * k - 0.16 - 0.45 * noise(8.0 * float2(0.8 * x.x + 0.6 * x.y, 0.8 * x.y - 0.6 * x.x) + 2.0) - 0.32 * noise(19.0 * float2(0.28 * x.x + 0.96 * x.y, 0.28 * x.y - 0.96 * x.x) + 6.0) - 0.18 * noise(47.0 * float2(0.92 * x.x - 0.39 * x.y, 0.92 * x.y + 0.39 * x.x)));
+        for (int i = 0; i < 3; i++) {
+          float n = float(i);
+          float2 g = float2(cos(1.1 * n + 0.4) * x.x + sin(1.1 * n + 0.4) * x.y, cos(1.1 * n + 0.4) * x.y - sin(1.1 * n + 0.4) * x.x) / ((0.028 + 0.022 * n) * (1.0 + 1.7 * shape)) + 7.3 * n;
+          float2 cell = floor(g);
+          float when = 0.7 * hash1(cell + 5.0 + 20.0 * n);
+          float2 at = 0.5 + 0.44 * (float2(hash1(cell + 13.0), hash1(cell + 31.0)) - 0.5);
+          float wide = (0.12 + 0.16 * hash1(cell + 47.0)) * clamp(5.0 * (k - when), 0.0, 1.0);
+          float off = length(g - cell - at) * (0.85 + 0.3 * noise(70.0 * x));
+          landed = max(landed, 1.0 - smoothstep(0.75 * wide, wide + 0.001, off));
+        }
+        landed = max(landed, smoothstep(0.9, 1.0, k));
+        float cover = mix(swept, landed, ends);
+        // The blade pushes a ridge of snow ahead of it.
+        float ridge = exp(-max(ahead, 0.0) / (0.035 * s)) * step(0.0, ahead) * (1.0 - ends);
+        snow *= 1.0 - 0.22 * ridge * noise(24.0 * x);
+        float3 seen = tap(frame, f, p) * (1.0 - 0.3 * cover * (1.0 - cover) * 4.0);
+        color = mix(seen, snow, cover);
+        float blade = abs(ahead) - s * mix(0.013, 0.0055, smoothstep(0.3, 0.8, r / f.size.y));
+        float wiper = clamp(0.5 - blade, 0.0, 1.0) * (1.0 - ends);
+        color *= 1.0 - 0.4 * exp(-max(blade, 0.0) / (0.008 * s)) * (1.0 - ends) * step(ahead, 0.0);
+        color = mix(color, float3(0.05, 0.05, 0.06) + 0.12 * exp(-abs(ahead - 0.002 * s) / (0.0018 * s)), wiper);
       }
       target.write(float4(color, 1.0), gid);
     }
@@ -676,7 +804,7 @@ enum IntroOutroProgress {
 
   /// How far through its window the effect is `effectTimeUs` after it
   /// started, 0 to 1, not eased: the countdown's clock, which also tells the
-  /// paper that burns in from the one that burns out.
+  /// paper, the fog and the snow of an intro from those of an outro.
   static func progress(durationUs: Int64, effectTimeUs: Int64) -> Double {
     min(1, max(0, Double(effectTimeUs) / Double(durationUs)))
   }

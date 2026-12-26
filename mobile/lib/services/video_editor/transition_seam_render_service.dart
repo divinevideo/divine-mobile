@@ -587,8 +587,11 @@ class TransitionSeamRenderService {
         // Likewise only a clip that blends frames adds it.
         '${c.blendsFrames ? ':blend' : ''}'
         ':motion:${c.keyframes.map((k) => k.toMap()).toList()}';
+    // Divine's own transitions all share the type `custom`; their id tells
+    // them apart.
     final t =
-        '${transition.type.name}:${transition.duration.inMicroseconds}:'
+        '${transition.type.name}${transition.id ?? ''}:'
+        '${transition.duration.inMicroseconds}:'
         '${transition.curve.name}:${transition.direction.name}';
     return 'v$_seamCacheVersion|${clipKey(clipA)}|${clipKey(clipB)}|$t';
   }

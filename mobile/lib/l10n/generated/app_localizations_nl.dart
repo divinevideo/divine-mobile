@@ -10572,6 +10572,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Tijdspiegel';
 
   @override
+  String get videoEditorEffectLenticular => 'Kantelkaart';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lange sluitertijd';
 
   @override
@@ -10711,6 +10714,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Passerende auto';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoregen';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Kraskunst';
+
+  @override
+  String get videoEditorEffectVinyl => 'Vinylplaat';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Zandstorm';
 
   @override
   String get videoEditorEffectSnow => 'Sneeuw';
@@ -11083,6 +11098,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Grootte van de tandjes';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Dichtheid van de wasem';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Aantal wisbewegingen';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Grootte van de vlokken';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11168,6 +11192,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Uitbranden';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Beslagen ruit';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Ruit beslaat';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Ruitenwisser';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Ingesneeuwd';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -13432,6 +13468,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
+
+  @override
+  String get videoEditorTransitionInk => 'Inkt';
+
+  @override
+  String get videoEditorTransitionGlass => 'Gebroken glas';
+
+  @override
+  String get videoEditorTransitionWave => 'Watergolf';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';

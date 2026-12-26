@@ -10442,6 +10442,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'Zaman Aynası';
 
   @override
+  String get videoEditorEffectLenticular => 'Lentiküler Kart';
+
+  @override
   String get videoEditorEffectLongExposure => 'Uzun Pozlama';
 
   @override
@@ -10581,6 +10584,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'Geçen Araba';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'Fotoğraf Yağmuru';
+
+  @override
+  String get videoEditorEffectScratchArt => 'Kazıma Resim';
+
+  @override
+  String get videoEditorEffectVinyl => 'Plak';
+
+  @override
+  String get videoEditorEffectSandstorm => 'Kum Fırtınası';
 
   @override
   String get videoEditorEffectSnow => 'Kar';
@@ -10952,6 +10967,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'Diş Boyutu';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'Buğu Yoğunluğu';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'Silme Sayısı';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'Kar Tanesi Boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -11037,6 +11061,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'Yanma Kapanış';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'Buğulu Cam';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'Buğulanan Cam';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'Kar Sileceği';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'Karla Kaplı';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -13291,6 +13327,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Küp';
+
+  @override
+  String get videoEditorTransitionInk => 'Mürekkep';
+
+  @override
+  String get videoEditorTransitionGlass => 'Kırık Cam';
+
+  @override
+  String get videoEditorTransitionWave => 'Su Dalgası';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';

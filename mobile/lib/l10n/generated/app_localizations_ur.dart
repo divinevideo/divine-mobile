@@ -10523,6 +10523,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeMirror => 'وقت کا آئینہ';
 
   @override
+  String get videoEditorEffectLenticular => 'بدلتی تصویر والا کارڈ';
+
+  @override
   String get videoEditorEffectLongExposure => 'لانگ ایکسپوژر';
 
   @override
@@ -10662,6 +10665,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPassingCar => 'گزرتی گاڑی';
+
+  @override
+  String get videoEditorEffectPhotoRain => 'تصویروں کی بارش';
+
+  @override
+  String get videoEditorEffectScratchArt => 'کھرچی ہوئی تصویر';
+
+  @override
+  String get videoEditorEffectVinyl => 'گراموفون ریکارڈ';
+
+  @override
+  String get videoEditorEffectSandstorm => 'ریت کا طوفان';
 
   @override
   String get videoEditorEffectSnow => 'برف';
@@ -11035,6 +11050,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeZipperTeeth => 'دانتوں کا سائز';
 
   @override
+  String get videoEditorEffectShapeFogDensity => 'دھند کی کثافت';
+
+  @override
+  String get videoEditorEffectShapeWipes => 'صفائی کی تعداد';
+
+  @override
+  String get videoEditorEffectShapeFlakeSize => 'برف کے گالوں کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11120,6 +11144,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBurnOut => 'جل کر اختتام';
+
+  @override
+  String get videoEditorEffectFoggyGlass => 'دھندلا شیشہ';
+
+  @override
+  String get videoEditorEffectFoggedUp => 'شیشے پر دھند';
+
+  @override
+  String get videoEditorEffectSnowWiper => 'برف کا وائپر';
+
+  @override
+  String get videoEditorEffectSnowedIn => 'برف سے ڈھکا';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -13376,6 +13412,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مکعب';
+
+  @override
+  String get videoEditorTransitionInk => 'سیاہی';
+
+  @override
+  String get videoEditorTransitionGlass => 'ٹوٹا شیشہ';
+
+  @override
+  String get videoEditorTransitionWave => 'پانی کی لہر';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

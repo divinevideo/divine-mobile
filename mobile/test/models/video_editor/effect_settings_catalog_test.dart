@@ -777,6 +777,25 @@ void main() {
       EditorEffectType.timeMirror: {
         EffectSettingKeys.delay: (1.0, 0.34, 3.0),
       },
+      EditorEffectType.photoRain: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.scratchArt: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.vinyl: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.sandstorm: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.lenticular: {
+        EffectSettingKeys.delay: (1.0, 0.34, 3.0),
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
     };
 
     test('start at their defaults, in the ranges the native renderers clamp '
