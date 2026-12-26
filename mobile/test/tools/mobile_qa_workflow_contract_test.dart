@@ -62,6 +62,18 @@ void main() {
         expect((pr['branches'] as List).cast<String>(), equals(['main']));
       });
 
+      test('runs a draft pull request once it is ready for review', () {
+        final pr = triggers['pull_request'] as Map<dynamic, dynamic>;
+        expect(
+          (pr['types'] as List).cast<String>(),
+          equals(['opened', 'synchronize', 'reopened', 'ready_for_review']),
+        );
+        expect(
+          serviceTests['if'] as String,
+          contains('!github.event.pull_request.draft'),
+        );
+      });
+
       test('runs daily at 07:23 UTC', () {
         final schedule = (triggers['schedule'] as List)
             .cast<Map<dynamic, dynamic>>();
