@@ -184,6 +184,11 @@ VideoEvent _withAnswersOf(VideoEvent video, VideoEvent? other) {
 ///
 /// A verdict wins over none, however old it is. Where the times do not tell, a
 /// rejection wins over an acceptance, whichever copy was met first.
+///
+/// So an undated rejection wins over every acceptance and an undated
+/// acceptance over no rejection. Of two equal verdicts the one that would
+/// still win is kept, so the answer does not depend on which copies were met
+/// first.
 ProofVerificationSummary? _laterProof(
   ProofVerificationSummary? own,
   ProofVerificationSummary? other,
@@ -198,7 +203,14 @@ ProofVerificationSummary? _laterProof(
       !ownCheck.isAtSameMomentAs(otherCheck)) {
     return otherCheck.isAfter(ownCheck) ? other : own;
   }
-  return other.verdict == ProofVerdict.rejected ? other : own;
+  if (own.verdict != other.verdict) {
+    return other.verdict == ProofVerdict.rejected ? other : own;
+  }
+  return switch (own.verdict) {
+    ProofVerdict.rejected when otherCheck == null => other,
+    ProofVerdict.verified when ownCheck == null => other,
+    _ => own,
+  };
 }
 
 /// Whether [answer] accepts or rejects the proof.
