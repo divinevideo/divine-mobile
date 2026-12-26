@@ -641,9 +641,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   void _notifyDeletionTombstonesChanged() {
-    if (!_deletionTombstonesChangedController.isClosed) {
-      _deletionTombstonesChangedController.add(null);
-    }
+    _replaceableVideoEvents.removeWhere(
+      (_, revision) => isVideoEventKnownDeleted(revision.$1),
+    );
+    if (_deletionTombstonesChangedController.isClosed) return;
+    _deletionTombstonesChangedController.add(null);
   }
 
   /// Check whether this concrete video or its addressable identity has been
@@ -1993,7 +1995,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           category: LogCategory.video,
         );
 
-        // Remove old event from event list
+        // Not seen any more: it may return once the new version is deleted.
+        _seenEventIds[subscriptionType]?.remove(oldVideoEvent.id.toLowerCase());
         final eventList = _eventLists[subscriptionType];
         if (eventList != null) {
           eventList.removeWhere((e) => e.id == oldVideoEvent.id);
@@ -2001,7 +2004,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           _scheduleFrameUpdate();
         }
 
-        // Update tracking with new event
         _replaceableVideoEvents[replaceKey] = (
           videoEvent,
           originalEvent.createdAt,

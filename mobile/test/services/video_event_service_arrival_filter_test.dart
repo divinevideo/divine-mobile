@@ -389,35 +389,40 @@ void main() {
           ),
         ),
       ]) {
-        test(name, () async {
-          final service = serviceWith(policy);
-          await service.subscribeToUserVideos(_author);
-          final older = _video();
-          final newer = _video(createdAt: newerAt);
-          await deliver(older);
-          await deliver(
-            Event(
-              _author,
-              EventKind.eventDeletion,
-              [
-                ['e', newer.id],
-              ],
-              '',
-              createdAt: newerAt + 1,
-            ),
-          );
+        final older = _video();
+        final newer = _video(createdAt: newerAt);
+        final deletion = Event(
+          _author,
+          EventKind.eventDeletion,
+          [
+            ['e', newer.id],
+          ],
+          '',
+          createdAt: newerAt + 1,
+        );
+        for (final (order, arrivals) in [
+          ('before it arrives', [older, deletion, newer]),
+          ('after it arrives', [newer, deletion, older]),
+          ('after it replaced it', [older, newer, deletion, older]),
+        ]) {
+          test('$order $name', () async {
+            final service = serviceWith(policy);
+            await service.subscribeToUserVideos(_author);
 
-          await deliver(newer);
+            for (final event in arrivals) {
+              await deliver(event);
+            }
 
-          expect(
-            service.authorVideos(_author).map((video) => video.id),
-            equals([older.id]),
-          );
-          expect(
-            service.getVideos(SubscriptionType.profile).map((v) => v.id),
-            equals([older.id]),
-          );
-        });
+            expect(
+              service.authorVideos(_author).map((video) => video.id),
+              equals([older.id]),
+            );
+            expect(
+              service.getVideos(SubscriptionType.profile).map((v) => v.id),
+              equals([older.id]),
+            );
+          });
+        }
       }
     });
 
