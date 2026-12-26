@@ -88,7 +88,7 @@ case "$status" in
         echo ""
         echo "Branch has merge conflicts with ${BASE_REF#origin/}!"
         echo ""
-        echo "Resolve conflicts before pushing:"
+        echo "Resolve conflicts before pushing, with the pushed branch checked out:"
         echo "  git fetch origin ${BASE_REF#origin/}"
         echo "  git rebase $BASE_REF"
         echo "If the branch carries commits you did not write, merge instead of rebasing:"

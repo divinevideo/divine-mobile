@@ -174,8 +174,9 @@ results influence work.
 - Keep one task per worktree. Do not mix unrelated fixes, reviews, or experiments in the same tree.
 - If the current checkout is dirty, do not start new work there. Commit it, stash it intentionally, or discard it intentionally first.
 - **Rebase onto fresh `origin/main` before publishing or final handoff**, and whenever GitHub reports merge conflicts, as long as you wrote every commit on the branch:
-  - `git fetch origin && git rebase origin/main`
-  - `git push --force-with-lease=<branch>:<remote SHA noted before the rebase>` (never `--force`, and never a bare lease: a fetch in another worktree moves the ref it trusts)
+  - `git fetch origin`; on a published branch, note the SHA of `origin/<branch>` and check `git merge-base --is-ancestor <noted-sha> HEAD`. If that fails, the remote has commits your branch lacks: look at them and do not rewrite them
+  - `git rebase origin/main`
+  - `git push --force-with-lease=<branch>:<noted-sha>` (never `--force`, and never a bare lease: a fetch in another worktree moves the ref it trusts)
 - During PR review, if GitHub reports no merge conflicts and the update is only addressing review feedback, do not rebase just to refresh history. Push the review fix normally; the PR is squash-merged anyway.
 - An authorized reviewer may push a narrowly scoped review fix to an existing conflicted branch when a known remote SHA baseline shows the push touches no conflicted paths. The hook checks each pushed branch tip. This exception does not permit publishing a new conflicted branch or leaving conflicts unresolved at final handoff or merge.
 - **On a branch that carries commits you did not write, merge instead of rebasing.** When GitHub reports merge conflicts or a stale base, run `git fetch origin && git merge origin/main` and push normally. Never rebase, force-push or otherwise rewrite those commits without a maintainer's explicit authorization.
