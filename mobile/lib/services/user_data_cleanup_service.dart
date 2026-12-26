@@ -150,14 +150,14 @@ class UserDataCleanupService {
   /// account nothing can present or register them. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onDmPushTicketSweep;
 
-  /// Optional callback that deletes the profile visits made by every account
-  /// except the given pubkeys, and returns how many it deleted. A switch keeps
-  /// an account's visits for its return. Set by the provider layer.
+  /// Deletes profile visits and playback history for accounts outside the
+  /// given pubkeys, returning the number of rows deleted. Switching accounts
+  /// retains both. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onProfileVisitSweep;
 
   /// Deletes what is kept for accounts this device no longer knows: DM
   /// conversations, queued retractions, queued view events, received video
-  /// DMs, DM push tickets and profile visits.
+  /// DMs, DM push tickets, profile visits and playback history.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the

@@ -148,6 +148,28 @@ bool isNewerVideoRevision(VideoEvent candidate, VideoEvent previous) =>
     (candidate.nostrCreatedAt == previous.nostrCreatedAt &&
         candidate.id.compareTo(previous.id) < 0);
 
+/// Fills tags omitted by an indexed copy, keeping its server metadata.
+/// Only pass tags learned from the same event ID, never from another edit.
+VideoEvent withMissingVideoTags(
+  VideoEvent video, {
+  String? dTag,
+  int? expiration,
+}) {
+  final addAddress =
+      !video.hasAddressableDTag && dTag != null && dTag.isNotEmpty;
+  final addExpiration = video.expirationTimestamp == null && expiration != null;
+  if (!addAddress && !addExpiration) return video;
+  return video.copyWith(
+    addressableDTag: addAddress ? dTag : null,
+    expirationTimestamp: addExpiration ? expiration : null,
+    rawTags: {
+      ...video.rawTags,
+      if (addAddress) 'd': dTag,
+      if (addExpiration) 'expiration': '$expiration',
+    },
+  );
+}
+
 /// The newest of [revisions] that is newer than [video], or null.
 VideoEvent? newestRevisionAfter(
   VideoEvent video,

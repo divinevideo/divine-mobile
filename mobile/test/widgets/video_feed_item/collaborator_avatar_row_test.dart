@@ -14,6 +14,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_feed_item/collaborator_avatar_row.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -283,6 +284,14 @@ void main() {
           ),
         );
 
+        expect(find.byType(UserAvatar), findsNWidgets(2));
+        // These faces are part of one pill, without individual video rings.
+        expect(
+          tester
+              .widgetList<UserAvatar>(find.byType(UserAvatar))
+              .map((face) => face.pubkey),
+          everyElement(isNull),
+        );
         // Exactly one avatar is wrapped in Opacity (the pending one).
         final opacityWidgets = tester.widgetList<Opacity>(find.byType(Opacity));
         expect(opacityWidgets, hasLength(1));

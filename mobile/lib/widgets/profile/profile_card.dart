@@ -4,7 +4,6 @@
 import 'dart:math' as math;
 
 import 'package:badge_repository/badge_repository.dart';
-import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter/gestures.dart';
@@ -74,7 +73,7 @@ final class ProfileCardAwardBadge extends ProfileCardResult {
   const ProfileCardAwardBadge();
 }
 
-/// The player, with only what this person posted since the last visit.
+/// The player, with only what this person posted since the first playback.
 final class ProfileCardPlayNewVideos extends ProfileCardResult {
   /// Creates the result for [videos], which are never empty.
   const ProfileCardPlayNewVideos(this.videos, {required this.title});
@@ -90,14 +89,14 @@ final class ProfileCardPlayNewVideos extends ProfileCardResult {
 /// to the screen they pick in it.
 ///
 /// [displayNameHint] and [avatarUrlHint] stand in until the profile loads.
-/// [playingVideoId] is the video under the card, left out of the new ones.
+/// [playingVideo] is the video under the card, left out of the new ones.
 /// Not for the viewer's own account, whose profile is the Profile tab.
 Future<void> showProfileCard(
   BuildContext context, {
   required String pubkey,
   String? displayNameHint,
   String? avatarUrlHint,
-  String? playingVideoId,
+  PlayingVideoIdentity? playingVideo,
 }) async {
   final hostMessenger = ScaffoldMessenger.of(context);
   // The player item that opened the card can leave the tree while it is
@@ -161,7 +160,7 @@ Future<void> showProfileCard(
             pubkey: pubkey,
             displayNameHint: displayNameHint,
             avatarUrlHint: avatarUrlHint,
-            playingVideoId: playingVideoId,
+            playingVideo: playingVideo,
             hostMessenger: hostMessenger,
             onViewProfile: () => viewProfile(context),
           ),
@@ -412,7 +411,7 @@ class ProfileCard extends ConsumerWidget {
     required this.onViewProfile,
     this.displayNameHint,
     this.avatarUrlHint,
-    this.playingVideoId,
+    this.playingVideo,
     super.key,
   });
 
@@ -425,8 +424,8 @@ class ProfileCard extends ConsumerWidget {
   /// Avatar to show until the profile loads.
   final String? avatarUrlHint;
 
-  /// Event id of the video under the card.
-  final String? playingVideoId;
+  /// Event ID and publication key of the video under the card.
+  final PlayingVideoIdentity? playingVideo;
 
   /// Messenger of the page under the card, for a message that outlives it.
   final ScaffoldMessengerState hostMessenger;
@@ -450,9 +449,7 @@ class ProfileCard extends ConsumerWidget {
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final followRepository = ref.watch(followRepositoryProvider);
     final badgeRepository = ref.watch(badgeRepositoryProvider);
-    final visitsRepository = ref.watch(profileVisitsRepositoryProvider);
-    final videosRepository = ref.watch(videosRepositoryProvider);
-    final watchHistory = ref.watch(seenVideosServiceProvider);
+    final pending = ref.watch(newProfileVideosRepositoryProvider);
     final viewerPubkey = ref.watch(
       nostrSessionProvider.select((session) => session.signedInPubkey),
     );
@@ -463,9 +460,7 @@ class ProfileCard extends ConsumerWidget {
         blocklistRepository,
         followRepository,
         badgeRepository,
-        visitsRepository,
-        videosRepository,
-        watchHistory,
+        pending,
         viewerPubkey,
         pubkey,
       )),
@@ -507,27 +502,16 @@ class ProfileCard extends ConsumerWidget {
           },
         ),
         BlocProvider(
-          create: (_) {
-            final cubit = NewProfileVideosCubit(
-              visitsRepository: visitsRepository,
-              videosRepository: videosRepository,
-              loadWatchHistory: watchHistory.initialize,
-              lastSeenAt: watchHistory.lastSeenAt,
-              profilePubkey: pubkey,
-              playingVideoId: playingVideoId,
-            );
-            runDetached(
-              cubit.load(),
-              'look for videos posted since the last visit',
-              logName: 'ProfileCard',
-              category: LogCategory.ui,
-            );
-            return cubit;
-          },
+          create: (_) => NewProfileVideosCubit(
+            repository: pending,
+            profilePubkey: pubkey,
+            playingVideo: playingVideo,
+          ),
         ),
       ],
       child: ProfileCardView(
         pubkey: pubkey,
+        playingVideo: playingVideo,
         displayNameHint: displayNameHint,
         avatarUrlHint: avatarUrlHint,
         hostMessenger: hostMessenger,
@@ -547,6 +531,7 @@ class ProfileCardView extends ConsumerStatefulWidget {
     required this.hostMessenger,
     required this.onViewProfile,
     required this.viewerPubkey,
+    this.playingVideo,
     this.displayNameHint,
     this.avatarUrlHint,
     super.key,
@@ -554,6 +539,7 @@ class ProfileCardView extends ConsumerStatefulWidget {
 
   /// Hex pubkey of the person on the card.
   final String pubkey;
+  final PlayingVideoIdentity? playingVideo;
 
   /// Name to show until the profile loads.
   final String? displayNameHint;
@@ -649,12 +635,7 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
         !ref.read(profileVanishedProvider(widget.pubkey)) &&
         !ref.read(contentBlocklistRepositoryProvider).canUnblock(widget.pubkey);
     if (showsNewVideos) {
-      runDetached(
-        context.read<NewProfileVideosCubit>().load(),
-        'look again for videos posted since the last visit',
-        logName: 'ProfileCard',
-        category: LogCategory.ui,
-      );
+      context.read<NewProfileVideosCubit>().refresh();
     }
     final profileBloc = context.read<OtherProfileBloc>();
     if (profileBloc.state is OtherProfileError) {
@@ -710,6 +691,7 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       children: [
         _Identity(
           pubkey: pubkey,
+          playingVideo: widget.playingVideo,
           profile: profile,
           isVanished: isVanished,
           displayNameHint: nameHint,
@@ -818,6 +800,7 @@ class _GrowingCard extends StatelessWidget {
 class _Identity extends StatelessWidget {
   const _Identity({
     required this.pubkey,
+    required this.playingVideo,
     required this.profile,
     required this.isVanished,
     required this.displayNameHint,
@@ -827,6 +810,7 @@ class _Identity extends StatelessWidget {
   });
 
   final String pubkey;
+  final PlayingVideoIdentity? playingVideo;
   final UserProfile? profile;
   final bool isVanished;
   final String? displayNameHint;
@@ -851,7 +835,8 @@ class _Identity extends StatelessWidget {
               imageUrl: picture != null && picture.isNotEmpty
                   ? picture
                   : avatarUrlHint,
-              placeholderSeed: pubkey,
+              pubkey: pubkey,
+              playingVideo: playingVideo,
               size: _avatarSize,
               onTap: onViewProfile,
             ),
@@ -1017,7 +1002,7 @@ class _AwardChip extends StatelessWidget {
   }
 }
 
-/// The way into what this person posted since the viewer's last visit.
+/// The way into what this person posted since the viewer first watched them.
 /// Nothing at all when there is nothing new.
 class _NewVideos extends StatelessWidget {
   const _NewVideos({required this.displayName, required this.topGap});
@@ -1031,8 +1016,7 @@ class _NewVideos extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<NewProfileVideosCubit>().state;
     final videos = state.videos;
-    final since = state.since;
-    if (videos.isEmpty || since == null) return const SizedBox.shrink();
+    if (videos.isEmpty) return const SizedBox.shrink();
 
     final colors = context.vineColors;
     return Padding(
@@ -1066,12 +1050,7 @@ class _NewVideos extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          context.l10n.profileCardSinceLastVisit(
-                            NewProfileVideosState.calendarDaysSince(
-                              since,
-                              now: clock.now(),
-                            ),
-                          ),
+                          context.l10n.profileCardUnwatched,
                           style: VineTheme.bodySmallFont(
                             color: colors.secondaryText,
                           ),

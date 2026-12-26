@@ -723,16 +723,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileCardAwardBadge => 'Rozet ver';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'Son ziyaretinden beri, $days gün önce',
-      one: 'Son ziyaretinden beri, dün',
-      zero: 'Son ziyaretinden beri, bugün',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => 'Henüz izlemediğin videolar';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

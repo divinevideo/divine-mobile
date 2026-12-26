@@ -281,6 +281,7 @@ class _ReactorRow extends ConsumerWidget {
                 isLoading: isIdentityResolving,
                 excludeSemantics: true,
                 child: UserAvatar(
+                  pubkey: reaction.reactorPubkey,
                   imageUrl: avatar.imageUrl,
                   name: visualName,
                   size: _avatarSize,

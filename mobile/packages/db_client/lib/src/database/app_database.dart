@@ -137,6 +137,7 @@ const _v34Columns = <(String, String)>[
     DmPushTicketHandoffs,
     DmNotifyRequests,
     ProfileVisits,
+    AuthorVideoWatches,
   ],
   daos: [
     UserProfilesDao,
@@ -191,7 +192,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 47;
+  int get schemaVersion => 48;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -518,6 +519,9 @@ class AppDatabase extends _$AppDatabase {
         // posts as a series shows, so 47 builds it again.
         await customStatement(dropDraftLibraryIndexSql);
         await customStatement(createDraftLibraryIndexSql);
+      }
+      if (from < 48 && to >= 48) {
+        await m.createTable(authorVideoWatches);
       }
     },
     beforeOpen: (details) async {

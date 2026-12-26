@@ -34,6 +34,24 @@ import 'package:videos_repository/src/video_visibility_policy.dart';
 
 export 'package:models/src/nip71_video_kinds.dart' show NIP71VideoKinds;
 
+/// Tags from a revision hidden by an edit, expiration or playback cutoff.
+/// A profile can match playback history without displaying that revision.
+typedef AuthorVideoRevision = ({
+  String author,
+  String id,
+  String key,
+  String? dTag,
+  int? expiration,
+});
+
+AuthorVideoRevision _authorRevision(VideoEvent video) => (
+  author: video.pubkey,
+  id: video.id.toLowerCase(),
+  key: video.feedDedupKey,
+  dTag: video.addressableDTag,
+  expiration: video.expirationTimestamp,
+);
+
 /// NIP-71 video event kind for addressable short videos.
 const int _videoKind = EventKind.videoVertical;
 
@@ -138,6 +156,24 @@ const int _membersFeedApiAuthorsPerRequest = 200;
 /// The most videos one Funnelcake by-authors read returns, whatever limit it
 /// is asked for.
 const int _membersFeedApiPageLimit = 100;
+
+/// Bound refills independently for every author group on each source.
+/// Two extra attempts allow an inclusive retry and a wider tie page.
+const int _authorRefills = 2;
+
+/// A source had more rows when the per-load refill budget ran out.
+/// [until] is the oldest raw timestamp read, before local filtering.
+class AuthorPageLimitException implements Exception {
+  /// Creates an incomplete page with its inclusive continuation boundary.
+  const AuthorPageLimitException(this.until, {this.failure});
+
+  /// The next read can overlap this second without skipping older posts.
+  final int until;
+
+  /// A separate source read failed. Continuing at [until] can still find
+  /// older posts, but it cannot establish what was missing above that bound.
+  final Exception? failure;
+}
 
 /// How many events naming one file a file-hash lookup reads. Normally one
 /// post names a file. Relays answer newest first, so the window is wide
@@ -3783,16 +3819,10 @@ class VideosRepository {
         // Exact same event ID (even if only one copy carried d_tag): keep the
         // earlier (API) copy to preserve server moderation metadata, while
         // carrying forward a known NIP-40 expiration omitted by the API row.
-        if (existing.expirationTimestamp == null &&
-            video.expirationTimestamp != null) {
-          winnersByKey[existingKey!] = existing.copyWith(
-            expirationTimestamp: video.expirationTimestamp,
-            rawTags: {
-              ...existing.rawTags,
-              'expiration': '${video.expirationTimestamp}',
-            },
-          );
-        }
+        winnersByKey[existingKey!] = withMissingVideoTags(
+          existing,
+          expiration: video.expirationTimestamp,
+        );
         continue;
       } else if (_isNewerVideoRevision(video, existing)) {
         winnersByKey.remove(existingKey);
@@ -5636,6 +5666,7 @@ class VideosRepository {
     bool ignoreBlocks = false,
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
+    void Function(VideoEvent video)? onExpired,
     bool acceptArchiveClaims = false,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
@@ -5659,6 +5690,9 @@ class VideosRepository {
       includeFeedShape: includeFeedShape,
     );
     if (hiddenBy?.isViewerSetting ?? false) onContentFiltered?.call(video);
+    // A parallel API read learns the deadline from here when its own copy left
+    // out the signed tag.
+    if (hiddenBy == VideoVisibilityRule.expired) onExpired?.call(video);
     return visible;
   }
 
@@ -5828,12 +5862,13 @@ class VideosRepository {
   /// should be preserved).
   List<VideoEvent> _transformAndFilter(
     List<Event> events, {
+    void Function(VideoEvent)? onExpired,
     bool sortByCreatedAt = true,
   }) {
     final videos = <VideoEvent>[];
 
     for (final event in events) {
-      final video = _tryParseAndFilter(event);
+      final video = _tryParseAndFilter(event, onExpired: onExpired);
       if (video != null) videos.add(video);
     }
 
@@ -6373,7 +6408,16 @@ class VideosRepository {
   ).last;
 
   /// The newest videos published by any of [authorPubkeys], newest first, at
-  /// most [limit], each time more of them arrive.
+  /// most [limit], each time more of them arrive. For profile history,
+  /// [publishedAfter] bounds the scan to newer publications (Unix seconds).
+  /// The final merge then keeps extra relay posts. A caller paging
+  /// through all publications keeps these too, since an edit's revision
+  /// time may put it outside the next query's upper bound. Advance from
+  /// the last publication within [limit], ignoring overflow for paging.
+  /// This mode reports an incomplete refill as an error after the usable
+  /// results so a caller can keep them and retry. [onDiscardedRevision]
+  /// reports identities and deadlines omitted from the merged list before
+  /// the corresponding snapshot, for reconciling cached publications.
   ///
   /// This is the feed behind a people list. Funnelcake and the relays are
   /// read at the same time. Funnelcake's videos are emitted as soon as they
@@ -6409,7 +6453,12 @@ class VideosRepository {
   /// bound is inclusive, so that video can come back again; the caller drops
   /// the repeat.
   ///
-  /// The last value is the whole answer, and it is always emitted: empty
+  /// Extra reads through hidden or archived posts are bounded per group.
+  /// A people list keeps partial results, but throws [AuthorPageLimitException]
+  /// if the limit prevented it from finding any visible posts. Profiles also
+  /// receive this error after usable results so they can continue later.
+  ///
+  /// A complete read always emits a final answer: empty
   /// when [authorPubkeys] is empty or no member has a video.
   ///
   /// Throws, before emitting anything, when the relays were the last source
@@ -6421,34 +6470,70 @@ class VideosRepository {
   ///   nothing because it could not be completed.
   Stream<List<VideoEvent>> watchVideosByAuthors({
     required List<String> authorPubkeys,
+    void Function(AuthorVideoRevision)? onDiscardedRevision,
     int limit = _defaultLimit,
+    int? publishedAfter,
     int? until,
   }) async* {
-    if (authorPubkeys.isEmpty) {
+    final authors = [
+      for (final author in authorPubkeys)
+        if (!_visibilityPolicy.isAuthorBlocked(author.toLowerCase())) author,
+    ];
+    if (authors.isEmpty) {
       yield const [];
       return;
+    }
+
+    // If both sources ran out of budget, resume at the newer boundary
+    // so neither source skips a range of posts.
+    AuthorPageLimitException? truncated;
+    Exception? failure;
+    void noteIncomplete(Exception error) {
+      if (error is! AuthorPageLimitException) {
+        failure ??= error;
+      } else if (truncated == null || error.until > truncated!.until) {
+        truncated = error;
+      }
     }
 
     // Read alongside Funnelcake. Ignored so that a failure is not reported
     // as unhandled when the listener cancels before it is awaited; the await
     // below still receives it.
+    Exception? relayError;
+    final expired = <String, AuthorVideoRevision>{};
     final relayRead = _videosByAuthorsFromRelays(
-      authorPubkeys,
+      authors,
+      onExpired: (video) =>
+          expired[video.id.toLowerCase()] = _authorRevision(video),
+      onIncomplete: (error) {
+        noteIncomplete(error);
+        relayError ??= error;
+      },
+      publishedAfter: publishedAfter,
       limit: limit,
       until: until,
     )..ignore();
 
+    Exception? apiError;
     List<VideoEvent>? fromApi;
     final api = _funnelcakeApiClient;
     if (api != null && api.isAvailable) {
       try {
         fromApi = await _videosByAuthorsFromApi(
           api,
-          authorPubkeys,
+          authors,
+          onIncomplete: (error) {
+            noteIncomplete(error);
+            apiError ??= error;
+          },
+          onDiscardedRevision: onDiscardedRevision,
+          publishedAfter: publishedAfter,
           limit: limit,
           until: until,
         );
       } on Exception catch (error, stackTrace) {
+        apiError = error;
+        noteIncomplete(error);
         Log.warning(
           'Members feed API read failed; reading relays alone',
           name: 'VideosRepository',
@@ -6458,13 +6543,16 @@ class VideosRepository {
         );
       }
     }
+    // Only a completed read can establish that a people list is empty.
+    // A partial page is still useful if any rows survived local filters.
+    if (apiError != null && fromApi != null && fromApi.isEmpty) fromApi = null;
     if (fromApi != null && fromApi.isNotEmpty) yield fromApi;
 
-    final List<Event> events;
+    final List<VideoEvent> relayVideos;
     try {
-      events = await relayRead;
+      relayVideos = await relayRead;
     } on Exception catch (error, stackTrace) {
-      if (fromApi == null) rethrow;
+      if (fromApi == null || publishedAfter != null) rethrow;
       Log.warning(
         'Members feed relay read failed; keeping the API answer',
         name: 'VideosRepository',
@@ -6476,20 +6564,60 @@ class VideosRepository {
       return;
     }
 
+    // Only display newer posts. Keep the full read for the identity pass
+    // below: the playing ID can belong to a pre-cutoff revision of an edit.
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
-      _transformAndFilter(events),
-      limit: limit,
+      publishedAfter == null
+          ? relayVideos
+          : relayVideos.where((v) => v.createdAt > publishedAfter).toList(),
+      expiredIds: expired.keys.toSet(),
+      limit: publishedAfter != null ? null : limit,
     );
+    var hasDiscarded = false;
+    if (onDiscardedRevision != null) {
+      hasDiscarded = expired.isNotEmpty;
+      expired.values.forEach(onDiscardedRevision);
+      final visible = {
+        for (final video in merged ?? fromApi ?? const <VideoEvent>[])
+          video.id.toLowerCase(),
+      };
+      for (final video in relayVideos) {
+        if (!visible.contains(video.id.toLowerCase())) {
+          hasDiscarded = true;
+          onDiscardedRevision(_authorRevision(video));
+        }
+      }
+    }
+    // Preserve both signals when one source still has pages and another
+    // failed. A successful continuation cannot repair a gap on this page.
+    final boundary = truncated?.until;
+    final limitReached = boundary == null
+        ? null
+        : AuthorPageLimitException(boundary, failure: failure);
+    if (limitReached != null &&
+        (merged ?? fromApi ?? const <VideoEvent>[]).isEmpty &&
+        !hasDiscarded) {
+      throw limitReached;
+    }
     if (merged != null) {
       yield merged;
+    } else if (hasDiscarded) {
+      // The visible rows can be unchanged while the cache still needs
+      // to retire an expired ID or learn a watched revision's address.
+      yield fromApi ?? const [];
     } else if (fromApi == null || fromApi.isEmpty) {
+      if (fromApi == null && relayError != null) throw relayError!;
       yield const [];
     }
+    // A profile may show the usable rows immediately, but must retry a
+    // partial read instead of treating it as the end of the author's posts.
+    final refillError = limitReached ?? failure;
+    if (publishedAfter != null && refillError != null) throw refillError;
   }
 
   /// [apiVideos] with the [relayVideos] they lack, newest first, at most
-  /// [limit], or `null` when the relays add or replace nothing.
+  /// [limit] when supplied, or `null` when the relays add or replace nothing.
   ///
   /// A relay video Funnelcake did not return is hydrated with Funnelcake
   /// counts. A newer revision of one it did return replaces it and keeps its
@@ -6497,12 +6625,37 @@ class VideosRepository {
   Future<List<VideoEvent>?> _withMembersFeedRelayVideos(
     List<VideoEvent> apiVideos,
     List<VideoEvent> relayVideos, {
-    required int limit,
+    required Set<String> expiredIds,
+    required int? limit,
   }) async {
-    final merged = {for (final video in apiVideos) video.feedDedupKey: video};
-    final relayOnlyKeys = <String>{};
+    // Resolve identical events before comparing revisions. An API row
+    // without its d tag is keyed by ID until we learn the signed address.
+    final byId = {
+      for (final video in relayVideos) video.id.toLowerCase(): video,
+    };
+    final merged = <String, VideoEvent>{};
     var changed = false;
-    for (final video in relayVideos) {
+    for (final api in apiVideos) {
+      final id = api.id.toLowerCase();
+      if (expiredIds.contains(id)) {
+        changed = true;
+        continue;
+      }
+      final relay = byId.remove(id);
+      final video = withMissingVideoTags(
+        api,
+        dTag: relay?.addressableDTag,
+        expiration: relay?.expirationTimestamp,
+      );
+      if (!identical(video, api)) changed = true;
+      final key = video.feedDedupKey;
+      final existing = merged[key];
+      if (existing == null || isNewerVideoRevision(video, existing)) {
+        merged[key] = video;
+      }
+    }
+    final relayOnlyKeys = <String>{};
+    for (final video in byId.values) {
       final key = video.feedDedupKey;
       final existing = merged[key];
       if (existing == null) {
@@ -6523,18 +6676,17 @@ class VideosRepository {
     for (final video in hydrated) {
       merged[video.feedDedupKey] = video;
     }
-    return (merged.values.toList()
-          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
-        .take(limit)
-        .toList();
+    final ordered = merged.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return limit == null ? ordered : ordered.take(limit).toList();
   }
 
   /// Every member's newest videos from Funnelcake: one by-authors read per
   /// [_membersFeedApiAuthorsPerRequest] members, merged newest first.
   ///
   /// The reads run one after another, as [BadgeVideoPager]'s do, because each
-  /// is its own scan on the server. A group is paged until it has [limit]
-  /// videos or runs out, since one read returns at most
+  /// is its own scan on the server. A group gets up to [_authorRefills]
+  /// extra reads beyond the pages needed for [limit], each returning at most
   /// [_membersFeedApiPageLimit]. A failed read fails the whole feed: one
   /// missing a group of members would pass for the complete one.
   ///
@@ -6544,6 +6696,9 @@ class VideosRepository {
   Future<List<VideoEvent>> _videosByAuthorsFromApi(
     FunnelcakeApiClient api,
     List<String> authorPubkeys, {
+    required int? publishedAfter,
+    required void Function(Exception) onIncomplete,
+    required void Function(AuthorVideoRevision)? onDiscardedRevision,
     required int limit,
     int? until,
   }) async {
@@ -6566,26 +6721,91 @@ class VideosRepository {
           .skip(start)
           .take(_membersFeedApiAuthorsPerRequest)
           .toList();
+      // The server offset counts raw rows. A short filtered page must not
+      // imply the end of the author's posts to a caller paging by time.
       var read = 0;
-      while (read < limit) {
-        final page = await api.getVideosByAuthors(
-          authors: group,
-          limit: min(limit - read, _membersFeedApiPageLimit),
-          offset: read,
-          before: before,
-          sort: 'published',
+      final groupStart = videos.length;
+      String? lastBoundary;
+      var unidentifiedPages = 0;
+      final budget = (limit / _membersFeedApiPageLimit).ceil() + _authorRefills;
+      var attempts = 0;
+      int? oldest;
+      // When a page ties on the inclusive time bound, only the offset
+      // can reach the remaining posts from that same second.
+      while (videos.length - groupStart < limit ||
+          (publishedAfter != null &&
+              until != null &&
+              videos.length > groupStart &&
+              videos.last.createdAt == until)) {
+        // Malformed profile pages without a usable boundary have their
+        // own consecutive-read cap below. Never reset the overall budget.
+        final blind = publishedAfter != null && oldest == null;
+        if (++attempts > (blind ? max(budget, 10) : budget)) {
+          onIncomplete(AuthorPageLimitException(oldest ?? until ?? 0));
+          break;
+        }
+        // After the initial budget, scan full pages instead of fetching
+        // one row at a time through a run of filtered publications.
+        final requested = min(
+          read < limit ? limit - read : limit,
+          _membersFeedApiPageLimit,
         );
+        final RecentVideosResponse page;
+        try {
+          page = await api.getVideosByAuthors(
+            authors: group,
+            limit: requested,
+            offset: read,
+            before: before,
+            sort: 'published',
+          );
+        } on Exception catch (error) {
+          if (read == 0) rethrow;
+          onIncomplete(error);
+          break;
+        }
         read += page.serverItemCount;
-        _appendUniqueVideos(
-          videos,
-          _transformVideoStats(page.videos),
-          seenVideoKeys: seenVideoKeys,
-        );
-        if (page.hasMore != true || page.serverItemCount == 0) break;
+        // Learn addresses before both deduplication and the local cutoff.
+        // A newer edit can be in this same page or arrive from the relay.
+        for (final video in _transformVideoStats(page.videos)) {
+          final unique = seenVideoKeys.add(video.feedDedupKey);
+          if (unique) videos.add(video);
+          if (publishedAfter != null &&
+              (!unique || video.createdAt <= publishedAfter) &&
+              video.hasAddressableDTag) {
+            onDiscardedRevision?.call(_authorRevision(video));
+          }
+        }
+        // The API is ordered by publication time. Check before local
+        // filtering can hide the row that crosses the playback bound.
+        if (page.videos.isNotEmpty) {
+          final last = page.videos.last;
+          oldest =
+              last.publishedAt ?? last.createdAt.millisecondsSinceEpoch ~/ 1000;
+          if (publishedAfter != null && oldest <= publishedAfter) break;
+        }
+        if (!(page.hasMore ?? (page.serverItemCount == requested))) break;
+        // A server ignoring offset must not trap a filtered read in a loop.
+        final boundary = page.videos.lastOrNull?.id ?? page.nextCursor;
+        // Malformed rows still consume offsets. With no ID or cursor we
+        // cannot detect a looping server, so bound consecutive blind reads.
+        unidentifiedPages = boundary == null ? unidentifiedPages + 1 : 0;
+        if (page.serverItemCount == 0 ||
+            (boundary != null && boundary == lastBoundary) ||
+            unidentifiedPages >= 10) {
+          // The server still advertises more rows. Keep usable results
+          // without treating this stop as the end of a profile.
+          onIncomplete(const FunnelcakeException('Author pagination stalled'));
+          break;
+        }
+        lastBoundary = boundary;
       }
     }
+    if (publishedAfter != null) {
+      videos.removeWhere((video) => video.createdAt <= publishedAfter);
+    }
     videos.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return videos.take(limit).toList();
+    return publishedAfter != null ? videos : videos.take(limit).toList();
   }
 
   /// Every member's videos from relays: one filter per
@@ -6602,8 +6822,11 @@ class VideosRepository {
   /// layer reports those as an empty list, the same value a genuinely empty
   /// answer has, and a feed missing those members' videos would pass for the
   /// complete one.
-  Future<List<Event>> _videosByAuthorsFromRelays(
+  Future<List<VideoEvent>> _videosByAuthorsFromRelays(
     List<String> authors, {
+    required void Function(VideoEvent) onExpired,
+    required int? publishedAfter,
+    required void Function(Exception) onIncomplete,
     required int limit,
     int? until,
   }) async {
@@ -6613,28 +6836,94 @@ class VideosRepository {
         start < authors.length;
         start += _membersFeedRelayFilterAuthors
       )
-        _nostrClient.queryEventsDetailed([
+        _readAuthorGroup(
+          authors.skip(start).take(_membersFeedRelayFilterAuthors).toList(),
+          limit,
+          until,
+          publishedAfter,
+          onIncomplete,
+          onExpired,
+        ),
+    ]);
+    return reads.expand((group) => group).toList();
+  }
+
+  /// A relay limits raw events before the viewer's filters are applied.
+  /// Follow the raw cursor for at most [_authorRefills] additional reads.
+  Future<List<VideoEvent>> _readAuthorGroup(
+    List<String> authors,
+    int limit,
+    int? until,
+    int? publishedAfter,
+    void Function(Exception) onIncomplete,
+    void Function(VideoEvent) onExpired,
+  ) async {
+    final videos = <VideoEvent>[];
+    final published = <String, int>{};
+    final seen = <String>{};
+    var cursor = until;
+    var requested = limit;
+    try {
+      var remaining = 1 + _authorRefills;
+      while (limit > 0) {
+        if (remaining-- <= 0) {
+          onIncomplete(AuthorPageLimitException(cursor!));
+          break;
+        }
+        final read = await _nostrClient.queryEventsDetailed([
           Filter(
             kinds: [_videoKind],
-            authors: authors
-                .skip(start)
-                .take(_membersFeedRelayFilterAuthors)
-                .toList(),
-            limit: limit,
-            until: until,
+            authors: authors,
+            limit: requested,
+            until: cursor,
           ),
-        ], requireAllRelaysSettled: true),
-    ]);
-    final events = <Event>[];
-    for (final read in reads) {
-      if (read.events.isEmpty && (read.noRelays || read.timedOut)) {
-        throw RelayReadUnavailableException(
-          read.noRelays ? 'no relay took the read' : 'the read timed out',
-        );
+        ], requireAllRelaysSettled: true);
+        if (read.noRelays || read.timedOut) {
+          final error = RelayReadUnavailableException(
+            read.noRelays ? 'no relay took the read' : 'the read timed out',
+          );
+          if (read.events.isEmpty) throw error;
+          // A timeout may carry locally cached rows. Keep them for display
+          // without letting that partial answer replace a complete one.
+          onIncomplete(error);
+        }
+        final fresh = read.events.where((event) => seen.add(event.id)).toList();
+        final page = _transformAndFilter(fresh, onExpired: onExpired);
+        videos.addAll(page);
+        for (final video in page) {
+          published[video.feedDedupKey] = video.createdAt;
+        }
+        if (read.timedOut || read.noRelays || read.events.length < requested) {
+          break;
+        }
+        final oldest = read.events.map((event) => event.createdAt).reduce(min);
+        // The playback cutoff is local. Only publication cursors belong
+        // in requests to external video sources.
+        if (publishedAfter != null && oldest <= publishedAfter) break;
+        if (cursor != null && oldest > cursor) break;
+        // The first inclusive retry can repeat an entire page of ties.
+        // Widen once, then require new IDs before widening again.
+        if (cursor == oldest && (requested == limit || fresh.isNotEmpty)) {
+          requested += limit;
+          continue;
+        }
+        requested = limit;
+        // Relays sort by revision time. A recent edit can push a newer
+        // publication out of a raw page. Stop only when unseen revisions
+        // can no longer precede the last publication we need.
+        if (published.length >= limit) {
+          final dates = published.values.toList()
+            ..sort((a, b) => b.compareTo(a));
+          if (dates[limit - 1] >= oldest) break;
+        }
+        // Relay bounds are inclusive. Keep ties once, then step past them.
+        cursor = cursor == oldest ? oldest - 1 : oldest;
       }
-      events.addAll(read.events);
+    } on Exception catch (error) {
+      if (seen.isEmpty) rethrow;
+      onIncomplete(error);
     }
-    return events;
+    return videos;
   }
 
   /// Composes a single author's video feed page (profile feed).

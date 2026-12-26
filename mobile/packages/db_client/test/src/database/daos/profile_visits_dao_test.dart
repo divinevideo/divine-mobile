@@ -31,6 +31,29 @@ void main() {
     Future<DateTime?> lastVisit(String owner) =>
         dao.lastVisit(ownerPubkey: owner, profilePubkey: profile);
 
+    test('a batch only returns the requested authors and owner', () async {
+      for (final author in [ownerB, profile]) {
+        await dao.recordPlayback(
+          ownerPubkey: ownerA,
+          authorPubkey: author,
+          videoKey: 'video',
+          at: monday,
+        );
+      }
+      final both = await dao.playbacks(ownerA, [profile, ownerB]);
+      expect(
+        both.map((row) => row.authorPubkey),
+        unorderedEquals([profile, ownerB]),
+      );
+      expect(await dao.playbacks(ownerB, [profile]), isEmpty);
+      expect(
+        (await dao.playbacks(ownerA, [profile])).single.authorPubkey,
+        profile,
+      );
+      expect(await dao.deleteAllForOwner(ownerA), 2);
+      expect(await dao.playbacks(ownerA, [profile, ownerB]), isEmpty);
+    });
+
     group('recordVisit', () {
       test('remembers the latest visit', () async {
         expect(await lastVisit(ownerA), isNull);

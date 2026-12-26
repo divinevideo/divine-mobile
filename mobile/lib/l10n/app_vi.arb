@@ -512,7 +512,7 @@
   },
   "profileReportDisplayName": "Báo cáo {displayName}",
   "profileCardAwardBadge": "Trao huy hiệu",
-  "profileCardSinceLastVisit": "{days, plural, =0{Từ lần ghé thăm trước của bạn, hôm nay} =1{Từ lần ghé thăm trước của bạn, hôm qua} other{Từ lần ghé thăm trước của bạn, {days} ngày trước}}",
+  "profileCardUnwatched": "Video bạn chưa xem",
   "profileAwardBadgeDisplayName": "Trao huy hiệu cho {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {

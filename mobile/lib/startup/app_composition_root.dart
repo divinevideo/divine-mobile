@@ -36,6 +36,7 @@ import 'package:openvine/providers/email_confirmation_providers.dart';
 import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
+import 'package:openvine/providers/profile_visits_repository_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
@@ -117,6 +118,9 @@ class AppCompositionRoot extends ConsumerWidget {
       child: AppShellBadgeScope(
         child: MultiBlocProvider(
           providers: [
+            RepositoryProvider.value(
+              value: ref.watch(newProfileVideosRepositoryProvider),
+            ),
             BlocProvider(
               lazy: false,
               create: (_) => VideoVolumeCubit(

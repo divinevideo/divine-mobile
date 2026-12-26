@@ -652,7 +652,7 @@ class _RecipientChip extends ConsumerWidget {
                       UserAvatar(
                         imageUrl: avatar.imageUrl,
                         name: displayName,
-                        placeholderSeed: profile.pubkey,
+                        pubkey: profile.pubkey,
                         size: 24,
                         contentOverride: avatar.contentOverride,
                       ),
@@ -962,7 +962,7 @@ class _UserTile extends ConsumerWidget {
             child: UserAvatar(
               imageUrl: avatar.imageUrl,
               name: displayName,
-              placeholderSeed: profile.pubkey,
+              pubkey: profile.pubkey,
               size: 40,
               contentOverride: avatar.contentOverride,
             ),

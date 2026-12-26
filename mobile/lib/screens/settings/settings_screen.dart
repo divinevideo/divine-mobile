@@ -848,7 +848,7 @@ class _AccountHeaderProfile extends ConsumerWidget {
         UserAvatar(
           imageUrl: profile?.picture,
           name: displayName,
-          placeholderSeed: pubkey,
+          pubkey: pubkey,
           size: 96,
         ),
         const SizedBox(height: 16),

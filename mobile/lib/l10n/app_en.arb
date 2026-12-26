@@ -607,14 +607,9 @@
   "@profileCardAwardBadge": {
     "description": "Chip on a creator's profile card, opened from the player, that opens the viewer's own badges to give one to that creator."
   },
-  "profileCardSinceLastVisit": "{days, plural, =0{Since your last visit, earlier today} =1{Since your last visit, yesterday} other{Since your last visit, {days} days ago}}",
-  "@profileCardSinceLastVisit": {
-    "description": "Second line of the new-videos row on a creator's profile card, under a title like '3 new videos': the videos were posted since the viewer's last visit to that profile, which was this many calendar days ago.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
+  "profileCardUnwatched": "Videos you haven’t watched yet",
+  "@profileCardUnwatched": {
+    "description": "Explains the new videos count on the profile card and announces the same status on an author's avatar."
   },
   "profileAwardBadgeDisplayName": "Award {displayName} a badge",
   "@profileAwardBadgeDisplayName": {

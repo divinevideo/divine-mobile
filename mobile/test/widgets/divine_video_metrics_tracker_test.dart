@@ -7,6 +7,7 @@ import 'package:analytics/analytics.dart';
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -18,6 +19,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/router/route_extra_codec.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/account_state_write_barrier.dart';
@@ -31,6 +33,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart' show MockSharedPreferences;
+
+class _Pending extends Mock implements NewProfileVideosRepository {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -280,6 +284,34 @@ void main() {
       now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
 
       when(() => authService.currentPublicKeyHex).thenReturn('viewer_pubkey');
+    });
+
+    testWidgets('only real playback updates the avatar and card', (
+      tester,
+    ) async {
+      final pending = _Pending();
+      when(() => pending.recordPlayback(_video)).thenAnswer((_) async {});
+      final controller = _stubController(isPlaying: false);
+      addTearDown(controller.close);
+      await tester.pumpWidget(
+        RepositoryProvider<NewProfileVideosRepository>.value(
+          value: pending,
+          child: _buildTracker(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            isActive: true,
+            clock: () => now,
+          ),
+        ),
+      );
+      verifyNever(() => pending.recordPlayback(_video));
+      controller.setState(
+        const DivineVideoPlayerState(status: PlaybackStatus.playing),
+      );
+      await tester.pump();
+      verify(() => pending.recordPlayback(_video)).called(1);
     });
 
     const subSecondClip = Duration(milliseconds: 67);

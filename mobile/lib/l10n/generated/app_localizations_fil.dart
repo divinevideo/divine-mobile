@@ -761,16 +761,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileCardAwardBadge => 'Magbigay ng badge';
 
   @override
-  String profileCardSinceLastVisit(int days) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: 'Mula noong huli mong bisita, $days araw na ang nakalipas',
-      one: 'Mula noong huli mong bisita, kahapon',
-      zero: 'Mula noong huli mong bisita, kanina',
-    );
-    return '$_temp0';
-  }
+  String get profileCardUnwatched => 'Mga video na hindi mo pa napapanood';
 
   @override
   String profileAwardBadgeDisplayName(String displayName) {

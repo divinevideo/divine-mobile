@@ -604,8 +604,25 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 47', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 47);
+    test('current schema version is 48', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 48);
+    });
+
+    test('v48 keeps visits separate from actual playbacks', () async {
+      final schema = await verifier.schemaAt(47);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO profile_visits (owner_pubkey, profile_pubkey, visited_at) '
+        "VALUES ('viewer', 'author', 4102444800000)",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      await verifier.migrateAndValidate(db, 48);
+      expect(
+        await db.profileVisitsDao.playbacks('viewer', ['author']),
+        isEmpty,
+      );
+      expect(await db.select(db.profileVisits).get(), hasLength(1));
     });
 
     test('v47 replaces the drafts list index that v46 created', () async {
@@ -665,7 +682,7 @@ void main() {
       addTearDown(fresh.close);
       expect(await draftLibraryIndexes(fresh), hasLength(1));
 
-      final schema = await verifier.schemaAt(47);
+      final schema = await verifier.schemaAt(48);
       await addNormalizationIndexes(schema.rawDatabase.execute);
       schema.rawDatabase.execute('DROP TABLE drafts');
       final repaired = AppDatabase(schema.newConnection());

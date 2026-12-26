@@ -125,6 +125,13 @@ void main() {
       expect(find.text('😂'), findsOneWidget);
       // One avatar per reactor.
       expect(find.byType(UserAvatar), findsNWidgets(2));
+      // These faces are part of one pill, without individual video rings.
+      expect(
+        tester
+            .widgetList<UserAvatar>(find.byType(UserAvatar))
+            .map((face) => face.pubkey),
+        everyElement(isNull),
+      );
     });
 
     testWidgets('a refused own removal renders the error warning pill', (

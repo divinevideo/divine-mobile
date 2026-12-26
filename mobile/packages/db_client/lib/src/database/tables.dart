@@ -2817,3 +2817,16 @@ class ProfileVisits extends Table {
   @override
   Set<Column> get primaryKey => {ownerPubkey, profilePubkey};
 }
+
+/// First playback of a publication, scoped to the viewer. The addressable
+/// video key survives edits, unlike the revision's event id.
+@DataClassName('AuthorVideoWatch')
+class AuthorVideoWatches extends Table {
+  TextColumn get ownerPubkey => text()();
+  TextColumn get authorPubkey => text()();
+  TextColumn get videoKey => text()();
+  IntColumn get watchedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, authorPubkey, videoKey};
+}

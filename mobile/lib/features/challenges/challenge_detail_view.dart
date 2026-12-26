@@ -149,7 +149,7 @@ class _ChallengeDetailViewState extends State<ChallengeDetailView> {
                                   imageUrl: widget.organizerAvatarUrl,
                                   size: 32,
                                   name: widget.organizerName,
-                                  placeholderSeed: definition.event.pubkey,
+                                  pubkey: definition.event.pubkey,
                                 ),
                               ),
                               Expanded(

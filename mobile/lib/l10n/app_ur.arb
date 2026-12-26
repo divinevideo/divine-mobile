@@ -512,7 +512,7 @@
   },
   "profileReportDisplayName": "{displayName} کی رپورٹ کریں",
   "profileCardAwardBadge": "بیج دیں",
-  "profileCardSinceLastVisit": "{days, plural, =0{آپ کے آخری وزٹ کے بعد سے، آج} =1{آپ کے آخری وزٹ کے بعد سے، کل} other{آپ کے آخری وزٹ کے بعد سے، {days} دن پہلے}}",
+  "profileCardUnwatched": "ویڈیوز جو آپ نے ابھی تک نہیں دیکھیں",
   "profileAwardBadgeDisplayName": "{displayName} کو بیج دیں",
   "@profileReportDisplayName": {
     "placeholders": {

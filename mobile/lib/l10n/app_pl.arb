@@ -468,7 +468,7 @@
   },
   "profileReportDisplayName": "Zgłoś {displayName}",
   "profileCardAwardBadge": "Przyznaj odznakę",
-  "profileCardSinceLastVisit": "{days, plural, =0{Od twojej ostatniej wizyty, dzisiaj} =1{Od twojej ostatniej wizyty, wczoraj} few{Od twojej ostatniej wizyty, {days} dni temu} many{Od twojej ostatniej wizyty, {days} dni temu} other{Od twojej ostatniej wizyty, {days} dnia temu}}",
+  "profileCardUnwatched": "Nieobejrzane filmy",
   "profileAwardBadgeDisplayName": "Przyznaj odznakę użytkownikowi {displayName}",
   "profileAddToListDisplayName": "Dodaj {displayName} do listy",
   "profileNoCollabsTitle": "Brak współprac",

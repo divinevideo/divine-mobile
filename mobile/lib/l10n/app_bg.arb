@@ -476,7 +476,7 @@
   },
   "profileReportDisplayName": "Докладвай {displayName}",
   "profileCardAwardBadge": "Раздай знак",
-  "profileCardSinceLastVisit": "{days, plural, =0{От последното ти посещение, по-рано днес} =1{От последното ти посещение, вчера} other{От последното ти посещение, преди {days} дни}}",
+  "profileCardUnwatched": "Видеоклипове, които още не си гледал",
   "profileAwardBadgeDisplayName": "Раздай знак на {displayName}",
   "profileAddToListDisplayName": "Добави {displayName} към списък",
   "@profileAddToListDisplayName": {

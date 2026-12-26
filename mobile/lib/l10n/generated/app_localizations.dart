@@ -1300,11 +1300,11 @@ abstract class AppLocalizations {
   /// **'Award a badge'**
   String get profileCardAwardBadge;
 
-  /// Second line of the new-videos row on a creator's profile card, under a title like '3 new videos': the videos were posted since the viewer's last visit to that profile, which was this many calendar days ago.
+  /// Explains the new videos count on the profile card and announces the same status on an author's avatar.
   ///
   /// In en, this message translates to:
-  /// **'{days, plural, =0{Since your last visit, earlier today} =1{Since your last visit, yesterday} other{Since your last visit, {days} days ago}}'**
-  String profileCardSinceLastVisit(int days);
+  /// **'Videos you haven’t watched yet'**
+  String get profileCardUnwatched;
 
   /// Profile menu action that opens the list of the viewer's own badges to award one to this person.
   ///

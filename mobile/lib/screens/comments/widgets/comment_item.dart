@@ -531,7 +531,7 @@ class _CommentHeader extends ConsumerWidget {
           UserAvatar(
             size: avatarSize,
             imageUrl: resolvedAvatar,
-            placeholderSeed: authorPubkey,
+            pubkey: authorPubkey,
             onTap: openAuthorProfile,
             semanticLabel: openProfileLabel,
           ),

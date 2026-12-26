@@ -97,7 +97,7 @@ class SearchUserTile extends ConsumerWidget {
             children: [
               UserAvatar(
                 imageUrl: profile.picture,
-                placeholderSeed: profile.pubkey,
+                pubkey: profile.pubkey,
                 size: 40,
               ),
               Expanded(

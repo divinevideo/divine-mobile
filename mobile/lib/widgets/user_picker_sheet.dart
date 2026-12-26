@@ -735,7 +735,7 @@ class _UserSearchTile extends ConsumerWidget {
                       pictureUrl: profile.picture,
                     ),
                     name: displayName,
-                    placeholderSeed: profile.pubkey,
+                    pubkey: profile.pubkey,
                     size: 40,
                   ),
                 ),

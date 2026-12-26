@@ -77,6 +77,7 @@ class VideoMetadataUserChip extends ConsumerWidget {
         spacing: 8,
         children: [
           UserAvatar(
+            pubkey: _hexPubkey,
             imageUrl: profileAsync.value?.picture,
             name: profileAsync.value?.bestDisplayName,
             size: 24,

@@ -159,7 +159,7 @@ class _NotificationContent extends StatelessWidget {
               UserAvatar(
                 imageUrl: notification.actor.pictureUrl,
                 name: notification.actor.displayName,
-                placeholderSeed: notification.actor.pubkey,
+                pubkey: notification.actor.pubkey,
                 size: NotificationConstants.avatarSize,
                 cornerRadius: NotificationConstants.avatarCornerRadius,
                 onTap: onProfileTap,

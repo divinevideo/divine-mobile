@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/models/view_traffic_source.dart'
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
@@ -404,6 +406,15 @@ class _DivineVideoMetricsTrackerState
   void _onPlaybackStarted() {
     if (_hasStartedPlayback) return;
     _hasStartedPlayback = true;
+    final pending = context.read<NewProfileVideosRepository?>();
+    if (pending != null) {
+      runDetached(
+        pending.recordPlayback(widget.video),
+        'remember author playback on device',
+        logName: 'DivineVideoMetricsTracker',
+        category: LogCategory.video,
+      );
+    }
     if (!_canReport) return;
     _sessionToken = const Uuid().v4();
     final viewer = _authService.currentPublicKeyHex;
