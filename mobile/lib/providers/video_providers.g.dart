@@ -314,7 +314,7 @@ final class VideoEventServiceProvider
   }
 }
 
-String _$videoEventServiceHash() => r'4f4f7faa5560fd99eda61831ef6a9a08fbb8b7cf';
+String _$videoEventServiceHash() => r'2e8de94a515061da9251d340d6fe264b632030bc';
 
 /// Video event publisher for publishing video events to Nostr relays
 

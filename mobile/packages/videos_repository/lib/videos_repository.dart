@@ -17,6 +17,7 @@ export 'src/latest_video_revision.dart';
 export 'src/new_feed_video_filter.dart';
 export 'src/popular_videos_page.dart';
 export 'src/profile_video_merge.dart';
+export 'src/proof_verdict_unavailable_exception.dart';
 export 'src/recommendation_session_seed.dart';
 export 'src/relay_read_unavailable_exception.dart';
 export 'src/seen_video_lookup.dart';

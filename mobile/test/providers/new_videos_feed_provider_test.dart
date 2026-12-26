@@ -696,6 +696,50 @@ void main() {
         },
       );
 
+      test('ends after a run of pages with nothing new to show', () async {
+        var continuations = 0;
+        when(
+          () => videosRepository.getNewVideos(
+            limit: any(named: 'limit'),
+            until: any(named: 'until'),
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#cursor] == null) {
+            return HomeFeedResult(
+              videos: _videos(1),
+              hasMore: true,
+              paginationCursor: 'p:0',
+            );
+          }
+          // Every later page is emptied by the filters, yet claims more.
+          continuations++;
+          return HomeFeedResult(
+            videos: const [],
+            hasMore: true,
+            paginationCursor: 'p:$continuations',
+          );
+        });
+        final container = createContainer();
+        await container.read(
+          newVideosFeedProvider(PublicationFeed.latest).future,
+        );
+
+        await container
+            .read(newVideosFeedProvider(PublicationFeed.latest).notifier)
+            .loadMore();
+
+        expect(continuations, equals(maxSeenOnlyFeedPages));
+        expect(
+          container
+              .read(newVideosFeedProvider(PublicationFeed.latest))
+              .requireValue
+              .hasMoreContent,
+          isFalse,
+        );
+      });
+
       test('stops when the repository reports the source ran dry', () async {
         stubPages(
           first: HomeFeedResult(videos: _videos(2), hasMore: true),

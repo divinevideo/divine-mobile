@@ -9,7 +9,7 @@ library;
 import 'dart:math' as math;
 
 import 'package:models/models.dart'
-    show NostrHexUtils, ProofVerificationSummary, VideoEvent;
+    show NostrHexUtils, ProofVerdict, ProofVerificationSummary, VideoEvent;
 
 /// Merges raw video tags with primary-wins semantics on duplicate keys
 /// (`{...secondary, ...primary}`), except `views` and distinct viewers: the
@@ -88,12 +88,44 @@ ProofVerificationSummary? mergeProofSummary(
   if (primary.id != secondary.id) {
     return own ?? (hasSameMedia(primary, secondary) ? other : null);
   }
-  if (own == null || other == null) return own ?? other;
-  final ownCheck = own.checkedAt;
-  final otherCheck = other.checkedAt;
-  if (otherCheck == null) return own;
-  return ownCheck == null || otherCheck.isAfter(ownCheck) ? other : own;
+  return laterProofSummary(own, other);
 }
+
+/// The later of two backend answers about the proof of one event.
+///
+/// A verdict wins over none, however old it is. Where the check times do not
+/// tell, a rejection wins over an acceptance, whichever copy was met first.
+///
+/// So an undated rejection wins over every acceptance and an undated
+/// acceptance over no rejection. Of two equal verdicts the harder one to
+/// overturn is kept, so the order the copies were met in does not matter.
+ProofVerificationSummary? laterProofSummary(
+  ProofVerificationSummary? own,
+  ProofVerificationSummary? other,
+) {
+  if (own == null || other == null) return own ?? other;
+  if (_isVerdict(own) != _isVerdict(other)) {
+    return _isVerdict(own) ? own : other;
+  }
+  final (ownCheck, otherCheck) = (own.checkedAt, other.checkedAt);
+  if (ownCheck != null &&
+      otherCheck != null &&
+      !ownCheck.isAtSameMomentAs(otherCheck)) {
+    return otherCheck.isAfter(ownCheck) ? other : own;
+  }
+  if (own.verdict != other.verdict) {
+    return other.verdict == ProofVerdict.rejected ? other : own;
+  }
+  return switch (own.verdict) {
+    ProofVerdict.rejected when otherCheck == null => other,
+    ProofVerdict.verified when ownCheck == null => other,
+    _ => own,
+  };
+}
+
+/// Whether [answer] accepts or rejects the proof.
+bool _isVerdict(ProofVerificationSummary answer) =>
+    answer.verdict != ProofVerdict.undecided;
 
 /// [primary] with the backend's match in the Vine archive from [secondary],
 /// another copy of the same event. Relay copies carry none.

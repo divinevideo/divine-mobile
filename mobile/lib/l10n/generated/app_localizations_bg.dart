@@ -2813,7 +2813,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Отметките показват кои сигнали за доказателство са налични. Самата отметка не означава, че доказателството е проверено.';
+      'Отметката показва, че тази част от доказателството е преминала проверката.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2833,11 +2833,21 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Липсваща проверка не прави видеото фалшиво. Това означава, че съответното доказателство липсва.';
+      'Липсата на отметка означава, че не успяхме да потвърдим тази част. Това не означава, че видеото е фалшиво.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Научете повече на $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: проверката е успешна';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: проверката не е потвърдена';
   }
 
   @override
@@ -17843,7 +17853,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17857,7 +17867,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

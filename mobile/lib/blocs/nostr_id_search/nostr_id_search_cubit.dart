@@ -41,8 +41,15 @@ class NostrIdSearchCubit extends Cubit<NostrIdSearchState>
          // A video the viewer's filters hide still exists: it opens like its
          // note1 does, and the detail screen names the setting (#7892).
          videoExists: (routeId) async {
-           final lookup = await videosRepository.lookupVideoForRouteId(routeId);
-           return lookup is! VideoRouteMissing;
+           try {
+             final lookup = await videosRepository.lookupVideoForRouteId(
+               routeId,
+             );
+             return lookup is! VideoRouteMissing;
+           } on ProofVerdictUnavailableException {
+             // A video exists; the detail screen retries its verdict.
+             return true;
+           }
          },
        ),
        super(NostrIdSearchState(query: _queryToKeep(initialQuery.trim())));

@@ -233,7 +233,7 @@ class _KnownRevisions {
 VideoEvent _withAnswersOf(VideoEvent copy, VideoEvent? other) {
   if (other == null) return copy;
   final video = _withCreatorWarningsOf(copy, other);
-  final proof = _laterProof(video.proofSummary, other.proofSummary);
+  final proof = laterProofSummary(video.proofSummary, other.proofSummary);
   final expiry = video.expirationTimestamp ?? other.expirationTimestamp;
   final digest = video.sha256 ?? other.sha256;
   final complete = expiry == video.expirationTimestamp && digest == video.sha256
@@ -272,44 +272,10 @@ VideoEvent _withCreatorWarningsOf(VideoEvent video, VideoEvent other) {
         );
 }
 
-/// The later of two answers about the proof of one event.
-///
-/// A verdict wins over none, however old it is. Where the times do not tell, a
-/// rejection wins over an acceptance, whichever copy was met first.
-///
-/// So an undated rejection wins over every acceptance and an undated
-/// acceptance over no rejection. Of two equal verdicts the harder one to
-/// overturn is kept, so the order the copies were met in does not matter.
-ProofVerificationSummary? _laterProof(
-  ProofVerificationSummary? own,
-  ProofVerificationSummary? other,
-) {
-  if (own == null || other == null) return own ?? other;
-  if (_isVerdict(own) != _isVerdict(other)) {
-    return _isVerdict(own) ? own : other;
-  }
-  final (ownCheck, otherCheck) = (own.checkedAt, other.checkedAt);
-  if (ownCheck != null &&
-      otherCheck != null &&
-      !ownCheck.isAtSameMomentAs(otherCheck)) {
-    return otherCheck.isAfter(ownCheck) ? other : own;
-  }
-  if (own.verdict != other.verdict) {
-    return other.verdict == ProofVerdict.rejected ? other : own;
-  }
-  return switch (own.verdict) {
-    ProofVerdict.rejected when otherCheck == null => other,
-    ProofVerdict.verified when ownCheck == null => other,
-    _ => own,
-  };
-}
-
-/// Whether [answer] accepts or rejects the proof.
-bool _isVerdict(ProofVerificationSummary? answer) =>
-    (answer?.verdict ?? ProofVerdict.undecided) != ProofVerdict.undecided;
-
 /// Whether the server has accepted or rejected the proof of [video].
-bool _isJudged(VideoEvent video) => _isVerdict(video.proofSummary);
+bool _isJudged(VideoEvent video) =>
+    (video.proofSummary?.verdict ?? ProofVerdict.undecided) !=
+    ProofVerdict.undecided;
 
 /// [video] with [labels], which include its own.
 VideoEvent _withLabels(VideoEvent video, Set<String> labels) =>
@@ -879,12 +845,14 @@ Stream<List<VideoEvent>> _listVideos({
   VideoEvent? stillVisible(VideoEvent? copy) {
     if (copy == null || isDeleted(copy)) return null;
     // The pool lacks a copy that a setting hid, which can say what
-    // Funnelcake's leaves out.
+    // Funnelcake's leaves out. One that waits for the server's verdict is not
+    // there either, and its creator's warnings do not wait.
     if (videoEventService.relayCopyOf(copy) case final sent?) {
       live.remember(sent);
     }
     live.remember(copy);
-    if (videoEventService.newerRevisionOf(copy) case final edit?) {
+    if (videoEventService.newerRevisionOf(copy, orHeld: true)
+        case final edit?) {
       live.rememberHiddenEdit(edit);
     }
     // An edit its creator deleted replaces nothing.

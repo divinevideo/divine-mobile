@@ -2779,7 +2779,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'درستگی کے نشانات بتاتے ہیں کہ کون سے ثبوت موجود ہیں۔ صرف نشان ہونے کا مطلب یہ نہیں کہ ثبوت کی تصدیق ہو چکی ہے۔';
+      'ٹک کا نشان بتاتا ہے کہ ثبوت کا یہ حصہ جانچ میں کامیاب رہا۔';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2799,11 +2799,21 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ اس کا مطلب ہے کہ وہ ثبوت موجود نہیں۔';
+      'ٹک کا نشان نہ ہونے کا مطلب ہے کہ ہم اس حصے کی تصدیق نہیں کر سکے۔ اس کا مطلب یہ نہیں کہ ویڈیو جعلی ہے۔';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return '$url پر مزید جانیں';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: کامیاب';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: تصدیق نہیں ہو سکی';
   }
 
   @override
@@ -17696,7 +17706,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17710,7 +17720,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

@@ -2713,7 +2713,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'የማረጋገጫ ምልክቶቹ የትኞቹ የማስረጃ ምልክቶች እንዳሉ ያሳያሉ። ምልክቱ ብቻውን ማስረጃው ተረጋግጧል ማለት አይደለም።';
+      'የማረጋገጫ ምልክት ያ የማስረጃው ክፍል ምርመራውን ማለፉን ያሳያል።';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2733,11 +2733,21 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'የአንድ ማረጋገጫ አለመኖር ቪዲዮውን ሐሰተኛ አያደርገውም። ያ ማስረጃ የለም ማለት ነው።';
+      'ምልክቱ ከሌለ ያንን ክፍል ማረጋገጥ አልቻልንም። ቪዲዮው ሐሰተኛ ነው ማለት አይደለም።';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'ተጨማሪ በ$url ይመልከቱ';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: አልፏል';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: አልተረጋገጠም';
   }
 
   @override
@@ -17297,7 +17307,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17311,7 +17321,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

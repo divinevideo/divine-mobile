@@ -2779,7 +2779,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Ipinapakita ng mga tsek kung aling mga patunay ang mayroon. Ang tsek lamang ay hindi nangangahulugang napatunayan na ito.';
+      'Ang tsek ay nangangahulugang pumasa sa pagsusuri ang bahaging iyon ng patunay.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2799,11 +2799,21 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Hindi nagiging peke ang video dahil may kulang na pagsusuri. Ibig sabihin, wala ang patunay na iyon.';
+      'Kapag walang tsek, hindi namin nakumpirma ang bahaging iyon. Hindi ibig sabihin na peke ang video.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Matuto pa sa $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: pumasa';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: hindi nakumpirma';
   }
 
   @override
@@ -17846,7 +17856,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17860,7 +17870,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

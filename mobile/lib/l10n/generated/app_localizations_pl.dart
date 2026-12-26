@@ -2859,7 +2859,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Znaczniki wyboru wskazują, które dowody są dostępne. Sam znacznik nie oznacza, że dowód został zweryfikowany.';
+      'Znacznik oznacza, że ta część dowodu przeszła weryfikację.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2879,11 +2879,21 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Brak sprawdzenia nie oznacza, że wideo jest fałszywe. Oznacza, że brakuje tego dowodu.';
+      'Brak znacznika oznacza, że nie udało nam się potwierdzić tej części. Nie oznacza to, że film jest fałszywy.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Więcej informacji na $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: weryfikacja zaliczona';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: weryfikacja niepotwierdzona';
   }
 
   @override
@@ -18044,7 +18054,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -18058,7 +18068,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';

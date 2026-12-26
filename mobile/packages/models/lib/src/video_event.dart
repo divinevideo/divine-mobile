@@ -131,8 +131,7 @@ class ProofVerificationSummary {
   ///
   /// `present` and `unknown` leave it open, unless a single check failed. Any
   /// other status than `verified` is a rejection, including one this version
-  /// does not know: the backend turns clients strict by no longer answering
-  /// `present`, without an app release.
+  /// does not know.
   ProofVerdict get verdict {
     if (isVerified) return ProofVerdict.verified;
     final isOpen = (isPresent || isUnknown) && !hasFailedCheck;
@@ -1695,14 +1694,9 @@ class VideoEvent {
   /// Whether trust decisions (the "verified only" preference, the Not Divine
   /// and Human-Made badges) accept this video's proof.
   ///
-  /// The backend's verdict decides it, whatever the video's own tags say.
-  /// Only while the backend has not judged the proof, or sent no answer, does
-  /// [hasProofMode] stand in.
-  bool get hasAcceptedProof => switch (proofSummary?.verdict) {
-    ProofVerdict.verified => true,
-    ProofVerdict.rejected => false,
-    ProofVerdict.undecided || null => hasProofMode,
-  };
+  /// Only a positive backend verdict grants trust. [hasProofMode] describes
+  /// the metadata available for inspection, even before verification.
+  bool get hasAcceptedProof => proofSummary?.verdict == ProofVerdict.verified;
 
   /// ProofMode: Check if video is verified mobile (highest level)
   bool get isVerifiedMobile {

@@ -2737,7 +2737,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Dấu tích cho biết những bằng chứng nào đang có. Chỉ riêng dấu tích không có nghĩa là bằng chứng đã được xác minh.';
+      'Dấu tích cho biết phần bằng chứng đó đã vượt qua bước kiểm tra.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
@@ -2757,11 +2757,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Thiếu một kiểm tra không có nghĩa video là giả. Điều đó nghĩa là bằng chứng ấy không có.';
+      'Nếu thiếu dấu tích thì chúng tôi chưa thể xác nhận phần đó. Điều này không có nghĩa là video giả.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
     return 'Tìm hiểu thêm tại $url';
+  }
+
+  @override
+  String metadataVerificationCheckPassedSemanticsLabel(String check) {
+    return '$check: đã đạt';
+  }
+
+  @override
+  String metadataVerificationCheckUnconfirmedSemanticsLabel(String check) {
+    return '$check: chưa xác nhận';
   }
 
   @override
@@ -17604,7 +17614,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoDetailHiddenByProvenanceFilterBody =>
-      'This one has no capture chain back to a camera, and you\'re set to only show camera-verified videos.';
+      'We haven\'t verified that this one came from a camera, and you\'re set to only show camera-verified videos.';
 
   @override
   String get videoDetailHiddenShowAnyway => 'Show it anyway';
@@ -17618,7 +17628,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get safetySettingsShowVerifiedOnlySubtitle =>
-      'Hide videos without a capture chain back to a camera. Vine archive videos are always shown.';
+      'Hide videos whose camera proof we haven\'t verified. Vine archive videos are always shown.';
 
   @override
   String get accountStatusTitle => 'Account status';
