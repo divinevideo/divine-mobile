@@ -15,7 +15,6 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/voice_effect_providers.dart';
 import 'package:openvine/services/video_editor/voice_effect_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_voice_effect_sheet.dart';
 import 'package:sound_service/sound_service.dart';
 
@@ -133,62 +132,181 @@ void main() {
         .widgetList<DivineSlider>(find.byType(DivineSlider))
         .singleWhere((slider) => slider.semanticLabel == label);
 
-    Finder preset(String label) => find.descendant(
-      of: find.byWidgetPredicate(
-        (w) =>
-            w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+    /// Swipes to the effect [name], one after the other.
+    Future<void> swipeTo(WidgetTester tester, String name) async {
+      for (var swipes = 0; swipes < 10; swipes++) {
+        if (find.text(name).evaluate().isNotEmpty) return;
+        await tester.drag(find.byType(PageView), const Offset(-300, 0));
+        await tester.pumpAndSettle();
+      }
+      fail('There is no effect called $name');
+    }
+
+    Future<void> openFineTune(WidgetTester tester) async {
+      await tester.tap(find.text(l10n.videoEditorChromaKeyFineTune));
+      await tester.pumpAndSettle();
+    }
+
+    void verifyRendered(VoiceEffect effect, {bool noiseReduction = false}) =>
+        verify(
+          () => service.renderAudition(
+            source: (kind: AudioSourceKind.file, path: _take),
+            effect: effect,
+            noiseReduction: noiseReduction,
+            start: any(named: 'start'),
+            length: any(named: 'length'),
+          ),
+        ).called(1);
+
+    void verifyNothingRendered() => verifyNever(
+      () => service.renderAudition(
+        source: any(named: 'source'),
+        effect: any(named: 'effect'),
+        noiseReduction: any(named: 'noiseReduction'),
+        start: any(named: 'start'),
+        length: any(named: 'length'),
       ),
-      matching: find.text(label),
     );
 
     group('renders', () {
-      testWidgets('every preset in one row that scrolls sideways', (
+      testWidgets('every effect to swipe through, with what it does', (
         tester,
       ) async {
         await open(tester);
 
-        for (final label in [
-          l10n.videoEditorVoiceEffectOriginal,
-          l10n.videoEditorVoiceEffectHighPitch,
-          l10n.videoEditorVoiceEffectLowPitch,
-          l10n.videoEditorVoiceEffectRobot,
-          l10n.videoEditorVoiceEffectEcho,
-          l10n.videoEditorVoiceEffectReverb,
-          l10n.videoEditorVoiceEffectTelephone,
-          l10n.videoEditorVoiceEffectMegaphone,
-          l10n.videoEditorVoiceEffectUnderwater,
-          l10n.videoEditorVoiceEffectSlowedReverb,
+        for (final (name, description) in [
+          (
+            l10n.videoEditorVoiceEffectOriginal,
+            l10n.videoEditorVoiceEffectOriginalDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectHighPitch,
+            l10n.videoEditorVoiceEffectHighPitchDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectLowPitch,
+            l10n.videoEditorVoiceEffectLowPitchDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectRobot,
+            l10n.videoEditorVoiceEffectRobotDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectEcho,
+            l10n.videoEditorVoiceEffectEchoDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectReverb,
+            l10n.videoEditorVoiceEffectReverbDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectTelephone,
+            l10n.videoEditorVoiceEffectTelephoneDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectMegaphone,
+            l10n.videoEditorVoiceEffectMegaphoneDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectUnderwater,
+            l10n.videoEditorVoiceEffectUnderwaterDescription,
+          ),
+          (
+            l10n.videoEditorVoiceEffectSlowedReverb,
+            l10n.videoEditorVoiceEffectSlowedReverbDescription,
+          ),
         ]) {
-          expect(preset(label), findsOneWidget);
+          expect(find.text(name), findsOneWidget);
+          expect(find.text(description), findsOneWidget);
+          await tester.drag(find.byType(PageView), const Offset(-300, 0));
+          await tester.pumpAndSettle();
         }
       });
 
-      testWidgets('the setting the track plays, on presets and sliders', (
-        tester,
-      ) async {
+      testWidgets('the setting the track plays', (tester) async {
         await open(
           tester,
           _recording.copyWith(
             url: _processedTake,
-            voiceEffect: const VoiceEffect(pitch: -5),
+            voiceEffect: const VoiceEffect(pitch: -6),
             originalUrl: _take,
           ),
         );
 
         expect(
-          tester.getSemantics(
-            find.bySemanticsLabel(l10n.videoEditorVoiceEffectLowPitch),
-          ),
-          isSemantics(isButton: true, isSelected: true),
+          find.text(l10n.videoEditorVoiceEffectLowPitch),
+          findsOneWidget,
         );
+        expect(slider(tester, l10n.videoEditorTextStrength).value, .5);
+        expect(find.text('50%'), findsOneWidget);
+
+        await openFineTune(tester);
+
+        expect(slider(tester, l10n.videoEditorVoiceEffectPitch).value, -6);
+        expect(find.text('-6'), findsOneWidget);
+      });
+
+      testWidgets('no strength for an effect that is either on or off', (
+        tester,
+      ) async {
+        await open(tester);
+
         expect(
-          tester.getSemantics(
-            find.bySemanticsLabel(l10n.videoEditorVoiceEffectOriginal),
-          ),
-          isSemantics(isButton: true, isSelected: false),
+          find.text(l10n.videoEditorTextStrength).hitTestable(),
+          findsNothing,
         );
-        expect(slider(tester, l10n.videoEditorVoiceEffectPitch).value, -5);
-        expect(find.text('-5'), findsOneWidget);
+
+        await swipeTo(tester, l10n.videoEditorVoiceEffectHighPitch);
+
+        expect(
+          find.text(l10n.videoEditorTextStrength).hitTestable(),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('the strength where it was while it fades out', (
+        tester,
+      ) async {
+        await open(tester);
+        await swipeTo(tester, l10n.videoEditorVoiceEffectEcho);
+        await swipeTo(tester, l10n.videoEditorVoiceEffectReverb);
+
+        await tester.drag(find.byType(PageView), const Offset(-300, 0));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(
+          find.text(l10n.videoEditorVoiceEffectTelephone),
+          findsOneWidget,
+        );
+        expect(find.text('50%'), findsOneWidget);
+        expect(
+          tester
+              .widgetList<DivineSlider>(find.byType(DivineSlider))
+              .map((slider) => slider.value),
+          contains(.5),
+        );
+      });
+
+      testWidgets('the noise button as a switch', (tester) async {
+        await open(tester);
+        final noise = find.bySemanticsLabel(
+          l10n.videoEditorVoiceEffectLessNoise,
+        );
+
+        expect(
+          tester.getSemantics(noise),
+          isSemantics(
+            isButton: true,
+            isToggled: false,
+            hint: l10n.videoEditorVoiceEffectNoiseReductionSubtitle,
+          ),
+        );
+
+        await tester.tap(noise);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSemantics(noise), isSemantics(isToggled: true));
       });
     });
 
@@ -203,89 +321,137 @@ void main() {
         verify(() => player.play()).called(1);
       });
 
-      testWidgets('auditions a slider setting once it is let go', (
+      testWidgets('auditions an effect once the swipe comes to rest', (
         tester,
       ) async {
         await open(tester);
 
-        slider(tester, l10n.videoEditorVoiceEffectEcho).onChanged!(40);
-        await tester.pumpAndSettle();
+        final swipe = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await swipe.moveBy(const Offset(-30, 0));
+        await swipe.moveBy(const Offset(-200, 0));
+        await tester.pump();
         expect(
-          find.text('40%'),
+          find.text(l10n.videoEditorVoiceEffectHighPitch),
           findsOneWidget,
         );
-        verifyNever(
-          () => service.renderAudition(
-            source: any(named: 'source'),
-            effect: any(named: 'effect'),
-            noiseReduction: any(named: 'noiseReduction'),
-            start: any(named: 'start'),
-            length: any(named: 'length'),
-          ),
-        );
+        verifyNothingRendered();
 
-        slider(tester, l10n.videoEditorVoiceEffectEcho).onChangeEnd!(40);
+        await swipe.up();
         await tester.pumpAndSettle();
 
-        verify(
-          () => service.renderAudition(
-            source: (kind: AudioSourceKind.file, path: _take),
-            effect: const VoiceEffect(echo: 40),
-            noiseReduction: false,
-            start: any(named: 'start'),
-            length: any(named: 'length'),
-          ),
-        ).called(1);
-        expect(
-          tester.getSemantics(
-            find.bySemanticsLabel(l10n.videoEditorVoiceEffectOriginal),
-          ),
-          isSemantics(isButton: true, isSelected: false),
-        );
+        verifyRendered(const VoiceEffect(pitch: 8));
       });
 
-      testWidgets('keeps a picked filter shown while a slider adds to it', (
+      testWidgets('auditions the strength once the slider is let go', (
         tester,
       ) async {
         await open(tester);
-        final phone = preset(l10n.videoEditorVoiceEffectTelephone);
-        await scrollUntilTappable(
-          tester,
-          phone,
-          200,
-          scrollable: find.descendant(
-            of: find.byWidgetPredicate(
-              (w) =>
-                  w is SingleChildScrollView &&
-                  w.scrollDirection == Axis.horizontal,
-            ),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        await tester.tap(phone);
+        await swipeTo(tester, l10n.videoEditorVoiceEffectEcho);
+        clearInteractions(service);
+
+        slider(tester, l10n.videoEditorTextStrength).onChanged!(.4);
         await tester.pumpAndSettle();
+        expect(find.text('40%'), findsOneWidget);
+        verifyNothingRendered();
+
+        slider(tester, l10n.videoEditorTextStrength).onChangeEnd!(.4);
+        await tester.pumpAndSettle();
+
+        verifyRendered(const VoiceEffect(echo: 40));
+        expect(find.text(l10n.videoEditorVoiceEffectEcho), findsOneWidget);
+      });
+
+      testWidgets('keeps a picked filter shown while fine-tuning adds to it', (
+        tester,
+      ) async {
+        await open(tester);
+        await swipeTo(tester, l10n.videoEditorVoiceEffectTelephone);
+        await openFineTune(tester);
 
         slider(tester, l10n.videoEditorVoiceEffectReverb).onChangeEnd!(30);
         await tester.pumpAndSettle();
 
-        verify(
-          () => service.renderAudition(
-            source: (kind: AudioSourceKind.file, path: _take),
-            effect: const VoiceEffect(
-              reverb: 30,
-              filter: VoiceFilter.telephone,
-            ),
-            noiseReduction: false,
-            start: any(named: 'start'),
-            length: any(named: 'length'),
+        verifyRendered(
+          const VoiceEffect(reverb: 30, filter: VoiceFilter.telephone),
+        );
+
+        await tester.tap(
+          find.byWidgetPredicate(
+            (w) => w is DivineIconButton && w.semanticLabel == l10n.commonBack,
           ),
-        ).called(1);
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorVoiceEffectTelephone), findsOneWidget);
         expect(
           tester.getSemantics(
-            find.bySemanticsLabel(l10n.videoEditorVoiceEffectTelephone),
+            find.bySemanticsLabel(l10n.videoEditorChromaKeyFineTune),
           ),
           isSemantics(isButton: true, isSelected: true),
         );
+      });
+
+      group('reset', () {
+        Finder reset() => find.bySemanticsLabel(
+          l10n.videoEditorTransformResetLabel,
+        );
+
+        testWidgets('takes back the fine-tuning and keeps the strength', (
+          tester,
+        ) async {
+          await open(tester);
+          await swipeTo(tester, l10n.videoEditorVoiceEffectEcho);
+          slider(tester, l10n.videoEditorTextStrength).onChangeEnd!(.4);
+          await tester.pumpAndSettle();
+          await openFineTune(tester);
+          expect(tester.getSemantics(reset()), isSemantics(isEnabled: false));
+
+          slider(tester, l10n.videoEditorVoiceEffectReverb).onChangeEnd!(30);
+          await tester.pumpAndSettle();
+          clearInteractions(service);
+          await tester.tap(reset());
+          await tester.pumpAndSettle();
+
+          verifyRendered(const VoiceEffect(echo: 40));
+          expect(slider(tester, l10n.videoEditorVoiceEffectReverb).value, 0);
+          expect(slider(tester, l10n.videoEditorVoiceEffectEcho).value, 40);
+          expect(tester.getSemantics(reset()), isSemantics(isEnabled: false));
+        });
+
+        testWidgets('goes back to the effect the sliders replaced', (
+          tester,
+        ) async {
+          await open(tester);
+          await openFineTune(tester);
+          slider(tester, l10n.videoEditorVoiceEffectEcho).onChangeEnd!(30);
+          await tester.pumpAndSettle();
+          await tester.tap(reset());
+          await tester.pumpAndSettle();
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoEditorVoiceEffectOriginal),
+            findsOneWidget,
+          );
+        });
+      });
+
+      testWidgets('goes back to the effects before it closes', (tester) async {
+        await open(tester);
+        await openFineTune(tester);
+        expect(find.byType(PageView), findsNothing);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(harness.popped, isFalse);
+        expect(find.byType(PageView), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(harness.popped, isTrue);
       });
 
       testWidgets('pops the processed track once the take is processed', (
@@ -301,9 +467,8 @@ void main() {
         ).thenAnswer((_) => processing.future);
         await open(tester);
 
-        await tester.tap(preset(l10n.videoEditorVoiceEffectLowPitch));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.videoEditorVoiceEffectNoiseReduction));
+        await swipeTo(tester, l10n.videoEditorVoiceEffectLowPitch);
+        await tester.tap(find.text(l10n.videoEditorVoiceEffectLessNoise));
         await tester.pumpAndSettle();
         await tapDone(tester);
         await tester.pump();
@@ -321,7 +486,7 @@ void main() {
         expect(harness.result?.originalUrl, _take);
       });
 
-      testWidgets('scrolls to the noise switch at a large text size', (
+      testWidgets('scrolls to the noise button at a large text size', (
         tester,
       ) async {
         tester.view
@@ -334,12 +499,10 @@ void main() {
         });
         await open(tester);
 
-        final noiseSwitch = find.text(
-          l10n.videoEditorVoiceEffectNoiseReduction,
-        );
+        final noiseButton = find.text(l10n.videoEditorVoiceEffectLessNoise);
         await scrollUntilTappable(
           tester,
-          noiseSwitch,
+          noiseButton,
           100,
           scrollable: find
               .byWidgetPredicate(
@@ -347,7 +510,7 @@ void main() {
               )
               .first,
         );
-        await tester.tap(noiseSwitch);
+        await tester.tap(noiseButton);
         await tester.pumpAndSettle();
 
         verify(
@@ -384,8 +547,7 @@ void main() {
           ),
         ).thenAnswer((_) => processing.future);
         await open(tester);
-        await tester.tap(preset(l10n.videoEditorVoiceEffectLowPitch));
-        await tester.pumpAndSettle();
+        await swipeTo(tester, l10n.videoEditorVoiceEffectLowPitch);
         await tapDone(tester);
         await tester.pump();
 
@@ -402,11 +564,12 @@ void main() {
           expect(control.onChanged, isNull);
           expect(control.onChangeEnd, isNull);
         }
-        for (final chip in tester.widgetList<AnimationPickerChip>(
-          find.byType(AnimationPickerChip),
-        )) {
-          expect(chip.onTap, isNull);
-        }
+        await tester.drag(find.byType(PageView), const Offset(-300, 0));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text(l10n.videoEditorVoiceEffectLowPitch), findsOneWidget);
+        await tester.tap(find.text(l10n.videoEditorChromaKeyFineTune));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(PageView), findsOneWidget);
         // The fixed-height sheet leaves this corner inside the modal barrier.
         await tester.tapAt(const Offset(5, 5));
         await tester.pump(const Duration(milliseconds: 300));
@@ -447,8 +610,7 @@ void main() {
         ).thenThrow(const VoiceEffectException('decode failed'));
         await open(tester);
 
-        await tester.tap(preset(l10n.videoEditorVoiceEffectEcho));
-        await tester.pumpAndSettle();
+        await swipeTo(tester, l10n.videoEditorVoiceEffectEcho);
         await tapDone(tester);
         await tester.pumpAndSettle();
 

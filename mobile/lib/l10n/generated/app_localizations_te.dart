@@ -13537,8 +13537,44 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'పిచ్';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'నేపథ్య శబ్దాన్ని తగ్గించండి';
+  String get videoEditorVoiceEffectOriginalDescription => 'రికార్డ్ చేసినట్లే';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription =>
+      'ఎత్తైన, కీచుమనే గొంతు';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription =>
+      'లోతైన, శక్తివంతమైన గొంతు';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'ఒకే స్థాయిలో, లోహంలా';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'మళ్లీ మళ్లీ తిరిగి వస్తుంది';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'పెద్ద హాల్‌లో లాగా మారుమోగుతుంది';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'పాత ఫోన్‌లో లాగా సన్నగా';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'బిగ్గరగా, గరగరగా';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'మూసుకుపోయినట్లు, ఊగుతున్నట్లు';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'నెమ్మదిగా, లోతుగా, కలలా';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'తక్కువ శబ్దం';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

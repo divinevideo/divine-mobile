@@ -22593,13 +22593,73 @@ abstract class AppLocalizations {
   /// **'Pitch'**
   String get videoEditorVoiceEffectPitch;
 
-  /// Title of the switch that filters steady background noise out of the selected sound.
+  /// A few words on how the sound changes, on one line under the name of the Original option, which changes nothing.
   ///
   /// In en, this message translates to:
-  /// **'Reduce background noise'**
-  String get videoEditorVoiceEffectNoiseReduction;
+  /// **'Just as it was recorded'**
+  String get videoEditorVoiceEffectOriginalDescription;
 
-  /// Supporting text under the noise reduction switch, naming the kinds of noise it removes.
+  /// A few words on how the sound changes, on one line under the name of the Chipmunk option, which makes the voice higher.
+  ///
+  /// In en, this message translates to:
+  /// **'High and squeaky'**
+  String get videoEditorVoiceEffectHighPitchDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Deep option, which makes the voice lower, like a movie-trailer narrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Low and mighty'**
+  String get videoEditorVoiceEffectLowPitchDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Robot option, which makes the voice monotone.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat and metallic'**
+  String get videoEditorVoiceEffectRobotDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Echo option, which repeats the voice.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounces back, again and again'**
+  String get videoEditorVoiceEffectEchoDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Reverb option, which makes the sound ring on as in a hall.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings out like in a big hall'**
+  String get videoEditorVoiceEffectReverbDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Phone option, which makes the voice thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin, like on an old phone'**
+  String get videoEditorVoiceEffectTelephoneDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Megaphone option, which makes the voice narrow and distorted.
+  ///
+  /// In en, this message translates to:
+  /// **'Loud and scratchy'**
+  String get videoEditorVoiceEffectMegaphoneDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Underwater option, which muffles the voice and lets its pitch drift.
+  ///
+  /// In en, this message translates to:
+  /// **'Muffled and wobbly'**
+  String get videoEditorVoiceEffectUnderwaterDescription;
+
+  /// A few words on how the sound changes, on one line under the name of the Slowed + reverb option, which plays the sound slower and lower in a big hall.
+  ///
+  /// In en, this message translates to:
+  /// **'Slow, low and dreamy'**
+  String get videoEditorVoiceEffectSlowedReverbDescription;
+
+  /// Button that filters steady background noise out of the selected sound, on or off. It takes half the width of a phone, so keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Less noise'**
+  String get videoEditorVoiceEffectLessNoise;
+
+  /// What a screen reader says about the Less noise button, naming the kinds of noise it removes.
   ///
   /// In en, this message translates to:
   /// **'Cuts hiss, fans and room noise'**

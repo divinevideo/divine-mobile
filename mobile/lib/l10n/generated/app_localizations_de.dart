@@ -13391,8 +13391,43 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Tonhöhe';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction =>
-      'Hintergrundrauschen reduzieren';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Genau wie aufgenommen';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription =>
+      'Hoch und quietschig';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Tief und mächtig';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Monoton und metallisch';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Kommt immer wieder zurück';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Klingt nach wie in einem großen Saal';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Dünn, wie an einem alten Telefon';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Laut und kratzig';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'Dumpf und wabernd';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Langsam, tief und verträumt';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Weniger Rauschen';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

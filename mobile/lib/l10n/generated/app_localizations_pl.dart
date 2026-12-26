@@ -13484,7 +13484,42 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Wysokość';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Ogranicz szum tła';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Dokładnie tak, jak nagrano';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Wysoki i piskliwy';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Niski i potężny';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'Monotonny i metaliczny';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'Odbija się raz za razem';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Brzmi jak w wielkiej sali';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Cienki, jak w starym telefonie';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Głośny i chrypiący';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Stłumiony i falujący';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Wolny, niski i rozmarzony';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Mniej szumu';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

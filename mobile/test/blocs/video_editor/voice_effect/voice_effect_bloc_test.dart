@@ -321,7 +321,8 @@ void main() {
           );
         },
         verify: (bloc) {
-          expect(bloc.state.preset, isNull);
+          expect(bloc.state.preset, VoiceEffectPreset.robot);
+          expect(bloc.state.isFineTuned, isTrue);
           expect(bloc.state.auditionPath, '/tmp/audition_2.wav');
           verify(
             () => service.renderAudition(
@@ -535,9 +536,196 @@ void main() {
           },
           verify: (bloc) {
             expect(bloc.state.playbackSpeed, 0.8);
-            expect(bloc.state.preset, isNull);
+            expect(bloc.state.preset, VoiceEffectPreset.slowedReverb);
             expect(bloc.state.hasChanges, isTrue);
           },
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'gives the speed of a fine-tuned track back too',
+          build: () => build(
+            _song().copyWith(
+              voiceEffect: const VoiceEffect(pitch: -4, reverb: 20),
+              playbackSpeed: 0.8,
+            ),
+          ),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(
+              preset: VoiceEffectPreset.robot,
+              audition: false,
+            ),
+          ),
+          verify: (bloc) => expect(bloc.state.playbackSpeed, 1),
+        );
+      });
+
+      group('strength', () {
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'changes the picked preset and keeps what was added to it',
+          build: () => build(
+            _recording().copyWith(
+              voiceEffect: const VoiceEffect(robot: 100, echo: 20),
+            ),
+          ),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(strength: .4, audition: false),
+          ),
+          verify: (bloc) {
+            expect(
+              bloc.state.effect,
+              const VoiceEffect(robot: 40, echo: 20),
+            );
+            expect(bloc.state.strength, .4);
+          },
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'picks a preset at it, without what was added before',
+          build: () => build(
+            _recording().copyWith(
+              voiceEffect: const VoiceEffect(robot: 100, echo: 20),
+            ),
+          ),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(
+              preset: VoiceEffectPreset.robot,
+              strength: .6,
+              audition: false,
+            ),
+          ),
+          verify: (bloc) {
+            expect(bloc.state.effect, const VoiceEffect(robot: 60));
+            expect(bloc.state.isFineTuned, isFalse);
+          },
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'keeps the preset picked at none',
+          build: () => build(_robotRecording()),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(strength: 0, audition: false),
+          ),
+          verify: (bloc) {
+            expect(bloc.state.effect, VoiceEffect.none);
+            expect(bloc.state.preset, VoiceEffectPreset.robot);
+            expect(bloc.state.strength, 0);
+          },
+        );
+      });
+
+      group('fine-tuning', () {
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'keeps a picked filter shown',
+          build: () => build(_recording()),
+          act: (bloc) async {
+            bloc.add(
+              const VoiceEffectSettingsChanged(
+                preset: VoiceEffectPreset.telephone,
+                audition: false,
+              ),
+            );
+            await pumpEventQueue();
+            bloc.add(
+              const VoiceEffectSettingsChanged(
+                effect: VoiceEffect(
+                  reverb: 30,
+                  filter: VoiceFilter.telephone,
+                ),
+                audition: false,
+              ),
+            );
+          },
+          verify: (bloc) {
+            expect(bloc.state.preset, VoiceEffectPreset.telephone);
+            expect(bloc.state.isFineTuned, isTrue);
+          },
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'shows another preset once the picked one is slid away',
+          build: () => build(_robotRecording()),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(
+              effect: VoiceEffect(echo: 40),
+              audition: false,
+            ),
+          ),
+          verify: (bloc) => expect(bloc.state.preset, VoiceEffectPreset.echo),
+        );
+      });
+
+      group('audition', () {
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'is preparing until it loops',
+          setUp: () => stubAudition('/tmp/audition_1.wav'),
+          build: () => build(_recording()),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(preset: VoiceEffectPreset.robot),
+          ),
+          expect: () => [
+            isA<VoiceEffectState>().having(
+              (state) => state.audition,
+              'audition',
+              VoiceEffectAudition.preparing,
+            ),
+            isA<VoiceEffectState>().having(
+              (state) => state.audition,
+              'audition',
+              VoiceEffectAudition.playing,
+            ),
+          ],
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'is not heard while the setting still changes',
+          build: () => build(_recording()),
+          act: (bloc) async {
+            bloc.add(const VoiceEffectSettingsChanged());
+            await pumpEventQueue();
+            bloc.add(
+              const VoiceEffectSettingsChanged(
+                preset: VoiceEffectPreset.robot,
+                audition: false,
+              ),
+            );
+          },
+          skip: 2,
+          expect: () => [
+            isA<VoiceEffectState>().having(
+              (state) => state.audition,
+              'audition',
+              VoiceEffectAudition.none,
+            ),
+          ],
+        );
+
+        blocTest<VoiceEffectBloc, VoiceEffectState>(
+          'is not heard when the player cannot open it',
+          setUp: () {
+            stubAudition('/tmp/audition_1.wav');
+            when(
+              () => player.setClip(any()),
+            ).thenThrow(Exception('cannot open'));
+          },
+          build: () => build(_recording()),
+          act: (bloc) => bloc.add(
+            const VoiceEffectSettingsChanged(preset: VoiceEffectPreset.robot),
+          ),
+          skip: 1,
+          expect: () => [
+            isA<VoiceEffectState>()
+                .having(
+                  (state) => state.audition,
+                  'audition',
+                  VoiceEffectAudition.none,
+                )
+                .having(
+                  (state) => state.status,
+                  'status',
+                  VoiceEffectStatus.editing,
+                ),
+          ],
+          errors: () => [isA<Exception>()],
         );
       });
 
@@ -1032,6 +1220,7 @@ void main() {
         },
         verify: (bloc) {
           expect(bloc.state.status, VoiceEffectStatus.failure);
+          expect(bloc.state.audition, VoiceEffectAudition.playing);
           expect(bloc.state.auditionPath, '/tmp/audition_1.wav');
           verify(() => player.play()).called(2);
         },
@@ -1142,26 +1331,11 @@ void main() {
       VoiceEffectState state(VoiceEffect effect, {double speed = 1}) =>
           VoiceEffectState(
             track: _song(),
+            preset: VoiceEffectPreset.original,
             effect: effect,
             noiseReduction: false,
             playbackSpeed: speed,
           );
-
-      test('shows slowed + reverb as picked only at its speed', () {
-        final effect = VoiceEffectPreset.slowedReverb.effect;
-
-        expect(
-          state(effect, speed: 0.8).preset,
-          VoiceEffectPreset.slowedReverb,
-        );
-        expect(state(effect).preset, isNull);
-      });
-
-      test('shows the filter a fine-tuned setting keeps as picked', () {
-        const effect = VoiceEffect(filter: VoiceFilter.megaphone, echo: 20);
-
-        expect(state(effect).preset, VoiceEffectPreset.megaphone);
-      });
 
       test('counts a new speed as a change', () {
         expect(state(VoiceEffect.none, speed: 0.8).hasChanges, isTrue);

@@ -13248,7 +13248,44 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'Tonhöjd';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'Minska bakgrundsljud';
+  String get videoEditorVoiceEffectOriginalDescription =>
+      'Precis som det spelades in';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'Ljust och pipigt';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'Mörkt och mäktigt';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription =>
+      'Entonigt och metalliskt';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription =>
+      'Studsar tillbaka om och om igen';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'Klingar som i en stor sal';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'Tunt, som i en gammal telefon';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'Högt och raspigt';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription =>
+      'Dämpat och svajigt';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'Långsamt, mörkt och drömskt';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'Mindre brus';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

@@ -13256,7 +13256,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'طبقة الصوت';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => 'تقليل ضوضاء الخلفية';
+  String get videoEditorVoiceEffectOriginalDescription => 'تمامًا كما سُجِّل';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => 'حاد ورفيع';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => 'منخفض وقوي';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => 'رتيب ومعدني';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => 'يرتد مرة بعد مرة';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription =>
+      'يتردد كما في قاعة كبيرة';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription =>
+      'رفيع، كما في هاتف قديم';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => 'عالٍ وخشن';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'مكتوم ومتموّج';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription =>
+      'بطيء ومنخفض وحالم';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'ضوضاء أقل';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>

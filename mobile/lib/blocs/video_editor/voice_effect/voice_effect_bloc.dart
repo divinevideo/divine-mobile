@@ -7,7 +7,7 @@ import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart'
-    show AudioEvent, AudioSourceKind, VoiceEffect, VoiceFilter;
+    show AudioEvent, AudioSourceKind, VoiceEffect;
 import 'package:openvine/blocs/video_editor/voice_effect/voice_effect_preset.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/services/video_editor/voice_effect_service.dart';
@@ -51,6 +51,10 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
        super(
          VoiceEffectState(
            track: track,
+           preset: VoiceEffectPreset.closestTo(
+             track.voiceEffect,
+             playbackSpeed: track.playbackSpeed,
+           ),
            effect: track.voiceEffect,
            noiseReduction: track.noiseReduction,
            playbackSpeed: track.playbackSpeed,
@@ -93,22 +97,27 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
   ) async {
     if (_isFinishing) return;
     final preset = event.preset;
-    final effect = preset?.effect ?? event.effect ?? state.effect;
+    final (:shown, :effect) = _settingAfter(event);
     final noiseReduction = event.noiseReduction ?? state.noiseReduction;
     final playbackSpeed = preset == null
         ? state.playbackSpeed
         : preset.playbackSpeed ?? state.speedWithoutPreset;
+    final track = state.track;
+    final source = track.originalSource;
+    final isAuditioned = event.audition && source != null;
     emit(
       state.copyWith(
+        preset: shown,
         effect: effect,
         noiseReduction: noiseReduction,
         playbackSpeed: playbackSpeed,
         status: VoiceEffectStatus.editing,
+        audition: isAuditioned
+            ? VoiceEffectAudition.preparing
+            : VoiceEffectAudition.none,
       ),
     );
-    final track = state.track;
-    final source = track.originalSource;
-    if (!event.audition || source == null) return;
+    if (!isAuditioned) return;
 
     // Scoped above the try so the generic Exception catch below can still
     // discard a rendered audition that the player failed to open — otherwise
@@ -148,14 +157,24 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
         return;
       }
       final previous = state.auditionPath;
-      emit(state.copyWith(auditionPath: audition.uri));
+      emit(
+        state.copyWith(
+          audition: VoiceEffectAudition.playing,
+          auditionPath: audition.uri,
+        ),
+      );
       if (previous != null && previous != audition.uri) {
         await _service.discardAudition(previous);
       }
     } on VoiceEffectException catch (e, stackTrace) {
       // Expected failure (decode / file IO), so not reportable.
       addError(e, stackTrace);
-      emit(state.copyWith(status: VoiceEffectStatus.failure));
+      emit(
+        state.copyWith(
+          status: VoiceEffectStatus.failure,
+          audition: VoiceEffectAudition.none,
+        ),
+      );
     } on Exception catch (e, stackTrace) {
       // The player could not open the audition; the setting can still be
       // kept, it just cannot be heard here.
@@ -168,7 +187,37 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
         category: LogCategory.video,
       );
       addError(e, stackTrace);
+      emit(state.copyWith(audition: VoiceEffectAudition.none));
     }
+  }
+
+  /// The setting [event] asks for, and the preset to show for it: the one it
+  /// picks, else the one shown now for as long as that still says what the
+  /// setting sounds like.
+  ({VoiceEffectPreset shown, VoiceEffect effect}) _settingAfter(
+    VoiceEffectSettingsChanged event,
+  ) {
+    final shown = state.preset;
+    if (event.preset case final preset?) {
+      return (shown: preset, effect: preset.effectAt(event.strength));
+    }
+    if (event.strength case final strength?) {
+      return (
+        shown: shown,
+        effect: shown.withStrength(state.effect, strength),
+      );
+    }
+    final effect = event.effect;
+    if (effect == null || shown.describes(effect)) {
+      return (shown: shown, effect: effect ?? state.effect);
+    }
+    return (
+      shown: VoiceEffectPreset.closestTo(
+        effect,
+        playbackSpeed: state.playbackSpeed,
+      ),
+      effect: effect,
+    );
   }
 
   Future<void> _onApplyRequested(
@@ -186,7 +235,14 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
       return;
     }
 
-    emit(state.copyWith(status: VoiceEffectStatus.applying));
+    // What a failed save goes back to playing.
+    final audition = state.audition;
+    emit(
+      state.copyWith(
+        status: VoiceEffectStatus.applying,
+        audition: VoiceEffectAudition.none,
+      ),
+    );
     await _stopAudition();
     try {
       final baseId = track.id.replaceFirst(_effectIdSuffix, '');
@@ -227,7 +283,14 @@ class VoiceEffectBloc extends Bloc<VoiceEffectEvent, VoiceEffectState> {
       // Expected failure (decode / file IO), so not reportable: the sheet
       // stays open on a failure status and the creator can try again.
       addError(e, stackTrace);
-      emit(state.copyWith(status: VoiceEffectStatus.failure));
+      emit(
+        state.copyWith(
+          status: VoiceEffectStatus.failure,
+          audition: audition == VoiceEffectAudition.playing
+              ? audition
+              : VoiceEffectAudition.none,
+        ),
+      );
       runDetached(
         _restartAudition(),
         'resume voice-effect audition after a failed save',

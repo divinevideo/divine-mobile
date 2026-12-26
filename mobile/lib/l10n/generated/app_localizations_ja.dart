@@ -12647,7 +12647,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorVoiceEffectPitch => 'ピッチ';
 
   @override
-  String get videoEditorVoiceEffectNoiseReduction => '背景ノイズを軽減';
+  String get videoEditorVoiceEffectOriginalDescription => '録音したままの音';
+
+  @override
+  String get videoEditorVoiceEffectHighPitchDescription => '高くてキーキーした声';
+
+  @override
+  String get videoEditorVoiceEffectLowPitchDescription => '低くて迫力のある声';
+
+  @override
+  String get videoEditorVoiceEffectRobotDescription => '平坦で金属的な声';
+
+  @override
+  String get videoEditorVoiceEffectEchoDescription => '何度もはね返ってくる声';
+
+  @override
+  String get videoEditorVoiceEffectReverbDescription => '広いホールのような響き';
+
+  @override
+  String get videoEditorVoiceEffectTelephoneDescription => '古い電話のような細い声';
+
+  @override
+  String get videoEditorVoiceEffectMegaphoneDescription => '大きくてザラついた声';
+
+  @override
+  String get videoEditorVoiceEffectUnderwaterDescription => 'こもって揺れる声';
+
+  @override
+  String get videoEditorVoiceEffectSlowedReverbDescription => 'ゆっくり低く、夢見心地';
+
+  @override
+  String get videoEditorVoiceEffectLessNoise => 'ノイズを軽減';
 
   @override
   String get videoEditorVoiceEffectNoiseReductionSubtitle =>
