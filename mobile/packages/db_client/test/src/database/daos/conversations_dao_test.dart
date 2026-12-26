@@ -652,6 +652,138 @@ void main() {
       );
     });
 
+    group('getConversationsByIds', () {
+      Future<void> insert(String id, {required String owner}) =>
+          dao.upsertConversation(
+            id: id,
+            participantPubkeys: '["a","b"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            ownerPubkey: owner,
+          );
+
+      test('returns only the asked rows this account owns', () async {
+        await insert('asked', owner: 'owner_a');
+        await insert('other', owner: 'owner_a');
+        await insert('foreign', owner: 'owner_b');
+
+        final rows = await dao.getConversationsByIds([
+          'asked',
+          'foreign',
+          'missing',
+        ], ownerPubkey: 'owner_a');
+
+        expect(rows.keys, ['asked']);
+        expect(rows['asked']!.ownerPubkey, 'owner_a');
+      });
+
+      test('finds every row of several batches', () async {
+        final ids = [for (var i = 0; i < 900; i++) 'conv_$i'];
+        await dao.runInTransaction(() async {
+          for (final id in ids) {
+            await insert(id, owner: 'owner_a');
+          }
+        });
+
+        final rows = await dao.getConversationsByIds(
+          ids,
+          ownerPubkey: 'owner_a',
+        );
+
+        expect(rows.keys, unorderedEquals(ids));
+      });
+    });
+
+    group('getIncomingMessageIdsAtReadCursors', () {
+      const readAt = 1700000100;
+
+      Future<void> chat(String id, {bool isRead = true}) async {
+        await dao.upsertConversation(
+          id: id,
+          participantPubkeys: '["me","peer"]',
+          isGroup: false,
+          createdAt: readAt,
+          lastMessageTimestamp: readAt,
+          ownerPubkey: 'me',
+        );
+        if (isRead) await dao.applyReadCursor(id, readAt, ownerPubkey: 'me');
+      }
+
+      Future<void> message(
+        String id, {
+        required String chat,
+        String sender = 'peer',
+        String? owner = 'me',
+        int at = readAt,
+      }) => database.directMessagesDao.insertMessage(
+        id: id,
+        conversationId: chat,
+        senderPubkey: sender,
+        content: 'message',
+        createdAt: at,
+        giftWrapId: 'wrap-$id',
+        ownerPubkey: owner,
+      );
+
+      test('returns what others sent in the second of each cursor', () async {
+        await chat('read');
+        await message('first', chat: 'read');
+        await message('second', chat: 'read', owner: null);
+        await message('own', chat: 'read', sender: 'me');
+        await message('earlier', chat: 'read', at: readAt - 1);
+        await message('later', chat: 'read', at: readAt + 1);
+        await message('foreign', chat: 'read', owner: 'someone');
+        await chat('never read', isRead: false);
+        await message('unread', chat: 'never read');
+        await chat('not asked');
+        await message('other', chat: 'not asked');
+
+        final found = await dao.getIncomingMessageIdsAtReadCursors([
+          'read',
+          'never read',
+          'missing',
+        ], ownerPubkey: 'me');
+
+        expect(found, {
+          'read': {'first', 'second'},
+        });
+      });
+    });
+
+    group('getDismissedConversations', () {
+      test('returns only what this account put aside', () async {
+        for (final (id, owner) in [
+          ('kept', 'owner_a'),
+          ('aside', 'owner_a'),
+          ('foreign', 'owner_b'),
+        ]) {
+          await dao.upsertConversation(
+            id: id,
+            participantPubkeys: '["a","b"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            ownerPubkey: owner,
+          );
+        }
+        await dao.setDismissed(
+          'aside',
+          ownerPubkey: 'owner_a',
+          dismissed: true,
+        );
+        await dao.setDismissed(
+          'foreign',
+          ownerPubkey: 'owner_b',
+          dismissed: true,
+        );
+
+        final rows = await dao.getDismissedConversations(
+          ownerPubkey: 'owner_a',
+        );
+
+        expect(rows.map((row) => row.id), ['aside']);
+      });
+    });
+
     group('getAllConversations', () {
       test(
         'returns conversations sorted by lastMessageTimestamp desc',
