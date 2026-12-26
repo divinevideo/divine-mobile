@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:openvine/observability/network/firebase_http_metric_recorder.dart';
 import 'package:openvine/observability/network/http_metric_recorder.dart';
 import 'package:openvine/observability/network/performance_http_client.dart';
+import 'package:openvine/observability/network/zone_bound_http_client.dart';
 import 'package:openvine/services/logging_config_service.dart';
 import 'package:openvine/services/nip07_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
@@ -71,7 +72,8 @@ final httpMetricRecorderProvider = Provider<HttpMetricRecorder>((ref) {
 /// A factory rather than a shared client: each call site keeps owning (and
 /// closing) its own client, so one consumer's `close()` cannot cancel
 /// another's in-flight requests. Close the returned client as you would a
-/// plain `http.Client` — it closes the client it wraps.
+/// plain `http.Client` — it closes the client it wraps. Requests and the close
+/// may come from different error zones; see [ZoneBoundHttpClient].
 ///
 /// See `docs/NETWORK_PERFORMANCE_MONITORING.md` for what is instrumented and
 /// what is deliberately not.
@@ -81,7 +83,7 @@ final instrumentedHttpClientFactoryProvider = Provider<http.Client Function()>((
   final recorder = ref.watch(httpMetricRecorderProvider);
   final monitor = ref.watch(performanceMonitoringServiceProvider);
   return () => PerformanceHttpClient(
-    inner: http.Client(),
+    inner: ZoneBoundHttpClient(http.Client()),
     recorder: recorder,
     performanceMonitor: monitor,
   );

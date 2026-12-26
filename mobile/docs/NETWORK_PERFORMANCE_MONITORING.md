@@ -57,7 +57,9 @@ return SomeApiClient(baseUrl: ..., httpClient: httpClient);
 
 It is a factory, not a shared client, so each call site keeps owning and
 closing its own client — one consumer's `close()` cannot cancel another's
-in-flight requests. Injecting a client often flips the callee from owner to
+in-flight requests. The client does its work in the zone it was created in
+(`ZoneBoundHttpClient`), so a request may start in one error zone, such as a
+router redirect, and the close may run in another. Injecting a client often flips the callee from owner to
 borrower, so check whether its own `dispose()` still closes anything; if not,
 close it from the provider as above.
 
