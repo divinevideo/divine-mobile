@@ -33,6 +33,11 @@ class TransitionShaderPreview extends StatefulWidget {
   final TransitionPreviewFrame to;
   final Widget placeholder;
 
+  /// Forgets the shaders read so far, so a test sees them load.
+  @visibleForTesting
+  static void resetForTesting() =>
+      _TransitionShaderPreviewState._programs.clear();
+
   @override
   State<TransitionShaderPreview> createState() =>
       _TransitionShaderPreviewState();

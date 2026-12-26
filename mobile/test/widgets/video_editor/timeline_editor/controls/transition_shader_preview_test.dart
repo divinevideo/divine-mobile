@@ -29,6 +29,9 @@ void main() {
   group(TransitionShaderPreview, () {
     final boundary = GlobalKey();
 
+    // Any test before this one, in any file, may have loaded the shaders.
+    setUp(TransitionShaderPreview.resetForTesting);
+
     Future<void> pump(
       WidgetTester tester, {
       required double progress,
